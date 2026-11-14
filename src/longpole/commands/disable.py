@@ -1,8 +1,8 @@
 """``longpole disable``: switch the recording off again.
 
 Deletes the query files ``longpole enable`` wrote, so CMake stops writing
-snippets and calling the callback. The run store is left alone: it holds
-the captured runs, which stay readable.
+snippets and calling the callback. The capture store is left alone: it holds
+the captured captures, which stay readable.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ def disable(build_dir: Path, /, *, output_format: Output = "text") -> int:
     """Switch CMake instrumentation off for a build tree.
 
     Delete the query files 'longpole enable' wrote, the instrumentation one
-    and the File API one. Captured runs stay in the store. Nothing happens
+    and the File API one. Captured captures stay in the store. Nothing happens
     when the files are already gone.
 
     Args:

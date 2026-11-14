@@ -1,8 +1,8 @@
-"""``longpole runs``: what the store holds.
+"""``longpole captures``: what the store holds.
 
-Without an action the command lists the runs in the store, newest last so
+Without an action the command lists the captures in the store, newest last so
 the latest is where the eye lands at the bottom of a terminal. ``show``
-prints one run's manifest, ``prune`` deletes old runs by count or by age.
+prints one capture's manifest, ``prune`` deletes old captures by count or by age.
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ from typing import Annotated
 from cyclopts import App, Parameter, Token
 
 from longpole import output
-from longpole.commands.options import DEFAULT_STORE, Output, Store
+from longpole.commands.options import DEFAULT_STORE, Output, StorePath
 from longpole.errors import UsageError
 from longpole.exporters import terminal
-from longpole.model import Run
+from longpole.model import Capture
 from longpole.output import OutputFormat
-from longpole.store import RunStore, RunSummary
+from longpole.store import CaptureSummary, Store
 
 log = logging.getLogger(__name__)
 
@@ -55,75 +55,75 @@ Age = Annotated[timedelta | None, Parameter(converter=_age, metavar="AGE")]
 
 
 app = App(
-    name="runs",
-    help="List stored runs; 'runs show' prints one, 'runs prune' deletes old ones.",
+    name="captures",
+    help="List captures; 'captures show' prints one, 'captures prune' deletes old ones.",
 )
 
 
 @app.default
 def list_runs(
     *,
-    store: Store = DEFAULT_STORE,
+    store: StorePath = DEFAULT_STORE,
     since: Age = None,
     label: str | None = None,
     output_format: Output = "text",
 ) -> int:
-    """List the runs in the store, newest last.
+    """List the captures in the store, newest last.
 
     Args:
-        store: Run store to list.
-        since: Only runs captured within AGE, e.g. 90m, 12h or 7d.
-        label: Only runs carrying this label.
+        store: Store to list.
+        since: Only captures captured within AGE, e.g. 90m, 12h or 7d.
+        label: Only captures carrying this label.
         output_format: text, or json for a program.
     """
-    return _list(RunStore(store), since=since, label=label, output_format=output_format)
+    return _list(Store(store), since=since, label=label, output_format=output_format)
 
 
 @app.command
 def show(
-    run: str = "latest", /, *, store: Store = DEFAULT_STORE, output_format: Output = "text"
+    capture: str = "latest", /, *, store: StorePath = DEFAULT_STORE, output_format: Output = "text"
 ) -> int:
-    """Print one run's manifest.
+    """Print one capture's manifest.
 
     Args:
-        run: Run id or prefix, latest, latest~N, label:<name>,
+        capture: Capture id or prefix, latest, latest~N, label:<name>,
             or a dump path.
-        store: Run store to read.
+        store: Store to read.
         output_format: text, or json for a program.
 
     Raises:
-        UnknownRunError: The reference names no run.
-        DumpFormatError: The run on disk is malformed.
+        UnknownReferenceError: The reference names no capture.
+        DumpFormatError: The capture on disk is malformed.
     """
-    return _show(RunStore(store), run, output_format=output_format)
+    return _show(Store(store), capture, output_format=output_format)
 
 
 @app.command
 def prune(
     *,
-    store: Store = DEFAULT_STORE,
+    store: StorePath = DEFAULT_STORE,
     keep: int | None = None,
     older_than: Age = None,
     output_format: Output = "text",
 ) -> int:
-    """Delete old runs by count or by age.
+    """Delete old captures by count or by age.
 
     Args:
-        store: Run store to prune.
-        keep: Keep only the N newest runs.
-        older_than: Delete runs older than AGE, e.g. 90d.
+        store: Store to prune.
+        keep: Keep only the N newest captures.
+        older_than: Delete captures older than AGE, e.g. 90d.
         output_format: text, or json for a program.
 
     Raises:
         UsageError: Neither limit was given.
     """
     if keep is None and older_than is None:
-        raise UsageError("runs prune: give --keep N, --older-than AGE, or both")
-    return _prune(RunStore(store), keep=keep, older_than=older_than, output_format=output_format)
+        raise UsageError("captures prune: give --keep N, --older-than AGE, or both")
+    return _prune(Store(store), keep=keep, older_than=older_than, output_format=output_format)
 
 
 def _list(
-    store: RunStore,
+    store: Store,
     *,
     since: timedelta | None,
     label: str | None,
@@ -133,9 +133,9 @@ def _list(
     cutoff = datetime.now(UTC) - since if since is not None else None
     summaries = store.list(label=label, since=cutoff)
 
-    def text(found: list[RunSummary]) -> str:
+    def text(found: list[CaptureSummary]) -> str:
         if not found:
-            return f"no runs in {store.root}"
+            return f"no captures in {store.root}"
         trees = {summary.build_dir for summary in found}
         return _catalogue(found, len(trees) == 1)
 
@@ -143,11 +143,11 @@ def _list(
     return 0
 
 
-def _catalogue(summaries: list[RunSummary], one_tree: bool) -> str:
+def _catalogue(summaries: list[CaptureSummary], one_tree: bool) -> str:
     """The listing as aligned lines.
 
     A table with six columns does not fit a terminal without truncating
-    ids or paths, so each run is one line of fixed-width fields, and the
+    ids or paths, so each capture is one line of fixed-width fields, and the
     build directory, when the listing spans several trees, follows on an
     indented line of its own where it can be as long as it needs to be.
     Durations are not listed: the summary knows only what the callback knew,
@@ -157,7 +157,7 @@ def _catalogue(summaries: list[RunSummary], one_tree: bool) -> str:
     lines: list[str] = []
     for summary in summaries:
         fields = [
-            summary.run_id,
+            summary.capture_id,
             _when(summary.created_at),
             summary.hook.ljust(hook_width),
             f"{summary.step_count:>5} steps",
@@ -179,19 +179,19 @@ def _when(created_at: str) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M")
 
 
-def _show(store: RunStore, ref: str, *, output_format: OutputFormat) -> int:
-    """Print one run's manifest.
+def _show(store: Store, ref: str, *, output_format: OutputFormat) -> int:
+    """Print one capture's manifest.
 
     Raises:
-        UnknownRunError: The reference names no run.
-        DumpFormatError: The run on disk is malformed.
+        UnknownReferenceError: The reference names no capture.
+        DumpFormatError: The capture on disk is malformed.
     """
     loaded = store.read(ref)
     output.result(loaded, output_format, text=_manifest_table, data=_manifest_document)
     return 0
 
 
-def _manifest_document(loaded: Run) -> dict[str, object]:
+def _manifest_document(loaded: Capture) -> dict[str, object]:
     """The manifest plus two counts, for JSON."""
     document: dict[str, object] = asdict(loaded.manifest)
     document["data_version"] = asdict(loaded.data_version)
@@ -200,12 +200,12 @@ def _manifest_document(loaded: Run) -> dict[str, object]:
     return document
 
 
-def _manifest_table(loaded: Run) -> str:
+def _manifest_table(loaded: Capture) -> str:
     """The manifest as a key/value table."""
     manifest = loaded.manifest
     environment = manifest.environment
     rows = [
-        ("run", manifest.run_id),
+        ("capture", manifest.capture_id),
         ("captured", manifest.created_at),
         ("hook", manifest.hook),
         ("build dir", manifest.build_dir),
@@ -222,10 +222,10 @@ def _manifest_table(loaded: Run) -> str:
 
 
 def _prune(
-    store: RunStore, *, keep: int | None, older_than: timedelta | None, output_format: OutputFormat
+    store: Store, *, keep: int | None, older_than: timedelta | None, output_format: OutputFormat
 ) -> int:
-    """Delete runs and say which."""
+    """Delete captures and say which."""
     deleted = store.prune(keep=keep, older_than=older_than)
     output.result(deleted, output_format, text="\n".join)
-    log.info("deleted %d run(s) from %s", len(deleted), store.root)
+    log.info("deleted %d capture(s) from %s", len(deleted), store.root)
     return 0

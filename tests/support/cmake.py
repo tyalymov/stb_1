@@ -158,7 +158,7 @@ class CMakeProject:
         return sorted(p for p in self.data_dir.iterdir() if p.suffix == ".json")
 
     def configure(self, *extra_args: str) -> subprocess.CompletedProcess[str]:
-        """Run ``cmake -S <source> -B <build> -G <generator>``.
+        """Capture ``cmake -S <source> -B <build> -G <generator>``.
 
         Raises:
             subprocess.CalledProcessError: Configure or generate failed.
@@ -175,7 +175,7 @@ class CMakeProject:
         )
 
     def build(self, *extra_args: str) -> subprocess.CompletedProcess[str]:
-        """Run ``cmake --build <build>``.
+        """Capture ``cmake --build <build>``.
 
         Raises:
             subprocess.CalledProcessError: The build failed.
@@ -183,7 +183,7 @@ class CMakeProject:
         return self._run(self.cmake, "--build", str(self.build_dir), *extra_args)
 
     def run_ctest(self, *extra_args: str) -> subprocess.CompletedProcess[str]:
-        """Run ``ctest --test-dir <build>`` without failing on failing tests.
+        """Capture ``ctest --test-dir <build>`` without failing on failing tests.
 
         A fixture may contain a test that is meant to fail; ctest's non-zero
         exit in that case is data, not an error.
@@ -191,7 +191,7 @@ class CMakeProject:
         return self._run(self.ctest, "--test-dir", str(self.build_dir), *extra_args, check=False)
 
     def install(self, prefix: Path) -> subprocess.CompletedProcess[str]:
-        """Run ``cmake --install <build> --prefix <prefix>``.
+        """Capture ``cmake --install <build> --prefix <prefix>``.
 
         Raises:
             subprocess.CalledProcessError: Installation failed.
@@ -199,7 +199,7 @@ class CMakeProject:
         return self._run(self.cmake, "--install", str(self.build_dir), "--prefix", str(prefix))
 
     def workflow(self, preset: str) -> subprocess.CompletedProcess[str]:
-        """Run ``cmake --workflow --preset <preset>`` from the source directory.
+        """Capture ``cmake --workflow --preset <preset>`` from the source directory.
 
         Raises:
             subprocess.CalledProcessError: Any workflow step failed.

@@ -1,4 +1,4 @@
-"""Write a run dump and read it back, in the layout ``docs/dump-format.md`` fixes.
+"""Write a capture and read it back, in the layout ``docs/dump-format.md`` fixes.
 
 A dump is a directory with two things: ``manifest.json``, what the callback
 knew at capture time, and ``raw/``, what CMake wrote: the index, every
@@ -23,7 +23,7 @@ import zstandard
 from longpole.cmake import fileapi, snippets
 from longpole.errors import DumpFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import Environment, Manifest, Run
+from longpole.model import Capture, Environment, Manifest
 
 MANIFEST = "manifest.json"
 RAW = "raw"
@@ -32,7 +32,7 @@ SNIPPETS = "snippets"
 FILEAPI = "fileapi"
 
 ARCHIVE_SUFFIX = ".tar.zst"
-"""Dumps travel as zstd-compressed tarballs: one directory, named after the run."""
+"""Dumps travel as zstd-compressed tarballs: one directory, named after the capture."""
 
 
 def write_dump(
@@ -73,7 +73,7 @@ def read_manifest(directory: Path) -> Manifest:
     try:
         return _manifest(Fields(load_object(directory / MANIFEST)))
     except FieldError as exc:
-        raise DumpFormatError(f"run dump {directory}: {exc}") from exc
+        raise DumpFormatError(f"capture {directory}: {exc}") from exc
 
 
 def read_index(directory: Path) -> snippets.Index:
@@ -92,8 +92,8 @@ def reply_dir(directory: Path) -> Path:
     return directory / RAW / FILEAPI
 
 
-def read_run(directory: Path, *, reply_from: Path | None = None) -> Run:
-    """Parse a dump into a run.
+def read_capture(directory: Path, *, reply_from: Path | None = None) -> Capture:
+    """Parse a dump into a capture.
 
     The schema check is off here on purpose: data from a CMake newer than
     this longpole has fields the vendored schema forbids, and the point of
@@ -113,7 +113,7 @@ def read_run(directory: Path, *, reply_from: Path | None = None) -> Run:
     own = reply_dir(directory)
     source = own if own.is_dir() else reply_from
     reply = fileapi.read_reply(source) if source is not None else None
-    return Run(
+    return Capture(
         manifest=manifest,
         data_version=index.version,
         steps=steps,
@@ -136,7 +136,7 @@ def _manifest(fields: Fields) -> Manifest:
     """
     return Manifest(
         format_version=fields.integer("format_version"),
-        run_id=fields.string("run_id"),
+        capture_id=fields.string("capture_id"),
         created_at=fields.string("created_at"),
         tool_version=fields.string("tool_version"),
         hook=fields.string("hook"),
@@ -165,7 +165,7 @@ def pack(directory: Path, archive: Path) -> Path:
     """Compress a dump directory into a ``.tar.zst`` archive.
 
     The archive holds a single top-level directory named like ``directory``
-    (the run id), so unpacking next to other runs cannot collide with them.
+    (the capture id), so unpacking next to other captures cannot collide with them.
     Parent directories of ``archive`` are created. An existing file at
     ``archive`` is replaced.
 
@@ -174,7 +174,7 @@ def pack(directory: Path, archive: Path) -> Path:
         OSError: The archive cannot be written.
     """
     if not (directory / MANIFEST).is_file():
-        raise FileNotFoundError(f"{directory} is not a run dump: no {MANIFEST}")
+        raise FileNotFoundError(f"{directory} is not a capture: no {MANIFEST}")
     archive.parent.mkdir(parents=True, exist_ok=True)
     with (
         archive.open("wb") as raw,
@@ -190,13 +190,13 @@ def unpack(archive: Path, destination: Path) -> Path:
 
     The archive is unpacked into a staging directory first and checked to
     hold exactly one dump; only then is that dump moved to
-    ``destination / <run_id>``. ``destination`` may already contain other
+    ``destination / <capture_id>``. ``destination`` may already contain other
     dumps. Member paths that would escape the staging directory are rejected
     by tarfile's ``data`` filter.
 
     Raises:
         FileNotFoundError: ``archive`` does not exist.
-        FileExistsError: ``destination`` already has a dump with that run id.
+        FileExistsError: ``destination`` already has a dump with that capture id.
         DumpFormatError: The file is not a zstd tarball, or it does not hold
             exactly one directory with a ``manifest.json``.
     """
@@ -215,14 +215,14 @@ def unpack(archive: Path, destination: Path) -> Path:
         extracted = [path for path in staging.iterdir() if (path / MANIFEST).is_file()]
         if len(extracted) != 1:
             raise DumpFormatError(
-                f"{archive} must contain exactly one run dump, found {len(extracted)}"
+                f"{archive} must contain exactly one capture, found {len(extracted)}"
             )
         final = destination / extracted[0].name
         if final.exists():
             raise FileExistsError(f"{final} already exists")
         extracted[0].rename(final)
     except (zstandard.ZstdError, tarfile.TarError) as exc:
-        raise DumpFormatError(f"{archive} is not a run dump archive: {exc}") from exc
+        raise DumpFormatError(f"{archive} is not a capture archive: {exc}") from exc
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     return final

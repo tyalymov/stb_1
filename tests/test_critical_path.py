@@ -15,14 +15,14 @@ from longpole.analyzers.critical_path import (
     critical_path,
 )
 from longpole.analyzers.summary import WRAPPER_ROLES
-from longpole.model import Graph, Run, Step, TargetNode
-from tests.support.runs import sample_run
+from longpole.model import Capture, Graph, Step, TargetNode
+from tests.support.captures import sample_capture
 
 Shape = tuple[str, str, int, int]
 """Target, kind, duration and start of a segment: what the tests compare."""
 
 
-def _path(run: Run) -> CriticalPath:
+def _path(run: Capture) -> CriticalPath:
     """Compute the critical path and insist that there is one."""
     result = critical_path(run)
     assert isinstance(result, CriticalPath), result
@@ -54,7 +54,7 @@ def test_sample_run_overlaps_the_compiles_and_chains_the_links() -> None:
     The bound is one compile and three links, not three compiles and three
     links: b and c compile while a is still linking.
     """
-    result = _path(sample_run())
+    result = _path(sample_capture())
     assert _shape(result) == [
         ("a", "compile", 24, 0),
         ("a", "link", 36, 24),
@@ -70,7 +70,7 @@ def test_sample_run_overlaps_the_compiles_and_chains_the_links() -> None:
 
 def test_segments_are_contiguous_and_end_at_the_bound() -> None:
     """Each segment starts where the previous one ends; the last ends at the lower bound."""
-    result = _path(sample_run())
+    result = _path(sample_capture())
     cursor = 0
     for segment in result.chain:
         assert segment.start_ms == cursor
@@ -80,7 +80,7 @@ def test_segments_are_contiguous_and_end_at_the_bound() -> None:
 
 def test_without_a_graph_the_reason_points_at_the_next_configure() -> None:
     """No File API reply means no graph, and the message says what to do about it."""
-    result = critical_path(sample_run(with_graph=False))
+    result = critical_path(sample_capture(with_graph=False))
     assert isinstance(result, Unavailable)
     assert result.reason == NO_GRAPH_REASON
     assert "configure" in result.reason
@@ -88,7 +88,7 @@ def test_without_a_graph_the_reason_points_at_the_next_configure() -> None:
 
 def test_run_whose_targets_did_nothing_is_not_applicable() -> None:
     """A run of only wrapper and test steps has a graph but no work on any target."""
-    base = sample_run()
+    base = sample_capture()
     wrappers = (step for step in base.steps if step.role in WRAPPER_ROLES)
     one_test = Step(
         role="test",
@@ -129,7 +129,7 @@ def test_dependent_target_compiles_while_its_dependency_builds() -> None:
         _step("compile", "chrono-test", 7_900, source="/work/test/chrono-test.cc"),
         _step("link", "chrono-test", 40, outputs=("bin/chrono-test",)),
     )
-    result = _path(replace(sample_run(), steps=steps, graph=graph))
+    result = _path(replace(sample_capture(), steps=steps, graph=graph))
     assert _shape(result) == [
         ("chrono-test", "compile", 7_900, 0),
         ("chrono-test", "link", 40, 7_900),
@@ -155,7 +155,7 @@ def test_slow_dependency_gates_the_dependent_link_only() -> None:
         _step("compile", "app", 1_000, source="/work/app.cc"),
         _step("link", "app", 40, outputs=("app",)),
     )
-    result = _path(replace(sample_run(), steps=steps, graph=graph))
+    result = _path(replace(sample_capture(), steps=steps, graph=graph))
     assert _shape(result) == [
         ("lib", "compile", 9_000, 0),
         ("lib", "link", 100, 9_000),
@@ -179,7 +179,7 @@ def test_custom_commands_of_a_dependency_gate_the_dependent_compiles() -> None:
         _step("compile", "app", 100, source="/work/app.cc"),
         _step("link", "app", 30, outputs=("app",)),
     )
-    result = _path(replace(sample_run(), steps=steps, graph=graph))
+    result = _path(replace(sample_capture(), steps=steps, graph=graph))
     assert _shape(result) == [
         ("gen", "custom", 500, 0),
         ("app", "compile", 100, 500),
@@ -219,7 +219,7 @@ def test_custom_command_joins_the_target_that_compiles_its_output(tmp_path: Path
         _step("compile", "x", 20, source=str(generated)),
         _step("link", "x", 30, outputs=("x",)),
     )
-    run = replace(sample_run(), steps=steps, graph=graph)
+    run = replace(sample_capture(), steps=steps, graph=graph)
     result = _path(run)
     assert _shape(result) == [
         ("x", "custom", 500, 0),
@@ -246,13 +246,13 @@ def test_parallel_steps_of_one_target_count_once_and_links_add_up() -> None:
         _step("link", "y", 5, outputs=("liby.a",)),
         _step("link", "y", 3, outputs=("liby.a",)),
     )
-    result = _path(replace(sample_run(), steps=compiles + links, graph=graph))
+    result = _path(replace(sample_capture(), steps=compiles + links, graph=graph))
     assert _shape(result) == [("y", "compile", 40, 0), ("y", "link", 8, 40)]
     assert result.chain[0].detail == "/work/b.c"
     assert result.chain[1].detail == "liby.a"
 
 
-def _costs(run: Run) -> dict[str, tuple[int, int, int]]:
+def _costs(run: Capture) -> dict[str, tuple[int, int, int]]:
     """Reduce a real run to per-target costs: longest custom, longest compile, links added up.
 
     Custom commands are matched to targets the way the fixtures lay them
@@ -275,7 +275,9 @@ def _costs(run: Run) -> dict[str, tuple[int, int, int]]:
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_real_chain_bound_follows_the_target_graph_not_the_generators(chain_run: Run) -> None:
+def test_real_chain_bound_follows_the_target_graph_not_the_generators(
+    chain_capture: Capture,
+) -> None:
     """On the chain fixture the bound is one generator, a's steps, then b's and c's links.
 
     The fixture really is serial: each generator ``DEPENDS`` on the previous
@@ -284,8 +286,8 @@ def test_real_chain_bound_follows_the_target_graph_not_the_generators(chain_run:
     the bound counts only the longest, gen_a.c. The real build takes longer
     than the bound, which is the direction a lower bound is allowed to miss.
     """
-    result = _path(chain_run)
-    costs = _costs(chain_run)
+    result = _path(chain_capture)
+    costs = _costs(chain_capture)
     a, b, c = costs["a"], costs["b"], costs["c"]
     assert a[0] > max(b[0], c[0]), "gen_a.c sleeps longest, so every compile waits for it"
     ready = a[0]
@@ -303,27 +305,31 @@ def test_real_chain_bound_follows_the_target_graph_not_the_generators(chain_run:
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_fanout_built_in_parallel_has_a_path_far_below_its_busy_time(fanout_run: Run) -> None:
+def test_fanout_built_in_parallel_has_a_path_far_below_its_busy_time(
+    fanout_capture: Capture,
+) -> None:
     """Eight independent generators overlap, so the one target's path is about one sleep long."""
-    result = _path(fanout_run)
+    result = _path(fanout_capture)
     assert result.targets == ("fanout",)
     assert [segment.kind for segment in result.chain] == ["custom", "compile", "link"]
-    busy_ms = sum(step.duration_ms for step in fanout_run.steps if step.role not in WRAPPER_ROLES)
+    busy_ms = sum(
+        step.duration_ms for step in fanout_capture.steps if step.role not in WRAPPER_ROLES
+    )
     assert result.lower_bound_ms < busy_ms / 2
     assert 300 <= result.lower_bound_ms <= result.span_ms
 
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_lower_bound_never_exceeds_the_span_of_a_serial_build(chain_run: Run) -> None:
+def test_lower_bound_never_exceeds_the_span_of_a_serial_build(chain_capture: Capture) -> None:
     """A lower bound on wall-clock time is at most the wall-clock time the build took."""
-    result = _path(chain_run)
+    result = _path(chain_capture)
     assert result.lower_bound_ms <= result.span_ms
 
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_lower_bound_never_exceeds_the_span_of_a_parallel_build(fanout_run: Run) -> None:
+def test_lower_bound_never_exceeds_the_span_of_a_parallel_build(fanout_capture: Capture) -> None:
     """The same invariant on a build whose steps overlap heavily."""
-    result = _path(fanout_run)
+    result = _path(fanout_capture)
     assert result.lower_bound_ms <= result.span_ms

@@ -1,6 +1,6 @@
 """Sizes of what the build produced: object files, libraries, executables.
 
-CMake records the size of every output a step wrote, so a run already
+CMake records the size of every output a step wrote, so a capture already
 contains a complete picture of the build's artifacts at no extra cost. This
 module arranges those numbers by kind of artifact, by target and by size,
 so that a report can say what is large and a diff can say what grew.
@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from longpole.model import Graph, Run, Step
+from longpole.model import Capture, Graph, Step
 
 OBJECT = "object"
 LIBRARY = "library"
@@ -84,7 +84,7 @@ class TargetTotal:
 
 @dataclass(frozen=True, kw_only=True)
 class ArtifactSizes:
-    """Everything a run produced, by size.
+    """Everything a capture produced, by size.
 
     Attributes:
         total_bytes: Every artifact added up, each counted once.
@@ -99,10 +99,10 @@ class ArtifactSizes:
     largest: tuple[Artifact, ...]
 
 
-def artifact_sizes(run: Run, *, top: int = 10) -> ArtifactSizes:
-    """Collect the artifacts of a run and rank them.
+def artifact_sizes(run: Capture, *, top: int = 10) -> ArtifactSizes:
+    """Collect the artifacts of a capture and rank them.
 
-    Pure: reads the run, touches nothing else. An output written by several
+    Pure: reads the capture, touches nothing else. An output written by several
     steps, as a static library is by ``ar`` and then ``ranlib``, counts once,
     with the size the last step left it at.
     """

@@ -10,14 +10,14 @@ import pytest
 from longpole.analyzers.report import build_report
 from longpole.cli import main
 from longpole.exporters import markdown
-from longpole.model import Run, Step
-from longpole.store import RunStore
-from tests.support.runs import sample_run, write_run
+from longpole.model import Capture, Step
+from longpole.store import Store
+from tests.support.captures import sample_capture, write_capture
 
 
 def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
     """The headline carries the key numbers; every section is present; the chain is drawn."""
-    text = markdown.format_markdown(build_report(sample_run()))
+    text = markdown.format_markdown(build_report(sample_capture()))
     assert text.startswith("## longpole: postCMakeBuild `20261031T120000Z-abc123`\n")
     assert (
         "**2.4 s** wall clock · 452 ms busy · 8 steps · critical path 132 ms (5% of the span)"
@@ -38,7 +38,7 @@ def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
 
 def test_without_a_graph_the_section_states_the_reason() -> None:
     """No graph means no chart; the section is one sentence about the next configure."""
-    text = markdown.format_markdown(build_report(sample_run(with_graph=False)))
+    text = markdown.format_markdown(build_report(sample_capture(with_graph=False)))
     assert "gantt" not in text
     assert "### Critical path\n\nCritical path pending next configure" in text
     assert "critical path" not in text.split("\n")[4], "the headline skips a missing path"
@@ -46,7 +46,7 @@ def test_without_a_graph_the_section_states_the_reason() -> None:
 
 def test_pipes_in_names_do_not_break_tables() -> None:
     """A pipe in a path is escaped so the row keeps its cells."""
-    base = sample_run()
+    base = sample_capture()
     odd = replace(base.steps[1], source="/work/project/build/a|b.c")
     text = markdown.format_markdown(build_report(replace(base, steps=(odd, *base.steps[2:]))))
     assert "a\\|b.c" in text
@@ -54,7 +54,7 @@ def test_pipes_in_names_do_not_break_tables() -> None:
 
 def test_the_snapshot_shrinks_to_fit_the_limit() -> None:
     """A thousand-step run under a small limit loses table rows and says so."""
-    base = sample_run()
+    base = sample_capture()
     many = tuple(
         Step(
             role="compile",
@@ -81,8 +81,8 @@ def test_the_snapshot_shrinks_to_fit_the_limit() -> None:
 
 def test_export_writes_markdown(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """--markdown PATH writes the snapshot; both formats can go out in one call."""
-    store = RunStore(tmp_path / "store")
-    write_run(store, sample_run())
+    store = Store(tmp_path / "store")
+    write_capture(store, sample_capture())
     snapshot = tmp_path / "run.md"
     trace = tmp_path / "trace.json"
     assert (
@@ -107,9 +107,9 @@ def test_export_writes_markdown(tmp_path: Path, capsys: pytest.CaptureFixture[st
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_real_chain_snapshot_draws_the_chain(chain_run: Run) -> None:
+def test_real_chain_snapshot_draws_the_chain(chain_capture: Capture) -> None:
     """A real build gets a Gantt chart with the generator, a's steps and the links of b and c."""
-    text = markdown.format_markdown(build_report(chain_run))
+    text = markdown.format_markdown(build_report(chain_capture))
     assert "gantt" in text
     for label in ("a custom (", "a compile (", "a link (", "b link (", "c link ("):
         assert label in text

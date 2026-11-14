@@ -13,16 +13,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from longpole.analyzers.summary import WRAPPER_ROLES
-from longpole.model import Run, Step
+from longpole.model import Capture, Step
 
 
 @dataclass(frozen=True, kw_only=True)
 class Utilization:
-    """Parallelism of a run over time.
+    """Parallelism of a capture over time.
 
     Attributes:
         cpu_count: Logical cores of the machine that ran the build, when the
-            run recorded them.
+            capture recorded them.
         peak_parallelism: Most leaf steps running at the same moment.
         average_parallelism: Steps running on average, weighted by time,
             over the moments when at least one step ran.
@@ -49,10 +49,10 @@ class Utilization:
         return self.tail_ms / self.active_ms if self.active_ms else 0.0
 
 
-def utilization(run: Run) -> Utilization:
-    """Measure the parallelism of a run.
+def utilization(run: Capture) -> Utilization:
+    """Measure the parallelism of a capture.
 
-    Pure: reads the run, touches nothing else.
+    Pure: reads the capture, touches nothing else.
     """
     leaf_steps = [step for step in run.steps if step.role not in WRAPPER_ROLES]
     cpu_count = run.manifest.environment.cpu_count

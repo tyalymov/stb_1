@@ -64,10 +64,10 @@ def table(
 
 
 def format_summary(summary: Summary) -> str:
-    """Render a run summary: header, totals, phases and the slowest-items tables."""
+    """Render a capture summary: header, totals, phases and the slowest-items tables."""
     totals = summary.totals
     header = (
-        f"run {summary.run_id}  {summary.hook}  {summary.created_at}\n"
+        f"capture {summary.capture_id}  {summary.hook}  {summary.created_at}\n"
         f"build dir: {summary.build_dir}\n"
     )
     failed = f", {totals.failed_count} failed" if totals.failed_count else ""

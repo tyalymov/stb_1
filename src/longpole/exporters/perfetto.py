@@ -1,4 +1,4 @@
-"""A run as a trace for Perfetto, in the Chrome JSON trace event format.
+"""A capture as a trace for Perfetto, in the Chrome JSON trace event format.
 
 Perfetto (https://ui.perfetto.dev) opens JSON trace files directly, so this
 is the cheapest way to look at a build on a timeline. Each target becomes a
@@ -23,7 +23,7 @@ from longpole import __version__
 from longpole.analyzers import critical_path
 from longpole.analyzers.critical_path import CriticalPath, Segment
 from longpole.analyzers.report import Report
-from longpole.model import Run, Step
+from longpole.model import Capture, Step
 
 CMAKE_PID = 0
 """Process of the steps CMake itself runs: configure, generate and the wrappers."""
@@ -53,12 +53,12 @@ class _Placed:
     tid: int
 
 
-def format_trace(run: Run, report: Report) -> str:
-    """Render a run as a JSON trace document."""
+def format_trace(run: Capture, report: Report) -> str:
+    """Render a capture as a JSON trace document."""
     return json.dumps(trace_document(run, report), indent=None, separators=(",", ":"))
 
 
-def trace_document(run: Run, report: Report) -> dict[str, object]:
+def trace_document(run: Capture, report: Report) -> dict[str, object]:
     """Build the trace document.
 
     Timestamps are microseconds from the earliest step start, so the trace
@@ -80,7 +80,7 @@ def trace_document(run: Run, report: Report) -> dict[str, object]:
         "displayTimeUnit": "ms",
         "otherData": {
             "longpole": __version__,
-            "run_id": run.manifest.run_id,
+            "capture_id": run.manifest.capture_id,
             "hook": run.manifest.hook,
             "build_dir": run.manifest.build_dir,
             "created_at": run.manifest.created_at,
@@ -90,7 +90,7 @@ def trace_document(run: Run, report: Report) -> dict[str, object]:
     }
 
 
-def _process_ids(run: Run) -> dict[str, int]:
+def _process_ids(run: Capture) -> dict[str, int]:
     """Assign a process id to every target."""
     names: list[str] = []
     if run.graph is not None:
@@ -143,7 +143,7 @@ def _tid(role: str, lane: int) -> int:
     return base * 100 + lane + 1
 
 
-def _process_metadata(run: Run, pids: dict[str, int]) -> Iterable[Event]:
+def _process_metadata(run: Capture, pids: dict[str, int]) -> Iterable[Event]:
     """Name and order the processes.
 
     Yields:
@@ -231,7 +231,7 @@ def _step_name(step: Step) -> str:
     return step.role
 
 
-def _flow_events(run: Run, placed: list[_Placed], origin_ms: int) -> Iterable[Event]:
+def _flow_events(run: Capture, placed: list[_Placed], origin_ms: int) -> Iterable[Event]:
     """Draw an arrow from each dependency's last step to its dependent's first.
 
     Yields:

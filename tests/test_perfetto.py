@@ -11,12 +11,12 @@ import pytest
 from longpole.analyzers.report import build_report
 from longpole.cli import main
 from longpole.exporters import perfetto
-from longpole.model import Run, Step
-from longpole.store import RunStore
-from tests.support.runs import sample_run, write_run
+from longpole.model import Capture, Step
+from longpole.store import Store
+from tests.support.captures import sample_capture, write_capture
 
 
-def _events(run: Run) -> list[dict[str, object]]:
+def _events(run: Capture) -> list[dict[str, object]]:
     """Render a run and parse the events back."""
     document = json.loads(perfetto.format_trace(run, build_report(run)))
     events: list[dict[str, object]] = document["traceEvents"]
@@ -35,7 +35,7 @@ def _slices(
 
 def test_every_step_becomes_a_slice_inside_the_span() -> None:
     """One X event per step, in microseconds from the first start, all inside the span."""
-    run = sample_run()
+    run = sample_capture()
     slices = _slices(_events(run))
     assert len(slices) == len(run.steps)
     span_us = run.span_ms * 1000
@@ -48,7 +48,7 @@ def test_every_step_becomes_a_slice_inside_the_span() -> None:
 
 def test_targets_are_processes_and_the_graph_becomes_flows() -> None:
     """Each target has a named process; each dependency edge has a flow start and finish."""
-    events = _events(sample_run())
+    events = _events(sample_capture())
     process_names = {
         str(event["args"]["name"])  # type: ignore[index]
         for event in events
@@ -63,7 +63,7 @@ def test_targets_are_processes_and_the_graph_becomes_flows() -> None:
 
 def test_critical_path_gets_its_own_track() -> None:
     """Each segment of the chain is a slice on its own lane of the critical path process."""
-    events = _events(sample_run())
+    events = _events(sample_capture())
     track = _slices(events, perfetto.CRITICAL_PATH_CATEGORY)
     assert [event["name"] for event in track] == ["a compile", "a link", "b link", "c link"]
     assert all(event["pid"] == perfetto.CRITICAL_PATH_PID for event in track)
@@ -76,13 +76,15 @@ def test_critical_path_gets_its_own_track() -> None:
         and event["pid"] == perfetto.CRITICAL_PATH_PID
     }
     assert lane_names == {"a compile", "a link", "b link", "c link"}
-    without_graph = _slices(_events(sample_run(with_graph=False)), perfetto.CRITICAL_PATH_CATEGORY)
+    without_graph = _slices(
+        _events(sample_capture(with_graph=False)), perfetto.CRITICAL_PATH_CATEGORY
+    )
     assert without_graph == []
 
 
 def test_overlapping_steps_of_one_kind_take_separate_lanes() -> None:
     """Two compiles of one target that overlap in time land on different threads."""
-    base = sample_run()
+    base = sample_capture()
     overlapping = tuple(
         Step(
             role="compile",
@@ -104,13 +106,13 @@ def test_overlapping_steps_of_one_kind_take_separate_lanes() -> None:
 
 def test_export_writes_a_file_or_stdout(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """--perfetto PATH writes the trace; '-' prints it; no format is a usage error."""
-    store = RunStore(tmp_path / "store")
-    write_run(store, sample_run())
+    store = Store(tmp_path / "store")
+    write_capture(store, sample_capture())
     target = tmp_path / "trace.json"
 
     assert main(["export", "latest", "--perfetto", str(target), "--store", str(store.root)]) == 0
     document = json.loads(target.read_text(encoding="utf-8"))
-    assert document["otherData"]["run_id"] == "20261031T120000Z-abc123"
+    assert document["otherData"]["capture_id"] == "20261031T120000Z-abc123"
     assert document["displayTimeUnit"] == "ms"
 
     assert main(["export", "--perfetto", "-", "--store", str(store.root)]) == 0
@@ -122,10 +124,10 @@ def test_export_writes_a_file_or_stdout(tmp_path: Path, capsys: pytest.CaptureFi
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_real_chain_trace_has_a_slice_per_step_and_the_path(chain_run: Run) -> None:
+def test_real_chain_trace_has_a_slice_per_step_and_the_path(chain_capture: Capture) -> None:
     """A real build renders every step; the path track runs from a's generator to c's link."""
-    events = _events(chain_run)
-    assert len(_slices(events)) == len(chain_run.steps)
+    events = _events(chain_capture)
+    assert len(_slices(events)) == len(chain_capture.steps)
     track = _slices(events, perfetto.CRITICAL_PATH_CATEGORY)
     names = [event["name"] for event in track]
     assert names[0] == "a custom" and names[-1] == "c link"

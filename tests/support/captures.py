@@ -18,24 +18,24 @@ from longpole.cmake import fileapi, snippets
 from longpole.env import collect
 from longpole.jsonfields import Json
 from longpole.model import (
+    Capture,
     DataVersion,
     Environment,
     Graph,
     HostLoad,
     Manifest,
     ProcessMetrics,
-    Run,
     Step,
     TargetNode,
     Toolchain,
 )
-from longpole.store import RunStore, new_run_id
+from longpole.store import Store, new_capture_id
 from tests.support.cmake import CapturedIndex
 
 
 @dataclass(frozen=True, kw_only=True)
 class RawFiles:
-    """What :func:`raw_files` wrote: the arguments ``RunStore.write`` takes.
+    """What :func:`raw_files` wrote: the arguments ``Store.write`` takes.
 
     Attributes:
         index: The index file.
@@ -48,7 +48,7 @@ class RawFiles:
     reply_dir: Path | None
 
 
-def raw_files(run: Run, directory: Path) -> RawFiles:
+def raw_files(run: Capture, directory: Path) -> RawFiles:
     """Write a run back out as the files CMake would have produced for it."""
     snippet_dir = directory / "snippets"
     snippet_dir.mkdir(parents=True, exist_ok=True)
@@ -76,7 +76,7 @@ def raw_files(run: Run, directory: Path) -> RawFiles:
     return RawFiles(index=index_path, snippets=tuple(paths), reply_dir=reply_dir)
 
 
-def write_run(store: RunStore, run: Run) -> Path:
+def write_capture(store: Store, run: Capture) -> Path:
     """Put a run into a store the way the callback would, from synthesised raw files."""
     with tempfile.TemporaryDirectory() as scratch:
         files = raw_files(run, Path(scratch))
@@ -194,15 +194,15 @@ def _write_reply(reply_dir: Path, graph: Graph, toolchains: tuple[Toolchain, ...
         (reply_dir / name).write_text(json.dumps(document), encoding="utf-8")
 
 
-def run_from_capture(capture: CapturedIndex, build_dir: Path) -> Run:
+def capture_from_stub(capture: CapturedIndex, build_dir: Path) -> Capture:
     """Assemble a run from an index the callback stub saved, the way a store read would."""
     index = snippets.read_index(
         capture.directory / "index.json", data_dir=capture.directory / "snippets"
     )
     reply = fileapi.read_reply(fileapi.reply_dir(build_dir))
-    return Run(
+    return Capture(
         manifest=Manifest(
-            run_id=new_run_id(datetime.now(UTC)),
+            capture_id=new_capture_id(datetime.now(UTC)),
             created_at="2026-10-31T12:00:00+00:00",
             tool_version="test",
             hook=index.hook,
@@ -217,15 +217,15 @@ def run_from_capture(capture: CapturedIndex, build_dir: Path) -> Run:
     )
 
 
-def sample_run(
+def sample_capture(
     *,
-    run_id: str = "20261031T120000Z-abc123",
+    capture_id: str = "20261031T120000Z-abc123",
     created_at: str = "2026-10-31T12:00:00+00:00",
     labels: tuple[str, ...] = (),
     build_dir: str = "/work/project/build",
     with_graph: bool = True,
     with_system: bool = True,
-) -> Run:
+) -> Capture:
     """A run resembling a small chain build: configure, three compiles, three links.
 
     Every optional field of the model is exercised somewhere in the run so a
@@ -319,7 +319,7 @@ def sample_run(
         }
     )
     manifest = Manifest(
-        run_id=run_id,
+        capture_id=capture_id,
         created_at=created_at,
         tool_version="0.0.1.dev0",
         hook="postCMakeBuild",
@@ -332,7 +332,7 @@ def sample_run(
         ),
         labels=labels,
     )
-    return Run(
+    return Capture(
         manifest=manifest,
         data_version=DataVersion(major=1, minor=2),
         steps=tuple(steps),

@@ -10,16 +10,16 @@ import pytest
 from longpole.analyzers.summary import summarize
 from longpole.cli import main
 from longpole.exporters import terminal
-from longpole.model import Run
-from longpole.store import RunStore
-from tests.support.runs import sample_run, write_run
+from longpole.model import Capture
+from longpole.store import Store
+from tests.support.captures import sample_capture, write_capture
 
 
 def test_summary_text_has_header_totals_phases_and_targets() -> None:
     """The text report carries the run header, the totals, every phase and the ranked targets."""
-    text = terminal.format_summary(summarize(sample_run()))
+    text = terminal.format_summary(summarize(sample_capture()))
     assert text.startswith(
-        "run 20261031T120000Z-abc123  postCMakeBuild  2026-10-31T12:00:00+00:00\n"
+        "capture 20261031T120000Z-abc123  postCMakeBuild  2026-10-31T12:00:00+00:00\n"
     )
     assert "build dir: /work/project/build\n" in text
     assert "span" in text and "2.4 s" in text
@@ -33,17 +33,17 @@ def test_summary_text_has_header_totals_phases_and_targets() -> None:
 
 def test_long_common_source_prefix_moves_into_the_title() -> None:
     """Absolute source paths lose their shared directory, which goes into the caption instead."""
-    text = terminal.format_summary(summarize(sample_run()))
+    text = terminal.format_summary(summarize(sample_capture()))
     assert "slowest sources (under /work/project/build)" in text
     assert "gen_a.c" in text
     assert "/work/project/build/gen_a.c" not in text
 
 
-def _store_with(tmp_path: Path, *runs: Run) -> Path:
+def _store_with(tmp_path: Path, *runs: Capture) -> Path:
     """Write runs into a fresh store under ``tmp_path``."""
-    store = RunStore(tmp_path / "store")
+    store = Store(tmp_path / "store")
     for run in runs:
-        write_run(store, run)
+        write_capture(store, run)
     return store.root
 
 
@@ -51,19 +51,23 @@ def test_json_defaults_to_the_newest_run_and_accepts_references(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The default is the store's newest run; latest~1 and ids work too."""
-    older = sample_run(run_id="20261031T120000Z-000001", created_at="2026-10-31T12:00:00+00:00")
-    newer = sample_run(run_id="20261031T120100Z-000002", created_at="2026-10-31T12:01:00+00:00")
+    older = sample_capture(
+        capture_id="20261031T120000Z-000001", created_at="2026-10-31T12:00:00+00:00"
+    )
+    newer = sample_capture(
+        capture_id="20261031T120100Z-000002", created_at="2026-10-31T12:01:00+00:00"
+    )
     store = _store_with(tmp_path, older, newer)
 
     assert main(["analyze", "--store", str(store), "--output-format", "json"]) == 0
-    assert json.loads(capsys.readouterr().out)["summary"]["run_id"] == "20261031T120100Z-000002"
+    assert json.loads(capsys.readouterr().out)["summary"]["capture_id"] == "20261031T120100Z-000002"
     assert main(["analyze", "latest~1", "--store", str(store), "--output-format", "json"]) == 0
-    assert json.loads(capsys.readouterr().out)["summary"]["run_id"] == "20261031T120000Z-000001"
+    assert json.loads(capsys.readouterr().out)["summary"]["capture_id"] == "20261031T120000Z-000001"
     assert (
         main(["analyze", "20261031T120000Z", "--store", str(store), "--output-format", "json"]) == 0
     )
     report = json.loads(capsys.readouterr().out)
-    assert report["summary"]["run_id"] == "20261031T120000Z-000001"
+    assert report["summary"]["capture_id"] == "20261031T120000Z-000001"
     assert report["summary"]["totals"]["step_count"] == 8
     assert report["summary"]["phases"][0]["role"] == "configure"
     assert report["critical_path"]["available"] is True
@@ -74,18 +78,18 @@ def test_without_store_the_local_default_is_used(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """For local work --store may be left out; the runs are then in ./.longpole."""
-    store = RunStore(tmp_path / ".longpole")
-    write_run(store, sample_run())
+    store = Store(tmp_path / ".longpole")
+    write_capture(store, sample_capture())
     monkeypatch.chdir(tmp_path)
     assert main(["analyze", "--output-format", "json"]) == 0
-    assert json.loads(capsys.readouterr().out)["summary"]["run_id"] == "20261031T120000Z-abc123"
-    assert main(["runs", "--output-format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["summary"]["capture_id"] == "20261031T120000Z-abc123"
+    assert main(["captures", "--output-format", "json"]) == 0
     assert len(json.loads(capsys.readouterr().out)) == 1
 
 
 def test_top_limits_the_tables(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """--top caps every slowest-items table."""
-    store = _store_with(tmp_path, sample_run())
+    store = _store_with(tmp_path, sample_capture())
     assert main(["analyze", "--top", "1", "--store", str(store), "--output-format", "json"]) == 0
     report = json.loads(capsys.readouterr().out)
     assert len(report["summary"]["slowest_targets"]) == 1
@@ -98,19 +102,19 @@ def test_empty_store_is_an_error_with_a_hint(
 ) -> None:
     """An empty store says so and points at enable; an unknown reference names itself."""
     assert main(["analyze", "--store", str(tmp_path / "store")]) == 1
-    assert "no runs in" in capsys.readouterr().err
-    store = _store_with(tmp_path, sample_run())
+    assert "no captures in" in capsys.readouterr().err
+    store = _store_with(tmp_path, sample_capture())
     assert main(["analyze", "label:nope", "--store", str(store)]) == 1
-    assert "no run labelled 'nope'" in capsys.readouterr().err
+    assert "no capture labelled 'nope'" in capsys.readouterr().err
 
 
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_real_chain_run_renders_its_targets_and_custom_commands(
-    tmp_path: Path, chain_run: Run, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, chain_capture: Capture, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A real build shows a, b and c as targets and the three generators as custom commands."""
-    store = _store_with(tmp_path, chain_run)
+    store = _store_with(tmp_path, chain_capture)
     assert main(["analyze", "--store", str(store)]) == 0
     text = capsys.readouterr().out
     assert "slowest targets" in text

@@ -10,8 +10,8 @@ import pytest
 
 from longpole.cli import main
 from longpole.cmake import fileapi
-from longpole.model import Run
-from longpole.store import RunStore
+from longpole.model import Capture
+from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, InstrumentationQuery, instrumentation_options
 
@@ -32,13 +32,13 @@ def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | No
     )
 
 
-def _newest(store: RunStore, hook: str) -> Run:
+def _newest(store: Store, hook: str) -> Capture:
     """The newest stored run of a hook."""
     summary = [s for s in store.summaries() if s.hook == hook][-1]
-    return store.read(summary.run_id)
+    return store.read(summary.capture_id)
 
 
-def _roles(store: RunStore, hook: str) -> dict[str, int]:
+def _roles(store: Store, hook: str) -> dict[str, int]:
     """Count steps per role in the newest run of a hook."""
     counts: dict[str, int] = {}
     for step in _newest(store, hook).steps:
@@ -62,7 +62,7 @@ def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
     assert "longpole: postCMakeBuild recorded as " in built.stderr
     assert built.stderr.rstrip().endswith("snippets (longpole analyze)")
 
-    store = RunStore(store_dir)
+    store = Store(store_dir)
     assert [summary.hook for summary in store.summaries()] == [
         "postGenerate",
         "postCMakeBuild",
@@ -83,11 +83,11 @@ def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
     assert build_run.manifest.environment.generator == "Ninja"
     assert build_run.system is not None
 
-    dump_dir = store.resolve(build_run.manifest.run_id)
+    dump_dir = store.resolve(build_run.manifest.capture_id)
     assert (dump_dir / "raw" / "index.json").is_file()
     assert len(list((dump_dir / "raw" / "snippets").iterdir())) == sum(CHAIN_BUILD_ROLES.values())
     assert not (dump_dir / "raw" / "fileapi").exists(), "only a configure copies the reply"
-    configure_dir = store.resolve(_newest(store, "postGenerate").manifest.run_id)
+    configure_dir = store.resolve(_newest(store, "postGenerate").manifest.capture_id)
     assert (configure_dir / "raw" / "fileapi").is_dir()
 
 
@@ -102,7 +102,7 @@ def test_workflow_records_the_steps_but_not_the_empty_workflow_index(
     _instrument(project, store_dir, *capture_hooks())
     project.workflow("all")
 
-    hooks = [summary.hook for summary in RunStore(store_dir).summaries()]
+    hooks = [summary.hook for summary in Store(store_dir).summaries()]
     assert hooks == ["postGenerate", "postCMakeBuild", "postCTest"]
 
 
@@ -124,7 +124,7 @@ def test_tree_generated_before_the_query_records_only_the_wrapper_until_reconfig
     fileapi.write_query(project.build_dir)
     project.build()
 
-    store = RunStore(store_dir)
+    store = Store(store_dir)
     half = store.read("latest")
     assert [step.role for step in half.steps] == ["cmakeBuild"]
     assert half.graph is None, "no configure was recorded before this build"
@@ -198,7 +198,7 @@ def test_index_of_a_newer_data_version_is_stored(
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
     assert "recorded as" in capsys.readouterr().err
 
-    run = RunStore(store_dir).read("latest")
+    run = Store(store_dir).read("latest")
     assert run.data_version.minor == 3
     assert [step.role for step in run.steps] == ["configure"]
     assert run.steps[0].extra == {"fieldFromTheFuture": True}
@@ -229,7 +229,7 @@ def test_build_tree_with_a_space_in_its_path_records_its_runs(
     project.configure()
     project.build()
 
-    store = RunStore(store_dir)
+    store = Store(store_dir)
     # Only the build hook is registered, so configure and generate land in its index too.
     assert _roles(store, "postCMakeBuild") == {**CHAIN_BUILD_ROLES, "configure": 1, "generate": 1}
     assert _newest(store, "postCMakeBuild").manifest.build_dir == str(project.build_dir.resolve())

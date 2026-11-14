@@ -5,14 +5,14 @@ CMake records a build when a query file sits in
 file there, naming ``longpole capture`` as the callback, and nothing else:
 no change to the project, no wrapper around the build. CMake calls the
 callback after each configure, build, install, workflow and ctest run, and
-the callback stores the run.
+the callback stores the capture.
 
 The command also plants a File API query, so the next configure answers
 with the target graph the critical path needs. A tree that was configured
 before the query existed has
 to be configured once more, since the launcher that records each step is
 written into the build system at generate time; ``analyze`` says so when
-it meets such a run.
+it meets such a capture.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from pathlib import Path
 
 from longpole import output
 from longpole.cmake import fileapi, tooling
-from longpole.commands.options import DEFAULT_STORE, Output, Store
+from longpole.commands.options import DEFAULT_STORE, Output, StorePath
 from longpole.errors import CMakeToolError
 from longpole.model import DataVersion
 
@@ -37,7 +37,7 @@ class EnableResult:
 
     Attributes:
         query: Path of the query file written.
-        callback: Command line CMake will run.
+        callback: Command line CMake will capture.
         file_api_query: File API query file written next to it.
     """
 
@@ -50,7 +50,7 @@ def enable(
     build_dir: Path,
     /,
     *,
-    store: Store = DEFAULT_STORE,
+    store: StorePath = DEFAULT_STORE,
     label: tuple[str, ...] = (),
     output_format: Output = "text",
 ) -> int:
@@ -59,13 +59,13 @@ def enable(
     Write the query file that makes CMake record every step and call
     'longpole capture' afterwards, and ask the File API for the target
     graph. The store and any labels are written into the callback, so every
-    run it records goes there and carries them. Nothing in the project
+    capture it records goes there and carries them. Nothing in the project
     changes. 'longpole disable' undoes it.
 
     Args:
         build_dir: Build tree to instrument; may not exist yet.
-        store: Run store the callback writes to.
-        label: Label every recorded run; may be repeated.
+        store: Store the callback writes to.
+        label: Label every recorded capture; may be repeated.
         output_format: text, or json for a program.
 
     Raises:
@@ -142,7 +142,7 @@ def query_document(data_version: DataVersion, callback: str) -> dict[str, object
     return {
         "version": {"major": data_version.major, "minor": data_version.minor},
         # Every hook for work done through cmake and ctest themselves. preBuild and
-        # postBuild fire when ninja or make is run directly; the generator is CMake's
+        # postBuild fire when ninja or make is capture directly; the generator is CMake's
         # implementation detail here, so they are left out.
         "hooks": [
             "postGenerate",

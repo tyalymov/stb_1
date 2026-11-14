@@ -5,12 +5,12 @@ from __future__ import annotations
 import pytest
 
 from longpole.model import (
+    Capture,
     DataVersion,
     Environment,
     Graph,
     Manifest,
     ProcessMetrics,
-    Run,
     Step,
     TargetNode,
 )
@@ -29,17 +29,17 @@ def _step(role: str, start: int, duration: int, source: str | None = None) -> St
     )
 
 
-def _run(*steps: Step) -> Run:
+def _run(*steps: Step) -> Capture:
     """Wrap steps in a run with a minimal manifest."""
     manifest = Manifest(
-        run_id="20261031T000000Z-000000",
+        capture_id="20261031T000000Z-000000",
         created_at="2026-10-31T00:00:00Z",
         tool_version="0.0.1.dev0",
         hook="postCMakeBuild",
         build_dir="/tmp/build",
         environment=Environment(cmake_version=None, generator=None, cpu_count=None),
     )
-    return Run(manifest=manifest, data_version=DataVersion(major=1, minor=2), steps=steps)
+    return Capture(manifest=manifest, data_version=DataVersion(major=1, minor=2), steps=steps)
 
 
 def test_data_version_prints_like_cmake() -> None:

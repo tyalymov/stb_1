@@ -2,7 +2,7 @@
 
 Two facts drive everything else: which data version a given CMake writes
 (to request the right query minor), and which generator and CMake version a
-build tree was configured with (to record with each run).
+build tree was configured with (to record with each capture).
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ class CacheInfo:
 
 
 def describe(cmake: Path, *, timeout: float = 30.0) -> CMakeInfo:
-    """Run ``cmake -E capabilities`` and read the version and instrumentation support.
+    """Capture ``cmake -E capabilities`` and read the version and instrumentation support.
 
     CMake 4.5 reports the data version it writes under an ``instrumentation``
     key. Older releases do not have the key, so their data version is taken
@@ -112,7 +112,7 @@ def read_cache(build_dir: Path) -> CacheInfo:
 
     Only the ``INTERNAL`` entries CMake itself writes are consulted; a tree
     without a cache yields a :class:`CacheInfo` of ``None`` values rather
-    than an error, because a callback may legitimately run before anything
+    than an error, because a callback may legitimately capture before anything
     was configured.
     """
     cache = build_dir / "CMakeCache.txt"

@@ -10,11 +10,13 @@ from cyclopts import Parameter
 from longpole.output import OutputFormat
 
 DEFAULT_STORE = Path(".longpole")
-"""Where runs go for local work when ``--store`` is not given; CI passes the path explicitly."""
+"""Where captures go for local work when ``--store`` is not given; CI passes the path explicitly."""
 
-Store = Annotated[
+StorePath = Annotated[
     Path,
-    Parameter(name="--store", help="run store to read from and write to (default: ./.longpole)"),
+    Parameter(
+        name="--store", help="capture store to read from and write to (default: ./.longpole)"
+    ),
 ]
 """``--store PATH``; the commands default it to :data:`DEFAULT_STORE`, nothing else is guessed."""
 

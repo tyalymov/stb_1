@@ -11,7 +11,7 @@ from longpole.cli import main
 from longpole.cmake import fileapi, tooling
 from longpole.commands import enable
 from longpole.model import DataVersion
-from longpole.store import RunStore
+from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 
 CAPTURE_HOOKS = [
@@ -116,7 +116,7 @@ def test_enable_with_label_and_store_records_there_with_the_label(
     project.configure()
     project.build()
 
-    store = RunStore(store_dir)
+    store = Store(store_dir)
     assert [summary.hook for summary in store.summaries()] == ["postGenerate", "postCMakeBuild"]
     assert store.read("latest").manifest.labels == ("nightly",)
 

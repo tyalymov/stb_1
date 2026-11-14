@@ -1,4 +1,4 @@
-"""Run ``longpole`` as ``python -m longpole``."""
+"""Capture ``longpole`` as ``python -m longpole``."""
 
 from __future__ import annotations
 

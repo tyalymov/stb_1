@@ -13,15 +13,15 @@ import pytest
 
 from longpole.cmake import fileapi, snippets
 from longpole.env import collect
-from longpole.model import Manifest, Run
-from longpole.store import new_run_id
+from longpole.model import Capture, Manifest
+from longpole.store import new_capture_id
+from tests.support.captures import capture_from_stub
 from tests.support.cmake import (
     CapturedIndex,
     CMakeProject,
     InstrumentationQuery,
     instrumentation_options,
 )
-from tests.support.runs import run_from_capture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MINIMUM_VERSION = (4, 3)
@@ -186,7 +186,7 @@ def built_chain(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) ->
 
 
 @pytest.fixture
-def chain_run(built_chain: BuiltChain) -> Run:
+def chain_capture(built_chain: BuiltChain) -> Capture:
     """The chain fixture's build run assembled from what CMake wrote, graph included."""
     capture = built_chain.build_capture
     index = snippets.read_index(
@@ -194,9 +194,9 @@ def chain_run(built_chain: BuiltChain) -> Run:
     )
     reply = fileapi.read_reply(fileapi.reply_dir(built_chain.project.build_dir))
     assert reply is not None
-    return Run(
+    return Capture(
         manifest=Manifest(
-            run_id=new_run_id(datetime.now(UTC)),
+            capture_id=new_capture_id(datetime.now(UTC)),
             created_at="2026-10-31T12:00:00+00:00",
             tool_version="test",
             hook=index.hook,
@@ -211,11 +211,11 @@ def chain_run(built_chain: BuiltChain) -> Run:
     )
 
 
-_FANOUT_RUNS: dict[Path, Run] = {}
+_FANOUT_RUNS: dict[Path, Capture] = {}
 
 
 @pytest.fixture
-def fanout_run(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) -> Run:
+def fanout_capture(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) -> Capture:
     """The fan-out fixture built once with eight jobs, with its graph, for parallelism tests.
 
     Eight independent generators overlap when the build tool may run eight
@@ -236,5 +236,5 @@ def fanout_run(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) -> 
         project.configure()
         project.build("--parallel", "8")
         capture = next(c for c in project.captured() if c.hook == "postCMakeBuild")
-        _FANOUT_RUNS[cmake_binary] = run_from_capture(capture, project.build_dir)
+        _FANOUT_RUNS[cmake_binary] = capture_from_stub(capture, project.build_dir)
     return _FANOUT_RUNS[cmake_binary]

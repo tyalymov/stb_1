@@ -7,8 +7,8 @@ from dataclasses import replace
 import pytest
 
 from longpole.analyzers.utilization import utilization
-from longpole.model import Run, Step
-from tests.support.runs import sample_run
+from longpole.model import Capture, Step
+from tests.support.captures import sample_capture
 
 
 def _step(start_ms: int, duration_ms: int, role: str = "compile") -> Step:
@@ -26,7 +26,7 @@ def _step(start_ms: int, duration_ms: int, role: str = "compile") -> Step:
 
 def test_overlapping_steps_count_as_parallel() -> None:
     """Two steps overlapping for five of fifteen milliseconds: peak 2, average 4/3, tail 10."""
-    run = replace(sample_run(), steps=(_step(0, 10), _step(5, 10)))
+    run = replace(sample_capture(), steps=(_step(0, 10), _step(5, 10)))
     result = utilization(run)
     assert result.peak_parallelism == 2
     assert result.active_ms == 15
@@ -38,7 +38,7 @@ def test_overlapping_steps_count_as_parallel() -> None:
 
 def test_gaps_between_steps_are_idle_not_active() -> None:
     """Time with nothing running is idle; a step that starts as another ends does not overlap it."""
-    run = replace(sample_run(), steps=(_step(0, 10), _step(10, 10), _step(30, 5)))
+    run = replace(sample_capture(), steps=(_step(0, 10), _step(10, 10), _step(30, 5)))
     result = utilization(run)
     assert result.peak_parallelism == 1
     assert result.active_ms == 25
@@ -49,7 +49,7 @@ def test_gaps_between_steps_are_idle_not_active() -> None:
 def test_wrapper_steps_are_ignored() -> None:
     """The cmakeBuild wrapper encloses everything and would otherwise double every count."""
     wrapper = _step(0, 1000, role="cmakeBuild")
-    run = replace(sample_run(), steps=(wrapper, _step(100, 10)))
+    run = replace(sample_capture(), steps=(wrapper, _step(100, 10)))
     result = utilization(run)
     assert result.peak_parallelism == 1
     assert result.active_ms == 10
@@ -57,7 +57,7 @@ def test_wrapper_steps_are_ignored() -> None:
 
 def test_sample_run_is_serial_on_twelve_cores() -> None:
     """The sample run never overlaps steps, and the text says how little of the machine it used."""
-    result = utilization(sample_run())
+    result = utilization(sample_capture())
     assert result.cpu_count == 12
     assert result.peak_parallelism == 1
     assert result.average_parallelism == 1.0
@@ -68,7 +68,7 @@ def test_sample_run_is_serial_on_twelve_cores() -> None:
 
 def test_cpu_count_falls_back_to_the_host_description() -> None:
     """Without a recorded core count the static host information supplies it."""
-    base = sample_run()
+    base = sample_capture()
     environment = replace(base.manifest.environment, cpu_count=None)
     run = replace(base, manifest=replace(base.manifest, environment=environment))
     assert utilization(run).cpu_count == 12
@@ -78,7 +78,7 @@ def test_cpu_count_falls_back_to_the_host_description() -> None:
 
 def test_no_leaf_steps_measures_nothing() -> None:
     """A run of wrapper steps only has nothing to measure and says so."""
-    run = replace(sample_run(), steps=(_step(0, 1000, role="cmakeBuild"),))
+    run = replace(sample_capture(), steps=(_step(0, 1000, role="cmakeBuild"),))
     result = utilization(run)
     assert result.peak_parallelism == 0
     assert result.average_parallelism == 0.0
@@ -87,9 +87,9 @@ def test_no_leaf_steps_measures_nothing() -> None:
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_fanout_with_eight_jobs_overlaps_its_generators(fanout_run: Run) -> None:
+def test_fanout_with_eight_jobs_overlaps_its_generators(fanout_capture: Capture) -> None:
     """Eight independent sleeps under eight jobs run side by side for most of the build."""
-    result = utilization(fanout_run)
+    result = utilization(fanout_capture)
     assert result.peak_parallelism >= 4
     assert result.average_parallelism > 1.5
     assert result.tail_share < 0.9

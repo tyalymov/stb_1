@@ -1,16 +1,17 @@
 """Usage: longpole COMMAND [OPTIONS]
 
 Find the long pole in your CMake build. longpole records the instrumentation data CMake 4.3 and
-later can write for every configure, compile, link, custom command and test step, stores each build
-as a run, and shows what actually gated it.
+later can write for every configure, compile, link, custom command and test step, stores what each
+hook delivers, and shows what actually gated it.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ analyze      Report on a run: totals, phases, slowest items, critical path, parallelism, sizes.  │
-│ capture      Store the run an instrumentation index describes; CMake runs this at each hook.     │
+│ analyze      Report on a capture: totals, phases, slowest items, critical path, parallelism,     │
+│              sizes.                                                                              │
+│ capture      Store the capture an instrumentation index describes; CMake runs this at each hook. │
+│ captures     List captures; 'captures show' prints one, 'captures prune' deletes old ones.       │
 │ disable      Switch CMake instrumentation off for a build tree.                                  │
 │ enable       Switch CMake instrumentation on for a build tree.                                   │
-│ export       Write a run as a Perfetto trace or a Markdown snapshot.                             │
-│ runs         List stored runs; 'runs show' prints one, 'runs prune' deletes old ones.            │
+│ export       Write a capture as a Perfetto trace or a Markdown snapshot.                         │
 │ --help (-h)  Display this message and exit.                                                      │
 │ --version    Display application version.                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -30,7 +31,7 @@ from cyclopts import App, Parameter
 from rich.console import Console
 
 from longpole import __version__
-from longpole.commands import analyze, capture, disable, enable, export, runs
+from longpole.commands import analyze, capture, captures, disable, enable, export
 
 log = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ app = App(
     help=(
         "Find the long pole in your CMake build. longpole records the instrumentation data "
         "CMake 4.3 and later can write for every configure, compile, link, custom command and "
-        "test step, stores each build as a run, and shows what actually gated it."
+        "test step, stores what each hook delivers, and shows what actually gated it."
     ),
     version=f"longpole {__version__}",
     # Fixed width, so the help text does not depend on the terminal it is printed to.
@@ -55,7 +56,7 @@ app.command(disable.disable)
 app.command(capture.capture)
 app.command(analyze.analyze)
 app.command(export.export)
-app.command(runs.app)
+app.command(captures.app)
 
 
 @app.meta.default

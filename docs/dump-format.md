@@ -1,6 +1,6 @@
-# Run dump format, version 2
+# Capture format, version 3
 
-A run dump is what `longpole capture` writes for one CMake instrumentation
+A capture is what `longpole capture` writes for one CMake instrumentation
 index and what every other command reads. It is a directory (or a `.tar.zst`
 of that directory) holding a manifest and the files CMake wrote, unchanged.
 Nothing is normalised at capture time: the callback runs while CMake is about
@@ -8,25 +8,25 @@ to delete its data, so it copies and stops. Steps, graph and host description
 are parsed out of `raw/` on every read, with the readers in `longpole.cmake`.
 
 ```
-<run-id>/
-  manifest.json      where, when and how the run was captured
+<capture-id>/
+  manifest.json      where, when and how it was captured
   raw/
     index.json       the index exactly as CMake passed it to the callback
     snippets/        every snippet the index listed, unchanged
     fileapi/         the File API reply directory, copied after a configure
 ```
 
-Run ids are time-ordered: `YYYYMMDDTHHMMSS.mmmZ-xxxxxx`, UTC capture time to the
-millisecond plus six random hex digits. A store is `runs/<run-id>/` and nothing
-else: listing `runs/` by name lists the runs in capture order, and the last name
-is the newest run.
+Capture ids are time-ordered: `YYYYMMDDTHHMMSS.mmmZ-xxxxxx`, UTC capture time to the
+millisecond plus six random hex digits. A store is `captures/<capture-id>/` and nothing
+else: listing `captures/` by name lists the captures in order, and the last name
+is the newest capture.
 
 ## manifest.json
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `format_version` | integer | `2` for this layout. |
-| `run_id` | string | Same as the directory name. |
+| `format_version` | integer | `3` for this layout. |
+| `capture_id` | string | Same as the directory name. |
 | `created_at` | string | Capture time, ISO 8601, UTC. |
 | `tool_version` | string | longpole version that wrote the dump. |
 | `hook` | string | CMake hook that produced the index (`postGenerate`, `postCMakeBuild`, `postCTest`, ...). |
@@ -63,10 +63,10 @@ A copy of `<build>/.cmake/api/v1/reply/`, taken by the `postGenerate` hook
 right after CMake rewrote it. It answers the query `enable` planted: codemodel
 version 2 (targets, dependencies, sources, artifacts) and toolchains version 1.
 
-Only a configure's run carries this directory. A build run has none, because
+Only a configure's capture carries this directory. A build capture has none, because
 the launcher that records its steps was written into the build system by the
 configure before it, and the graph did not change since. A reader therefore
-takes the graph of a build from the newest run of the same `build_dir`,
+takes the graph of a build from the newest capture of the same `build_dir`,
 captured no later than the build, that has `raw/fileapi/`. A build with no
-such run, which happens when the tree was generated before recording was
+such capture, which happens when the tree was generated before recording was
 enabled, has no graph until the next `cmake` run on the tree.

@@ -1,4 +1,4 @@
-"""Totals, phases and the slowest items of one run.
+"""Totals, phases and the slowest items of one capture.
 
 The summary answers the first questions about a build: how long it took,
 how much of that was spent working, where the time went by kind of step,
@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from longpole.model import Run, Step
+from longpole.model import Capture, Step
 
 WRAPPER_ROLES = frozenset({"build", "cmakeBuild", "cmakeInstall", "ctest"})
 """Roles that time a whole invocation and enclose the other steps.
@@ -37,7 +37,7 @@ PHASE_ORDER: tuple[str, ...] = (
 
 @dataclass(frozen=True, kw_only=True)
 class Totals:
-    """Headline numbers of a run.
+    """Headline numbers of a capture.
 
     Attributes:
         span_ms: Wall-clock time from the first step's start to the last
@@ -90,12 +90,12 @@ class Entry:
 
 @dataclass(frozen=True, kw_only=True)
 class Summary:
-    """The summary of one run.
+    """The summary of one capture.
 
     Attributes:
-        run_id: The run's store id.
-        hook: Hook that produced the run.
-        build_dir: Build tree the run came from.
+        capture_id: The capture's store id.
+        hook: Hook that produced the capture.
+        build_dir: Build tree the capture came from.
         created_at: Capture time.
         totals: Headline numbers.
         phases: Time by step role, in :data:`PHASE_ORDER`; only roles present.
@@ -105,7 +105,7 @@ class Summary:
         slowest_custom: Custom commands by duration, named by their outputs.
     """
 
-    run_id: str
+    capture_id: str
     hook: str
     build_dir: str
     created_at: str
@@ -117,11 +117,11 @@ class Summary:
     slowest_custom: tuple[Entry, ...]
 
 
-def summarize(run: Run, *, top: int = 10) -> Summary:
-    """Summarise a run."""
+def summarize(run: Capture, *, top: int = 10) -> Summary:
+    """Summarise a capture."""
     leaf_steps = [step for step in run.steps if step.role not in WRAPPER_ROLES]
     return Summary(
-        run_id=run.manifest.run_id,
+        capture_id=run.manifest.capture_id,
         hook=run.manifest.hook,
         build_dir=run.manifest.build_dir,
         created_at=run.manifest.created_at,

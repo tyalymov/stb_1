@@ -77,7 +77,7 @@ def read_reply(reply_dir: Path) -> Reply | None:
     """Load the newest reply to our query from a reply directory, if CMake answered it.
 
     The directory is either the tree's own (:func:`reply_dir`) or a copy of
-    it, as a run dump keeps.
+    it, as a capture keeps.
 
     Raises:
         FileApiError: A reply file exists but is not the JSON the File API

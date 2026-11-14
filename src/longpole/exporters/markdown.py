@@ -1,6 +1,6 @@
-"""A run as a Markdown snapshot for a CI job summary or a check run.
+"""A capture as a Markdown snapshot for a CI job summary or a check capture.
 
-GitHub renders a job summary and a check run's text as Markdown with
+GitHub renders a job summary and a check capture's text as Markdown with
 tables, collapsible ``<details>`` blocks and Mermaid diagrams, and caps
 each at about a megabyte. The snapshot leads with the numbers that decide
 whether to look further, draws the critical path as a Gantt chart, and
@@ -28,7 +28,7 @@ _ROW_BUDGETS: tuple[int | None, ...] = (None, 10, 5, 3, 1, 0)
 
 
 def format_markdown(report: Report, *, limit_bytes: int = DEFAULT_LIMIT) -> str:
-    """Render the snapshot of one run."""
+    """Render the snapshot of one capture."""
     for rows in _ROW_BUDGETS[:-1]:
         text = _render(report, rows=rows, truncated=rows is not None)
         if len(text.encode("utf-8")) <= limit_bytes:
@@ -41,7 +41,7 @@ def _render(report: Report, *, rows: int | None, truncated: bool) -> str:
     summary = report.summary
     totals = summary.totals
     parts: list[str] = [
-        f"## longpole: {summary.hook} `{summary.run_id}`",
+        f"## longpole: {summary.hook} `{summary.capture_id}`",
         "",
         f"`{summary.build_dir}` at {summary.created_at}",
         "",

@@ -1,4 +1,4 @@
-"""``longpole export``: write a run out in a format another tool reads.
+"""``longpole export``: write a capture out in a format another tool reads.
 
 The report lives in the store as data; this command renders it. Each
 format is a flag with a destination path, so one invocation can write
@@ -16,12 +16,12 @@ from cyclopts import Parameter
 
 from longpole import output
 from longpole.analyzers.report import build_report
-from longpole.commands.analyze import load_run
-from longpole.commands.options import DEFAULT_STORE, Store
+from longpole.commands.analyze import load_capture
+from longpole.commands.options import DEFAULT_STORE, StorePath
 from longpole.errors import UsageError
 from longpole.exporters import markdown as markdown_snapshot
 from longpole.exporters import perfetto as perfetto_trace
-from longpole.store import RunStore
+from longpole.store import Store
 
 log = logging.getLogger(__name__)
 
@@ -29,38 +29,38 @@ STDOUT = "-"
 
 
 def export(
-    run: str | None = None,
+    capture: str | None = None,
     /,
     *,
-    store: Store = DEFAULT_STORE,
+    store: StorePath = DEFAULT_STORE,
     perfetto: Annotated[str | None, Parameter(metavar="PATH", allow_leading_hyphen=True)] = None,
     markdown: Annotated[str | None, Parameter(metavar="PATH", allow_leading_hyphen=True)] = None,
 ) -> int:
-    """Write a run as a Perfetto trace or a Markdown snapshot.
+    """Write a capture as a Perfetto trace or a Markdown snapshot.
 
-    Render one stored run for another tool. --perfetto writes a Chrome JSON
+    Render one stored capture for another tool. --perfetto writes a Chrome JSON
     trace that ui.perfetto.dev opens directly; --markdown writes a snapshot
-    for a CI job summary or check run. Defaults to the newest run in the
+    for a CI job summary or check capture. Defaults to the newest capture in the
     store.
 
     Args:
-        run: Run id or prefix, latest, latest~N, label:<name>,
+        capture: Capture id or prefix, latest, latest~N, label:<name>,
             or a dump path.
-        store: Run store to read.
+        store: Store to read.
         perfetto: Write the Perfetto trace to PATH ('-' for standard output).
         markdown: Write the Markdown snapshot to PATH ('-' for standard output).
 
     Raises:
         UsageError: No format was requested.
-        UnknownRunError: The reference names no run, or there is no run to default to.
-        DumpFormatError: The stored run is malformed.
+        UnknownReferenceError: The reference names no capture, or there is no capture to default to.
+        DumpFormatError: The stored capture is malformed.
         OSError: A destination cannot be written.
     """
     if perfetto is None and markdown is None:
         raise UsageError(
             "export: choose at least one format, e.g. --perfetto trace.json or --markdown run.md"
         )
-    loaded = load_run(RunStore(store), run)
+    loaded = load_capture(Store(store), capture)
     report = build_report(loaded)
     if perfetto is not None:
         _write(perfetto, perfetto_trace.format_trace(loaded, report), "Perfetto trace")

@@ -1,10 +1,10 @@
-"""Data model of one captured build run.
+"""Data model of one capture: what one callback invocation stored.
 
 Everything longpole stores or analyses is one of these frozen dataclasses.
 They mirror what CMake records, under our own names: a :class:`Step` is one
 instrumentation snippet, a :class:`Graph` is the target dependency graph from
 the File API, :class:`SystemInfo` is the static host description from an
-index, and a :class:`Run` ties them together with a :class:`Manifest` that
+index, and a :class:`Capture` ties them together with a :class:`Manifest` that
 says where, when and how the data was captured.
 
 Times are integer milliseconds, as CMake writes them. Fields that only newer
@@ -18,8 +18,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Final
 
-DUMP_FORMAT_VERSION: Final = 2
-"""Version of the on-disk run dump layout described in ``docs/dump-format.md``."""
+DUMP_FORMAT_VERSION: Final = 3
+"""Version of the on-disk capture layout described in ``docs/dump-format.md``."""
 
 KNOWN_ROLES: Final = frozenset(
     {
@@ -278,7 +278,7 @@ class Environment:
     Attributes:
         cmake_version: Version of the CMake that configured the tree, from its cache.
         generator: CMake generator of the build tree, e.g. ``Ninja``.
-        cpu_count: Logical CPUs visible to longpole when it captured the run.
+        cpu_count: Logical CPUs visible to longpole when it captured the capture.
         ccache: ``ccache`` statistics as key/value text, or ``None`` without ccache.
     """
 
@@ -290,11 +290,11 @@ class Environment:
 
 @dataclass(frozen=True, kw_only=True)
 class Manifest:
-    """Where, when and how a run was captured.
+    """Where, when and how a capture was captured.
 
     Attributes:
         format_version: Dump layout version, :data:`DUMP_FORMAT_VERSION`.
-        run_id: Store id, time-ordered: ``YYYYMMDDTHHMMSSZ-xxxxxx``.
+        capture_id: Store id, time-ordered: ``YYYYMMDDTHHMMSSZ-xxxxxx``.
         created_at: Capture time as an ISO 8601 UTC timestamp.
         tool_version: longpole version that wrote the dump.
         hook: Hook that produced the index: ``postCMakeBuild``, ``postCTest``,
@@ -307,7 +307,7 @@ class Manifest:
     """
 
     format_version: int = DUMP_FORMAT_VERSION
-    run_id: str
+    capture_id: str
     created_at: str
     tool_version: str
     hook: str
@@ -317,7 +317,7 @@ class Manifest:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Run:
+class Capture:
     """One captured index: its steps, the target graph and the host description.
 
     Attributes:
@@ -325,7 +325,7 @@ class Run:
         data_version: Version of the instrumentation data, from the index.
         steps: Every step the index listed, in index order.
         graph: Target dependency graph, or ``None`` when no File API reply
-            describes the tree as it was for this run.
+            describes the tree as it was for this capture.
         toolchains: Compilers per language from the same reply; empty without one.
         system: Static host information, or ``None`` when the query did not
             ask for it.

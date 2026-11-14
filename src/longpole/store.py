@@ -1,16 +1,16 @@
-"""Where run dumps live and how they are found again.
+"""Where captures live and how they are found again.
 
-A store is a directory with one ``runs/<run_id>/`` dump per run and
-nothing else. Run ids start with the capture time to the millisecond, so
-listing the directory in name order is listing the runs in capture order,
-and the newest run is the last name. Every command gets the store's path
+A store is a directory with one ``captures/<capture_id>/`` dump per capture and
+nothing else. Capture ids start with the capture time to the millisecond, so
+listing the directory in name order is listing the captures in capture order,
+and the newest capture is the last name. Every command gets the store's path
 explicitly through ``--store``; nothing looks for it in the environment or
 the working directory.
 
 A dump holds raw files and is parsed when read. The target graph of a build
-run comes from the configure before it: a ``postGenerate`` run keeps a copy
-of the File API reply, and :meth:`RunStore.read` finds the newest such copy
-for the same tree captured no later than the run being read.
+capture comes from the configure before it: a ``postGenerate`` capture keeps a copy
+of the File API reply, and :meth:`Store.read` finds the newest such copy
+for the same tree captured no later than the capture being read.
 
 Runs are addressed by references: a full or prefix id, ``latest``,
 ``latest~N``, ``label:<name>``, or
@@ -28,26 +28,26 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from longpole import dump
-from longpole.errors import UnknownRunError
-from longpole.model import Manifest, Run
+from longpole.errors import UnknownReferenceError
+from longpole.model import Capture, Manifest
 
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
 
 
 @dataclass(frozen=True, kw_only=True)
-class RunSummary:
-    """What listing and resolving need from a run, read from its manifest and index.
+class CaptureSummary:
+    """What listing and resolving need from a capture, read from its manifest and index.
 
     Attributes:
-        run_id: Store id of the run.
+        capture_id: Store id of the capture.
         created_at: Capture time, ISO 8601 UTC.
-        hook: Hook that produced the run.
-        build_dir: Build tree the run came from.
-        labels: The run's labels.
+        hook: Hook that produced the capture.
+        build_dir: Build tree the capture came from.
+        labels: The capture's labels.
         step_count: Number of snippets the index listed.
     """
 
-    run_id: str
+    capture_id: str
     created_at: str
     hook: str
     build_dir: str
@@ -55,7 +55,7 @@ class RunSummary:
     step_count: int
 
     @classmethod
-    def read(cls, directory: Path) -> RunSummary:
+    def read(cls, directory: Path) -> CaptureSummary:
         """Summarise a dump on disk.
 
         Raises:
@@ -64,7 +64,7 @@ class RunSummary:
         """
         manifest = dump.read_manifest(directory)
         return cls(
-            run_id=manifest.run_id,
+            capture_id=manifest.capture_id,
             created_at=manifest.created_at,
             hook=manifest.hook,
             build_dir=manifest.build_dir,
@@ -73,8 +73,8 @@ class RunSummary:
         )
 
 
-def new_run_id(now: datetime) -> str:
-    """Make a run id that sorts by capture time: ``20261031T140557.123Z-5d3136``.
+def new_capture_id(now: datetime) -> str:
+    """Make a capture id that sorts by capture time: ``20261031T140557.123Z-5d3136``.
 
     Milliseconds matter: a build and the ctest run right after it are often
     captured within the same second, and the name alone has to order them.
@@ -83,7 +83,7 @@ def new_run_id(now: datetime) -> str:
     return f"{stamp}-{secrets.token_hex(3)}"
 
 
-class RunStore:
+class Store:
     """Dumps on disk, addressable by reference.
 
     Attributes:
@@ -97,9 +97,9 @@ class RunStore:
         self.root = root
 
     @property
-    def runs_dir(self) -> Path:
-        """Directory holding one subdirectory per run."""
-        return self.root / "runs"
+    def captures_dir(self) -> Path:
+        """Directory holding one subdirectory per capture."""
+        return self.root / "captures"
 
     def write(
         self,
@@ -109,30 +109,30 @@ class RunStore:
         snippets: Iterable[Path],
         reply_dir: Path | None = None,
     ) -> Path:
-        """Store a run from CMake's files and a manifest.
+        """Store a capture from CMake's files and a manifest.
 
         The dump is written to a temporary directory and renamed into place,
-        so a crash mid-write never leaves a half dump under ``runs/``.
+        so a crash mid-write never leaves a half dump under ``captures/``.
 
         Raises:
-            FileExistsError: A run with that id is already stored.
+            FileExistsError: A capture with that id is already stored.
             OSError: A file cannot be copied or the store cannot be written.
         """
-        run_id = manifest.run_id
-        final = self.runs_dir / run_id
+        capture_id = manifest.capture_id
+        final = self.captures_dir / capture_id
         if final.exists():
-            raise FileExistsError(f"run {run_id} already exists in {self.root}")
-        self.runs_dir.mkdir(parents=True, exist_ok=True)
-        staging = self.runs_dir / f".tmp-{run_id}"
+            raise FileExistsError(f"capture {capture_id} already exists in {self.root}")
+        self.captures_dir.mkdir(parents=True, exist_ok=True)
+        staging = self.captures_dir / f".tmp-{capture_id}"
         if staging.exists():
             shutil.rmtree(staging)
         dump.write_dump(staging, manifest, index=index, snippets=snippets, reply_dir=reply_dir)
         staging.rename(final)
         return final
 
-    def summaries(self) -> list[RunSummary]:
-        """Every stored run, oldest first, by directory name."""
-        return [RunSummary.read(path) for path in self._run_dirs()]
+    def summaries(self) -> list[CaptureSummary]:
+        """Every stored capture, oldest first, by directory name."""
+        return [CaptureSummary.read(path) for path in self._run_dirs()]
 
     def list(
         self,
@@ -140,8 +140,8 @@ class RunStore:
         build_dir: Path | None = None,
         label: str | None = None,
         since: datetime | None = None,
-    ) -> list[RunSummary]:
-        """Select stored runs."""
+    ) -> list[CaptureSummary]:
+        """Select stored captures."""
         selected = self.summaries()
         if build_dir is not None:
             wanted = str(build_dir)
@@ -154,11 +154,11 @@ class RunStore:
         return selected
 
     def resolve(self, ref: str) -> Path:
-        """Turn a run reference into the dump directory it names.
+        """Turn a capture reference into the dump directory it names.
 
         Raises:
-            UnknownRunError: Nothing matches, or an id prefix matches more
-                than one run.
+            UnknownReferenceError: Nothing matches, or an id prefix matches more
+                than one capture.
         """
         as_path = Path(ref)
         if as_path.is_dir() and (as_path / dump.MANIFEST).is_file():
@@ -170,26 +170,30 @@ class RunStore:
         if latest:
             back = int(latest.group(1) or 0)
             if back >= len(summaries):
-                raise UnknownRunError(f"{ref}: the store has only {len(summaries)} run(s)")
-            return self.runs_dir / newest_first[back].run_id
+                raise UnknownReferenceError(
+                    f"{ref}: the store has only {len(summaries)} capture(s)"
+                )
+            return self.captures_dir / newest_first[back].capture_id
         if ref.startswith("label:"):
             wanted = ref[len("label:") :]
             for summary in newest_first:
                 if wanted in summary.labels:
-                    return self.runs_dir / summary.run_id
-            raise UnknownRunError(f"no run labelled {wanted!r}")
-        matches = [summary for summary in summaries if summary.run_id.startswith(ref)]
+                    return self.captures_dir / summary.capture_id
+            raise UnknownReferenceError(f"no capture labelled {wanted!r}")
+        matches = [summary for summary in summaries if summary.capture_id.startswith(ref)]
         if len(matches) == 1:
-            return self.runs_dir / matches[0].run_id
+            return self.captures_dir / matches[0].capture_id
         if not matches:
-            raise UnknownRunError(f"no run matches {ref!r}")
-        raise UnknownRunError(f"{ref!r} is ambiguous: {', '.join(m.run_id for m in matches)}")
+            raise UnknownReferenceError(f"no capture matches {ref!r}")
+        raise UnknownReferenceError(
+            f"{ref!r} is ambiguous: {', '.join(m.capture_id for m in matches)}"
+        )
 
-    def read(self, ref: str) -> Run:
-        """Load and parse the run a reference names, graph included when one applies.
+    def read(self, ref: str) -> Capture:
+        """Load and parse the capture a reference names, graph included when one applies.
 
         Raises:
-            UnknownRunError: The reference names no single run.
+            UnknownReferenceError: The reference names no single capture.
             DumpFormatError: The manifest on disk is malformed.
             IndexFormatError: The copied index is not v1 data.
             SnippetFormatError: A copied snippet is not v1 data.
@@ -197,73 +201,73 @@ class RunStore:
         """
         directory = self.resolve(ref)
         manifest = dump.read_manifest(directory)
-        return dump.read_run(directory, reply_from=self.reply_for(manifest))
+        return dump.read_capture(directory, reply_from=self.reply_for(manifest))
 
     def reply_for(self, manifest: Manifest) -> Path | None:
-        """The File API reply describing the tree as it was for a run.
+        """The File API reply describing the tree as it was for a capture.
 
         A configure copies the reply into its own dump; a build does not,
         because the launcher that records its steps was written into the
         build system by that configure, and the graph did not change since.
-        So the newest dump of the same tree captured no later than the run,
+        So the newest dump of the same tree captured no later than the capture,
         holding a reply, is the one.
         """
         for summary in reversed(self.summaries()):
             same_tree = summary.build_dir == manifest.build_dir
             not_later = summary.created_at <= manifest.created_at
-            candidate = dump.reply_dir(self.runs_dir / summary.run_id)
+            candidate = dump.reply_dir(self.captures_dir / summary.capture_id)
             if same_tree and not_later and candidate.is_dir():
                 return candidate
         return None
 
-    def latest(self) -> Run | None:
-        """The newest stored run."""
+    def latest(self) -> Capture | None:
+        """The newest stored capture."""
         summaries = self.summaries()
         if not summaries:
             return None
-        return self.read(summaries[-1].run_id)
+        return self.read(summaries[-1].capture_id)
 
     def pack(self, ref: str, into: Path) -> Path:
-        """Archive one run as ``<into>/<run_id>.tar.zst``.
+        """Archive one capture as ``<into>/<capture_id>.tar.zst``.
 
         Raises:
-            UnknownRunError: The reference names no single run.
+            UnknownReferenceError: The reference names no single capture.
         """
         directory = self.resolve(ref)
         return dump.pack(directory, into / f"{directory.name}{dump.ARCHIVE_SUFFIX}")
 
     def import_archive(self, archive: Path) -> Path:
-        """Add a run from an archive made by :meth:`pack`, possibly on another machine.
+        """Add a capture from an archive made by :meth:`pack`, possibly on another machine.
 
-        This is how a CI job brings in the baseline run it downloaded. The
-        dump is extracted under ``runs/``, where its name places it in order.
+        This is how a CI job brings in the baseline capture it downloaded. The
+        dump is extracted under ``captures/``, where its name places it in order.
 
         Raises:
-            FileExistsError: A run with the same id is already stored.
-            DumpFormatError: The archive is not a single valid run dump.
+            FileExistsError: A capture with the same id is already stored.
+            DumpFormatError: The archive is not a single valid capture.
         """
-        self.runs_dir.mkdir(parents=True, exist_ok=True)
-        return dump.unpack(archive, self.runs_dir)
+        self.captures_dir.mkdir(parents=True, exist_ok=True)
+        return dump.unpack(archive, self.captures_dir)
 
     def prune(self, *, keep: int | None = None, older_than: timedelta | None = None) -> list[str]:
-        """Delete runs beyond the ``keep`` newest or older than ``older_than``."""
+        """Delete captures beyond the ``keep`` newest or older than ``older_than``."""
         summaries = self.summaries()
         doomed: set[str] = set()
         if keep is not None and keep < len(summaries):
-            doomed.update(summary.run_id for summary in summaries[: len(summaries) - keep])
+            doomed.update(summary.capture_id for summary in summaries[: len(summaries) - keep])
         if older_than is not None:
             floor = (datetime.now(UTC) - older_than).isoformat()
-            doomed.update(s.run_id for s in summaries if s.created_at < floor)
-        for run_id in doomed:
-            shutil.rmtree(self.runs_dir / run_id, ignore_errors=True)
+            doomed.update(s.capture_id for s in summaries if s.created_at < floor)
+        for capture_id in doomed:
+            shutil.rmtree(self.captures_dir / capture_id, ignore_errors=True)
         return sorted(doomed)
 
     def _run_dirs(self) -> list[Path]:
-        """Dump directories under ``runs/``, ignoring staging leftovers."""
-        if not self.runs_dir.is_dir():
+        """Dump directories under ``captures/``, ignoring staging leftovers."""
+        if not self.captures_dir.is_dir():
             return []
         return sorted(
             path
-            for path in self.runs_dir.iterdir()
+            for path in self.captures_dir.iterdir()
             if path.is_dir() and not path.name.startswith(".") and (path / dump.MANIFEST).is_file()
         )

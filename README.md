@@ -5,16 +5,16 @@ Find the long pole in your CMake build.
 CMake 4.3 and later can record every step of a build: each configure,
 compile, link, custom command and test, with its command line, duration,
 exit status and the size of what it wrote. longpole switches that recording
-on, stores each build as a run, and tells you what actually gated it: the
+on, stores what it delivers, and tells you what actually gated it: the
 chain of dependent targets the build could not finish before, how many
 cores were busy from moment to moment, the slowest translation units and
 targets, and how big the results are. Your project does not change. There
 is no wrapper around the build.
 
 It works through CMake's instrumentation API. One query file tells CMake to
-call `longpole capture` after each build, install and test run; the callback
-copies what CMake recorded into a run before CMake deletes it; `longpole
-analyze` reads the run back.
+call `longpole capture` after each configure, build, install and test run;
+the callback copies what CMake recorded into a capture before CMake deletes
+it; `longpole analyze` reads the capture back.
 
 ## Install
 
@@ -62,7 +62,7 @@ Here is {fmt}, the formatting library, built from scratch with Ninja on a
 16-core laptop (CMake 4.4, Release, tests included):
 
 ```
-run 20261031T140557Z-5d3136  postCMakeBuild  2026-10-31T14:05:57.811652+00:00
+capture 20261031T140557.811Z-5d3136  postCMakeBuild  2026-10-31T14:05:57.811652+00:00
 build dir: /work/fmt/build
 span  │ 8.3 s
 busy  │ 1m 44s across the leaf steps
@@ -157,34 +157,34 @@ a custom command that depends on another target's output.
 Other commands:
 
 ```sh
-longpole runs                          # every run, oldest first
-longpole runs --since 7d               # last week only
-longpole runs show latest~1            # the manifest of the run before the last
-longpole runs prune --keep 20          # drop old runs
+longpole captures                      # every capture, oldest first
+longpole captures --since 7d           # last week only
+longpole captures show latest~1        # the manifest of the capture before the last
+longpole captures prune --keep 20      # drop old captures
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
 longpole export --markdown run.md      # a snapshot for a CI job summary
 longpole analyze --output-format json  # everything above as JSON
 ```
 
-A run reference is an id or a prefix of one, `latest`, `latest~N`,
-`label:<name>`, or the path of a run directory.
+A capture reference is an id or a prefix of one, `latest`, `latest~N`,
+`label:<name>`, or the path of a capture directory.
 
-## What a run holds
+## What a capture holds
 
 The files CMake wrote, unchanged: the index, one snippet per launched step
 and, after a configure, the File API reply the target graph comes from.
 Next to them a manifest with what is only knowable at capture time: the
 hook, the tree, the CMake version and generator, ccache's
 counters and your labels. The callback copies and stops; parsing happens
-when a run is read, so a dump written by an older longpole still reads with
-a newer one. The layout is described in
+when a capture is read, so one written by an older longpole still reads
+with a newer one. The layout is described in
 [docs/dump-format.md](docs/dump-format.md).
 
-Runs live in the store `enable` was given, `./.longpole` by default. The
+Captures live in the store `enable` was given, `./.longpole` by default. The
 store, made absolute, and any
 `enable --label NAME` are written into the callback itself, so the callback
 never has to work out where to write and a CI job can say once where its
-runs go and how they are tagged:
+captures go and how they are tagged:
 
 ```sh
 longpole enable build --store "$RUNNER_TEMP/longpole" \

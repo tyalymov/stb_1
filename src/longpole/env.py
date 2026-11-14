@@ -1,6 +1,6 @@
 """Facts about the machine and the checkout that CMake's data does not carry.
 
-A run dump should let someone compare two builds a month apart and know
+A capture should let someone compare two builds a month apart and know
 whether the machine or the sources moved under them. This module collects
 the facts for that which are true only at capture time: ccache's counters,
 how many CPUs the build could use, and which CMake and generator produced

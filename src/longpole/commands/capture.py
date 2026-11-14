@@ -8,7 +8,7 @@ ccache counters). From the index it takes only what the copy
 needs: which files, which tree, which hook; the vendored schema is not
 consulted, since a CMake newer than it writes a data minor it forbids and
 the data must be stored all the same. It runs no ``cmake``; everything else
-is derived when a run is read. One line on standard error says what was
+is derived when a capture is read. One line on standard error says what was
 stored.
 
 An index with no snippets, which the ``postCMakeWorkflow`` hook produces
@@ -29,7 +29,7 @@ from longpole.cmake import fileapi
 from longpole.errors import IndexFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import Manifest
-from longpole.store import RunStore, new_run_id
+from longpole.store import Store, new_capture_id
 
 log = logging.getLogger(__name__)
 
@@ -38,21 +38,21 @@ def capture(
     index: Path,
     /,
     *,
-    store: Annotated[Path, Parameter(name="--store", help="run store to write the run to")],
+    store: Annotated[Path, Parameter(name="--store", help="capture store to write the capture to")],
     label: tuple[str, ...] = (),
 ) -> int:
-    """Store the run an instrumentation index describes; CMake runs this at each hook.
+    """Store the capture an instrumentation index describes; CMake runs this at each hook.
 
     Copy a CMake instrumentation index, its snippets and, after a configure,
     the File API reply into the store before CMake deletes the data.
     Registered as the callback by 'longpole enable', which puts the store
-    and the labels on its command line; rarely run by hand. One status line
+    and the labels on its command line; rarely capture by hand. One status line
     goes to standard error.
 
     Args:
         index: Index file; CMake appends it to the callback.
-        store: Run store to write the run to.
-        label: Label the run; may be repeated.
+        store: Store to write the capture to.
+        label: Label the capture; may be repeated.
 
     Raises:
         FileNotFoundError: The index or a snippet is already gone.
@@ -75,7 +75,7 @@ def capture(
 
     now = datetime.now(UTC)
     manifest = Manifest(
-        run_id=new_run_id(now),
+        capture_id=new_capture_id(now),
         created_at=now.isoformat(),
         tool_version=__version__,
         hook=hook,
@@ -86,7 +86,7 @@ def capture(
     # The reply is rewritten by every generate, so the copy taken right after
     # one describes the tree every build until the next configure runs on.
     reply = fileapi.reply_dir(build_dir)
-    directory = RunStore(store).write(
+    directory = Store(store).write(
         manifest,
         index=index,
         snippets=snippets,
@@ -95,7 +95,7 @@ def capture(
     log.info("stored %s as %s", hook, directory)
     count = len(snippets)
     output.stderr(
-        f"longpole: {hook} recorded as {manifest.run_id}: "
+        f"longpole: {hook} recorded as {manifest.capture_id}: "
         f"{count} snippet{'s' if count != 1 else ''} (longpole analyze)"
     )
     return 0

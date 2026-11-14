@@ -7,13 +7,13 @@ from dataclasses import replace
 import pytest
 
 from longpole.analyzers import summary
-from longpole.model import Run
-from tests.support.runs import sample_run
+from longpole.model import Capture
+from tests.support.captures import sample_capture
 
 
 def test_totals_separate_span_from_busy_time() -> None:
     """Span is wall clock over every step; busy time adds up only the leaf steps."""
-    totals = summary.summarize(sample_run()).totals
+    totals = summary.summarize(sample_capture()).totals
     assert totals.span_ms == 2406
     assert totals.busy_ms == 272 + 3 * 24 + 3 * 36
     assert totals.step_count == 8
@@ -22,7 +22,7 @@ def test_totals_separate_span_from_busy_time() -> None:
 
 def test_phases_follow_the_display_order_and_skip_wrappers() -> None:
     """Configure before compile before link; the build wrapper step is not a phase."""
-    phases = summary.summarize(sample_run()).phases
+    phases = summary.summarize(sample_capture()).phases
     assert [(p.role, p.count, p.total_ms) for p in phases] == [
         ("configure", 1, 272),
         ("compile", 3, 72),
@@ -32,7 +32,7 @@ def test_phases_follow_the_display_order_and_skip_wrappers() -> None:
 
 def test_targets_add_up_every_step_that_names_them() -> None:
     """A target's total is its compiles plus its links, with the mix spelled out."""
-    targets = summary.summarize(sample_run()).slowest_targets
+    targets = summary.summarize(sample_capture()).slowest_targets
     assert [(t.name, t.total_ms, t.count, t.detail) for t in targets] == [
         ("a", 60, 2, "1 compile, 1 link"),
         ("b", 60, 2, "1 compile, 1 link"),
@@ -42,7 +42,7 @@ def test_targets_add_up_every_step_that_names_them() -> None:
 
 def test_sources_are_ranked_by_compile_time() -> None:
     """Translation units are named by their source path and carry the language."""
-    sources = summary.summarize(sample_run(), top=2).slowest_sources
+    sources = summary.summarize(sample_capture(), top=2).slowest_sources
     assert len(sources) == 2
     assert all(entry.total_ms == 24 and entry.detail == "C" for entry in sources)
     assert [entry.name for entry in sources] == [
@@ -53,8 +53,8 @@ def test_sources_are_ranked_by_compile_time() -> None:
 
 def test_empty_run_summarises_to_zeros() -> None:
     """A run without steps has zero totals and empty tables rather than errors."""
-    run = sample_run()
-    empty = Run(
+    run = sample_capture()
+    empty = Capture(
         manifest=run.manifest,
         data_version=run.data_version,
         steps=(),
@@ -69,11 +69,11 @@ def test_empty_run_summarises_to_zeros() -> None:
 
 def test_result_detail_reports_the_first_failure() -> None:
     """Tests and custom commands say whether they passed, with the exit code when not."""
-    run = sample_run()
+    run = sample_capture()
     failing = replace(run.steps[1], role="test", test_name="t1", result=3, target=None)
     passing = replace(run.steps[1], role="test", test_name="t2", result=0, target=None)
     result = summary.summarize(
-        Run(manifest=run.manifest, data_version=run.data_version, steps=(failing, passing))
+        Capture(manifest=run.manifest, data_version=run.data_version, steps=(failing, passing))
     )
     assert [(t.name, t.detail) for t in result.slowest_tests] == [
         ("t1", "failed (exit 3)"),
@@ -84,9 +84,9 @@ def test_result_detail_reports_the_first_failure() -> None:
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_real_chain_build_summarises_its_three_targets(chain_run: Run) -> None:
+def test_real_chain_build_summarises_its_three_targets(chain_capture: Capture) -> None:
     """On a real build the phases and target mix match what the fixture does."""
-    result = summary.summarize(chain_run)
+    result = summary.summarize(chain_capture)
     assert result.hook == "postCMakeBuild"
     assert {(p.role, p.count) for p in result.phases} == {
         ("custom", 3),

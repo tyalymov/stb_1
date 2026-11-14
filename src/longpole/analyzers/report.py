@@ -1,4 +1,4 @@
-"""Every analysis of one run in a single object.
+"""Every analysis of one capture in a single object.
 
 The exporters and ``analyze --json`` all want the same four results: the
 summary, the critical path, the utilization and the artifact sizes. Bundling
@@ -14,12 +14,12 @@ from longpole.analyzers.critical_path import CriticalPath, Unavailable, critical
 from longpole.analyzers.sizes import ArtifactSizes, artifact_sizes
 from longpole.analyzers.summary import Summary, summarize
 from longpole.analyzers.utilization import Utilization, utilization
-from longpole.model import Run
+from longpole.model import Capture
 
 
 @dataclass(frozen=True, kw_only=True)
 class Report:
-    """All analyses of one run.
+    """All analyses of one capture.
 
     Attributes:
         summary: Totals, phases and the slowest items.
@@ -34,8 +34,8 @@ class Report:
     sizes: ArtifactSizes
 
 
-def build_report(run: Run, *, top: int = 10) -> Report:
-    """Run every analyzer on a run."""
+def build_report(run: Capture, *, top: int = 10) -> Report:
+    """Run every analyzer on a capture."""
     return Report(
         summary=summarize(run, top=top),
         critical_path=critical_path(run),

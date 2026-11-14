@@ -2,7 +2,7 @@
 
 CMake 4.3 and later can record every configure, compile, link, custom
 command and test step of a build. longpole captures those records into a
-self-contained run dump and answers the question the raw data cannot:
+self-contained capture and answers the question the raw data cannot:
 what actually gated this build.
 """
 

@@ -1,6 +1,6 @@
 """The chain of steps that bounds how fast a build can finish.
 
-A build system runs independent work side by side, so adding up step
+A build system captures independent work side by side, so adding up step
 durations says little about wall-clock time. What does is the longest chain
 of steps that have to wait for each other: however many cores there are,
 the build cannot finish before that chain does. This module finds the chain
@@ -10,10 +10,10 @@ its length as a lower bound on the build's wall-clock time.
 The bound counts only the ordering the target graph guarantees, which is
 how CMake's generators schedule a build. Custom commands start as soon as
 the build does. A target's compile steps start once its own custom commands
-and those of the targets it depends on have run, an order-only dependency,
-and they run alongside each other and alongside the compile and link steps
+and those of the targets it depends on have capture, an order-only dependency,
+and they capture alongside each other and alongside the compile and link steps
 of the targets they depend on. A target's link steps wait for its own
-compiles and for the link steps of its dependencies, and run one after
+compiles and for the link steps of its dependencies, and capture one after
 another (a static library is ``ar`` followed by ``ranlib``).
 
 Ordering the graph does not record, such as a custom command that
@@ -33,7 +33,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from longpole.model import Graph, Run, Step, TargetNode
+from longpole.model import Capture, Graph, Step, TargetNode
 
 CUSTOM = "custom"
 COMPILE = "compile"
@@ -83,7 +83,7 @@ class Unattributed:
 
 @dataclass(frozen=True, kw_only=True)
 class CriticalPath:
-    """The longest chain of dependent steps in a run.
+    """The longest chain of dependent steps in a capture.
 
     Attributes:
         chain: Segments in order, each starting where the previous one ends.
@@ -93,7 +93,7 @@ class CriticalPath:
         lower_bound_ms: Length of the chain: the least wall-clock time the
             build could take with unlimited parallelism. Never more than the
             span the build actually took.
-        span_ms: Wall-clock span the run actually took, wrapper steps included.
+        span_ms: Wall-clock span the capture actually took, wrapper steps included.
         unattributed: Custom commands that belong to no target. Their time is
             not in the chain.
     """
@@ -105,7 +105,7 @@ class CriticalPath:
 
     @property
     def share(self) -> float:
-        """Lower bound as a fraction of the span; 0 for a run with no span.
+        """Lower bound as a fraction of the span; 0 for a capture with no span.
 
         Close to 1 means the build already ran at the speed its dependencies
         allow. Well below 1 means either more parallelism would help or the
@@ -124,10 +124,10 @@ class CriticalPath:
 
 @dataclass(frozen=True, kw_only=True)
 class Unavailable:
-    """Why no critical path could be computed for a run.
+    """Why no critical path could be computed for a capture.
 
     Attributes:
-        reason: One sentence for a person, e.g. that the run has no target graph.
+        reason: One sentence for a person, e.g. that the capture has no target graph.
     """
 
     reason: str
@@ -135,17 +135,17 @@ class Unavailable:
 
 NO_GRAPH_REASON = (
     "critical path pending next configure: no configure of this tree was recorded "
-    "before the run, so there is no target graph for it"
+    "before the capture, so there is no target graph for it"
 )
 NO_WORK_REASON = (
-    "not applicable: no target did measurable work in this run, as in a run of tests only"
+    "not applicable: no target did measurable work in this capture, as in a capture of tests only"
 )
 
 
-def critical_path(run: Run) -> CriticalPath | Unavailable:
-    """Find the critical path of a run.
+def critical_path(run: Capture) -> CriticalPath | Unavailable:
+    """Find the critical path of a capture.
 
-    Pure: reads the run, touches nothing else.
+    Pure: reads the capture, touches nothing else.
     """
     if run.graph is None or not run.graph.targets:
         return Unavailable(reason=NO_GRAPH_REASON)
@@ -187,7 +187,7 @@ class _Longest:
 
 @dataclass(frozen=True, kw_only=True)
 class _Work:
-    """What one target did in the run, reduced to the costs the model uses.
+    """What one target did in the capture, reduced to the costs the model uses.
 
     Attributes:
         custom: Longest custom command, or ``None`` when none ran.
@@ -218,7 +218,7 @@ class _Schedule:
 
     Attributes:
         custom_ready_ms: When every custom command the target's compiles wait
-            for has run: its own and those of its dependencies.
+            for has capture: its own and those of its dependencies.
         custom_from: Dependency whose custom commands set ``custom_ready_ms``,
             or ``None`` when the target's own did (or none ran).
         compile_end_ms: ``custom_ready_ms`` plus the longest compile.
