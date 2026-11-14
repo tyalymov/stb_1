@@ -137,7 +137,6 @@ def _manifest(fields: Fields) -> Manifest:
     return Manifest(
         format_version=fields.integer("format_version"),
         capture_id=fields.string("capture_id"),
-        created_at=fields.string("created_at"),
         tool_version=fields.string("tool_version"),
         hook=fields.string("hook"),
         build_dir=fields.string("build_dir"),

@@ -76,7 +76,6 @@ def capture(
     now = datetime.now(UTC)
     manifest = Manifest(
         capture_id=new_capture_id(now),
-        created_at=now.isoformat(),
         tool_version=__version__,
         hook=hook,
         build_dir=str(build_dir),

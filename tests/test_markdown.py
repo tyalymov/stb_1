@@ -18,7 +18,7 @@ from tests.support.captures import sample_capture, write_capture
 def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
     """The headline carries the key numbers; every section is present; the chain is drawn."""
     text = markdown.format_markdown(build_report(sample_capture()))
-    assert text.startswith("## longpole: postCMakeBuild `20261031T120000Z-abc123`\n")
+    assert text.startswith("## longpole: postCMakeBuild `20261031T120000.000Z-abc123`\n")
     assert (
         "**2.4 s** wall clock · 452 ms busy · 8 steps · critical path 132 ms (5% of the span)"
         in text

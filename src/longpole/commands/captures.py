@@ -158,7 +158,7 @@ def _catalogue(summaries: list[CaptureSummary], one_tree: bool) -> str:
     for summary in summaries:
         fields = [
             summary.capture_id,
-            _when(summary.created_at),
+            summary.created_at.strftime("%Y-%m-%d %H:%M"),
             summary.hook.ljust(hook_width),
             f"{summary.step_count:>5} steps",
         ]
@@ -168,15 +168,6 @@ def _catalogue(summaries: list[CaptureSummary], one_tree: bool) -> str:
         if not one_tree:
             lines.append(f"    {summary.build_dir}")
     return "\n".join(lines)
-
-
-def _when(created_at: str) -> str:
-    """Shorten an ISO timestamp to minute precision in UTC."""
-    try:
-        moment = datetime.fromisoformat(created_at)
-    except ValueError:
-        return created_at
-    return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M")
 
 
 def _show(store: Store, ref: str, *, output_format: OutputFormat) -> int:
@@ -206,7 +197,7 @@ def _manifest_table(loaded: Capture) -> str:
     environment = manifest.environment
     rows = [
         ("capture", manifest.capture_id),
-        ("captured", manifest.created_at),
+        ("captured", manifest.created_at.isoformat()),
         ("hook", manifest.hook),
         ("build dir", manifest.build_dir),
         ("data version", str(loaded.data_version)),

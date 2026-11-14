@@ -197,7 +197,6 @@ def chain_capture(built_chain: BuiltChain) -> Capture:
     return Capture(
         manifest=Manifest(
             capture_id=new_capture_id(datetime.now(UTC)),
-            created_at="2026-10-31T12:00:00+00:00",
             tool_version="test",
             hook=index.hook,
             build_dir=str(index.build_dir),

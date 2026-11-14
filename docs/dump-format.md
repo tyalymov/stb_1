@@ -26,8 +26,7 @@ is the newest capture.
 | Field | Type | Meaning |
 |-------|------|---------|
 | `format_version` | integer | `3` for this layout. |
-| `capture_id` | string | Same as the directory name. |
-| `created_at` | string | Capture time, ISO 8601, UTC. |
+| `capture_id` | string | Same as the directory name; it starts with the capture time. |
 | `tool_version` | string | longpole version that wrote the dump. |
 | `hook` | string | CMake hook that produced the index (`postGenerate`, `postCMakeBuild`, `postCTest`, ...). |
 | `build_dir` | string | Build tree from the index, with symlinks resolved (`/private/var/...` rather than `/var/...` on macOS). |

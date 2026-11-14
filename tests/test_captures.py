@@ -10,7 +10,7 @@ import pytest
 
 from longpole.cli import main
 from longpole.commands.captures import duration
-from longpole.store import Store
+from longpole.store import Store, new_capture_id
 from tests.support.captures import sample_capture, write_capture
 
 
@@ -20,16 +20,14 @@ def _store(tmp_path: Path) -> Path:
     write_capture(
         store,
         sample_capture(
-            capture_id="20261031T120000Z-000001",
-            created_at="2026-10-31T12:00:00+00:00",
+            capture_id="20261031T120000.000Z-000001",
             build_dir="/elsewhere/build",
         ),
     )
     write_capture(
         store,
         sample_capture(
-            capture_id="20261031T120100Z-000002",
-            created_at="2026-10-31T12:01:00+00:00",
+            capture_id="20261031T120100.000Z-000002",
             labels=("ci:42",),
         ),
     )
@@ -51,7 +49,7 @@ def test_listing_shows_every_run_with_its_tree(
     """Every run in the store is listed, oldest first, with its tree when there are several."""
     assert main(["captures", "--store", str(_store(tmp_path))]) == 0
     out = capsys.readouterr().out
-    assert out.index("20261031T120000Z-000001") < out.index("20261031T120100Z-000002")
+    assert out.index("20261031T120000.000Z-000001") < out.index("20261031T120100.000Z-000002")
     assert "    /elsewhere/build\n" in out, "the tree follows on its own indented line"
     assert "ci:42" in out
     assert "2026-10-31 12:01" in out
@@ -62,16 +60,13 @@ def test_filters_by_label_and_age(tmp_path: Path, capsys: pytest.CaptureFixture[
     store = Store(tmp_path / "store")
     write_capture(
         store,
-        sample_capture(
-            capture_id="20200101T000000Z-000001", created_at="2020-01-01T00:00:00+00:00"
-        ),
+        sample_capture(capture_id="20200101T000000.000Z-000001"),
     )
     fresh = datetime.now(UTC)
     write_capture(
         store,
         sample_capture(
-            capture_id=fresh.strftime("%Y%m%dT%H%M%SZ") + "-000002",
-            created_at=fresh.isoformat(),
+            capture_id=new_capture_id(fresh),
             labels=("ci:42",),
         ),
     )
@@ -96,14 +91,14 @@ def test_show_prints_the_manifest(tmp_path: Path, capsys: pytest.CaptureFixture[
     store = _store(tmp_path)
     assert main(["captures", "show", "latest", "--store", str(store)]) == 0
     out = capsys.readouterr().out
-    assert "20261031T120100Z-000002" in out
+    assert "20261031T120100.000Z-000002" in out
     assert "/work/project/build" in out
     assert (
         main(["captures", "show", "latest~1", "--store", str(store), "--output-format", "json"])
         == 0
     )
     document = json.loads(capsys.readouterr().out)
-    assert document["capture_id"] == "20261031T120000Z-000001"
+    assert document["capture_id"] == "20261031T120000.000Z-000001"
     assert document["steps"] == 8
     assert document["has_graph"] is True
 
@@ -116,8 +111,8 @@ def test_prune_deletes_old_runs_and_needs_a_limit(
     assert main(["captures", "prune", "--store", str(store)]) == 1
     assert "give --keep" in capsys.readouterr().err
     assert main(["captures", "prune", "--keep", "1", "--store", str(store)]) == 0
-    assert capsys.readouterr().out.strip() == "20261031T120000Z-000001"
+    assert capsys.readouterr().out.strip() == "20261031T120000.000Z-000001"
     assert main(["captures", "--store", str(store), "--output-format", "json"]) == 0
     assert [e["capture_id"] for e in json.loads(capsys.readouterr().out)] == [
-        "20261031T120100Z-000002"
+        "20261031T120100.000Z-000002"
     ]

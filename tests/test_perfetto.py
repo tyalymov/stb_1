@@ -112,7 +112,7 @@ def test_export_writes_a_file_or_stdout(tmp_path: Path, capsys: pytest.CaptureFi
 
     assert main(["export", "latest", "--perfetto", str(target), "--store", str(store.root)]) == 0
     document = json.loads(target.read_text(encoding="utf-8"))
-    assert document["otherData"]["capture_id"] == "20261031T120000Z-abc123"
+    assert document["otherData"]["capture_id"] == "20261031T120000.000Z-abc123"
     assert document["displayTimeUnit"] == "ms"
 
     assert main(["export", "--perfetto", "-", "--store", str(store.root)]) == 0

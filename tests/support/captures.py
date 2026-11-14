@@ -203,7 +203,6 @@ def capture_from_stub(capture: CapturedIndex, build_dir: Path) -> Capture:
     return Capture(
         manifest=Manifest(
             capture_id=new_capture_id(datetime.now(UTC)),
-            created_at="2026-10-31T12:00:00+00:00",
             tool_version="test",
             hook=index.hook,
             build_dir=str(index.build_dir),
@@ -219,8 +218,7 @@ def capture_from_stub(capture: CapturedIndex, build_dir: Path) -> Capture:
 
 def sample_capture(
     *,
-    capture_id: str = "20261031T120000Z-abc123",
-    created_at: str = "2026-10-31T12:00:00+00:00",
+    capture_id: str = "20261031T120000.000Z-abc123",
     labels: tuple[str, ...] = (),
     build_dir: str = "/work/project/build",
     with_graph: bool = True,
@@ -320,7 +318,6 @@ def sample_capture(
     )
     manifest = Manifest(
         capture_id=capture_id,
-        created_at=created_at,
         tool_version="0.0.1.dev0",
         hook="postCMakeBuild",
         build_dir=build_dir,

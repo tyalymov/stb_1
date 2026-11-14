@@ -83,7 +83,7 @@ def trace_document(run: Capture, report: Report) -> dict[str, object]:
             "capture_id": run.manifest.capture_id,
             "hook": run.manifest.hook,
             "build_dir": run.manifest.build_dir,
-            "created_at": run.manifest.created_at,
+            "created_at": run.manifest.created_at.isoformat(),
             "cmake_version": environment.cmake_version,
             "generator": environment.generator,
         },

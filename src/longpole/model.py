@@ -16,6 +16,7 @@ dump written today can be re-read by a smarter reader tomorrow.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Final
 
 DUMP_FORMAT_VERSION: Final = 3
@@ -294,8 +295,8 @@ class Manifest:
 
     Attributes:
         format_version: Dump layout version, :data:`DUMP_FORMAT_VERSION`.
-        capture_id: Store id, time-ordered: ``YYYYMMDDTHHMMSSZ-xxxxxx``.
-        created_at: Capture time as an ISO 8601 UTC timestamp.
+        capture_id: Store id, ``YYYYMMDDTHHMMSS.mmmZ-xxxxxx``: the capture time
+            in UTC to the millisecond, then six random hex digits.
         tool_version: longpole version that wrote the dump.
         hook: Hook that produced the index: ``postCMakeBuild``, ``postCTest``,
             ``manual`` and so on.
@@ -308,12 +309,16 @@ class Manifest:
 
     format_version: int = DUMP_FORMAT_VERSION
     capture_id: str
-    created_at: str
     tool_version: str
     hook: str
     build_dir: str
     environment: Environment
     labels: tuple[str, ...] = ()
+
+    @property
+    def created_at(self) -> datetime:
+        """Capture time, read back from the id, which starts with it."""
+        return datetime.strptime(self.capture_id[:19], "%Y%m%dT%H%M%S.%f").replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True, kw_only=True)

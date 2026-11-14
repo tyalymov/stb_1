@@ -32,8 +32,7 @@ def _step(role: str, start: int, duration: int, source: str | None = None) -> St
 def _run(*steps: Step) -> Capture:
     """Wrap steps in a run with a minimal manifest."""
     manifest = Manifest(
-        capture_id="20261031T000000Z-000000",
-        created_at="2026-10-31T00:00:00Z",
+        capture_id="20261031T000000.000Z-000000",
         tool_version="0.0.1.dev0",
         hook="postCMakeBuild",
         build_dir="/tmp/build",

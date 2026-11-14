@@ -40,7 +40,7 @@ class CaptureSummary:
 
     Attributes:
         capture_id: Store id of the capture.
-        created_at: Capture time, ISO 8601 UTC.
+        created_at: Capture time, from the id.
         hook: Hook that produced the capture.
         build_dir: Build tree the capture came from.
         labels: The capture's labels.
@@ -48,7 +48,7 @@ class CaptureSummary:
     """
 
     capture_id: str
-    created_at: str
+    created_at: datetime
     hook: str
     build_dir: str
     labels: tuple[str, ...]
@@ -149,8 +149,7 @@ class Store:
         if label is not None:
             selected = [summary for summary in selected if label in summary.labels]
         if since is not None:
-            floor = since.astimezone(UTC).isoformat()
-            selected = [summary for summary in selected if summary.created_at >= floor]
+            selected = [summary for summary in selected if summary.created_at >= since]
         return selected
 
     def resolve(self, ref: str) -> Path:
@@ -214,7 +213,7 @@ class Store:
         """
         for summary in reversed(self.summaries()):
             same_tree = summary.build_dir == manifest.build_dir
-            not_later = summary.created_at <= manifest.created_at
+            not_later = summary.capture_id <= manifest.capture_id
             candidate = dump.reply_dir(self.captures_dir / summary.capture_id)
             if same_tree and not_later and candidate.is_dir():
                 return candidate
@@ -256,7 +255,7 @@ class Store:
         if keep is not None and keep < len(summaries):
             doomed.update(summary.capture_id for summary in summaries[: len(summaries) - keep])
         if older_than is not None:
-            floor = (datetime.now(UTC) - older_than).isoformat()
+            floor = datetime.now(UTC) - older_than
             doomed.update(s.capture_id for s in summaries if s.created_at < floor)
         for capture_id in doomed:
             shutil.rmtree(self.captures_dir / capture_id, ignore_errors=True)

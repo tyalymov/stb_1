@@ -106,19 +106,16 @@ def _three_captures(store: Store) -> list[Capture]:
     """Store three runs with distinct ids, commits and labels."""
     runs = [
         sample_capture(
-            capture_id="20261031T120000Z-000001",
-            created_at="2026-10-31T12:00:00+00:00",
+            capture_id="20261031T120000.000Z-000001",
             labels=("first",),
         ),
         sample_capture(
-            capture_id="20261031T120100Z-000002",
-            created_at="2026-10-31T12:01:00+00:00",
+            capture_id="20261031T120100.000Z-000002",
             labels=("ci:7",),
             build_dir="/elsewhere/build",
         ),
         sample_capture(
-            capture_id="20261031T120200Z-000003",
-            created_at="2026-10-31T12:02:00+00:00",
+            capture_id="20261031T120200.000Z-000003",
             labels=(),
         ),
     ]
@@ -146,7 +143,7 @@ def test_references_resolve_to_the_right_run(tmp_path: Path) -> None:
     assert store.read("latest") == third
     assert store.read("latest~1") == second
     assert store.read("latest~2") == first
-    assert store.read("20261031T120000Z") == first
+    assert store.read("20261031T120000") == first
     assert store.read("label:ci:7") == second
     assert store.read(str(store.captures_dir / second.manifest.capture_id)) == second
 
@@ -212,18 +209,14 @@ def test_prune_keeps_the_newest_and_fixes_latest(tmp_path: Path) -> None:
 def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
     """Runs captured before the window go; a run from last year is gone, today's stays."""
     store = Store(tmp_path / "store")
-    old = sample_capture(
-        capture_id="20250101T000000Z-000001", created_at="2025-01-01T00:00:00+00:00"
-    )
-    recent = sample_capture(
-        capture_id="20991231T000000Z-000002", created_at=datetime.now(UTC).isoformat()
-    )
+    old = sample_capture(capture_id="20250101T000000.000Z-000001")
+    recent = sample_capture(capture_id=new_capture_id(datetime.now(UTC)))
     write_capture(store, old)
     write_capture(store, recent)
     assert store.prune(older_than=timedelta(days=30)) == [old.manifest.capture_id]
     assert store.read("latest") == recent
 
-    assert store.prune(older_than=timedelta(seconds=-1)) == [recent.manifest.capture_id]
+    assert store.prune(older_than=timedelta(seconds=-60)) == [recent.manifest.capture_id]
     assert store.latest() is None
 
 
@@ -239,7 +232,6 @@ def test_a_real_capture_round_trips_through_the_store(
     )
     manifest = Manifest(
         capture_id=new_capture_id(datetime.now(UTC)),
-        created_at=datetime.now(UTC).isoformat(),
         tool_version="test",
         hook=index.hook,
         build_dir=str(index.build_dir),
@@ -272,23 +264,18 @@ def test_a_real_capture_round_trips_through_the_store(
 def test_a_build_borrows_the_graph_from_the_configure_before_it(tmp_path: Path) -> None:
     """A run without a reply gets the newest earlier reply of its tree, and only its tree."""
     store = Store(tmp_path / "store")
-    configure = sample_capture(
-        capture_id="20261031T120000Z-000001", created_at="2026-10-31T12:00:00+00:00"
-    )
+    configure = sample_capture(capture_id="20261031T120000.000Z-000001")
     build = sample_capture(
-        capture_id="20261031T120100Z-000002",
-        created_at="2026-10-31T12:01:00+00:00",
+        capture_id="20261031T120100.000Z-000002",
         with_graph=False,
     )
     elsewhere = sample_capture(
-        capture_id="20261031T120200Z-000003",
-        created_at="2026-10-31T12:02:00+00:00",
+        capture_id="20261031T120200.000Z-000003",
         build_dir="/elsewhere/build",
         with_graph=False,
     )
     earlier_build = sample_capture(
-        capture_id="20261031T115900Z-000000",
-        created_at="2026-10-31T11:59:00+00:00",
+        capture_id="20261031T115900.000Z-000000",
         with_graph=False,
     )
     for run in (earlier_build, configure, build, elsewhere):
@@ -303,12 +290,8 @@ def test_a_build_borrows_the_graph_from_the_configure_before_it(tmp_path: Path) 
 def test_runs_captured_within_one_second_keep_capture_order(tmp_path: Path) -> None:
     """A build and the ctest run after it share a second; the milliseconds in the id order them."""
     store = Store(tmp_path)
-    later = sample_capture(
-        capture_id="20261031T120000.900Z-aaaaaa", created_at="2026-10-31T12:00:00.900+00:00"
-    )
-    earlier = sample_capture(
-        capture_id="20261031T120000.100Z-zzzzzz", created_at="2026-10-31T12:00:00.100+00:00"
-    )
+    later = sample_capture(capture_id="20261031T120000.900Z-aaaaaa")
+    earlier = sample_capture(capture_id="20261031T120000.100Z-zzzzzz")
     write_capture(store, later)
     write_capture(store, earlier)
     assert [summary.capture_id for summary in store.summaries()] == [

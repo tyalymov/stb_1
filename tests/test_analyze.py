@@ -19,7 +19,7 @@ def test_summary_text_has_header_totals_phases_and_targets() -> None:
     """The text report carries the run header, the totals, every phase and the ranked targets."""
     text = terminal.format_summary(summarize(sample_capture()))
     assert text.startswith(
-        "capture 20261031T120000Z-abc123  postCMakeBuild  2026-10-31T12:00:00+00:00\n"
+        "capture 20261031T120000.000Z-abc123  postCMakeBuild  2026-10-31T12:00:00+00:00\n"
     )
     assert "build dir: /work/project/build\n" in text
     assert "span" in text and "2.4 s" in text
@@ -51,23 +51,25 @@ def test_json_defaults_to_the_newest_run_and_accepts_references(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The default is the store's newest run; latest~1 and ids work too."""
-    older = sample_capture(
-        capture_id="20261031T120000Z-000001", created_at="2026-10-31T12:00:00+00:00"
-    )
-    newer = sample_capture(
-        capture_id="20261031T120100Z-000002", created_at="2026-10-31T12:01:00+00:00"
-    )
+    older = sample_capture(capture_id="20261031T120000.000Z-000001")
+    newer = sample_capture(capture_id="20261031T120100.000Z-000002")
     store = _store_with(tmp_path, older, newer)
 
     assert main(["analyze", "--store", str(store), "--output-format", "json"]) == 0
-    assert json.loads(capsys.readouterr().out)["summary"]["capture_id"] == "20261031T120100Z-000002"
-    assert main(["analyze", "latest~1", "--store", str(store), "--output-format", "json"]) == 0
-    assert json.loads(capsys.readouterr().out)["summary"]["capture_id"] == "20261031T120000Z-000001"
     assert (
-        main(["analyze", "20261031T120000Z", "--store", str(store), "--output-format", "json"]) == 0
+        json.loads(capsys.readouterr().out)["summary"]["capture_id"]
+        == "20261031T120100.000Z-000002"
+    )
+    assert main(["analyze", "latest~1", "--store", str(store), "--output-format", "json"]) == 0
+    assert (
+        json.loads(capsys.readouterr().out)["summary"]["capture_id"]
+        == "20261031T120000.000Z-000001"
+    )
+    assert (
+        main(["analyze", "20261031T120000", "--store", str(store), "--output-format", "json"]) == 0
     )
     report = json.loads(capsys.readouterr().out)
-    assert report["summary"]["capture_id"] == "20261031T120000Z-000001"
+    assert report["summary"]["capture_id"] == "20261031T120000.000Z-000001"
     assert report["summary"]["totals"]["step_count"] == 8
     assert report["summary"]["phases"][0]["role"] == "configure"
     assert report["critical_path"]["available"] is True
@@ -82,7 +84,10 @@ def test_without_store_the_local_default_is_used(
     write_capture(store, sample_capture())
     monkeypatch.chdir(tmp_path)
     assert main(["analyze", "--output-format", "json"]) == 0
-    assert json.loads(capsys.readouterr().out)["summary"]["capture_id"] == "20261031T120000Z-abc123"
+    assert (
+        json.loads(capsys.readouterr().out)["summary"]["capture_id"]
+        == "20261031T120000.000Z-abc123"
+    )
     assert main(["captures", "--output-format", "json"]) == 0
     assert len(json.loads(capsys.readouterr().out)) == 1
 
