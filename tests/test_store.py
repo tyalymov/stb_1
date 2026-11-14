@@ -95,11 +95,11 @@ def test_broken_manifest_is_a_dump_format_error(tmp_path: Path) -> None:
 
 def test_run_ids_sort_by_time() -> None:
     """Ids embed the capture time, so lexical order is capture order."""
-    earlier = new_run_id(datetime(2026, 10, 31, 12, 0, 0, tzinfo=UTC))
-    later = new_run_id(datetime(2026, 10, 31, 12, 0, 1, tzinfo=UTC))
-    assert earlier.startswith("20261031T120000Z-")
-    assert len(earlier) == len("20261031T120000Z-") + 6
-    assert earlier < later
+    earlier = new_run_id(datetime(2026, 10, 31, 12, 0, 0, 100_000, tzinfo=UTC))
+    later = new_run_id(datetime(2026, 10, 31, 12, 0, 0, 900_000, tzinfo=UTC))
+    assert earlier.startswith("20261031T120000.100Z-")
+    assert len(earlier) == len("20261031T120000.100Z-") + 6
+    assert earlier < later, "milliseconds order two runs of the same second"
 
 
 def _three_runs(store: RunStore) -> list[Run]:
@@ -127,18 +127,16 @@ def _three_runs(store: RunStore) -> list[Run]:
     return runs
 
 
-def test_store_lists_oldest_first_and_points_latest_at_the_newest(tmp_path: Path) -> None:
-    """Summaries come out in capture order; latest is the last one written."""
+def test_store_lists_oldest_first_and_the_last_name_is_the_latest(tmp_path: Path) -> None:
+    """Summaries come out in name order, which is capture order; the store holds runs only."""
     store = RunStore(tmp_path / "store")
     runs = _three_runs(store)
     assert [s.run_id for s in store.summaries()] == [r.manifest.run_id for r in runs]
-    assert store.summaries()[0] == RunSummary.of(runs[0].manifest, len(runs[0].steps))
-    latest = store.latest()
-    assert latest is not None
-    assert latest == runs[2]
-    assert (tmp_path / "store" / "latest").read_text(encoding="utf-8").strip() == runs[
-        2
-    ].manifest.run_id
+    first = RunSummary.read(store.runs_dir / runs[0].manifest.run_id)
+    assert store.summaries()[0] == first
+    assert first.step_count == len(runs[0].steps)
+    assert store.latest() == runs[2]
+    assert [path.name for path in (tmp_path / "store").iterdir()] == ["runs"]
 
 
 def test_references_resolve_to_the_right_run(tmp_path: Path) -> None:
@@ -200,16 +198,6 @@ def test_writing_the_same_id_twice_is_refused(tmp_path: Path) -> None:
         write_run(store, sample_run())
 
 
-def test_summaries_are_rebuilt_when_the_index_is_damaged(tmp_path: Path) -> None:
-    """A corrupt runs.jsonl is regenerated from the manifests on disk."""
-    store = RunStore(tmp_path / "store")
-    runs = _three_runs(store)
-    (tmp_path / "store" / "runs.jsonl").write_text("garbage\n", encoding="utf-8")
-    assert [s.run_id for s in store.summaries()] == [r.manifest.run_id for r in runs]
-    rebuilt = (tmp_path / "store" / "runs.jsonl").read_text(encoding="utf-8").splitlines()
-    assert len(rebuilt) == 3
-
-
 def test_prune_keeps_the_newest_and_fixes_latest(tmp_path: Path) -> None:
     """Pruning by count removes the oldest runs and leaves the index consistent."""
     store = RunStore(tmp_path / "store")
@@ -233,7 +221,6 @@ def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
 
     assert store.prune(older_than=timedelta(seconds=-1)) == [recent.manifest.run_id]
     assert store.latest() is None
-    assert not (tmp_path / "store" / "latest").exists()
 
 
 @pytest.mark.cmake
@@ -308,17 +295,19 @@ def test_a_build_borrows_the_graph_from_the_configure_before_it(tmp_path: Path) 
 
 
 def test_runs_captured_within_one_second_keep_capture_order(tmp_path: Path) -> None:
-    """Ids have whole-second resolution; created_at orders a build and the ctest run after it."""
+    """A build and the ctest run after it share a second; the milliseconds in the id order them."""
     store = RunStore(tmp_path)
-    later = sample_run(run_id="20261031T120000Z-aaaaaa", created_at="2026-10-31T12:00:00.900+00:00")
-    earlier = sample_run(
-        run_id="20261031T120000Z-zzzzzz", created_at="2026-10-31T12:00:00.100+00:00"
+    later = sample_run(
+        run_id="20261031T120000.900Z-aaaaaa", created_at="2026-10-31T12:00:00.900+00:00"
     )
-    write_run(store, earlier)
+    earlier = sample_run(
+        run_id="20261031T120000.100Z-zzzzzz", created_at="2026-10-31T12:00:00.100+00:00"
+    )
     write_run(store, later)
+    write_run(store, earlier)
     assert [summary.run_id for summary in store.summaries()] == [
-        "20261031T120000Z-zzzzzz",
-        "20261031T120000Z-aaaaaa",
+        "20261031T120000.100Z-zzzzzz",
+        "20261031T120000.900Z-aaaaaa",
     ]
-    assert store.resolve("latest") == store.runs_dir / "20261031T120000Z-aaaaaa"
-    assert store.resolve("latest~1") == store.runs_dir / "20261031T120000Z-zzzzzz"
+    assert store.resolve("latest") == store.runs_dir / "20261031T120000.900Z-aaaaaa"
+    assert store.resolve("latest~1") == store.runs_dir / "20261031T120000.100Z-zzzzzz"

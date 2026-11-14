@@ -16,8 +16,10 @@ are parsed out of `raw/` on every read, with the readers in `longpole.cmake`.
     fileapi/         the File API reply directory, copied after a configure
 ```
 
-Run ids are time-ordered: `YYYYMMDDTHHMMSSZ-xxxxxx`, UTC capture time plus six
-random hex digits.
+Run ids are time-ordered: `YYYYMMDDTHHMMSS.mmmZ-xxxxxx`, UTC capture time to the
+millisecond plus six random hex digits. A store is `runs/<run-id>/` and nothing
+else: listing `runs/` by name lists the runs in capture order, and the last name
+is the newest run.
 
 ## manifest.json
 

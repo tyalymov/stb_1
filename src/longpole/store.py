@@ -1,9 +1,11 @@
 """Where run dumps live and how they are found again.
 
-A store is a directory with ``runs/<run_id>/`` dumps, a ``runs.jsonl`` of
-one-line summaries for fast listing, and a ``latest`` file naming the newest
-run. Every command gets its path explicitly through ``--store``; nothing
-looks for it in the environment or the working directory.
+A store is a directory with one ``runs/<run_id>/`` dump per run and
+nothing else. Run ids start with the capture time to the millisecond, so
+listing the directory in name order is listing the runs in capture order,
+and the newest run is the last name. Every command gets the store's path
+explicitly through ``--store``; nothing looks for it in the environment or
+the working directory.
 
 A dump holds raw files and is parsed when read. The target graph of a build
 run comes from the configure before it: a ``postGenerate`` run keeps a copy
@@ -17,19 +19,16 @@ a path to a dump directory.
 
 from __future__ import annotations
 
-import json
 import re
 import secrets
 import shutil
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import cast
 
 from longpole import dump
 from longpole.errors import UnknownRunError
-from longpole.jsonfields import FieldError, Fields, Json
 from longpole.model import Manifest, Run
 
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
@@ -37,7 +36,7 @@ _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
 
 @dataclass(frozen=True, kw_only=True)
 class RunSummary:
-    """The line ``runs.jsonl`` keeps per run, enough to list and resolve without opening dumps.
+    """What listing and resolving need from a run, read from its manifest and index.
 
     Attributes:
         run_id: Store id of the run.
@@ -56,18 +55,6 @@ class RunSummary:
     step_count: int
 
     @classmethod
-    def of(cls, manifest: Manifest, step_count: int) -> RunSummary:
-        """Summarise a run from what the callback knows without parsing snippets."""
-        return cls(
-            run_id=manifest.run_id,
-            created_at=manifest.created_at,
-            hook=manifest.hook,
-            build_dir=manifest.build_dir,
-            labels=manifest.labels,
-            step_count=step_count,
-        )
-
-    @classmethod
     def read(cls, directory: Path) -> RunSummary:
         """Summarise a dump on disk.
 
@@ -76,12 +63,24 @@ class RunSummary:
             IndexFormatError: The copied index is not v1 data.
         """
         manifest = dump.read_manifest(directory)
-        return cls.of(manifest, len(dump.read_index(directory).snippet_paths))
+        return cls(
+            run_id=manifest.run_id,
+            created_at=manifest.created_at,
+            hook=manifest.hook,
+            build_dir=manifest.build_dir,
+            labels=manifest.labels,
+            step_count=len(dump.read_index(directory).snippet_paths),
+        )
 
 
 def new_run_id(now: datetime) -> str:
-    """Make a run id that sorts by capture time."""
-    return f"{now.strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
+    """Make a run id that sorts by capture time: ``20261031T140557.123Z-5d3136``.
+
+    Milliseconds matter: a build and the ctest run right after it are often
+    captured within the same second, and the name alone has to order them.
+    """
+    stamp = now.strftime("%Y%m%dT%H%M%S") + f".{now.microsecond // 1000:03d}Z"
+    return f"{stamp}-{secrets.token_hex(3)}"
 
 
 class RunStore:
@@ -102,16 +101,6 @@ class RunStore:
         """Directory holding one subdirectory per run."""
         return self.root / "runs"
 
-    @property
-    def _summaries_path(self) -> Path:
-        """``runs.jsonl``."""
-        return self.root / "runs.jsonl"
-
-    @property
-    def _latest_path(self) -> Path:
-        """File naming the newest run id."""
-        return self.root / "latest"
-
     def write(
         self,
         manifest: Manifest,
@@ -123,8 +112,7 @@ class RunStore:
         """Store a run from CMake's files and a manifest.
 
         The dump is written to a temporary directory and renamed into place,
-        so a crash mid-write never leaves a half dump under ``runs/``. The
-        summary line and the ``latest`` pointer are updated afterwards.
+        so a crash mid-write never leaves a half dump under ``runs/``.
 
         Raises:
             FileExistsError: A run with that id is already stored.
@@ -138,29 +126,13 @@ class RunStore:
         staging = self.runs_dir / f".tmp-{run_id}"
         if staging.exists():
             shutil.rmtree(staging)
-        listed = tuple(snippets)
-        dump.write_dump(staging, manifest, index=index, snippets=listed, reply_dir=reply_dir)
+        dump.write_dump(staging, manifest, index=index, snippets=snippets, reply_dir=reply_dir)
         staging.rename(final)
-        self._append_summary(RunSummary.of(manifest, len(listed)))
-        self._write_latest(run_id)
         return final
 
     def summaries(self) -> list[RunSummary]:
-        """Every stored run, oldest first.
-
-        ``runs.jsonl`` is the source; if it is missing or unreadable the
-        manifests under ``runs/`` are scanned instead and the file rebuilt,
-        so a damaged index costs time, not data.
-        """
-        try:
-            summaries = self._read_summaries()
-        except (OSError, ValueError, FieldError):
-            # ValueError covers json.JSONDecodeError: a half-written line.
-            summaries = None
-        if summaries is None:
-            summaries = [RunSummary.read(path) for path in self._run_dirs()]
-            self._rewrite_summaries(summaries)
-        return sorted(summaries, key=lambda summary: (summary.created_at, summary.run_id))
+        """Every stored run, oldest first, by directory name."""
+        return [RunSummary.read(path) for path in self._run_dirs()]
 
     def list(
         self,
@@ -264,19 +236,14 @@ class RunStore:
         """Add a run from an archive made by :meth:`pack`, possibly on another machine.
 
         This is how a CI job brings in the baseline run it downloaded. The
-        dump is extracted under ``runs/`` and indexed like a freshly written
-        run.
+        dump is extracted under ``runs/``, where its name places it in order.
 
         Raises:
             FileExistsError: A run with the same id is already stored.
             DumpFormatError: The archive is not a single valid run dump.
         """
         self.runs_dir.mkdir(parents=True, exist_ok=True)
-        directory = dump.unpack(archive, self.runs_dir)
-        self._append_summary(RunSummary.read(directory))
-        newest = self.summaries()[-1].run_id
-        self._write_latest(newest)
-        return directory
+        return dump.unpack(archive, self.runs_dir)
 
     def prune(self, *, keep: int | None = None, older_than: timedelta | None = None) -> list[str]:
         """Delete runs beyond the ``keep`` newest or older than ``older_than``."""
@@ -289,12 +256,6 @@ class RunStore:
             doomed.update(s.run_id for s in summaries if s.created_at < floor)
         for run_id in doomed:
             shutil.rmtree(self.runs_dir / run_id, ignore_errors=True)
-        remaining = [summary for summary in summaries if summary.run_id not in doomed]
-        self._rewrite_summaries(remaining)
-        if remaining:
-            self._write_latest(remaining[-1].run_id)
-        elif self._latest_path.exists():
-            self._latest_path.unlink()
         return sorted(doomed)
 
     def _run_dirs(self) -> list[Path]:
@@ -306,55 +267,3 @@ class RunStore:
             for path in self.runs_dir.iterdir()
             if path.is_dir() and not path.name.startswith(".") and (path / dump.MANIFEST).is_file()
         )
-
-    def _read_summaries(self) -> list[RunSummary] | None:
-        """Parse ``runs.jsonl``.
-
-        Raises:
-            FieldError: A line is a JSON value but not a summary object.
-            ValueError: A line is not JSON.
-            OSError: The file cannot be read.
-        """
-        if not self._summaries_path.is_file():
-            return None
-        summaries: list[RunSummary] = []
-        for line in self._summaries_path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            document: object = json.loads(line)
-            if not isinstance(document, dict):
-                raise FieldError("runs.jsonl line is not a JSON object")
-            # JSON object keys are always strings; the cast only tells the type checker so.
-            fields = Fields(cast(Json, document))
-            summaries.append(
-                RunSummary(
-                    run_id=fields.string("run_id"),
-                    created_at=fields.string("created_at"),
-                    hook=fields.string("hook"),
-                    build_dir=fields.string("build_dir"),
-                    labels=fields.strings("labels"),
-                    step_count=fields.integer("step_count"),
-                )
-            )
-        return summaries
-
-    def _append_summary(self, summary: RunSummary) -> None:
-        """Add one line to ``runs.jsonl``."""
-        with self._summaries_path.open("a", encoding="utf-8") as summaries:
-            summaries.write(json.dumps(asdict(summary), sort_keys=True) + "\n")
-
-    def _rewrite_summaries(self, summaries: Iterable[RunSummary]) -> None:
-        """Replace ``runs.jsonl`` atomically."""
-        self.root.mkdir(parents=True, exist_ok=True)
-        staging = self._summaries_path.with_suffix(".jsonl.tmp")
-        staging.write_text(
-            "".join(json.dumps(asdict(s), sort_keys=True) + "\n" for s in summaries),
-            encoding="utf-8",
-        )
-        staging.replace(self._summaries_path)
-
-    def _write_latest(self, run_id: str) -> None:
-        """Point ``latest`` at a run, atomically."""
-        staging = self._latest_path.with_suffix(".tmp")
-        staging.write_text(run_id + "\n", encoding="utf-8")
-        staging.replace(self._latest_path)
