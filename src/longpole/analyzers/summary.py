@@ -121,10 +121,10 @@ def summarize(run: Capture, *, top: int = 10) -> Summary:
     """Summarise a capture."""
     leaf_steps = [step for step in run.steps if step.role not in WRAPPER_ROLES]
     return Summary(
-        capture_id=run.manifest.capture_id,
+        capture_id=run.capture_id,
         hook=run.manifest.hook,
         build_dir=run.manifest.build_dir,
-        created_at=run.manifest.created_at.isoformat(),
+        created_at=run.created_at.isoformat(),
         totals=Totals(
             span_ms=run.span_ms,
             busy_ms=sum(step.duration_ms for step in leaf_steps),

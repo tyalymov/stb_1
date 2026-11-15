@@ -1,9 +1,10 @@
 """Where captures live and how they are found again.
 
 A store is a directory with one ``captures/<capture_id>/`` dump per capture and
-nothing else. Capture ids start with the capture time to the millisecond, so
-listing the directory in name order is listing the captures in capture order,
-and the newest capture is the last name. Every command gets the store's path
+nothing else. The directory name is the only place the id is kept. Capture
+ids start with the capture time to the millisecond, so listing the directory
+in name order is listing the captures in capture order, and the newest
+capture is the last name. Every command gets the store's path
 explicitly through ``--store``; nothing looks for it in the environment or
 the working directory.
 
@@ -20,7 +21,6 @@ a path to a dump directory.
 from __future__ import annotations
 
 import re
-import secrets
 import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -29,7 +29,7 @@ from pathlib import Path
 
 from longpole import dump
 from longpole.errors import UnknownReferenceError
-from longpole.model import Capture, Manifest
+from longpole.model import Capture, Manifest, capture_time
 
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
 
@@ -39,8 +39,7 @@ class CaptureSummary:
     """What listing and resolving need from a capture, read from its manifest and index.
 
     Attributes:
-        capture_id: Store id of the capture.
-        created_at: Capture time, from the id.
+        capture_id: Store id of the capture, the name of its directory.
         hook: Hook that produced the capture.
         build_dir: Build tree the capture came from.
         labels: The capture's labels.
@@ -48,11 +47,15 @@ class CaptureSummary:
     """
 
     capture_id: str
-    created_at: datetime
     hook: str
     build_dir: str
     labels: tuple[str, ...]
     step_count: int
+
+    @property
+    def created_at(self) -> datetime:
+        """Capture time, read from the id."""
+        return capture_time(self.capture_id)
 
     @classmethod
     def read(cls, directory: Path) -> CaptureSummary:
@@ -64,23 +67,12 @@ class CaptureSummary:
         """
         manifest = dump.read_manifest(directory)
         return cls(
-            capture_id=manifest.capture_id,
-            created_at=manifest.created_at,
+            capture_id=directory.name,
             hook=manifest.hook,
             build_dir=manifest.build_dir,
             labels=manifest.labels,
             step_count=len(dump.read_index(directory).snippet_paths),
         )
-
-
-def new_capture_id(now: datetime) -> str:
-    """Make a capture id that sorts by capture time: ``20261031T140557.123Z-5d3136``.
-
-    Milliseconds matter: a build and the ctest run right after it are often
-    captured within the same second, and the name alone has to order them.
-    """
-    stamp = now.strftime("%Y%m%dT%H%M%S") + f".{now.microsecond // 1000:03d}Z"
-    return f"{stamp}-{secrets.token_hex(3)}"
 
 
 class Store:
@@ -103,13 +95,14 @@ class Store:
 
     def write(
         self,
+        capture_id: str,
         manifest: Manifest,
         *,
         index: Path,
         snippets: Iterable[Path],
         reply_dir: Path | None = None,
     ) -> Path:
-        """Store a capture from CMake's files and a manifest.
+        """Store a capture from CMake's files and a manifest under ``captures/<capture_id>``.
 
         The dump is written to a temporary directory and renamed into place,
         so a crash mid-write never leaves a half dump under ``captures/``.
@@ -118,7 +111,6 @@ class Store:
             FileExistsError: A capture with that id is already stored.
             OSError: A file cannot be copied or the store cannot be written.
         """
-        capture_id = manifest.capture_id
         final = self.captures_dir / capture_id
         if final.exists():
             raise FileExistsError(f"capture {capture_id} already exists in {self.root}")
@@ -200,9 +192,10 @@ class Store:
         """
         directory = self.resolve(ref)
         manifest = dump.read_manifest(directory)
-        return dump.read_capture(directory, reply_from=self.reply_for(manifest))
+        reply = self.reply_for(directory.name, Path(manifest.build_dir))
+        return dump.read_capture(directory, reply_from=reply)
 
-    def reply_for(self, manifest: Manifest) -> Path | None:
+    def reply_for(self, capture_id: str, build_dir: Path) -> Path | None:
         """The File API reply describing the tree as it was for a capture.
 
         A configure copies the reply into its own dump; a build does not,
@@ -212,8 +205,8 @@ class Store:
         holding a reply, is the one.
         """
         for summary in reversed(self.summaries()):
-            same_tree = summary.build_dir == manifest.build_dir
-            not_later = summary.capture_id <= manifest.capture_id
+            same_tree = summary.build_dir == str(build_dir)
+            not_later = summary.capture_id <= capture_id
             candidate = dump.reply_dir(self.captures_dir / summary.capture_id)
             if same_tree and not_later and candidate.is_dir():
                 return candidate

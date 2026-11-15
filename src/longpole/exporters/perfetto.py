@@ -80,10 +80,10 @@ def trace_document(run: Capture, report: Report) -> dict[str, object]:
         "displayTimeUnit": "ms",
         "otherData": {
             "longpole": __version__,
-            "capture_id": run.manifest.capture_id,
+            "capture_id": run.capture_id,
             "hook": run.manifest.hook,
             "build_dir": run.manifest.build_dir,
-            "created_at": run.manifest.created_at.isoformat(),
+            "created_at": run.created_at.isoformat(),
             "cmake_version": environment.cmake_version,
             "generator": environment.generator,
         },

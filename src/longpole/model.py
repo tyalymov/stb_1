@@ -15,6 +15,7 @@ dump written today can be re-read by a smarter reader tomorrow.
 
 from __future__ import annotations
 
+import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Final
@@ -289,14 +290,28 @@ class Environment:
     ccache: dict[str, str] | None = None
 
 
+def new_capture_id(now: datetime) -> str:
+    """Make a capture id that sorts by capture time: ``20261031T140557.123Z-5d3136``.
+
+    The id is the UTC capture time to the millisecond, then six random hex
+    digits. Milliseconds matter: a build and the ctest run right after it are
+    often captured within the same second, and the name alone has to order them.
+    """
+    stamp = now.strftime("%Y%m%dT%H%M%S") + f".{now.microsecond // 1000:03d}Z"
+    return f"{stamp}-{secrets.token_hex(3)}"
+
+
+def capture_time(capture_id: str) -> datetime:
+    """Read the capture time back from an id made by :func:`new_capture_id`."""
+    return datetime.strptime(capture_id[:19], "%Y%m%dT%H%M%S.%f").replace(tzinfo=UTC)
+
+
 @dataclass(frozen=True, kw_only=True)
 class Manifest:
-    """Where, when and how a capture was captured.
+    """What the callback knew at capture time, as ``manifest.json`` holds it.
 
     Attributes:
         format_version: Dump layout version, :data:`DUMP_FORMAT_VERSION`.
-        capture_id: Store id, ``YYYYMMDDTHHMMSS.mmmZ-xxxxxx``: the capture time
-            in UTC to the millisecond, then six random hex digits.
         tool_version: longpole version that wrote the dump.
         hook: Hook that produced the index: ``postCMakeBuild``, ``postCTest``,
             ``manual`` and so on.
@@ -308,17 +323,11 @@ class Manifest:
     """
 
     format_version: int = DUMP_FORMAT_VERSION
-    capture_id: str
     tool_version: str
     hook: str
     build_dir: str
     environment: Environment
     labels: tuple[str, ...] = ()
-
-    @property
-    def created_at(self) -> datetime:
-        """Capture time, read back from the id, which starts with it."""
-        return datetime.strptime(self.capture_id[:19], "%Y%m%dT%H%M%S.%f").replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -326,6 +335,7 @@ class Capture:
     """One captured index: its steps, the target graph and the host description.
 
     Attributes:
+        capture_id: Store id, see :func:`new_capture_id`; the dump directory's name.
         manifest: Capture metadata.
         data_version: Version of the instrumentation data, from the index.
         steps: Every step the index listed, in index order.
@@ -336,12 +346,18 @@ class Capture:
             ask for it.
     """
 
+    capture_id: str
     manifest: Manifest
     data_version: DataVersion
     steps: tuple[Step, ...]
     graph: Graph | None = None
     toolchains: tuple[Toolchain, ...] = ()
     system: SystemInfo | None = None
+
+    @property
+    def created_at(self) -> datetime:
+        """Capture time, read from the id."""
+        return capture_time(self.capture_id)
 
     def steps_with_role(self, role: str) -> tuple[Step, ...]:
         """Select steps of one role, keeping index order."""

@@ -28,8 +28,9 @@ from longpole.model import (
     Step,
     TargetNode,
     Toolchain,
+    new_capture_id,
 )
-from longpole.store import Store, new_capture_id
+from longpole.store import Store
 from tests.support.cmake import CapturedIndex
 
 
@@ -81,7 +82,11 @@ def write_capture(store: Store, run: Capture) -> Path:
     with tempfile.TemporaryDirectory() as scratch:
         files = raw_files(run, Path(scratch))
         return store.write(
-            run.manifest, index=files.index, snippets=files.snippets, reply_dir=files.reply_dir
+            run.capture_id,
+            run.manifest,
+            index=files.index,
+            snippets=files.snippets,
+            reply_dir=files.reply_dir,
         )
 
 
@@ -201,8 +206,8 @@ def capture_from_stub(capture: CapturedIndex, build_dir: Path) -> Capture:
     )
     reply = fileapi.read_reply(fileapi.reply_dir(build_dir))
     return Capture(
+        capture_id=new_capture_id(datetime.now(UTC)),
         manifest=Manifest(
-            capture_id=new_capture_id(datetime.now(UTC)),
             tool_version="test",
             hook=index.hook,
             build_dir=str(index.build_dir),
@@ -317,7 +322,6 @@ def sample_capture(
         }
     )
     manifest = Manifest(
-        capture_id=capture_id,
         tool_version="0.0.1.dev0",
         hook="postCMakeBuild",
         build_dir=build_dir,
@@ -330,6 +334,7 @@ def sample_capture(
         labels=labels,
     )
     return Capture(
+        capture_id=capture_id,
         manifest=manifest,
         data_version=DataVersion(major=1, minor=2),
         steps=tuple(steps),

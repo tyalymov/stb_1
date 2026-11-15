@@ -12,16 +12,16 @@ from longpole import dump
 from longpole.cmake import fileapi, snippets
 from longpole.env import collect
 from longpole.errors import DumpFormatError, SnippetFormatError, UnknownReferenceError
-from longpole.model import Capture, DataVersion, Manifest
-from longpole.store import CaptureSummary, Store, new_capture_id
+from longpole.model import Capture, DataVersion, Manifest, new_capture_id
+from longpole.store import CaptureSummary, Store
 from tests.conftest import BuiltChain
 from tests.support.captures import raw_files, sample_capture, write_capture
 
 
 def _dump(run: Capture, tmp_path: Path) -> Path:
-    """Write a run's dump under ``tmp_path/run`` from synthesised raw files."""
+    """Write a capture's dump under ``tmp_path/<capture_id>`` from synthesised raw files."""
     files = raw_files(run, tmp_path / "raw")
-    directory = tmp_path / "run"
+    directory = tmp_path / run.capture_id
     dump.write_dump(
         directory,
         run.manifest,
@@ -128,8 +128,8 @@ def test_store_lists_oldest_first_and_the_last_name_is_the_latest(tmp_path: Path
     """Summaries come out in name order, which is capture order; the store holds runs only."""
     store = Store(tmp_path / "store")
     runs = _three_captures(store)
-    assert [s.capture_id for s in store.summaries()] == [r.manifest.capture_id for r in runs]
-    first = CaptureSummary.read(store.captures_dir / runs[0].manifest.capture_id)
+    assert [s.capture_id for s in store.summaries()] == [r.capture_id for r in runs]
+    first = CaptureSummary.read(store.captures_dir / runs[0].capture_id)
     assert store.summaries()[0] == first
     assert first.step_count == len(runs[0].steps)
     assert store.latest() == runs[2]
@@ -145,7 +145,7 @@ def test_references_resolve_to_the_right_run(tmp_path: Path) -> None:
     assert store.read("latest~2") == first
     assert store.read("20261031T120000") == first
     assert store.read("label:ci:7") == second
-    assert store.read(str(store.captures_dir / second.manifest.capture_id)) == second
+    assert store.read(str(store.captures_dir / second.capture_id)) == second
 
 
 def test_unresolvable_references_say_why(tmp_path: Path) -> None:
@@ -176,14 +176,14 @@ def test_list_filters_by_build_dir_and_label(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
     first, second, third = _three_captures(store)
     assert [s.capture_id for s in store.list(build_dir=Path("/work/project/build"))] == [
-        first.manifest.capture_id,
-        third.manifest.capture_id,
+        first.capture_id,
+        third.capture_id,
     ]
-    assert [s.capture_id for s in store.list(label="ci:7")] == [second.manifest.capture_id]
+    assert [s.capture_id for s in store.list(label="ci:7")] == [second.capture_id]
     since = datetime(2026, 10, 31, 12, 1, 0, tzinfo=UTC)
     assert [s.capture_id for s in store.list(since=since)] == [
-        second.manifest.capture_id,
-        third.manifest.capture_id,
+        second.capture_id,
+        third.capture_id,
     ]
 
 
@@ -200,9 +200,9 @@ def test_prune_keeps_the_newest_and_fixes_latest(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
     first, second, third = _three_captures(store)
     removed = store.prune(keep=1)
-    assert removed == [first.manifest.capture_id, second.manifest.capture_id]
-    assert [s.capture_id for s in store.summaries()] == [third.manifest.capture_id]
-    assert not (store.captures_dir / first.manifest.capture_id).exists()
+    assert removed == [first.capture_id, second.capture_id]
+    assert [s.capture_id for s in store.summaries()] == [third.capture_id]
+    assert not (store.captures_dir / first.capture_id).exists()
     assert store.read("latest") == third
 
 
@@ -213,10 +213,10 @@ def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
     recent = sample_capture(capture_id=new_capture_id(datetime.now(UTC)))
     write_capture(store, old)
     write_capture(store, recent)
-    assert store.prune(older_than=timedelta(days=30)) == [old.manifest.capture_id]
+    assert store.prune(older_than=timedelta(days=30)) == [old.capture_id]
     assert store.read("latest") == recent
 
-    assert store.prune(older_than=timedelta(seconds=-60)) == [recent.manifest.capture_id]
+    assert store.prune(older_than=timedelta(seconds=-60)) == [recent.capture_id]
     assert store.latest() is None
 
 
@@ -230,8 +230,8 @@ def test_a_real_capture_round_trips_through_the_store(
     index = snippets.read_index(
         capture.directory / "index.json", data_dir=capture.directory / "snippets"
     )
+    capture_id = new_capture_id(datetime.now(UTC))
     manifest = Manifest(
-        capture_id=new_capture_id(datetime.now(UTC)),
         tool_version="test",
         hook=index.hook,
         build_dir=str(index.build_dir),
@@ -240,6 +240,7 @@ def test_a_real_capture_round_trips_through_the_store(
     )
     store = Store(tmp_path / "store")
     store.write(
+        capture_id,
         manifest,
         index=index.path,
         snippets=index.snippet_paths,
@@ -247,6 +248,7 @@ def test_a_real_capture_round_trips_through_the_store(
     )
 
     loaded = store.read("latest")
+    assert loaded.capture_id == capture_id
     assert loaded.manifest == manifest
     assert loaded.steps == snippets.read_steps(index)
     assert loaded.graph is not None
@@ -256,7 +258,7 @@ def test_a_real_capture_round_trips_through_the_store(
     assert loaded.data_version == DataVersion(
         major=1, minor={3: 0, 4: 1, 5: 2}[built_chain.version[1]]
     )
-    dump_dir = store.captures_dir / manifest.capture_id
+    dump_dir = store.captures_dir / capture_id
     assert len(list((dump_dir / "raw" / "snippets").iterdir())) == len(loaded.steps)
     assert (dump_dir / "raw" / "fileapi").is_dir()
 
@@ -281,10 +283,10 @@ def test_a_build_borrows_the_graph_from_the_configure_before_it(tmp_path: Path) 
     for run in (earlier_build, configure, build, elsewhere):
         write_capture(store, run)
 
-    assert store.read(build.manifest.capture_id).graph == configure.graph
-    assert store.read(build.manifest.capture_id).toolchains == configure.toolchains
-    assert store.read(elsewhere.manifest.capture_id).graph is None, "another tree"
-    assert store.read(earlier_build.manifest.capture_id).graph is None, "before any configure"
+    assert store.read(build.capture_id).graph == configure.graph
+    assert store.read(build.capture_id).toolchains == configure.toolchains
+    assert store.read(elsewhere.capture_id).graph is None, "another tree"
+    assert store.read(earlier_build.capture_id).graph is None, "before any configure"
 
 
 def test_runs_captured_within_one_second_keep_capture_order(tmp_path: Path) -> None:

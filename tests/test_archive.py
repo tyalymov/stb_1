@@ -16,7 +16,7 @@ from tests.support.captures import raw_files, sample_capture, write_capture
 def _dump(run: Capture, tmp_path: Path) -> Path:
     """Write a run's dump under ``tmp_path/source``."""
     files = raw_files(run, tmp_path / "raw")
-    source = tmp_path / "source" / run.manifest.capture_id
+    source = tmp_path / "source" / run.capture_id
     dump.write_dump(
         source, run.manifest, index=files.index, snippets=files.snippets, reply_dir=files.reply_dir
     )
@@ -31,7 +31,7 @@ def test_pack_and_unpack_round_trip(tmp_path: Path) -> None:
     archive = dump.pack(source, tmp_path / "out" / "run.tar.zst")
     assert archive.is_file()
     extracted = dump.unpack(archive, tmp_path / "dest")
-    assert extracted == tmp_path / "dest" / run.manifest.capture_id
+    assert extracted == tmp_path / "dest" / run.capture_id
     assert dump.read_capture(extracted) == run
     assert (extracted / "raw" / "index.json").is_file()
     assert not list((tmp_path / "dest").glob(".unpack-*"))
@@ -71,14 +71,14 @@ def test_store_pack_and_import_move_a_run_between_stores(tmp_path: Path) -> None
     run = sample_capture(labels=("baseline",))
     write_capture(origin, run)
     archive = origin.pack("latest", tmp_path / "transfer")
-    assert archive.name == f"{run.manifest.capture_id}.tar.zst"
+    assert archive.name == f"{run.capture_id}.tar.zst"
 
     target = Store(tmp_path / "target")
     imported = target.import_archive(archive)
-    assert imported == target.captures_dir / run.manifest.capture_id
+    assert imported == target.captures_dir / run.capture_id
     assert target.read("latest") == run
     assert target.read("label:baseline") == run
-    assert [summary.capture_id for summary in target.summaries()] == [run.manifest.capture_id]
+    assert [summary.capture_id for summary in target.summaries()] == [run.capture_id]
 
     with pytest.raises(FileExistsError):
         target.import_archive(archive)

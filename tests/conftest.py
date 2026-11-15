@@ -13,8 +13,7 @@ import pytest
 
 from longpole.cmake import fileapi, snippets
 from longpole.env import collect
-from longpole.model import Capture, Manifest
-from longpole.store import new_capture_id
+from longpole.model import Capture, Manifest, new_capture_id
 from tests.support.captures import capture_from_stub
 from tests.support.cmake import (
     CapturedIndex,
@@ -195,8 +194,8 @@ def chain_capture(built_chain: BuiltChain) -> Capture:
     reply = fileapi.read_reply(fileapi.reply_dir(built_chain.project.build_dir))
     assert reply is not None
     return Capture(
+        capture_id=new_capture_id(datetime.now(UTC)),
         manifest=Manifest(
-            capture_id=new_capture_id(datetime.now(UTC)),
             tool_version="test",
             hook=index.hook,
             build_dir=str(index.build_dir),

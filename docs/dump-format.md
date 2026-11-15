@@ -16,17 +16,18 @@ are parsed out of `raw/` on every read, with the readers in `longpole.cmake`.
     fileapi/         the File API reply directory, copied after a configure
 ```
 
-Capture ids are time-ordered: `YYYYMMDDTHHMMSS.mmmZ-xxxxxx`, UTC capture time to the
-millisecond plus six random hex digits. A store is `captures/<capture-id>/` and nothing
-else: listing `captures/` by name lists the captures in order, and the last name
-is the newest capture.
+The directory name is the capture id, and nothing inside the dump repeats it.
+Capture ids are time-ordered: `YYYYMMDDTHHMMSS.mmmZ-xxxxxx`, UTC capture time
+to the millisecond plus six random hex digits, so the capture time is read
+from the name. A store is `captures/<capture-id>/` and nothing else: listing
+`captures/` by name lists the captures in order, and the last name is the
+newest capture.
 
 ## manifest.json
 
 | Field | Type | Meaning |
 |-------|------|---------|
 | `format_version` | integer | `3` for this layout. |
-| `capture_id` | string | Same as the directory name; it starts with the capture time. |
 | `tool_version` | string | longpole version that wrote the dump. |
 | `hook` | string | CMake hook that produced the index (`postGenerate`, `postCMakeBuild`, `postCTest`, ...). |
 | `build_dir` | string | Build tree from the index, with symlinks resolved (`/private/var/...` rather than `/var/...` on macOS). |

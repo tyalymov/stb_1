@@ -28,8 +28,8 @@ from longpole import __version__, env, output
 from longpole.cmake import fileapi
 from longpole.errors import IndexFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import Manifest
-from longpole.store import Store, new_capture_id
+from longpole.model import Manifest, new_capture_id
+from longpole.store import Store
 
 log = logging.getLogger(__name__)
 
@@ -73,9 +73,8 @@ def capture(
         output.stderr(f"longpole: {hook}: empty index, nothing recorded")
         return 0
 
-    now = datetime.now(UTC)
+    capture_id = new_capture_id(datetime.now(UTC))
     manifest = Manifest(
-        capture_id=new_capture_id(now),
         tool_version=__version__,
         hook=hook,
         build_dir=str(build_dir),
@@ -86,6 +85,7 @@ def capture(
     # one describes the tree every build until the next configure runs on.
     reply = fileapi.reply_dir(build_dir)
     directory = Store(store).write(
+        capture_id,
         manifest,
         index=index,
         snippets=snippets,
@@ -94,7 +94,7 @@ def capture(
     log.info("stored %s as %s", hook, directory)
     count = len(snippets)
     output.stderr(
-        f"longpole: {hook} recorded as {manifest.capture_id}: "
+        f"longpole: {hook} recorded as {capture_id}: "
         f"{count} snippet{'s' if count != 1 else ''} (longpole analyze)"
     )
     return 0

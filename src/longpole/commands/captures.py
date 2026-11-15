@@ -183,8 +183,8 @@ def _show(store: Store, ref: str, *, output_format: OutputFormat) -> int:
 
 
 def _manifest_document(loaded: Capture) -> dict[str, object]:
-    """The manifest plus two counts, for JSON."""
-    document: dict[str, object] = asdict(loaded.manifest)
+    """The capture id, the manifest and two counts, for JSON."""
+    document: dict[str, object] = {"capture_id": loaded.capture_id, **asdict(loaded.manifest)}
     document["data_version"] = asdict(loaded.data_version)
     document["steps"] = len(loaded.steps)
     document["has_graph"] = loaded.graph is not None
@@ -196,8 +196,8 @@ def _manifest_table(loaded: Capture) -> str:
     manifest = loaded.manifest
     environment = manifest.environment
     rows = [
-        ("capture", manifest.capture_id),
-        ("captured", manifest.created_at.isoformat()),
+        ("capture", loaded.capture_id),
+        ("captured", loaded.created_at.isoformat()),
         ("hook", manifest.hook),
         ("build dir", manifest.build_dir),
         ("data version", str(loaded.data_version)),

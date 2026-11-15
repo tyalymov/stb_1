@@ -1,12 +1,13 @@
 """Write a capture and read it back, in the layout ``docs/dump-format.md`` fixes.
 
-A dump is a directory with two things: ``manifest.json``, what the callback
-knew at capture time, and ``raw/``, what CMake wrote: the index, every
-snippet it listed and, after a configure, the File API reply. Nothing else
-is stored. Steps, graph, toolchains and the host description are parsed out
-of ``raw/`` on every read, so the callback never parses anything that could
-fail while CMake is about to delete the originals, and a dump written today
-reads with whatever a later longpole knows about the data.
+A dump is a directory named after the capture id with two things in it:
+``manifest.json``, what the callback knew at capture time, and ``raw/``,
+what CMake wrote: the index, every snippet it listed and, after a
+configure, the File API reply. Nothing else is stored. Steps, graph,
+toolchains and the host description are parsed out of ``raw/`` on every
+read, so the callback never parses anything that could fail while CMake is
+about to delete the originals, and a dump written today reads with whatever
+a later longpole knows about the data.
 """
 
 from __future__ import annotations
@@ -114,6 +115,7 @@ def read_capture(directory: Path, *, reply_from: Path | None = None) -> Capture:
     source = own if own.is_dir() else reply_from
     reply = fileapi.read_reply(source) if source is not None else None
     return Capture(
+        capture_id=directory.name,
         manifest=manifest,
         data_version=index.version,
         steps=steps,
@@ -136,7 +138,6 @@ def _manifest(fields: Fields) -> Manifest:
     """
     return Manifest(
         format_version=fields.integer("format_version"),
-        capture_id=fields.string("capture_id"),
         tool_version=fields.string("tool_version"),
         hook=fields.string("hook"),
         build_dir=fields.string("build_dir"),
