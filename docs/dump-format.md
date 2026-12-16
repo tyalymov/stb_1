@@ -16,6 +16,7 @@ are parsed out of `raw/core.cmake/` on every read, with the readers in `longpole
       index.json     the index exactly as CMake passed it to the callback
       data/          every snippet the index listed, unchanged, and the files they point at
       fileapi/       the File API reply directory, copied after a configure
+      ctest.json     `ctest --show-only=json-v1` for the tree, after a configure and after a build
 ```
 
 The directory name is the capture id, and nothing inside the dump repeats it.
@@ -82,6 +83,17 @@ point of keeping raw files is that such a dump is still stored and still
 reads, unknown snippet fields landing in `Step.extra`. The schema serves the
 tests, which check longpole's reading of the format against CMake's own
 description of it.
+
+## raw/core.cmake/ctest.json
+
+The tests of the tree as `ctest --show-only=json-v1` lists them, written by
+the `postGenerate` and `postCMakeBuild` captures. The listing is taken from a
+copy of the tree's `CTestTestfile.cmake` files, because `ctest` run inside the
+callback waits forever on CMake's instrumentation lock; working directories
+in it name the build tree, not the copy. A test whose program was not built
+yet has no `command` in the `postGenerate` listing, so the one after a build is
+the complete one. When `ctest` cannot be found or fails, the file is absent and
+the plugin's `warnings` in the manifest say why.
 
 ## raw/core.cmake/fileapi/
 

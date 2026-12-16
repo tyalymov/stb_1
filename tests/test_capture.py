@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -229,6 +230,67 @@ def test_compile_traces_are_copied_when_the_project_asks_the_compiler_for_them(
     assert len(list((data / "compile-trace").glob("*.json"))) == 3
 
 
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path) -> None:
+    """The postGenerate capture of a project with tests holds ctest's listing for the tree."""
+    project = make_project("with_tests", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, "postGenerate")
+    project.configure()
+
+    store = Store(store_dir)
+    (summary,) = store.summaries()
+    directory = store.captures_dir / summary.capture_id
+    listing = json.loads((directory / "raw" / "core.cmake" / "ctest.json").read_text())
+    tests = listing["tests"]
+    assert sorted(test["name"] for test in tests) == ["failing", "fast", "medium", "slow"]
+    build = str(project.build_dir.resolve())
+    for test in tests:
+        (working_dir,) = (
+            p["value"] for p in test["properties"] if p["name"] == "WORKING_DIRECTORY"
+        )
+        assert working_dir == build
+    assert dump.read_manifest(directory).plugins[0].warnings == ()
+
+
+def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without a usable ctest the capture is still ok; the manifest says what is missing."""
+    build = tmp_path / "build"
+    data = build / ".cmake" / "instrumentation" / "v1" / "data"
+    data.mkdir(parents=True)
+    failing = shutil.which("false")
+    assert failing is not None
+    (build / "CMakeCache.txt").write_text(f"CMAKE_CTEST_COMMAND:INTERNAL={failing}\n")
+    (data / "generate-1.json").write_text("{}", encoding="utf-8")
+    index = data / "index-1.json"
+    index.write_text(
+        json.dumps(
+            {
+                "version": {"major": 1, "minor": 2},
+                "buildDir": str(build),
+                "dataDir": str(data),
+                "hook": "postGenerate",
+                "snippets": ["generate-1.json"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir)]) == 0
+    assert "WARNING: core.cmake: ctest --show-only failed" in capsys.readouterr().err
+
+    store = Store(store_dir)
+    (summary,) = store.summaries()
+    directory = store.captures_dir / summary.capture_id
+    (plugin,) = dump.read_manifest(directory).plugins
+    assert plugin.status == "ok"
+    assert plugin.warnings[0].startswith("ctest --show-only failed")
+    assert not (directory / "raw" / "core.cmake" / "ctest.json").exists()
+
+
 def test_a_missing_snippet_fails_the_plugin_but_the_capture_is_stored(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -268,8 +330,6 @@ def test_build_tree_with_a_space_in_its_path_records_its_runs(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
     """CMake hands the index path to the callback intact even when the path has a space."""
-    import shutil
-
     from tests.conftest import FIXTURES
 
     root = tmp_path / "with space"

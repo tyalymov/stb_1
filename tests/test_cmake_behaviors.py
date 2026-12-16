@@ -8,14 +8,16 @@ starts failing on a new release, that document needs a new row.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from tests.conftest import cmake_version_of, make_project
-from tests.support.cmake import InstrumentationQuery
+from tests.support.cmake import CMakeProject, InstrumentationQuery
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -224,3 +226,74 @@ def test_compile_trace_does_not_add_the_compiler_flag(tmp_path: Path, cmake_bina
     compiles = project.captured()[-1].with_role("compile")
     assert compiles
     assert all(snippet["traceFile"] is None for snippet in compiles)
+
+
+CTEST_PROBE = """\
+import json, subprocess, sys
+build = json.load(open(sys.argv[-1]))["buildDir"]
+try:
+    subprocess.run(
+        [sys.argv[1], "--show-only=json-v1", "--test-dir", build],
+        capture_output=True, timeout=5, check=True,
+    )
+    outcome = "listed"
+except subprocess.TimeoutExpired:
+    outcome = "hung"
+open(sys.argv[2], "w").write(outcome)
+"""
+
+
+def test_ctest_inside_a_callback_waits_on_the_indexing_lock(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """A ctest run from a callback never returns: it needs the lock the indexing holds.
+
+    The probe gives it five seconds and records whether it came back. The
+    lock is ``.cmake/instrumentation/v1/.index.lock``; with a ``postCTest``
+    hook registered ctest takes it for its own indexing, even to list.
+    """
+    probe = tmp_path / "probe.py"
+    probe.write_text(CTEST_PROBE, encoding="utf-8")
+    outcome = tmp_path / "outcome"
+    project = make_project("with_tests", tmp_path, cmake_binary)
+    project.write_query(
+        InstrumentationQuery(
+            hooks=("postGenerate", "postCTest"),
+            callbacks=(f"{sys.executable} {probe} {project.ctest} {outcome}",),
+        )
+    )
+    project.configure()
+    assert outcome.read_text(encoding="utf-8") == "hung"
+
+
+def test_a_test_has_no_command_before_its_program_is_built(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """`ctest --show-only` omits the command of a test whose executable does not exist yet."""
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 4.3)\n"
+        "project(prog C)\n"
+        "enable_testing()\n"
+        "add_executable(prog main.c)\n"
+        "add_test(NAME runs COMMAND prog)\n",
+        encoding="utf-8",
+    )
+    (source / "main.c").write_text("int main(void) { return 0; }\n", encoding="utf-8")
+    project = CMakeProject(
+        source_dir=source,
+        build_dir=tmp_path / "build",
+        cmake=cmake_binary,
+        generator="Ninja",
+        capture_root=tmp_path / "capture",
+    )
+
+    def command() -> object:
+        listing = json.loads(project.run_ctest("--show-only=json-v1").stdout)
+        return listing["tests"][0].get("command")
+
+    project.configure()
+    assert command() is None
+    project.build()
+    assert command() is not None

@@ -8,8 +8,11 @@ build tree was configured with (to record with each capture).
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -60,6 +63,7 @@ class CacheInfo:
     Attributes:
         generator: ``CMAKE_GENERATOR``, e.g. ``Ninja`` or ``Unix Makefiles``.
         cmake_command: The ``cmake`` that configured the tree.
+        ctest_command: ``CMAKE_CTEST_COMMAND``, the ``ctest`` that belongs to it.
         source_dir: ``CMAKE_HOME_DIRECTORY``, the top-level source directory.
         cmake_version: Version of the CMake that wrote the cache, from the
             ``CMAKE_CACHE_*_VERSION`` entries.
@@ -67,6 +71,7 @@ class CacheInfo:
 
     generator: str | None
     cmake_command: Path | None
+    ctest_command: Path | None
     source_dir: Path | None
     cmake_version: str | None
 
@@ -117,18 +122,70 @@ def read_cache(build_dir: Path) -> CacheInfo:
     """
     cache = build_dir / "CMakeCache.txt"
     if not cache.is_file():
-        return CacheInfo(generator=None, cmake_command=None, source_dir=None, cmake_version=None)
+        return CacheInfo(
+            generator=None,
+            cmake_command=None,
+            ctest_command=None,
+            source_dir=None,
+            cmake_version=None,
+        )
     entries = _internal_entries(cache.read_text(encoding="utf-8", errors="replace"))
     command = entries.get("CMAKE_COMMAND")
+    ctest = entries.get("CMAKE_CTEST_COMMAND")
     source = entries.get("CMAKE_HOME_DIRECTORY")
     parts = [entries.get(f"CMAKE_CACHE_{part}_VERSION") for part in ("MAJOR", "MINOR", "PATCH")]
     version = ".".join(part for part in parts if part) if all(parts) else None
     return CacheInfo(
         generator=entries.get("CMAKE_GENERATOR"),
         cmake_command=Path(command) if command else None,
+        ctest_command=Path(ctest) if ctest else None,
         source_dir=Path(source) if source else None,
         cmake_version=version,
     )
+
+
+def ctest_show_only(ctest: Path, build_dir: Path, *, timeout: float = 30.0) -> str:
+    """List a build tree's tests as ``ctest --show-only=json-v1`` prints them.
+
+    The tree is not given to ``ctest`` itself: called from inside an
+    instrumentation callback it waits forever on the lock the running
+    indexing holds in ``.cmake/instrumentation/v1``. Instead the
+    ``CTestTestfile.cmake`` files (and a top-level ``CTestCustom.cmake``) are
+    copied into a temporary tree of the same layout, which has no
+    instrumentation, and ``ctest`` lists that. Working directories in the
+    answer name the copy, so its path is replaced with ``build_dir``.
+
+    Raises:
+        CMakeToolError: ``ctest`` cannot run, fails or times out.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        mirror = Path(scratch)
+        for directory, subdirectories, files in os.walk(build_dir):
+            subdirectories[:] = [d for d in subdirectories if d not in _UNLISTED_DIRECTORIES]
+            wanted = [
+                f
+                for f in files
+                if f == "CTestTestfile.cmake" or _is_top_custom(f, directory, build_dir)
+            ]
+            if wanted:
+                target = mirror / Path(directory).relative_to(build_dir)
+                target.mkdir(parents=True, exist_ok=True)
+                for name in wanted:
+                    shutil.copy2(Path(directory) / name, target / name)
+        listing = _run(ctest, "--show-only=json-v1", "--test-dir", str(mirror), timeout=timeout)
+        # ctest may print the resolved spelling of the temporary directory.
+        for spelling in {str(mirror.resolve()), str(mirror)}:
+            listing = listing.replace(spelling, str(build_dir))
+    return listing
+
+
+_UNLISTED_DIRECTORIES = {".cmake", "CMakeFiles", "Testing"}
+"""Directories of a build tree that never hold tests; ``.cmake`` holds the lock."""
+
+
+def _is_top_custom(name: str, directory: str, build_dir: Path) -> bool:
+    """Whether a file is the build tree's own ``CTestCustom.cmake``."""
+    return name == "CTestCustom.cmake" and Path(directory) == build_dir
 
 
 def data_version_for_line(version_tuple: tuple[int, int, int]) -> DataVersion | None:

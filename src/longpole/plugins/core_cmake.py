@@ -13,11 +13,15 @@ import shutil
 from pathlib import Path, PurePosixPath
 
 from longpole import __version__
-from longpole.cmake import fileapi
+from longpole.cmake import fileapi, tooling
+from longpole.errors import CMakeToolError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.plugins.api import CaptureContext
 
 ID = "core.cmake"
+
+_LISTING_HOOKS = ("postGenerate", "postCMakeBuild")
+"""Hooks after which the tests can be listed: once configured, and once built."""
 
 
 def raw_dir(capture: Path) -> Path:
@@ -38,6 +42,11 @@ def data_dir(raw: Path) -> Path:
 def reply_dir(raw: Path) -> Path:
     """The copy of the File API reply, existing or not."""
     return raw / "fileapi"
+
+
+def ctest_path(raw: Path) -> Path:
+    """The test listing ``ctest --show-only`` gave, existing or not."""
+    return raw / "ctest.json"
 
 
 def copy_index(
@@ -124,6 +133,10 @@ class CMakeCapture:
     def capture(self, ctx: CaptureContext) -> tuple[str, ...]:
         """Copy the index, its snippets and, at ``postGenerate``, the File API reply.
 
+        After a configure and after a build the tests are listed too, into
+        ``ctest.json``. That is a warning, not a failure, when ``ctest``
+        cannot be run: the steps are worth more than the listing.
+
         Raises:
             FileNotFoundError: The index or a snippet it lists is missing.
             OSError: A file cannot be copied.
@@ -131,12 +144,32 @@ class CMakeCapture:
         # The reply is rewritten by every generate, so the copy taken right after
         # one describes the tree every build until the next configure runs on.
         reply = fileapi.reply_dir(ctx.build_dir)
-        return copy_index(
+        warnings = copy_index(
             ctx.index,
             ctx.data_dir,
             ctx.raw_dir,
             source_reply=reply if ctx.hook == "postGenerate" and reply.is_dir() else None,
         )
+        if ctx.hook in _LISTING_HOOKS:
+            warnings += _list_tests(ctx)
+        return warnings
+
+
+def _list_tests(ctx: CaptureContext) -> tuple[str, ...]:
+    """Write ``ctest.json`` for the build tree; the warning says why it is missing.
+
+    Before a build, a test whose executable does not exist yet has no
+    command in the listing, so the listing is taken again after the build.
+    """
+    ctest = tooling.read_cache(ctx.build_dir).ctest_command
+    if ctest is None:
+        return ("ctest --show-only failed: the build cache names no ctest",)
+    try:
+        listing = tooling.ctest_show_only(ctest, ctx.build_dir)
+    except CMakeToolError as exc:
+        return (f"ctest --show-only failed: {exc}",)
+    ctest_path(ctx.raw_dir).write_text(listing, encoding="utf-8")
+    return ()
 
 
 PLUGIN = CMakeCapture()

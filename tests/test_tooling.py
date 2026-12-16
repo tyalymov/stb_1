@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
 from longpole.cmake.tooling import (
     CacheInfo,
+    ctest_show_only,
     data_version_for_line,
     describe,
     read_cache,
@@ -47,7 +49,11 @@ def test_data_version_by_release_line() -> None:
 def test_missing_cache_reads_as_nothing(tmp_path: Path) -> None:
     """A tree that was never configured has no cache; that is not an error."""
     assert read_cache(tmp_path) == CacheInfo(
-        generator=None, cmake_command=None, source_dir=None, cmake_version=None
+        generator=None,
+        cmake_command=None,
+        ctest_command=None,
+        source_dir=None,
+        cmake_version=None,
     )
 
 
@@ -62,6 +68,7 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
                 "CMAKE_CACHE_MINOR_VERSION:INTERNAL=4",
                 "CMAKE_CACHE_PATCH_VERSION:INTERNAL=5",
                 "CMAKE_COMMAND:INTERNAL=/opt/cmake/bin/cmake",
+                "CMAKE_CTEST_COMMAND:INTERNAL=/opt/cmake/bin/ctest",
                 "CMAKE_GENERATOR:INTERNAL=Unix Makefiles",
                 "CMAKE_HOME_DIRECTORY:INTERNAL=/src/project",
             ]
@@ -71,6 +78,7 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
     assert read_cache(tmp_path) == CacheInfo(
         generator="Unix Makefiles",
         cmake_command=Path("/opt/cmake/bin/cmake"),
+        ctest_command=Path("/opt/cmake/bin/ctest"),
         source_dir=Path("/src/project"),
         cmake_version="4.4.5",
     )
@@ -87,3 +95,39 @@ def test_real_cache_names_the_configuring_cmake(built_chain: BuiltChain) -> None
     assert cache.source_dir is not None
     assert cache.source_dir.resolve() == built_chain.project.source_dir.resolve()
     assert cache.cmake_version == ".".join(map(str, built_chain.version))
+
+
+@pytest.mark.cmake
+def test_ctest_show_only_lists_a_copy_and_names_the_build_tree(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """Tests from nested test files are listed, with their working directories in the real tree."""
+    build = tmp_path / "build"
+    (build / "sub").mkdir(parents=True)
+    (build / "CMakeFiles" / "x").mkdir(parents=True)
+    (build / ".cmake").mkdir()
+    (build / "CTestTestfile.cmake").write_text(
+        'add_test(top "/usr/bin/true")\nsubdirs("sub")\n', encoding="utf-8"
+    )
+    (build / "sub" / "CTestTestfile.cmake").write_text(
+        'add_test(nested "/usr/bin/true")\n', encoding="utf-8"
+    )
+    (build / "CMakeFiles" / "x" / "CTestTestfile.cmake").write_text(
+        'add_test(hidden "/usr/bin/true")\n', encoding="utf-8"
+    )
+
+    listing = json.loads(ctest_show_only(cmake_binary.with_name("ctest"), build))
+
+    directories = {
+        test["name"]: next(
+            prop["value"] for prop in test["properties"] if prop["name"] == "WORKING_DIRECTORY"
+        )
+        for test in listing["tests"]
+    }
+    assert directories == {"top": str(build), "nested": str(build / "sub")}
+
+
+def test_ctest_show_only_reports_a_ctest_that_cannot_run(tmp_path: Path) -> None:
+    """A missing ctest is a CMakeToolError, which the plugin turns into a warning."""
+    with pytest.raises(CMakeToolError, match="cannot run"):
+        ctest_show_only(tmp_path / "no-ctest", tmp_path)
