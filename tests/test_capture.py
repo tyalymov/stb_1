@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from longpole import dump
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.model import Capture
@@ -200,9 +201,43 @@ def test_index_of_a_newer_data_version_is_stored(
     assert "recorded as" in capsys.readouterr().err
 
     run = Store(store_dir).read("latest")
+    assert [(plugin.id, plugin.status) for plugin in run.manifest.plugins] == [("core.cmake", "ok")]
     assert run.data_version.minor == 3
     assert [step.role for step in run.steps] == ["configure"]
     assert run.steps[0].extra == {"fieldFromTheFuture": True}
+
+
+def test_a_missing_snippet_fails_the_plugin_but_the_capture_is_stored(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The callback exits 1 and names the file, yet the capture is listed with the failure."""
+    data = tmp_path / "data"
+    data.mkdir()
+    index = data / "index-1.json"
+    index.write_text(
+        json.dumps(
+            {
+                "version": {"major": 1, "minor": 2},
+                "buildDir": str(tmp_path / "build"),
+                "dataDir": str(data),
+                "hook": "postCMakeBuild",
+                "snippets": ["ghost-1.json"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir)]) == 1
+    assert "core.cmake failed" in capsys.readouterr().err
+
+    assert main(["captures", "--store", str(store_dir)]) == 0
+    (summary,) = Store(store_dir).summaries()
+    manifest = dump.read_manifest(Store(store_dir).captures_dir / summary.capture_id)
+    (plugin,) = manifest.plugins
+    assert plugin.id == "core.cmake"
+    assert plugin.status == "failed"
+    assert plugin.message is not None
+    assert "ghost-1.json" in plugin.message
 
 
 @pytest.mark.cmake

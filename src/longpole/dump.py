@@ -17,13 +17,21 @@ import shutil
 import tarfile
 from dataclasses import asdict
 from pathlib import Path
+from typing import cast, get_args
 
 import zstandard
 
 from longpole.cmake import fileapi, snippets
 from longpole.errors import DumpFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import DUMP_FORMAT_VERSION, Capture, Environment, Manifest
+from longpole.model import (
+    DUMP_FORMAT_VERSION,
+    Capture,
+    Environment,
+    Manifest,
+    PluginState,
+    PluginStatus,
+)
 from longpole.plugins import core_cmake
 
 MANIFEST = "manifest.json"
@@ -130,6 +138,26 @@ def _manifest(fields: Fields) -> Manifest:
         build_dir=fields.string("build_dir"),
         environment=_environment(fields.object("environment")),
         labels=fields.strings("labels"),
+        plugins=tuple(_plugin_status(item) for item in fields.objects("plugins")),
+    )
+
+
+def _plugin_status(fields: Fields) -> PluginStatus:
+    """Rebuild a :class:`~longpole.model.PluginStatus`.
+
+    Raises:
+        FieldError: A field is missing or has the wrong type or value.
+    """
+    status = fields.string("status")
+    if status not in get_args(PluginState):
+        raise FieldError(f"field 'status' must be one of {get_args(PluginState)}, got {status!r}")
+    return PluginStatus(
+        id=fields.string("id"),
+        version=fields.string("version"),
+        status=cast(PluginState, status),
+        elapsed_ms=fields.integer("elapsed_ms"),
+        message=fields.optional_string("message"),
+        warnings=fields.strings("warnings"),
     )
 
 

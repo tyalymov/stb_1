@@ -35,6 +35,23 @@ newest capture.
 | `build_dir` | string | Build tree from the index, with symlinks resolved (`/private/var/...` rather than `/var/...` on macOS). |
 | `environment` | object | See below. |
 | `labels` | array of strings | What `enable --label` gave the callback. |
+| `plugins` | array of objects | What each capture plugin did, in the order they ran. See below. |
+
+Each entry of `plugins`:
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `id` | string | Plugin id; its files are in `raw/<id>/`. Today only `core.cmake`. |
+| `version` | string | Plugin version that ran. |
+| `status` | string | `ok`, `failed` or `skipped`. |
+| `elapsed_ms` | integer | Wall time the plugin took. |
+| `message` | string or null | Why it failed or was skipped. |
+| `warnings` | array of strings | Things it could not do that leave its files usable. |
+
+A plugin that fails does not lose the capture: the manifest is still written,
+with that plugin marked `failed`, and the callback exits 1. A capture whose
+`core.cmake` failed may lack `raw/core.cmake/index.json`; it lists with no steps
+and `analyze` cannot read it.
 
 `environment` holds what is true only at capture time:
 

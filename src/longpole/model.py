@@ -18,7 +18,7 @@ from __future__ import annotations
 import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Final
+from typing import Final, Literal
 
 DUMP_FORMAT_VERSION: Final = 4
 """Version of the on-disk capture layout described in ``docs/dump-format.md``."""
@@ -306,6 +306,30 @@ def capture_time(capture_id: str) -> datetime:
     return datetime.strptime(capture_id[:19], "%Y%m%dT%H%M%S.%f").replace(tzinfo=UTC)
 
 
+PluginState = Literal["ok", "failed", "skipped"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class PluginStatus:
+    """What one capture plugin did, as ``manifest.json`` records it.
+
+    Attributes:
+        id: Plugin id, e.g. ``core.cmake``.
+        version: Plugin version that ran.
+        status: ``ok``, ``failed`` or ``skipped``.
+        elapsed_ms: Wall time the plugin took.
+        message: Why it failed or was skipped.
+        warnings: Things the plugin could not do that leave its part usable.
+    """
+
+    id: str
+    version: str
+    status: PluginState
+    elapsed_ms: int
+    message: str | None = None
+    warnings: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True, kw_only=True)
 class Manifest:
     """What the callback knew at capture time, as ``manifest.json`` holds it.
@@ -320,6 +344,7 @@ class Manifest:
             ``/private/var`` on macOS).
         environment: Machine and checkout state.
         labels: Free-form tags the caller passed, e.g. ``sha:<commit>``.
+        plugins: What each capture plugin did, in the order they ran.
     """
 
     format_version: int = DUMP_FORMAT_VERSION
@@ -328,6 +353,7 @@ class Manifest:
     build_dir: str
     environment: Environment
     labels: tuple[str, ...] = ()
+    plugins: tuple[PluginStatus, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

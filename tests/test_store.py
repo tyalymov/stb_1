@@ -86,6 +86,22 @@ def test_format_3_capture_is_refused(tmp_path: Path) -> None:
         dump.read_capture(directory)
 
 
+def test_plugin_statuses_survive_the_manifest(tmp_path: Path) -> None:
+    """Every field of a plugin's status, warnings included, reads back as written."""
+    run = sample_capture()
+    manifest = dump.read_manifest(_dump(run, tmp_path))
+    assert manifest.plugins == run.manifest.plugins
+    assert manifest.plugins[0].warnings == ("ctest --show-only failed: no ctest",)
+
+
+def test_a_capture_whose_index_was_never_stored_still_lists(tmp_path: Path) -> None:
+    """core.cmake can fail before copying the index; the capture lists with no steps."""
+    store = Store(tmp_path / "store")
+    directory = write_capture(store, sample_capture())
+    (directory / "raw" / "core.cmake" / "index.json").unlink()
+    assert [summary.step_count for summary in store.summaries()] == [0]
+
+
 def test_broken_manifest_is_a_dump_format_error(tmp_path: Path) -> None:
     """A manifest with a wrong field type is reported as a dump problem with the location."""
     directory = _dump(sample_capture(), tmp_path)

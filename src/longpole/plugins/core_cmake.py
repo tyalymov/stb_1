@@ -12,7 +12,10 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from longpole import __version__
+from longpole.cmake import fileapi
 from longpole.jsonfields import Fields, load_object
+from longpole.plugins.api import CaptureContext
 
 ID = "core.cmake"
 
@@ -63,3 +66,37 @@ def copy_index(
     if source_reply is not None:
         shutil.copytree(source_reply, reply_dir(raw), dirs_exist_ok=True)
     return ()
+
+
+class CMakeCapture:
+    """Capture plugin that stores CMake's own files: index, snippets and File API reply.
+
+    Attributes:
+        id: Plugin id, the directory name under ``raw/``.
+        version: Version that wrote a capture; longpole's own.
+        requires: Ids of plugins that must have run first.
+    """
+
+    id = ID
+    version = __version__
+    requires: tuple[str, ...] = ()
+
+    def capture(self, ctx: CaptureContext) -> tuple[str, ...]:
+        """Copy the index, its snippets and, at ``postGenerate``, the File API reply.
+
+        Raises:
+            FileNotFoundError: The index or a snippet it lists is missing.
+            OSError: A file cannot be copied.
+        """
+        # The reply is rewritten by every generate, so the copy taken right after
+        # one describes the tree every build until the next configure runs on.
+        reply = fileapi.reply_dir(ctx.build_dir)
+        return copy_index(
+            ctx.index,
+            ctx.data_dir,
+            ctx.raw_dir,
+            source_reply=reply if ctx.hook == "postGenerate" and reply.is_dir() else None,
+        )
+
+
+PLUGIN = CMakeCapture()

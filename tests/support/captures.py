@@ -25,6 +25,7 @@ from longpole.model import (
     Graph,
     HostLoad,
     Manifest,
+    PluginStatus,
     ProcessMetrics,
     Step,
     TargetNode,
@@ -350,6 +351,15 @@ def sample_capture(
             ccache={"cache_hit_direct": "12"},
         ),
         labels=labels,
+        plugins=(
+            PluginStatus(
+                id="core.cmake",
+                version="0.0.1.dev0",
+                status="ok",
+                elapsed_ms=37,
+                warnings=("ctest --show-only failed: no ctest",),
+            ),
+        ),
     )
     return Capture(
         capture_id=capture_id,

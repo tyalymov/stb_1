@@ -43,7 +43,7 @@ class CaptureSummary:
         hook: Hook that produced the capture.
         build_dir: Build tree the capture came from.
         labels: The capture's labels.
-        step_count: Number of snippets the index listed.
+        step_count: Number of snippets the index listed; 0 when the index was not stored.
     """
 
     capture_id: str
@@ -66,12 +66,16 @@ class CaptureSummary:
             IndexFormatError: The copied index is not v1 data.
         """
         manifest = dump.read_manifest(directory)
+        try:
+            step_count = len(dump.read_index(directory).snippet_paths)
+        except FileNotFoundError:  # core.cmake failed before copying the index
+            step_count = 0
         return cls(
             capture_id=directory.name,
             hook=manifest.hook,
             build_dir=manifest.build_dir,
             labels=manifest.labels,
-            step_count=len(dump.read_index(directory).snippet_paths),
+            step_count=step_count,
         )
 
 
