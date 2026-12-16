@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Final
 
-DUMP_FORMAT_VERSION: Final = 3
+DUMP_FORMAT_VERSION: Final = 4
 """Version of the on-disk capture layout described in ``docs/dump-format.md``."""
 
 KNOWN_ROLES: Final = frozenset(

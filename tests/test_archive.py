@@ -10,17 +10,12 @@ from longpole import dump
 from longpole.errors import DumpFormatError
 from longpole.model import Capture
 from longpole.store import Store
-from tests.support.captures import raw_files, sample_capture, write_capture
+from tests.support.captures import sample_capture, write_capture, write_dump
 
 
 def _dump(run: Capture, tmp_path: Path) -> Path:
     """Write a run's dump under ``tmp_path/source``."""
-    files = raw_files(run, tmp_path / "raw")
-    source = tmp_path / "source" / run.capture_id
-    dump.write_dump(
-        source, run.manifest, index=files.index, snippets=files.snippets, reply_dir=files.reply_dir
-    )
-    return source
+    return write_dump(tmp_path / "source" / run.capture_id, run)
 
 
 def test_pack_and_unpack_round_trip(tmp_path: Path) -> None:
@@ -33,7 +28,7 @@ def test_pack_and_unpack_round_trip(tmp_path: Path) -> None:
     extracted = dump.unpack(archive, tmp_path / "dest")
     assert extracted == tmp_path / "dest" / run.capture_id
     assert dump.read_capture(extracted) == run
-    assert (extracted / "raw" / "index.json").is_file()
+    assert (extracted / "raw" / "core.cmake" / "index.json").is_file()
     assert not list((tmp_path / "dest").glob(".unpack-*"))
 
 

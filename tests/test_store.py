@@ -13,23 +13,15 @@ from longpole.cmake import fileapi, snippets
 from longpole.env import collect
 from longpole.errors import DumpFormatError, SnippetFormatError, UnknownReferenceError
 from longpole.model import Capture, DataVersion, Manifest, new_capture_id
+from longpole.plugins import core_cmake
 from longpole.store import CaptureSummary, Store
 from tests.conftest import BuiltChain
-from tests.support.captures import raw_files, sample_capture, write_capture
+from tests.support.captures import raw_files, sample_capture, write_capture, write_dump
 
 
 def _dump(run: Capture, tmp_path: Path) -> Path:
     """Write a capture's dump under ``tmp_path/<capture_id>`` from synthesised raw files."""
-    files = raw_files(run, tmp_path / "raw")
-    directory = tmp_path / run.capture_id
-    dump.write_dump(
-        directory,
-        run.manifest,
-        index=files.index,
-        snippets=files.snippets,
-        reply_dir=files.reply_dir,
-    )
-    return directory
+    return write_dump(tmp_path / run.capture_id, run)
 
 
 def test_dump_round_trip_preserves_every_field(tmp_path: Path) -> None:
@@ -44,20 +36,21 @@ def test_dump_layout_matches_the_documented_format(tmp_path: Path) -> None:
     directory = _dump(run, tmp_path)
 
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["format_version"] == 3
+    assert manifest["format_version"] == 4
     assert manifest["labels"] == ["ci:42"]
     assert manifest["environment"]["generator"] == "Ninja"
     assert sorted(path.name for path in directory.iterdir()) == ["manifest.json", "raw"]
-    assert (directory / "raw" / "index.json").is_file()
-    assert len(list((directory / "raw" / "snippets").iterdir())) == len(run.steps)
-    assert (directory / "raw" / "fileapi" / "codemodel-v2.json").is_file()
+    raw = directory / "raw" / "core.cmake"
+    assert (raw / "index.json").is_file()
+    assert len(list((raw / "data").iterdir())) == len(run.steps)
+    assert (raw / "fileapi" / "codemodel-v2.json").is_file()
 
 
 def test_a_run_without_a_reply_has_no_graph_unless_lent_one(tmp_path: Path) -> None:
     """Without raw/fileapi the run reads back graphless; a reply directory passed in fills it."""
     run = sample_capture(with_graph=False, with_system=False)
     directory = _dump(run, tmp_path)
-    assert not (directory / "raw" / "fileapi").exists()
+    assert not (directory / "raw" / "core.cmake" / "fileapi").exists()
     assert dump.read_capture(directory) == run
 
     lender = raw_files(sample_capture(), tmp_path / "lender")
@@ -77,9 +70,19 @@ def test_unknown_snippet_fields_survive_a_read(tmp_path: Path) -> None:
 def test_broken_snippet_is_a_format_error_naming_the_file(tmp_path: Path) -> None:
     """A corrupted snippet is reported by name; the dump stays on disk for a fix."""
     directory = _dump(sample_capture(), tmp_path)
-    victim = sorted((directory / "raw" / "snippets").iterdir())[1]
+    victim = sorted((directory / "raw" / "core.cmake" / "data").iterdir())[1]
     victim.write_text("{broken", encoding="utf-8")
     with pytest.raises(SnippetFormatError, match=victim.name):
+        dump.read_capture(directory)
+
+
+def test_format_3_capture_is_refused(tmp_path: Path) -> None:
+    """A capture of the older layout says so instead of failing on a missing file."""
+    directory = _dump(sample_capture(), tmp_path)
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    manifest["format_version"] = 3
+    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(DumpFormatError, match="is format 3; this longpole reads format 4"):
         dump.read_capture(directory)
 
 
@@ -222,6 +225,19 @@ def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
 
 @pytest.mark.cmake
 @pytest.mark.slow
+def _copy_real_capture(
+    directory: Path, index: snippets.Index, built_chain: BuiltChain, manifest: Manifest
+) -> Manifest:
+    """What the callback does with a real index: copy it, its snippets and the reply."""
+    core_cmake.copy_index(
+        index.path,
+        index.path.parent / "snippets",
+        core_cmake.raw_dir(directory),
+        source_reply=fileapi.reply_dir(built_chain.project.build_dir),
+    )
+    return manifest
+
+
 def test_a_real_capture_round_trips_through_the_store(
     built_chain: BuiltChain, tmp_path: Path
 ) -> None:
@@ -241,10 +257,7 @@ def test_a_real_capture_round_trips_through_the_store(
     store = Store(tmp_path / "store")
     store.write(
         capture_id,
-        manifest,
-        index=index.path,
-        snippets=index.snippet_paths,
-        reply_dir=fileapi.reply_dir(built_chain.project.build_dir),
+        lambda directory: _copy_real_capture(directory, index, built_chain, manifest),
     )
 
     loaded = store.read("latest")
@@ -259,8 +272,9 @@ def test_a_real_capture_round_trips_through_the_store(
         major=1, minor={3: 0, 4: 1, 5: 2}[built_chain.version[1]]
     )
     dump_dir = store.captures_dir / capture_id
-    assert len(list((dump_dir / "raw" / "snippets").iterdir())) == len(loaded.steps)
-    assert (dump_dir / "raw" / "fileapi").is_dir()
+    raw = dump_dir / "raw" / "core.cmake"
+    assert len(list((raw / "data").iterdir())) == len(loaded.steps)
+    assert (raw / "fileapi").is_dir()
 
 
 def test_a_build_borrows_the_graph_from_the_configure_before_it(tmp_path: Path) -> None:

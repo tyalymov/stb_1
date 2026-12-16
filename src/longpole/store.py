@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 import shutil
-from collections.abc import Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -93,19 +93,13 @@ class Store:
         """Directory holding one subdirectory per capture."""
         return self.root / "captures"
 
-    def write(
-        self,
-        capture_id: str,
-        manifest: Manifest,
-        *,
-        index: Path,
-        snippets: Iterable[Path],
-        reply_dir: Path | None = None,
-    ) -> Path:
-        """Store a capture from CMake's files and a manifest under ``captures/<capture_id>``.
+    def write(self, capture_id: str, fill: Callable[[Path], Manifest]) -> Path:
+        """Store a capture under ``captures/<capture_id>``; ``fill`` writes its files.
 
-        The dump is written to a temporary directory and renamed into place,
-        so a crash mid-write never leaves a half dump under ``captures/``.
+        ``fill`` gets an empty staging directory, writes ``raw/`` into it and
+        returns the manifest, which is written last. The directory is renamed
+        into place only then, so a crash mid-write never leaves a half dump
+        under ``captures/``.
 
         Raises:
             FileExistsError: A capture with that id is already stored.
@@ -118,7 +112,8 @@ class Store:
         staging = self.captures_dir / f".tmp-{capture_id}"
         if staging.exists():
             shutil.rmtree(staging)
-        dump.write_dump(staging, manifest, index=index, snippets=snippets, reply_dir=reply_dir)
+        staging.mkdir()
+        dump.write_manifest(staging, fill(staging))
         staging.rename(final)
         return final
 

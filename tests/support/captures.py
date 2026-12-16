@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from longpole import dump
 from longpole.cmake import fileapi, snippets
 from longpole.env import collect
 from longpole.jsonfields import Json
@@ -30,21 +31,24 @@ from longpole.model import (
     Toolchain,
     new_capture_id,
 )
+from longpole.plugins import core_cmake
 from longpole.store import Store
 from tests.support.cmake import CapturedIndex
 
 
 @dataclass(frozen=True, kw_only=True)
 class RawFiles:
-    """What :func:`raw_files` wrote: the arguments ``Store.write`` takes.
+    """What :func:`raw_files` wrote: what ``core_cmake.copy_index`` takes.
 
     Attributes:
         index: The index file.
+        data_dir: Directory the index's snippet names are relative to.
         snippets: The snippet files, in index order.
         reply_dir: A File API reply directory, or ``None`` for a run without a graph.
     """
 
     index: Path
+    data_dir: Path
     snippets: tuple[Path, ...]
     reply_dir: Path | None
 
@@ -74,20 +78,34 @@ def raw_files(run: Capture, directory: Path) -> RawFiles:
     if run.graph is not None:
         reply_dir = directory / "reply"
         _write_reply(reply_dir, run.graph, run.toolchains)
-    return RawFiles(index=index_path, snippets=tuple(paths), reply_dir=reply_dir)
+    return RawFiles(
+        index=index_path, data_dir=snippet_dir, snippets=tuple(paths), reply_dir=reply_dir
+    )
 
 
 def write_capture(store: Store, run: Capture) -> Path:
     """Put a run into a store the way the callback would, from synthesised raw files."""
+    return store.write(run.capture_id, lambda directory: _fill(directory, run))
+
+
+def write_dump(directory: Path, run: Capture) -> Path:
+    """Write a run's dump straight to ``directory``, outside any store."""
+    directory.mkdir(parents=True)
+    dump.write_manifest(directory, _fill(directory, run))
+    return directory
+
+
+def _fill(directory: Path, run: Capture) -> Manifest:
+    """Copy a run's synthesised raw files into a dump directory and return its manifest."""
     with tempfile.TemporaryDirectory() as scratch:
         files = raw_files(run, Path(scratch))
-        return store.write(
-            run.capture_id,
-            run.manifest,
-            index=files.index,
-            snippets=files.snippets,
-            reply_dir=files.reply_dir,
+        core_cmake.copy_index(
+            files.index,
+            files.data_dir,
+            core_cmake.raw_dir(directory),
+            source_reply=files.reply_dir,
         )
+    return run.manifest
 
 
 def _snippet(step: Step, version: DataVersion) -> Json:

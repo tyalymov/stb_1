@@ -1,19 +1,21 @@
-# Capture format, version 3
+# Capture format, version 4
 
 A capture is what `longpole capture` writes for one CMake instrumentation
 index and what every other command reads. It is a directory (or a `.tar.zst`
-of that directory) holding a manifest and the files CMake wrote, unchanged.
+of that directory) holding a manifest and the files CMake wrote, unchanged,
+kept under the name of the part of longpole that stored them, `core.cmake`.
 Nothing is normalised at capture time: the callback runs while CMake is about
 to delete its data, so it copies and stops. Steps, graph and host description
-are parsed out of `raw/` on every read, with the readers in `longpole.cmake`.
+are parsed out of `raw/core.cmake/` on every read, with the readers in `longpole.cmake`.
 
 ```
 <capture-id>/
   manifest.json      where, when and how it was captured
   raw/
-    index.json       the index exactly as CMake passed it to the callback
-    snippets/        every snippet the index listed, unchanged
-    fileapi/         the File API reply directory, copied after a configure
+    core.cmake/
+      index.json     the index exactly as CMake passed it to the callback
+      data/          every snippet the index listed, unchanged, at the path the index gives
+      fileapi/       the File API reply directory, copied after a configure
 ```
 
 The directory name is the capture id, and nothing inside the dump repeats it.
@@ -27,7 +29,7 @@ newest capture.
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `format_version` | integer | `3` for this layout. |
+| `format_version` | integer | `4` for this layout. A reader refuses any other number. |
 | `tool_version` | string | longpole version that wrote the dump. |
 | `hook` | string | CMake hook that produced the index (`postGenerate`, `postCMakeBuild`, `postCTest`, ...). |
 | `build_dir` | string | Build tree from the index, with symlinks resolved (`/private/var/...` rather than `/var/...` on macOS). |
@@ -43,12 +45,12 @@ newest capture.
 | `cpu_count` | integer or null | Logical CPUs seen by longpole at capture time. |
 | `ccache` | object or null | `ccache --print-stats` as key/value strings. |
 
-## raw/index.json and raw/snippets/
+## raw/core.cmake/index.json and raw/core.cmake/data/
 
 The index and its snippets, byte for byte, as described by the CMake
 instrumentation API (`Help/manual/cmake-instrumentation.7.rst` in the CMake
 sources). Snippet paths inside the copied index still name CMake's data
-directory; readers resolve them against `raw/snippets/` instead.
+directory; readers resolve them against `raw/core.cmake/data/` instead.
 
 Neither the callback nor the readers validate against the vendored schema:
 a CMake newer than it writes fields and versions the schema forbids, and the
@@ -57,7 +59,7 @@ reads, unknown snippet fields landing in `Step.extra`. The schema serves the
 tests, which check longpole's reading of the format against CMake's own
 description of it.
 
-## raw/fileapi/
+## raw/core.cmake/fileapi/
 
 A copy of `<build>/.cmake/api/v1/reply/`, taken by the `postGenerate` hook
 right after CMake rewrote it. It answers the query `enable` planted: codemodel
@@ -67,6 +69,6 @@ Only a configure's capture carries this directory. A build capture has none, bec
 the launcher that records its steps was written into the build system by the
 configure before it, and the graph did not change since. A reader therefore
 takes the graph of a build from the newest capture of the same `build_dir`,
-captured no later than the build, that has `raw/fileapi/`. A build with no
+captured no later than the build, that has `raw/core.cmake/fileapi/`. A build with no
 such capture, which happens when the tree was generated before recording was
 enabled, has no graph until the next `cmake` run on the tree.

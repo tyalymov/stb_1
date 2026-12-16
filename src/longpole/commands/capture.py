@@ -3,8 +3,8 @@
 CMake calls it with the path of an index file and deletes that index and
 every snippet it lists as soon as all callbacks have returned. So this
 command copies: the index, the snippets and, after a configure, the File
-API reply, plus a manifest with what is only knowable now (time, labels,
-ccache counters). From the index it takes only what the copy
+API reply (the ``core.cmake`` files), plus a manifest with what is only
+knowable now (labels, ccache counters). From the index it takes only what the copy
 needs: which files, which tree, which hook; the vendored schema is not
 consulted, since a CMake newer than it writes a data minor it forbids and
 the data must be stored all the same. It runs no ``cmake``; everything else
@@ -29,6 +29,7 @@ from longpole.cmake import fileapi
 from longpole.errors import IndexFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import Manifest, new_capture_id
+from longpole.plugins import core_cmake
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -65,36 +66,40 @@ def capture(
         hook = fields.string("hook")
         build_dir = Path(fields.string("buildDir")).resolve()
         data_dir = Path(fields.string("dataDir"))
-        snippets = [data_dir / name for name in fields.strings("snippets")]
+        snippet_count = len(fields.strings("snippets"))
     except FieldError as exc:
         raise IndexFormatError(f"index file {index}: {exc}; nothing to copy") from exc
 
-    if not snippets:
+    if not snippet_count:
         output.stderr(f"longpole: {hook}: empty index, nothing recorded")
         return 0
 
     capture_id = new_capture_id(datetime.now(UTC))
-    manifest = Manifest(
-        tool_version=__version__,
-        hook=hook,
-        build_dir=str(build_dir),
-        environment=env.collect(build_dir),
-        labels=label,
-    )
-    # The reply is rewritten by every generate, so the copy taken right after
-    # one describes the tree every build until the next configure runs on.
-    reply = fileapi.reply_dir(build_dir)
-    directory = Store(store).write(
-        capture_id,
-        manifest,
-        index=index,
-        snippets=snippets,
-        reply_dir=reply if hook == "postGenerate" and reply.is_dir() else None,
-    )
+
+    def fill(directory: Path) -> Manifest:
+        # The reply is rewritten by every generate, so the copy taken right after
+        # one describes the tree every build until the next configure runs on.
+        reply = fileapi.reply_dir(build_dir)
+        warnings = core_cmake.copy_index(
+            index,
+            data_dir,
+            core_cmake.raw_dir(directory),
+            source_reply=reply if hook == "postGenerate" and reply.is_dir() else None,
+        )
+        for warning in warnings:
+            log.warning("%s: %s", core_cmake.ID, warning)
+        return Manifest(
+            tool_version=__version__,
+            hook=hook,
+            build_dir=str(build_dir),
+            environment=env.collect(build_dir),
+            labels=label,
+        )
+
+    directory = Store(store).write(capture_id, fill)
     log.info("stored %s as %s", hook, directory)
-    count = len(snippets)
     output.stderr(
         f"longpole: {hook} recorded as {capture_id}: "
-        f"{count} snippet{'s' if count != 1 else ''} (longpole analyze)"
+        f"{snippet_count} snippet{'s' if snippet_count != 1 else ''} (longpole analyze)"
     )
     return 0

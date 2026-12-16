@@ -2,12 +2,12 @@
 
 A dump is a directory named after the capture id with two things in it:
 ``manifest.json``, what the callback knew at capture time, and ``raw/``,
-what CMake wrote: the index, every snippet it listed and, after a
-configure, the File API reply. Nothing else is stored. Steps, graph,
-toolchains and the host description are parsed out of ``raw/`` on every
-read, so the callback never parses anything that could fail while CMake is
-about to delete the originals, and a dump written today reads with whatever
-a later longpole knows about the data.
+what each capture plugin stored. CMake's own files, the index, every
+snippet it listed and, after a configure, the File API reply, are
+``raw/core.cmake/``. Steps, graph, toolchains and the host description are
+parsed out of there on every read, so the callback never parses anything
+that could fail while CMake is about to delete the originals, and a dump
+written today reads with whatever a later longpole knows about the data.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import shutil
 import tarfile
-from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
 
@@ -24,42 +23,21 @@ import zstandard
 from longpole.cmake import fileapi, snippets
 from longpole.errors import DumpFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import Capture, Environment, Manifest
+from longpole.model import DUMP_FORMAT_VERSION, Capture, Environment, Manifest
+from longpole.plugins import core_cmake
 
 MANIFEST = "manifest.json"
-RAW = "raw"
-INDEX = "index.json"
-SNIPPETS = "snippets"
-FILEAPI = "fileapi"
 
 ARCHIVE_SUFFIX = ".tar.zst"
 """Dumps travel as zstd-compressed tarballs: one directory, named after the capture."""
 
 
-def write_dump(
-    directory: Path,
-    manifest: Manifest,
-    *,
-    index: Path,
-    snippets: Iterable[Path],
-    reply_dir: Path | None = None,
-) -> None:
-    """Write a dump: copies of CMake's files, then the manifest.
-
-    The directory is created if needed. Files are copied, not moved; CMake
-    deletes the originals itself once the callback returns. The manifest is
-    written last, so a directory that has one is a complete dump.
+def write_manifest(directory: Path, manifest: Manifest) -> None:
+    """Write ``manifest.json``, the last file of a dump: a directory that has one is complete.
 
     Raises:
-        OSError: The directory cannot be created or a file cannot be copied.
+        OSError: The file cannot be written.
     """
-    raw = directory / RAW
-    (raw / SNIPPETS).mkdir(parents=True, exist_ok=True)
-    shutil.copy2(index, raw / INDEX)
-    for snippet in snippets:
-        shutil.copy2(snippet, raw / SNIPPETS / snippet.name)
-    if reply_dir is not None:
-        shutil.copytree(reply_dir, raw / FILEAPI, dirs_exist_ok=True)
     _write_json(directory / MANIFEST, asdict(manifest))
 
 
@@ -68,11 +46,18 @@ def read_manifest(directory: Path) -> Manifest:
 
     Raises:
         FileNotFoundError: ``manifest.json`` is missing.
-        DumpFormatError: The file is not the JSON the format promises, or a
-            field has the wrong type.
+        DumpFormatError: The file is not the JSON the format promises, a
+            field has the wrong type, or the capture is of another format.
     """
     try:
-        return _manifest(Fields(load_object(directory / MANIFEST)))
+        fields = Fields(load_object(directory / MANIFEST))
+        found = fields.integer("format_version")
+        if found != DUMP_FORMAT_VERSION:
+            raise DumpFormatError(
+                f"capture {directory} is format {found}; "
+                f"this longpole reads format {DUMP_FORMAT_VERSION}"
+            )
+        return _manifest(fields)
     except FieldError as exc:
         raise DumpFormatError(f"capture {directory}: {exc}") from exc
 
@@ -81,16 +66,18 @@ def read_index(directory: Path) -> snippets.Index:
     """Read the copied index, with snippet paths pointing into the dump.
 
     Raises:
-        FileNotFoundError: ``raw/index.json`` is missing.
+        FileNotFoundError: ``raw/core.cmake/index.json`` is missing.
         IndexFormatError: The index is not v1 data.
     """
-    raw = directory / RAW
-    return snippets.read_index(raw / INDEX, data_dir=raw / SNIPPETS, validate_schema=False)
+    raw = core_cmake.raw_dir(directory)
+    return snippets.read_index(
+        core_cmake.index_path(raw), data_dir=core_cmake.data_dir(raw), validate_schema=False
+    )
 
 
 def reply_dir(directory: Path) -> Path:
     """Where a dump keeps its copy of the File API reply, existing or not."""
-    return directory / RAW / FILEAPI
+    return core_cmake.reply_dir(core_cmake.raw_dir(directory))
 
 
 def read_capture(directory: Path, *, reply_from: Path | None = None) -> Capture:

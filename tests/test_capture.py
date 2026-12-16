@@ -84,11 +84,12 @@ def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
     assert build_run.system is not None
 
     dump_dir = store.resolve(build_run.capture_id)
-    assert (dump_dir / "raw" / "index.json").is_file()
-    assert len(list((dump_dir / "raw" / "snippets").iterdir())) == sum(CHAIN_BUILD_ROLES.values())
-    assert not (dump_dir / "raw" / "fileapi").exists(), "only a configure copies the reply"
+    raw = dump_dir / "raw" / "core.cmake"
+    assert (raw / "index.json").is_file()
+    assert len(list((raw / "data").iterdir())) == sum(CHAIN_BUILD_ROLES.values())
+    assert not (raw / "fileapi").exists(), "only a configure copies the reply"
     configure_dir = store.resolve(_newest(store, "postGenerate").capture_id)
-    assert (configure_dir / "raw" / "fileapi").is_dir()
+    assert (configure_dir / "raw" / "core.cmake" / "fileapi").is_dir()
 
 
 @pytest.mark.cmake
