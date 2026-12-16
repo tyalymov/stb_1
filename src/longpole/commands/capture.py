@@ -81,7 +81,7 @@ def capture(
     statuses: list[PluginStatus] = []
 
     def fill(directory: Path) -> Manifest:
-        raw = directory / "raw" / core_cmake.PLUGIN.id
+        raw = core_cmake.raw_dir(directory)
         raw.mkdir(parents=True)
         ctx = CaptureContext(
             index=index,

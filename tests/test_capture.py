@@ -87,10 +87,11 @@ def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
     dump_dir = store.resolve(build_run.capture_id)
     raw = dump_dir / "raw" / "core.cmake"
     assert (raw / "index.json").is_file()
-    assert len(list((raw / "data").iterdir())) == sum(CHAIN_BUILD_ROLES.values())
+    assert len(list((raw / "data").glob("*.json"))) == sum(CHAIN_BUILD_ROLES.values())
     assert not (raw / "fileapi").exists(), "only a configure copies the reply"
     configure_dir = store.resolve(_newest(store, "postGenerate").capture_id)
     assert (configure_dir / "raw" / "core.cmake" / "fileapi").is_dir()
+    assert list((configure_dir / "raw" / "core.cmake" / "data" / "content").glob("cmake-*.json"))
 
 
 @pytest.mark.cmake
@@ -205,6 +206,27 @@ def test_index_of_a_newer_data_version_is_stored(
     assert run.data_version.minor == 3
     assert [step.role for step in run.steps] == ["configure"]
     assert run.steps[0].extra == {"fieldFromTheFuture": True}
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_compile_traces_are_copied_when_the_project_asks_the_compiler_for_them(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """With -ftime-trace and compileTrace, each compile's trace file lands under data/."""
+    if cmake_version_of(cmake_binary)[:2] < (4, 4):
+        pytest.skip("compileTrace needs CMake 4.4")
+    project = make_project("chain", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, "postCMakeBuild")
+    configured = project.configure("-DCMAKE_C_FLAGS=-ftime-trace")
+    if "Clang" not in configured.stdout:
+        pytest.skip("-ftime-trace is a Clang flag")
+    project.build()
+
+    (summary,) = Store(store_dir).summaries()
+    data = Store(store_dir).captures_dir / summary.capture_id / "raw" / "core.cmake" / "data"
+    assert len(list((data / "compile-trace").glob("*.json"))) == 3
 
 
 def test_a_missing_snippet_fails_the_plugin_but_the_capture_is_stored(

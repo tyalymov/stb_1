@@ -2,19 +2,19 @@
 
 Everything CMake wrote for one index goes under
 ``<capture>/raw/core.cmake/``: the index, every snippet it listed (mirroring
-CMake's data directory) and, after a configure, the File API reply. The
-helpers here name those places, so the writer and the readers cannot
-disagree about the layout.
+CMake's data directory, with the content and trace files they point at) and,
+after a configure, the File API reply. The helpers here name those places,
+so the writer and the readers cannot disagree about the layout.
 """
 
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from longpole import __version__
 from longpole.cmake import fileapi
-from longpole.jsonfields import Fields, load_object
+from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.plugins.api import CaptureContext
 
 ID = "core.cmake"
@@ -43,29 +43,69 @@ def reply_dir(raw: Path) -> Path:
 def copy_index(
     index: Path, source_data: Path, raw: Path, *, source_reply: Path | None
 ) -> tuple[str, ...]:
-    """Copy an index, the snippets it lists and, if given, the File API reply into ``raw``.
+    """Copy an index, what it lists and, if given, the File API reply into ``raw``.
 
-    ``source_data`` is where CMake's data directory is, the place the index's
-    snippet names are relative to; ``raw`` is created if needed. Files are
-    copied, not moved: CMake deletes the originals itself once the callback
-    returns. Returns warnings, one per file that could not be copied but
-    whose absence leaves the capture usable.
+    What it lists is every snippet, then each file the snippets or the index
+    point at: ``cmakeContent`` and ``traceFile`` of a snippet, ``trace`` of
+    the index. They are copied once each, to the same relative path under
+    ``data/``. ``source_data`` is CMake's data directory, the place all those
+    paths are relative to; ``raw`` is created if needed. Files are copied,
+    not moved: CMake deletes the originals itself once the callback returns.
+    Returns warnings, one per referenced file that is missing or points
+    outside the data directory; the capture is usable without it.
 
     Raises:
         FileNotFoundError: The index or a snippet it lists is missing.
         FieldError: The index has no list of snippets.
         OSError: A file cannot be copied.
     """
-    names = Fields(load_object(index)).strings("snippets")
-    data_dir(raw).mkdir(parents=True, exist_ok=True)
+    document = Fields(load_object(index))
+    names = document.strings("snippets")
+    target = data_dir(raw)
+    target.mkdir(parents=True, exist_ok=True)
     shutil.copy2(index, index_path(raw))
+    warnings: list[str] = []
+    referenced: dict[str, None] = {}  # ordered set: one copy per file, warnings stay in order
+    trace = document.optional_string("trace")
     for name in names:
-        destination = data_dir(raw) / name
+        destination = target / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source_data / name, destination)
+        try:
+            snippet = Fields(load_object(destination))
+            for key in ("cmakeContent", "traceFile"):
+                path = snippet.optional_string(key)
+                if path is not None:
+                    referenced[path] = None
+        except FieldError as exc:
+            warnings.append(f"{name}: cannot look for the files it references: {exc}")
+    if trace is not None:
+        referenced[trace] = None
+    for path in referenced:
+        warning = _copy_referenced(source_data, target, path)
+        if warning is not None:
+            warnings.append(warning)
     if source_reply is not None:
         shutil.copytree(source_reply, reply_dir(raw), dirs_exist_ok=True)
-    return ()
+    return tuple(warnings)
+
+
+def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
+    """Copy one file a snippet or the index points at; the warning says why not.
+
+    Paths in CMake's data are relative to its data directory. An absolute
+    path or one climbing out of it is not copied: the capture must not read
+    from or write to places the data directory does not own.
+    """
+    parts = PurePosixPath(path)
+    if parts.is_absolute() or ".." in parts.parts:
+        return f"{path}: not inside the data directory, not copied"
+    source = source_data / path
+    if not source.is_file():
+        return f"{path}: referenced but missing, not copied"
+    (target / path).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target / path)
+    return None
 
 
 class CMakeCapture:

@@ -14,7 +14,7 @@ are parsed out of `raw/core.cmake/` on every read, with the readers in `longpole
   raw/
     core.cmake/
       index.json     the index exactly as CMake passed it to the callback
-      data/          every snippet the index listed, unchanged, at the path the index gives
+      data/          every snippet the index listed, unchanged, and the files they point at
       fileapi/       the File API reply directory, copied after a configure
 ```
 
@@ -68,6 +68,13 @@ The index and its snippets, byte for byte, as described by the CMake
 instrumentation API (`Help/manual/cmake-instrumentation.7.rst` in the CMake
 sources). Snippet paths inside the copied index still name CMake's data
 directory; readers resolve them against `raw/core.cmake/data/` instead.
+
+The files the snippets point at are copied to the same relative path under
+`data/`, once each: `content/` (a snippet's `cmakeContent`), `compile-trace/`
+(a compile snippet's `traceFile`, present when the project passes
+`-ftime-trace` and the query asks for `compileTrace`) and `trace/` (the
+index's `trace`). One that is missing, absolute or climbs out with `..`
+is not copied and leaves a warning in the manifest.
 
 Neither the callback nor the readers validate against the vendored schema:
 a CMake newer than it writes fields and versions the schema forbids, and the
