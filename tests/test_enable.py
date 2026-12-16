@@ -24,17 +24,31 @@ CAPTURE_HOOKS = [
 """The hooks `enable` asks for."""
 
 
-def test_query_asks_for_process_metrics_only_from_data_1_2() -> None:
-    """Only data 1.2 (CMake 4.5) has processMetrics; an older CMake ignores a query that asks."""
+BASE_OPTIONS = ["staticSystemInformation", "dynamicSystemInformation", "trace"]
+
+
+@pytest.mark.parametrize(
+    ("minor", "expected"),
+    [
+        (0, BASE_OPTIONS),
+        (1, [*BASE_OPTIONS, "captureOutput", "compileTrace"]),
+        (2, [*BASE_OPTIONS, "captureOutput", "compileTrace", "processMetrics"]),
+    ],
+)
+def test_query_asks_for_every_option_the_data_version_accepts(
+    minor: int, expected: list[str]
+) -> None:
+    """An option CMake does not know fails the configure, so the list follows the minor."""
+    assert enable.query_options(DataVersion(major=1, minor=minor)) == expected
+
+
+def test_query_document_carries_version_hooks_callback_and_options() -> None:
+    """The document is the requested minor, the hooks, the callback and that minor's options."""
     old = enable.query_document(DataVersion(major=1, minor=0), "longpole capture")
     new = enable.query_document(DataVersion(major=1, minor=2), "longpole capture")
     assert old["version"] == {"major": 1, "minor": 0}
-    assert old["options"] == ["staticSystemInformation", "dynamicSystemInformation"]
-    assert new["options"] == [
-        "staticSystemInformation",
-        "dynamicSystemInformation",
-        "processMetrics",
-    ]
+    assert old["options"] == BASE_OPTIONS
+    assert new["options"] == enable.query_options(DataVersion(major=1, minor=2))
     assert old["callbacks"] == ["longpole capture"]
     # every post-hook of cmake and ctest; not the generator's own preBuild/postBuild
     assert old["hooks"] == new["hooks"] == CAPTURE_HOOKS
@@ -135,7 +149,7 @@ def test_missing_cmake_is_a_warning_not_a_refusal(
         (build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json").read_text()
     )
     assert document["version"] == {"major": 1, "minor": 0}
-    assert "processMetrics" not in document["options"]
+    assert document["options"] == BASE_OPTIONS
 
 
 def test_old_cmake_is_a_warning_not_a_refusal(

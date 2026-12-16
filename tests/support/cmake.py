@@ -16,19 +16,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from longpole.cmake.tooling import data_version_for_line
+from longpole.commands.enable import query_options
+
 CAPTURE_STUB = Path(__file__).with_name("capture_stub.py")
 
 
 def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:
-    """Query options a given CMake accepts, richest first.
-
-    ``processMetrics`` exists from 4.5 on; asking an older CMake for it would
-    make it ignore the whole query, so the set depends on the version.
-    """
-    options = ["staticSystemInformation", "dynamicSystemInformation"]
-    if version[:2] >= (4, 5):
-        options.append("processMetrics")
-    return tuple(options)
+    """Query options a given CMake accepts: the ones ``longpole enable`` asks for."""
+    data_version = data_version_for_line(version)
+    assert data_version is not None, f"CMake {version} has no instrumentation API"
+    return tuple(query_options(data_version))
 
 
 Json = dict[str, Any]  # a parsed JSON object; the shape is CMake's, not ours

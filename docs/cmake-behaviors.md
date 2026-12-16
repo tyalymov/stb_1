@@ -23,6 +23,7 @@ Observed on 2026-10-31, macOS 26 (arm64), Ninja generator, CMake 4.3.6,
 | 11 | What does `postGenerate` carry? | Exactly two snippets: `configure` and `generate`. | Use it for configure-time reporting. |
 | 12 | Which data version does each line write? | 4.3 writes 1.0, 4.4 writes 1.1, 4.5 (rc2) writes 1.2. The index carries the same version as the snippets. | The reader keys its handling on the snippet version, not on the CMake version string. |
 | 13 | Which file marks the last generate? | `CMakeCache.txt` is left untouched by a reconfigure that changes nothing; `CMakeFiles/cmake.check_cache` is rewritten by every generate. | Nothing since 2026-11-11: longpole no longer compares timestamps. Kept as a fact for anyone who needs the generate time. |
+| 14 | What happens with an option or minor CMake does not know? | An unknown option under a minor the CMake knows stops the configure with "Not a valid option". A query for a minor newer than the CMake knows is ignored whole: no hook fires. Which options are valid depends on the CMake version (`captureOutput` and `compileTrace` from 4.4, `processMetrics` from 4.5). `compileTrace` does not add `-ftime-trace`; `traceFile` is null unless the project passes the flag. | `enable` asks for the minor the CMake on PATH writes and lists every option that minor accepts, never the CDash ones. |
 
 To rerun the observations:
 

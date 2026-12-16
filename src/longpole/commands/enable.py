@@ -129,6 +129,21 @@ def query_location(build_dir: Path) -> Path:
     return build_dir / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json"
 
 
+def query_options(data_version: DataVersion) -> list[str]:
+    """Every option a CMake that writes this data version accepts.
+
+    CMake fails the configure on an option it does not know, so the list is
+    chosen by the same data version the query asks for. The CDash options
+    are left out: they only matter to a dashboard submission.
+    """
+    options = ["staticSystemInformation", "dynamicSystemInformation", "trace"]
+    if data_version.minor >= 1:  # CMake 4.4
+        options += ["captureOutput", "compileTrace"]
+    if data_version.minor >= 2:  # CMake 4.5
+        options.append("processMetrics")
+    return options
+
+
 def query_document(data_version: DataVersion, callback: str) -> dict[str, object]:
     """The query file's content.
 
@@ -136,9 +151,7 @@ def query_document(data_version: DataVersion, callback: str) -> dict[str, object
     asking for a newer minor than the CMake knows is silently ignored by it,
     and an older one still gets the newest data anyway.
     """
-    options = ["staticSystemInformation", "dynamicSystemInformation"]
-    if data_version.minor >= 2:  # processMetrics exists from data 1.2 (CMake 4.5)
-        options.append("processMetrics")
+    options = query_options(data_version)
     return {
         "version": {"major": data_version.major, "minor": data_version.minor},
         # Every hook for work done through cmake and ctest themselves. preBuild and

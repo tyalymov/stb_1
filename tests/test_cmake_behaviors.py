@@ -9,6 +9,7 @@ starts failing on a new release, that document needs a new row.
 from __future__ import annotations
 
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -175,3 +176,51 @@ def test_data_version_follows_the_cmake_minor_line(tmp_path: Path, cmake_binary:
     capture = project.captured()[0]
     assert capture.index["version"] == {"major": 1, "minor": expected_minor}
     assert capture.snippets[0]["version"] == {"major": 1, "minor": expected_minor}
+
+
+def test_unknown_option_fails_the_configure(tmp_path: Path, cmake_binary: Path) -> None:
+    """An option the CMake does not know is a hard configure error, not an ignored line."""
+    _, minor, _ = cmake_version_of(cmake_binary)
+    project = make_project("chain", tmp_path, cmake_binary)
+    project.write_query(
+        InstrumentationQuery(
+            hooks=("postGenerate",),
+            callbacks=(project.callback,),
+            options=("noSuchOption",),
+            minor=max(minor - 3, 0),
+        )
+    )
+    with pytest.raises(subprocess.CalledProcessError) as raised:
+        project.configure()
+    assert "Not a valid option" in raised.value.stderr
+
+
+def test_query_for_a_newer_minor_is_ignored_whole(tmp_path: Path, cmake_binary: Path) -> None:
+    """A query for a minor the CMake does not know is skipped silently, hooks and all."""
+    project = make_project("chain", tmp_path, cmake_binary)
+    project.write_query(
+        InstrumentationQuery(hooks=("postGenerate",), callbacks=(project.callback,), minor=99)
+    )
+    project.configure()
+    assert project.captured() == []
+
+
+def test_compile_trace_does_not_add_the_compiler_flag(tmp_path: Path, cmake_binary: Path) -> None:
+    """The option collects what -ftime-trace writes; without the flag traceFile is null."""
+    _, minor, _ = cmake_version_of(cmake_binary)
+    if minor < 4:
+        pytest.skip("compileTrace needs CMake 4.4")
+    project = make_project("chain", tmp_path, cmake_binary)
+    project.write_query(
+        InstrumentationQuery(
+            hooks=("postCMakeBuild",),
+            callbacks=(project.callback,),
+            options=("compileTrace",),
+            minor=1,
+        )
+    )
+    project.configure()
+    project.build()
+    compiles = project.captured()[-1].with_role("compile")
+    assert compiles
+    assert all(snippet["traceFile"] is None for snippet in compiles)
