@@ -24,9 +24,16 @@ from pathlib import Path
 
 from longpole import output
 from longpole.cmake import fileapi, tooling
-from longpole.commands.options import DEFAULT_STORE, Output, StorePath
+from longpole.commands.options import (
+    DEFAULT_PLUGINS,
+    DEFAULT_STORE,
+    Output,
+    PluginMasks,
+    StorePath,
+)
 from longpole.errors import CMakeToolError
 from longpole.model import DataVersion
+from longpole.plugins.masks import parse_masks
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +58,7 @@ def enable(
     /,
     *,
     store: StorePath = DEFAULT_STORE,
+    plugins: PluginMasks = DEFAULT_PLUGINS,
     label: tuple[str, ...] = (),
     output_format: Output = "text",
 ) -> int:
@@ -58,25 +66,34 @@ def enable(
 
     Write the query file that makes CMake record every step and call
     'longpole capture' afterwards, and ask the File API for the target
-    graph. The store and any labels are written into the callback, so every
+    graph. The store, the plugin masks and any labels are written into the callback, so every
     capture it records goes there and carries them. Nothing in the project
     changes. 'longpole disable' undoes it.
 
     Args:
         build_dir: Build tree to instrument; may not exist yet.
         store: Store the callback writes to.
+        plugins: Capture plugins the callback runs, as glob masks.
         label: Label every recorded capture; may be repeated.
         output_format: text, or json for a program.
 
     Raises:
+        UsageError: A plugin mask is empty or has a quote or a space.
         OSError: A query directory cannot be created or written.
     """
-    result = write_query(build_dir, labels=label, store=store)
+    parse_masks(plugins)
+    result = write_query(build_dir, labels=label, store=store, plugins=plugins)
     output.result(result, output_format, text=lambda r: f"enabled: {r.query}")
     return 0
 
 
-def write_query(build_dir: Path, *, store: Path, labels: tuple[str, ...] = ()) -> EnableResult:
+def write_query(
+    build_dir: Path,
+    *,
+    store: Path,
+    plugins: str = DEFAULT_PLUGINS,
+    labels: tuple[str, ...] = (),
+) -> EnableResult:
     """Write the query file for a build tree.
 
     The ``cmake`` on PATH is asked which data version it writes, so the query
@@ -90,7 +107,7 @@ def write_query(build_dir: Path, *, store: Path, labels: tuple[str, ...] = ()) -
         OSError: A directory cannot be created or a file written.
     """
     data_version = _requested_data_version()
-    callback = callback_command(store=store, labels=labels)
+    callback = callback_command(store=store, plugins=plugins, labels=labels)
     query = query_location(build_dir)
     query.parent.mkdir(parents=True, exist_ok=True)
     document = query_document(data_version, callback)
@@ -169,17 +186,22 @@ def query_document(data_version: DataVersion, callback: str) -> dict[str, object
     }
 
 
-def callback_command(*, store: Path, labels: tuple[str, ...] = ()) -> str:
+def callback_command(
+    *, store: Path, plugins: str = DEFAULT_PLUGINS, labels: tuple[str, ...] = ()
+) -> str:
     """The command line CMake runs at each hook.
 
     The command is ``longpole capture``, resolved on the PATH of whatever
     runs ``cmake``; an IDE or runner whose PATH lacks it gets a bare ``no
-    such file or directory`` from CMake and records nothing. The store and
-    the labels go on the command line,
-    since the callback gets nothing else from the shell that enabled
-    recording; the store is made absolute for the same reason.
+    such file or directory`` from CMake and records nothing. The store, the
+    plugin masks and the labels go on the command line, since the callback
+    gets nothing else from the shell that enabled recording; the store is
+    made absolute for the same reason. The masks are joined with ``=``
+    because a list may start with ``-``, which the parser would otherwise
+    take for an option; they need no quotes, since a mask has no space or
+    quote in it.
     """
-    command = f'longpole capture --store "{store.resolve()}"'
+    command = f'longpole capture --store "{store.resolve()}" --plugins={plugins}'
     for label in labels:
         command += f' --label "{label}"'
     return command

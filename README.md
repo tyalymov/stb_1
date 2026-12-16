@@ -184,7 +184,9 @@ Captures live in the store `enable` was given, `./.longpole` by default. The
 store, made absolute, and any
 `enable --label NAME` are written into the callback itself, so the callback
 never has to work out where to write and a CI job can say once where its
-captures go and how they are tagged:
+captures go and how they are tagged. `enable --plugins MASKS` picks the
+capture plugins the callback runs, as comma-separated glob masks where
+`-mask` excludes (default `core.*`):
 
 ```sh
 longpole enable build --store "$RUNNER_TEMP/longpole" \

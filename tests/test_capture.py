@@ -291,6 +291,74 @@ def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     assert not (directory / "raw" / "core.cmake" / "ctest.json").exists()
 
 
+def _stored_index(tmp_path: Path) -> Path:
+    """A one-snippet index in a made-up data directory."""
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "generate-1.json").write_text("{}", encoding="utf-8")
+    index = data / "index-1.json"
+    index.write_text(
+        json.dumps(
+            {
+                "version": {"major": 1, "minor": 2},
+                "buildDir": str(tmp_path / "build"),
+                "dataDir": str(data),
+                "hook": "postGenerate",
+                "snippets": ["generate-1.json"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return index
+
+
+def test_masks_that_select_no_plugin_store_nothing_and_fail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--plugins -core.*` leaves nothing to run: exit 1, no store, and the message says why."""
+    index = _stored_index(tmp_path)
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=-core.*"]) == 1
+    assert "selects no capture plugin" in capsys.readouterr().err
+    assert not store_dir.exists()
+
+
+def test_a_mask_for_an_unknown_plugin_is_a_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A callback written for a later longpole still records with the plugins this one has."""
+    index = _stored_index(tmp_path)
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,clang"]) == 0
+    assert "WARNING: --plugins clang: no capture plugin matches it" in capsys.readouterr().err
+    (summary,) = Store(store_dir).summaries()
+    manifest = dump.read_manifest(Store(store_dir).captures_dir / summary.capture_id)
+    assert [plugin.id for plugin in manifest.plugins] == ["core.cmake"]
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_enable_then_build_records_the_plugin_in_the_manifest(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """The real callback, written by `enable --plugins`, runs core.cmake and says so."""
+    project = make_project("chain", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    assert (
+        main(
+            ["enable", str(project.build_dir), "--store", str(store_dir), "--plugins=-none,core.*"]
+        )
+        == 0
+    )
+    project.configure()
+    project.build()
+
+    store = Store(store_dir)
+    for summary in store.summaries():
+        manifest = dump.read_manifest(store.captures_dir / summary.capture_id)
+        assert [(p.id, p.status) for p in manifest.plugins] == [("core.cmake", "ok")]
+
+
 def test_a_missing_snippet_fails_the_plugin_but_the_capture_is_stored(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

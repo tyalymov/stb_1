@@ -58,8 +58,25 @@ def test_labels_and_store_go_into_the_callback() -> None:
     """The callback gets nothing from the enabling shell, so labels and the store ride along."""
     command = enable.callback_command(store=Path("/opt/runs/my store"), labels=("nightly", "ci:42"))
     assert command == (
-        'longpole capture --store "/opt/runs/my store" --label "nightly" --label "ci:42"'
+        'longpole capture --store "/opt/runs/my store" --plugins=core.* '
+        '--label "nightly" --label "ci:42"'
     )
+
+
+def test_plugin_masks_go_into_the_callback() -> None:
+    """The masks are written into the callback as given."""
+    command = enable.callback_command(store=Path("/s"), plugins="core.*,-core.ctest")
+    assert command == 'longpole capture --store "/s" --plugins=core.*,-core.ctest'
+
+
+def test_malformed_plugin_masks_are_refused_before_anything_is_written(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--plugins ,,` is a usage error: exit 1, no query file."""
+    build = tmp_path / "build"
+    assert main(["enable", str(build), "--store", str(tmp_path / "s"), "--plugins", ",,"]) == 1
+    assert "--plugins" in capsys.readouterr().err
+    assert not build.exists()
 
 
 @pytest.mark.cmake

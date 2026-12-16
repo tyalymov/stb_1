@@ -26,12 +26,14 @@ from typing import Annotated
 from cyclopts import Parameter
 
 from longpole import __version__, env, output
-from longpole.errors import IndexFormatError
+from longpole.commands.options import DEFAULT_PLUGINS, PluginMasks
+from longpole.errors import IndexFormatError, UsageError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import Manifest, PluginState, PluginStatus, new_capture_id
 from longpole.plugins import core_cmake
 from longpole.plugins.api import CaptureContext
 from longpole.plugins.core_cmake import CMakeCapture
+from longpole.plugins.masks import parse_masks, select
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -42,6 +44,7 @@ def capture(
     /,
     *,
     store: Annotated[Path, Parameter(name="--store", help="capture store to write the capture to")],
+    plugins: PluginMasks = DEFAULT_PLUGINS,
     label: tuple[str, ...] = (),
 ) -> int:
     """Store the capture an instrumentation index describes; CMake runs this at each hook.
@@ -56,13 +59,16 @@ def capture(
     Args:
         index: Index file; CMake appends it to the callback.
         store: Store to write the capture to.
+        plugins: Capture plugins to run, as glob masks.
         label: Label the capture; may be repeated.
 
     Raises:
+        UsageError: A mask is malformed, or the masks select no capture plugin.
         FileNotFoundError: The index is already gone.
         IndexFormatError: The index does not say which files to copy.
         OSError: The store cannot be written.
     """
+    chosen = _select_capture_plugins(plugins)
     try:
         document = load_object(index)
         fields = Fields(document)
@@ -91,7 +97,7 @@ def capture(
             snippets=snippet_names,
             raw_dir=raw,
         )
-        statuses.append(_run_plugin(core_cmake.PLUGIN, ctx))
+        statuses.extend(_run_plugin(plugin, ctx) for plugin in chosen)
         return Manifest(
             tool_version=__version__,
             hook=hook,
@@ -118,6 +124,28 @@ def capture(
         f"{count} snippet{'s' if count != 1 else ''} (longpole analyze)"
     )
     return 0
+
+
+def _select_capture_plugins(masks: str) -> list[CMakeCapture]:
+    """The capture plugins the masks choose; today the only one there is is ``core.cmake``.
+
+    A plain mask that matches nothing, such as a plugin of a later longpole,
+    is a warning: the callback is written once and may outlive this version.
+
+    Raises:
+        UsageError: A mask is malformed, or no capture plugin is chosen.
+    """
+    parsed = parse_masks(masks)
+    available = {core_cmake.PLUGIN.id: core_cmake.PLUGIN}
+    for mask in parsed:
+        if not mask.startswith("-") and not select([mask], available):
+            log.warning("--plugins %s: no capture plugin matches it", mask)
+    chosen = select(parsed, available)
+    if not chosen:
+        raise UsageError(
+            f"--plugins {masks!r} selects no capture plugin; this longpole has only core.cmake"
+        )
+    return [available[plugin_id] for plugin_id in chosen]
 
 
 def _run_plugin(plugin: CMakeCapture, ctx: CaptureContext) -> PluginStatus:

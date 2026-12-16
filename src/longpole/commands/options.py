@@ -25,3 +25,15 @@ Output = Annotated[
     Parameter(name="--output-format", help="text (the default) for a terminal, json for a program"),
 ]
 """``--output-format FORMAT``."""
+
+DEFAULT_PLUGINS = "core.*"
+"""Capture plugins chosen when ``--plugins`` is not given."""
+
+PluginMasks = Annotated[
+    str,
+    Parameter(
+        name="--plugins",
+        help="capture plugins, comma-separated glob masks; -mask excludes (default: core.*)",
+    ),
+]
+"""``--plugins MASKS``; see :mod:`longpole.plugins.masks` for how the masks are read."""
