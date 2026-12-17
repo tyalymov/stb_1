@@ -10,13 +10,14 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from cyclopts import App
 
-from longpole import output
+from longpole import dump, output
 from longpole.commands.options import DEFAULT_STORE, Age, Output, StorePath
 from longpole.errors import UsageError
-from longpole.model import Capture
+from longpole.model import DataVersion, Manifest
 from longpole.output import OutputFormat
 from longpole.store import CaptureSummary, Store
 from longpole.tables import render, table
@@ -146,36 +147,50 @@ def _show(store: Store, ref: str, *, output_format: OutputFormat) -> int:
         UnknownReferenceError: The reference names no capture.
         DumpFormatError: The capture on disk is malformed.
     """
-    loaded = store.read(ref)
-    output.result(loaded, output_format, text=_manifest_table, data=_manifest_document)
+    directory = store.resolve(ref)
+    manifest = dump.read_manifest(directory)
+    summary = CaptureSummary.read(directory)
+    has_graph = store.reply_for(directory.name, Path(manifest.build_dir)) is not None
+    # A capture whose index cannot be read still shows its manifest.
+    version = None if summary.problem else dump.read_index(directory).version
+    found = (summary, manifest, version, has_graph)
+    output.result(
+        found,
+        output_format,
+        text=lambda f: _manifest_table(*f),
+        data=lambda f: _manifest_document(*f),
+    )
     return 0
 
 
-def _manifest_document(loaded: Capture) -> dict[str, object]:
+def _manifest_document(
+    summary: CaptureSummary, manifest: Manifest, version: DataVersion | None, has_graph: bool
+) -> dict[str, object]:
     """The capture id, the manifest and two counts, for JSON."""
-    document: dict[str, object] = {"capture_id": loaded.capture_id, **asdict(loaded.manifest)}
-    document["data_version"] = asdict(loaded.data_version)
-    document["steps"] = len(loaded.steps)
-    document["has_graph"] = loaded.graph is not None
+    document: dict[str, object] = {"capture_id": summary.capture_id, **asdict(manifest)}
+    document["data_version"] = asdict(version) if version is not None else None
+    document["steps"] = summary.step_count
+    document["has_graph"] = has_graph
     return document
 
 
-def _manifest_table(loaded: Capture) -> str:
+def _manifest_table(
+    summary: CaptureSummary, manifest: Manifest, version: DataVersion | None, has_graph: bool
+) -> str:
     """The manifest as a key/value table."""
-    manifest = loaded.manifest
     environment = manifest.environment
     rows = [
-        ("capture", loaded.capture_id),
-        ("captured", loaded.created_at.isoformat()),
+        ("capture", summary.capture_id),
+        ("captured", summary.created_at.isoformat()),
         ("hook", manifest.hook),
         ("build dir", manifest.build_dir),
-        ("data version", str(loaded.data_version)),
+        ("data version", str(version) if version is not None else ""),
         ("cmake", environment.cmake_version or ""),
         ("generator", environment.generator or ""),
         ("cores", str(environment.cpu_count) if environment.cpu_count is not None else ""),
         ("labels", ", ".join(manifest.labels)),
-        ("steps", str(len(loaded.steps))),
-        ("graph", "yes" if loaded.graph is not None else "no"),
+        ("steps", str(summary.step_count)),
+        ("graph", "yes" if has_graph else "no"),
         ("longpole", manifest.tool_version),
     ]
     return render(table(None, ("", ""), rows, show_header=False))

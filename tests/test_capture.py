@@ -12,7 +12,6 @@ import pytest
 from longpole import dump
 from longpole.cli import main
 from longpole.cmake import fileapi
-from longpole.model import Capture
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, InstrumentationQuery, instrumentation_options
@@ -35,18 +34,37 @@ def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | No
     )
 
 
-def _newest(store: Store, hook: str) -> Capture:
-    """The newest stored run of a hook."""
+def _newest(store: Store, hook: str) -> Path:
+    """The dump directory of the newest capture of a hook."""
     summary = [s for s in store.summaries() if s.hook == hook][-1]
-    return store.read(summary.capture_id)
+    return store.resolve(summary.capture_id)
+
+
+def _snippet_roles(directory: Path) -> list[str]:
+    """The role of every snippet the dump's index lists, read from the raw files."""
+    return [
+        json.loads(path.read_text("utf-8"))["role"]
+        for path in dump.read_index(directory).snippet_paths
+    ]
 
 
 def _roles(store: Store, hook: str) -> dict[str, int]:
-    """Count steps per role in the newest run of a hook."""
+    """Count snippets per role in the newest capture of a hook."""
     counts: dict[str, int] = {}
-    for step in _newest(store, hook).steps:
-        counts[step.role] = counts.get(step.role, 0) + 1
+    for role in _snippet_roles(_newest(store, hook)):
+        counts[role] = counts.get(role, 0) + 1
     return counts
+
+
+def _target_names(store: Store, directory: Path) -> list[str] | None:
+    """Names of the targets in the File API reply that applies to a dump, or None without one."""
+    manifest = dump.read_manifest(directory)
+    reply_dir = store.reply_for(directory.name, Path(manifest.build_dir))
+    if reply_dir is None:
+        return None
+    reply = fileapi.read_reply(reply_dir)
+    assert reply is not None
+    return sorted(target.name for target in fileapi.graph_from_reply(reply).targets)
 
 
 @pytest.mark.cmake
@@ -75,23 +93,25 @@ def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
     assert _roles(store, "postCMakeBuild") == CHAIN_BUILD_ROLES
     assert _roles(store, "postCTest") == {"ctest": 1}
 
-    build_run = _newest(store, "postCMakeBuild")
-    assert build_run.manifest.labels == ("nightly",)
-    assert store.read("label:nightly").manifest.hook == "postCTest", "label: picks the newest"
-    assert build_run.manifest.build_dir == str(project.build_dir.resolve())
+    dump_dir = _newest(store, "postCMakeBuild")
+    manifest = dump.read_manifest(dump_dir)
+    assert manifest.labels == ("nightly",)
+    assert dump.read_manifest(store.resolve("label:nightly")).hook == "postCTest", (
+        "label: picks the newest"
+    )
+    assert manifest.build_dir == str(project.build_dir.resolve())
+    index = dump.read_index(dump_dir)
     expected_minor = {3: 0, 4: 1, 5: 2}[cmake_version_of(cmake_binary)[1]]
-    assert build_run.data_version.minor == expected_minor
-    assert build_run.graph is not None, "borrowed from the postGenerate run"
-    assert sorted(target.name for target in build_run.graph.targets) == ["a", "b", "c"]
-    assert build_run.manifest.environment.generator == "Ninja"
-    assert build_run.system is not None
+    assert index.version.minor == expected_minor
+    assert _target_names(store, dump_dir) == ["a", "b", "c"], "borrowed from the postGenerate run"
+    assert manifest.environment.generator == "Ninja"
+    assert index.system is not None
 
-    dump_dir = store.resolve(build_run.capture_id)
     raw = dump_dir / "raw" / "core.cmake"
     assert (raw / "index.json").is_file()
     assert len(list((raw / "data").glob("*.json"))) == sum(CHAIN_BUILD_ROLES.values())
     assert not (raw / "fileapi").exists(), "only a configure copies the reply"
-    configure_dir = store.resolve(_newest(store, "postGenerate").capture_id)
+    configure_dir = _newest(store, "postGenerate")
     assert (configure_dir / "raw" / "core.cmake" / "fileapi").is_dir()
     assert list((configure_dir / "raw" / "core.cmake" / "data" / "content").glob("cmake-*.json"))
 
@@ -130,14 +150,13 @@ def test_tree_generated_before_the_query_records_only_the_wrapper_until_reconfig
     project.build()
 
     store = Store(store_dir)
-    half = store.read("latest")
-    assert [step.role for step in half.steps] == ["cmakeBuild"]
-    assert half.graph is None, "no configure was recorded before this build"
+    half = store.resolve("latest")
+    assert _snippet_roles(half) == ["cmakeBuild"]
+    assert _target_names(store, half) is None, "no configure was recorded before this build"
 
     project.configure()
     project.build()
-    full = store.read("latest")
-    assert full.graph is not None
+    assert _target_names(store, store.resolve("latest")) is not None
     assert _roles(store, "postCMakeBuild") == CHAIN_BUILD_ROLES
 
 
@@ -203,11 +222,11 @@ def test_index_of_a_newer_data_version_is_stored(
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
     assert "recorded as" in capsys.readouterr().err
 
-    run = Store(store_dir).read("latest")
-    assert [(plugin.id, plugin.status) for plugin in run.manifest.plugins] == [("core.cmake", "ok")]
-    assert run.data_version.minor == 3
-    assert [step.role for step in run.steps] == ["configure"]
-    assert run.steps[0].extra == {"fieldFromTheFuture": True}
+    directory = Store(store_dir).resolve("latest")
+    manifest = dump.read_manifest(directory)
+    assert [(plugin.id, plugin.status) for plugin in manifest.plugins] == [("core.cmake", "ok")]
+    assert dump.read_index(directory).version.minor == 3
+    assert _snippet_roles(directory) == ["configure"]
 
 
 @pytest.mark.cmake
@@ -518,4 +537,6 @@ def test_build_tree_with_a_space_in_its_path_records_its_runs(
     store = Store(store_dir)
     # Only the build hook is registered, so configure and generate land in its index too.
     assert _roles(store, "postCMakeBuild") == {**CHAIN_BUILD_ROLES, "configure": 1, "generate": 1}
-    assert _newest(store, "postCMakeBuild").manifest.build_dir == str(project.build_dir.resolve())
+    assert dump.read_manifest(_newest(store, "postCMakeBuild")).build_dir == str(
+        project.build_dir.resolve()
+    )
