@@ -382,6 +382,9 @@
         "type": {
           "type": "string"
         },
+        "imported": {
+          "type": "boolean"
+        },
         "labels": {
           "type": "array",
           "items": {
@@ -408,6 +411,7 @@
         "id",
         "name",
         "type",
+        "imported",
         "labels",
         "defined_at",
         "artifacts",
@@ -422,7 +426,8 @@
           "enum": [
             "links",
             "orders",
-            "compiles_with"
+            "compiles_with",
+            "depends"
           ]
         },
         "target": {

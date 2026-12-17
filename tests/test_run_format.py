@@ -78,6 +78,7 @@ def full_run() -> Run:
                     id="b::@6890",
                     name="b",
                     type="SHARED_LIBRARY",
+                    imported=False,
                     labels=("core",),
                     defined_at=(TRACE,),
                     artifacts=(RootedPath(root="build", path="libb.dylib"),),

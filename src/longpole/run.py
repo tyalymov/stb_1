@@ -38,7 +38,7 @@ RUN_FILE: Final = "run.json"
 """Name of the file inside ``runs/<id>/``."""
 
 SessionKind = Literal["configure", "build", "test", "install"]
-EdgeKind = Literal["links", "orders", "compiles_with"]
+EdgeKind = Literal["links", "orders", "compiles_with", "depends"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -154,7 +154,9 @@ class Target:
     Attributes:
         id: File API target id, unique within the build tree.
         name: Target name as written in ``CMakeLists.txt``.
-        type: ``EXECUTABLE``, ``SHARED_LIBRARY``, ``UTILITY`` and so on.
+        type: ``EXECUTABLE``, ``SHARED_LIBRARY``, ``INTERFACE_LIBRARY`` and so on.
+        imported: Not built here: an ``IMPORTED`` target. An ``INTERFACE`` library
+            is built nowhere either, and says so by its type.
         labels: The ``LABELS`` property.
         defined_at: The ``add_library`` or ``add_executable`` call.
         artifacts: Files the target produces.
@@ -164,6 +166,7 @@ class Target:
     id: str
     name: str
     type: str
+    imported: bool
     labels: tuple[str, ...]
     defined_at: Backtrace
     artifacts: tuple[RootedPath, ...]
@@ -176,7 +179,10 @@ class TargetEdge:
 
     Attributes:
         kind: ``links`` for ``target_link_libraries``, ``orders`` for ``add_dependencies``,
-            ``compiles_with`` for a compile-time dependency.
+            ``compiles_with`` for a compile-time dependency, ``depends`` for what the
+            generator makes the target wait for (CMake's ``dependencies``). On an
+            interface or imported target the first and third are its interface:
+            what a consumer inherits.
         target: Id of the dependent target.
         dependency: Id of the target it depends on; ``None`` when the dependency is not a target.
         fragment: The raw link fragment when it is not a target, e.g. ``-lm``.
@@ -552,6 +558,7 @@ def _graph(fields: Fields) -> TargetGraph:
             id=item.string("id"),
             name=item.string("name"),
             type=item.string("type"),
+            imported=item.optional_bool("imported") or False,
             labels=item.strings("labels"),
             defined_at=_backtrace(item, "defined_at"),
             artifacts=tuple(_rooted(path) for path in item.objects("artifacts")),

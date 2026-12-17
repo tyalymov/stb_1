@@ -181,14 +181,21 @@ def codemodel_paths(reply: Reply) -> tuple[str, str]:
 
 _EDGES: tuple[tuple[EdgeKind, str], ...] = (
     ("links", "linkLibraries"),
+    ("links", "interfaceLinkLibraries"),
     ("orders", "orderDependencies"),
     ("compiles_with", "compileDependencies"),
+    ("compiles_with", "interfaceCompileDependencies"),
+    ("depends", "dependencies"),
 )
 """Edge kind and the target-file array it comes from.
 
-``dependencies`` is not read: it is the transitive closure the generator
-builds from these three, without the call that made each link, and
-``objectDependencies`` (``$<TARGET_OBJECTS>``) is covered by ``orderDependencies``.
+The ``interface*`` arrays exist only in the files of interface and imported
+targets and say what a consumer of that target gets; they carry the same kind
+as the array a real target uses for the same thing. ``dependencies`` is what
+the generator makes a target wait for: the transitive closure of the others,
+with an interface library looked through. It is the build order CMake itself
+wrote down. ``objectDependencies`` (``$<TARGET_OBJECTS>``) is covered by
+``orderDependencies``.
 """
 
 
@@ -203,10 +210,13 @@ def target_graph(
     """Build the run's target graph from a codemodel reply.
 
     Nodes carry where the target was defined, its artifacts and sources, and
-    the ``LABELS`` the caller found by target name. Edges come from the three
-    kinds of dependency CMake records with their call: ``target_link_libraries``,
-    ``add_dependencies`` and compile-time use. A link item that is not a
-    target (``-lm``) is an edge with a ``fragment`` and no dependency.
+    the ``LABELS`` the caller found by target name. Interface and imported
+    targets, which the codemodel lists apart as ``abstractTargets``, are nodes
+    too, so that an edge never points at a missing node. Edges come from the
+    dependencies CMake records with their call (``target_link_libraries``,
+    ``add_dependencies``, compile-time use) and from ``dependencies``, the
+    generator's own build order. A link item that is not a target (``-lm``) is
+    an edge with a ``fragment`` and no dependency.
 
     Paths in a target file are relative to ``source_dir``, artifacts to
     ``build_dir``. A multi-configuration generator describes every target once
@@ -229,7 +239,7 @@ def target_graph(
                 f"{len(configurations)} configurations in the codemodel; "
                 f"read the first, {chosen.optional_string('name')!r}"
             )
-        for entry in chosen.objects("targets"):
+        for entry in (*chosen.objects("targets"), *chosen.objects("abstractTargets")):
             target = Fields(load_object(reply.reply_dir / entry.string("jsonFile")))
             node, target_edges = _target(
                 target, roots, source_dir=source_dir, build_dir=build_dir, labels=labels
@@ -285,6 +295,7 @@ def _target(
         id=target_id,
         name=name,
         type=target.string("type"),
+        imported=target.optional_bool("imported") or False,
         labels=labels.get(name, ()),
         defined_at=trace_of(target),
         artifacts=tuple(

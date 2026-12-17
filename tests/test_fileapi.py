@@ -23,7 +23,7 @@ from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
-from tests.conftest import BuiltChain
+from tests.conftest import BuiltChain, make_project
 from tests.support.cmake import CMakeProject, InstrumentationQuery
 
 
@@ -224,7 +224,7 @@ def test_targets_come_with_paths_languages_labels_and_where_they_were_defined(
 
 
 def test_a_link_fragment_becomes_an_edge_without_a_dependency(tmp_path: Path) -> None:
-    """``-lm`` is no target, so the edge carries the fragment; the three kinds are kept apart."""
+    """``-lm`` is no target, so the edge carries the fragment; the four kinds are kept apart."""
     _write_reply(tmp_path)
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
@@ -235,8 +235,9 @@ def test_a_link_fragment_becomes_an_edge_without_a_dependency(tmp_path: Path) ->
         ("links", "app::@1", None, "-lm"),
         ("orders", "app::@1", "lib::@1", None),
         ("compiles_with", "app::@1", "lib::@1", None),
+        ("depends", "app::@1", "lib::@1", None),
     ]
-    links, _, orders, _ = graph.edges
+    links, _, orders, _, _ = graph.edges
     assert [frame.line for frame in links.backtrace] == [31]
     assert orders.backtrace == ()
 
@@ -416,3 +417,82 @@ def test_shared_query_entries_at_the_top_of_the_index_are_read(tmp_path: Path) -
     index["reply"]["codemodel-v2"] = {"error": "no codemodel"}
     (reply_path / "index-2.json").write_text(json.dumps(index))
     assert read_reply(reply_path) is None
+
+
+def test_interface_and_imported_targets_are_nodes_with_their_interface_edges(
+    tmp_path: Path,
+) -> None:
+    """``abstractTargets`` become nodes; an imported one gets a flag, an interface one a type."""
+    reply = _write_reply(tmp_path)
+    iface: Json = {
+        "id": "iface::@1",
+        "name": "iface",
+        "type": "INTERFACE_LIBRARY",
+        "abstract": True,
+        "backtrace": 3,
+        "backtraceGraph": BACKTRACE_GRAPH,
+        "interfaceLinkLibraries": [{"id": "lib::@1", "backtrace": 5}],
+        "interfaceCompileDependencies": [{"id": "lib::@1", "backtrace": 5}],
+    }
+    ext: Json = {
+        "id": "ext::@1",
+        "name": "ext",
+        "type": "STATIC_LIBRARY",
+        "abstract": True,
+        "imported": True,
+        "backtrace": 3,
+        "backtraceGraph": BACKTRACE_GRAPH,
+    }
+    (reply / "target-iface.json").write_text(json.dumps(iface), encoding="utf-8")
+    (reply / "target-ext.json").write_text(json.dumps(ext), encoding="utf-8")
+    codemodel = json.loads((reply / "codemodel-v2.json").read_text())
+    codemodel["configurations"][0]["abstractTargets"] = [
+        {"id": "iface::@1", "name": "iface", "jsonFile": "target-iface.json"},
+        {"id": "ext::@1", "name": "ext", "jsonFile": "target-ext.json"},
+    ]
+    (reply / "codemodel-v2.json").write_text(json.dumps(codemodel), encoding="utf-8")
+
+    parsed = read_reply(reply)
+    assert parsed is not None
+    graph, _ = target_graph(parsed, _roots(), source_dir="/src", build_dir="/build", labels={})
+    assert [(n.name, n.type, n.imported) for n in graph.nodes] == [
+        ("lib", "STATIC_LIBRARY", False),
+        ("app", "EXECUTABLE", False),
+        ("iface", "INTERFACE_LIBRARY", False),
+        ("ext", "STATIC_LIBRARY", True),
+    ]
+    from_iface = [(e.kind, e.dependency) for e in graph.edges if e.target == "iface::@1"]
+    assert from_iface == [("links", "lib::@1"), ("compiles_with", "lib::@1")]
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_real_interface_library_is_a_node_and_the_generator_looks_through_it(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """Every edge ends at a node, and an app that links an interface library depends on its deep."""
+    project = make_project("interface", tmp_path, cmake_binary)
+    write_query(project.build_dir)
+    project.configure()
+    reply = read_reply(reply_dir(project.build_dir))
+    assert reply is not None
+    source_dir, build_dir = codemodel_paths(reply)
+    roots = PathRoots.of(build_dir=build_dir, source_root=source_dir)
+    graph, _ = target_graph(reply, roots, source_dir=source_dir, build_dir=build_dir, labels={})
+
+    by_id = {node.id: node for node in graph.nodes}
+    assert {n.name: (n.type, n.imported) for n in graph.nodes} == {
+        "app": ("EXECUTABLE", False),
+        "deep": ("STATIC_LIBRARY", False),
+        "iface": ("INTERFACE_LIBRARY", False),
+        "ext": ("STATIC_LIBRARY", True),
+    }
+    assert all(e.dependency in by_id for e in graph.edges if e.dependency is not None)
+    named = {
+        (e.kind, by_id[e.target].name, by_id[e.dependency].name)
+        for e in graph.edges
+        if e.dependency is not None
+    }
+    assert ("links", "app", "iface") in named
+    assert ("links", "iface", "deep") in named
+    assert ("depends", "app", "deep") in named

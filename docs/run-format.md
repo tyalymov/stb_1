@@ -16,7 +16,7 @@ Run ids are made like capture ids (`YYYYMMDDTHHMMSS.mmmZ-xxxxxx`), at the time
 | `format_version` | `1`. A reader refuses any other number. |
 | `run` | `id`, `labels` (union of the captures' labels), `tool_version`, `build_dir`, `source_dir`, `source_root`. The last three are `null` for a run without captures; `source_dir` is also `null` without a configure capture. |
 | `sessions` | One per selected capture, in pipeline order (configure, build, test, install): `kind`, `capture`, `hook`, `data_version`, `start_ms`, `duration_ms`, `environment`, `host`. The time is the span of the session's commands. |
-| `targets` | `nodes` (`id`, `name`, `type`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`. |
+| `targets` | `nodes` (`id`, `name`, `type`, `imported`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`, `depends`. |
 | `commands` | One per snippet: `id` (`<session>:<n>`), `session`, `role`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`. `extra` holds the snippet fields that have no field of their own. |
 | `tests` | The test listing: `name`, `config`, `argv`, `program`, `working_dir`, `defined_at`, `properties`. |
 | `attachments` | Files plugins point at: `id` (`<plugin>/<n>`), `kind`, `plugin`, `path` (relative to the store root), `command`. |
@@ -84,6 +84,17 @@ where the file came from. `core.cmake` attaches:
 reply does not carry them. Without a configure capture, or without a reply in
 it, `targets` is empty and `warnings` says so. `tests` comes from the
 `ctest.json` of the newest selected configure or build capture that has one.
+
+Interface and imported targets are nodes like the others, so no edge points at
+a missing node. An `INTERFACE` library has type `INTERFACE_LIBRARY`, an
+imported target has `imported: true` and keeps its own type. The edges leaving
+such a node are its interface, what a consumer inherits: `links` from
+`interfaceLinkLibraries` and `compiles_with` from `interfaceCompileDependencies`.
+`links`, `orders` and `compiles_with` carry the call that made them. `depends`
+is CMake's own `dependencies` list: what the generator makes a target wait
+for, with interface libraries looked through, so `app` linking `iface` that
+links `deep` has `depends` on `deep`. Use `depends` for build order and the
+other kinds to explain why.
 
 ## Plugins
 
