@@ -215,7 +215,10 @@ class ExecutionGraph:
     def discard(self, plugin_id: str) -> None:
         """Remove everything the plugin added or wrote: its edges, then its nodes, then its ext.
 
-        Plugins run one after another, so nothing later hangs on what is removed.
+        The engine calls this as soon as a plugin fails, so nothing later hangs
+        on what is removed. A shared ``file`` or ``target`` node the plugin
+        created goes with it; a later plugin that asks for it again gets a new
+        node with itself as author. Nodes made by earlier plugins stay.
         """
         for source, target, key, data in self._edge_items():
             if data["by"] == plugin_id:

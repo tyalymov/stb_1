@@ -32,11 +32,8 @@ def enrich_run(run: Run, plugins: Sequence[Plugin], *, store_root: Path) -> Enri
         return plugin.enrich(context)
 
     prior: dict[str, PluginState] = {status.id: status.status for status in run.plugins}
-    statuses = engine.run_stage(ENRICH, plugins, invoke, prior)
-    # A failure is also a hook that returned the wrong thing, which only the engine sees.
-    for status in statuses:
-        if status.status != "ok":
-            graph.discard(status.id)
+    # The engine also sees a hook that returned the wrong thing, which is a failure too.
+    statuses = engine.run_stage(ENRICH, plugins, invoke, prior, on_failure=graph.discard)
     warnings = ("run has no target graph",) if run.commands and not run.targets.nodes else ()
     return Enriched(
         run=run.run,

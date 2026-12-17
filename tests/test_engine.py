@@ -146,6 +146,24 @@ def test_a_hook_that_returns_no_warnings_tuple_has_failed() -> None:
     ]
 
 
+def test_on_failure_runs_for_each_failed_plugin_before_the_next_one_starts() -> None:
+    """A raise and a wrong return type both count; ok and skipped plugins are not reported."""
+    events: list[str] = []
+
+    def invoke(hook: CaptureHook) -> tuple[str, ...]:
+        events.append(f"run {hook.id}")
+        return cast(Any, None) if hook.id == "wrong" else hook.capture(CTX)
+
+    plugins = [
+        Fake("raises", fail=True),
+        Fake("wrong"),
+        Fake("fine"),
+        Fake("needs", requires=("raises",)),
+    ]
+    engine.run_stage(CAPTURE, plugins, invoke, on_failure=lambda i: events.append(f"undo {i}"))
+    assert events == ["run raises", "undo raises", "run wrong", "undo wrong", "run fine"]
+
+
 def test_a_plugin_that_exits_has_failed_too() -> None:
     """SystemExit from plugin code must not end the callback."""
 

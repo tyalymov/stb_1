@@ -110,6 +110,7 @@ def run_stage(
     plugins: Sequence[Plugin],
     invoke: Callable[[H], tuple[str, ...]],
     prior: Mapping[str, PluginState] = MappingProxyType({}),
+    on_failure: Callable[[str], None] | None = None,
 ) -> tuple[PluginStatus, ...]:
     """Run ``invoke`` for each plugin that has the stage's hook, in the order given.
 
@@ -120,7 +121,9 @@ def run_stage(
     requires, directly or not, did not end ``ok``, here or in an earlier stage
     (``prior`` maps plugin ids to how they ended there). A hook that returns
     anything but a tuple of strings has failed. Plugins without the hook get
-    no status.
+    no status. ``on_failure`` is called with the id of a plugin that failed,
+    before the next plugin runs, so a stage can undo what the plugin had
+    written and later plugins never build on it.
     """
     by_id = {plugin.id: plugin for plugin in plugins}
     outcome: dict[str, PluginState] = dict(prior)
@@ -145,6 +148,8 @@ def run_stage(
             except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
                 state = "failed"
                 message = f"{type(exc).__name__}: {exc}"
+            if state == "failed" and on_failure is not None:
+                on_failure(plugin.id)
         outcome[plugin.id] = state
         ran.add(plugin.id)
         for warning in warnings:

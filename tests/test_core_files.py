@@ -7,6 +7,7 @@ from pathlib import Path
 from longpole.enrich import enrich_run
 from longpole.enriched import Enriched, FileNode
 from longpole.plugins import core_actions, core_files
+from longpole.plugins.api import EnrichContext
 from longpole.run import Run
 from tests.support.runs import CMakeStandIn, command, listed_test, run_of, target
 
@@ -108,3 +109,36 @@ def test_an_imported_target_has_no_artifact_edge_and_a_test_listing_adds_nothing
     result = _enrich(run_of(targets=[imported], tests=[listed_test("t")]))
     assert result.graph.edges == ()
     assert result.graph.nodes == ()
+
+
+class _FailsAfterAddingFiles:
+    """A plugin that adds the file nodes core.files will want, then raises."""
+
+    id = "acme.fails"
+    version = "1"
+    api_version = 1
+    requires: tuple[str, ...] = ("core.actions",)
+
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+        for action in ctx.nodes("action"):
+            for output in getattr(action, "outputs", ()):
+                ctx.file(output)
+        raise RuntimeError("boom")
+
+
+def test_a_failed_plugin_before_core_files_does_not_take_its_edges_with_it() -> None:
+    """The file nodes the failed plugin made are gone before core.files asks for them again."""
+    run = run_of(
+        command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
+        targets=[target("a::@1", "a")],
+    )
+    plugins = [CMakeStandIn(), core_actions.PLUGIN, _FailsAfterAddingFiles(), core_files.PLUGIN]
+    result = enrich_run(run, plugins, store_root=Path("/nowhere"))
+    assert {s.id: s.status for s in result.plugins} == {
+        "core.actions": "ok",
+        "acme.fails": "failed",
+        "core.files": "ok",
+    }
+    writes = {(e.edge.source, e.edge.target) for e in result.graph.edges if e.edge.type == "writes"}
+    assert writes == {("compile:a::@1:source:a.c", "file:build:a.o")}
+    assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {"core.files"}
