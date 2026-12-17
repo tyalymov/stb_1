@@ -152,3 +152,22 @@ def test_interface_the_link_waits_for_the_library_behind_an_interface_library(
     enriched = _pipeline(interface, tmp_path, capsys)
     waits = {(_short(w), _short(d)): v for (w, d), v in _waits(enriched).items()}
     assert waits[("link:app", "link:deep")][0] == "CMake orders app after deep"
+
+
+def test_codegen_a_compile_waits_for_the_header_a_custom_target_owns(
+    tmp_path: Path, cmake_on_path: Path, generator: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``headers`` lists ``hdr.h.rule`` and no ``hdr.h``; the rule file ties the command to it."""
+    codegen = make_project("codegen", tmp_path, cmake_on_path, generator)
+    enriched = _pipeline(codegen, tmp_path, capsys)
+    customs = _kinds(enriched)["custom"]
+    assert len(customs) == 1 and customs[0].endswith("hdr.h")
+    belongs = {
+        (_short(e.edge.source), _short(e.edge.target)): e.edge.reason.text
+        for e in enriched.graph.edges
+        if e.edge.type == "belongs_to" and e.by == "core.custom"
+    }
+    assert [t for (_, t) in belongs] == ["target:headers"]
+    assert "hdr.h.rule as a source" in next(iter(belongs.values()))
+    waits = {(_short(w), _short(d)) for w, d in _waits(enriched)}
+    assert ("compile:uses_hdr:source:main.c", customs[0]) in waits

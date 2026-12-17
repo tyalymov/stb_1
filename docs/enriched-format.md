@@ -117,7 +117,7 @@ The run order follows `requires`.
 | `core.actions` | `core.cmake` | Action nodes, and `belongs_to` from each compile and link to its target, measured from the target name in the snippet. |
 | `core.files` | `core.actions` | `writes`, `reads` (a compile reads its source) and `artifact_of`, all measured. |
 | `core.link_inputs` | `core.files` | `reads` from the objects a target compiled to its own link, matched. |
-| `core.custom` | `core.files` | `belongs_to` from a custom command to a target: measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists. |
+| `core.custom` | `core.files` | `belongs_to` from a custom command to a target: measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists, or an output `<path>` for which the target lists `<path>.rule` (how CMake shows a custom target whose `DEPENDS` has the output). |
 | `core.tests` | `core.actions` | `defined_in` (the `add_test` line, measured); `belongs_to` and `reads` when the test's program is a target's artifact (matched). |
 | `core.schedule` | all of the above | `waited_for`, modeled. |
 
@@ -170,6 +170,11 @@ ended more than 2 ms after the waiter started. This is how a wait that the
 file or target rules propose in the wrong direction goes. Cycles can come only
 from bad data; the weakest edge of each is dropped.
 Both cases are counted in the plugin's warnings.
+
+A custom target that the build owns through `DEPENDS` is found by its `.rule`
+source. CMake 4.3.4 and 4.4.4 list `<output>.rule` next to the output under Ninja
+and Unix Makefiles alike. A custom command whose output no target lists, with
+or without `.rule`, belongs to nothing, and nothing waits for it.
 
 Not modeled: the `DEPENDS` of a custom command (the snippets give it no
 inputs), the link of an executable that Ninja makes a compile wait for (a tool

@@ -120,3 +120,57 @@ def test_an_unmatched_custom_command_has_no_edge() -> None:
         )
     )
     assert _edges(result, "belongs_to", "core.custom") == {}
+
+
+def test_a_custom_command_behind_a_custom_target_is_matched_through_its_rule_file() -> None:
+    """The target lists ``hdr.h.rule`` and not ``hdr.h``; the ``.rule`` names the output."""
+    result = _enrich(
+        run_of(
+            command("build:1", "custom", outputs=("sub/hdr.h",)),
+            targets=[
+                target("h::@1", "headers", type_="UTILITY", generated=("sub/hdr.h.rule",)),
+                target("o::@2", "other", generated=("hdr.h.rule",)),
+            ],
+        )
+    )
+    assert _edges(result, "belongs_to", "core.custom") == {
+        ("custom:build:sub/hdr.h", "target:h::@1"): (
+            "matched",
+            ("command:build:1", "target:h::@1"),
+        )
+    }
+    [edge] = [e for e in result.graph.edges if e.by == "core.custom"]
+    assert "lists sub/hdr.h.rule as a source" in edge.edge.reason.text
+
+
+def test_a_target_listing_both_the_output_and_its_rule_gets_one_edge() -> None:
+    """The listed source is the stronger fact; the rule adds nothing."""
+    result = _enrich(
+        run_of(
+            command("build:1", "custom", outputs=("gen.h",)),
+            targets=[target("a::@1", "a", generated=("gen.h", "gen.h.rule"))],
+        )
+    )
+    assert list(_edges(result, "belongs_to", "core.custom").values()) == [
+        ("matched", ("command:build:1", "target:a::@1"))
+    ]
+
+
+def _warnings(result: Enriched) -> tuple[str, ...]:
+    return next(s.warnings for s in result.plugins if s.id == "core.custom")
+
+
+def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
+    """No edge for either, and the warning says which."""
+    result = _enrich(
+        run_of(
+            command("build:1", "custom", target="ghost", outputs=("x.txt",)),
+            command("build:2", "custom", target="twin", outputs=("y.txt",)),
+            targets=[target("t1::@1", "twin"), target("t2::@2", "twin")],
+        )
+    )
+    assert _edges(result, "belongs_to", "core.custom") == {}
+    assert _warnings(result) == (
+        "build:1 names target ghost, which the run lacks",
+        "target name twin belongs to several targets",
+    )
