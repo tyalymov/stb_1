@@ -117,12 +117,9 @@ def _plain(value: object) -> object:
     raise TypeError(f"{type(value).__name__} is not JSON-serialisable")
 
 
-def write_report(directory: Path, report: Report) -> None:
-    """Write ``report.json`` into an existing directory.
-
-    Sections are written sorted by id, so the same findings always give the same file.
-    """
-    document = {
+def report_document(report: Report) -> dict[str, object]:
+    """The report as the JSON document ``report.json`` holds."""
+    return {
         "format_version": report.format_version,
         "run": asdict(report.run),
         "sections": {
@@ -132,7 +129,14 @@ def write_report(directory: Path, report: Report) -> None:
         "plugins": [asdict(item) for item in report.plugins],
         "warnings": report.warnings,
     }
-    text = json.dumps(document, indent=2, sort_keys=True) + "\n"
+
+
+def write_report(directory: Path, report: Report) -> None:
+    """Write ``report.json`` into an existing directory.
+
+    Sections are written sorted by id, so the same findings always give the same file.
+    """
+    text = json.dumps(report_document(report), indent=2, sort_keys=True) + "\n"
     (directory / REPORT_FILE).write_text(text, encoding="utf-8")
 
 

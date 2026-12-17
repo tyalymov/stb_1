@@ -5,8 +5,7 @@ later can write for every configure, compile, link, custom command and test step
 hook delivers, and shows what actually gated it.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ analyze      Report on a capture: totals, phases, slowest items, critical path, parallelism,     │
-│              sizes.                                                                              │
+│ analyze      Analyze an enriched run: totals, critical path, parallelism, sizes, tests.          │
 │ assemble     Assemble the captures of one pass over a build tree into a run.                     │
 │ capture      Store the capture an instrumentation index describes; CMake runs this at each hook. │
 │ captures     List captures; 'captures show' prints one, 'captures prune' deletes old ones.       │

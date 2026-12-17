@@ -16,11 +16,11 @@ from cyclopts import Parameter
 
 from longpole import output
 from longpole.analyzers.report import build_report
-from longpole.commands.analyze import load_capture
 from longpole.commands.options import DEFAULT_STORE, StorePath
-from longpole.errors import UsageError
+from longpole.errors import UnknownReferenceError, UsageError
 from longpole.exporters import markdown as markdown_snapshot
 from longpole.exporters import perfetto as perfetto_trace
+from longpole.model import Capture
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -76,3 +76,21 @@ def _write(destination: str, text: str, what: str) -> None:
         return
     Path(destination).write_text(text, encoding="utf-8")
     log.info("wrote %s to %s", what, destination)
+
+
+def load_capture(store: Store, ref: str | None) -> Capture:
+    """Pick the capture to export.
+
+    Raises:
+        UnknownReferenceError: The reference matches nothing, or the store is empty.
+        DumpFormatError: The capture on disk is malformed.
+    """
+    if ref is not None:
+        return store.read(ref)
+    latest = store.latest()
+    if latest is None:
+        raise UnknownReferenceError(
+            f"no captures in {store.root}; "
+            "build with instrumentation enabled first (longpole enable)"
+        )
+    return latest

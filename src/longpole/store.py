@@ -266,10 +266,17 @@ class Store:
 
         Raises:
             UnknownReferenceError: The reference names no single run.
-            FileNotFoundError: The run has not been enriched.
+            UsageError: The run has not been enriched.
             EnrichedFormatError: The ``enriched.json`` cannot be read.
         """
-        return enrichedfile.read_enriched(self.resolve_run(ref))
+        directory = self.resolve_run(ref)
+        try:
+            return enrichedfile.read_enriched(directory)
+        except FileNotFoundError:
+            raise UsageError(
+                f"run {directory.name} has no enriched.json; "
+                f"run `longpole enrich {directory.name}` first"
+            ) from None
 
     def write_report(self, run_id: str, report: Report) -> Path:
         """Store ``report.json`` in the run's directory, replacing an earlier one atomically.
