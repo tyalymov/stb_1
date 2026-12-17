@@ -61,3 +61,39 @@ Version 1. The numbers to read first, and what to fix when the run is incomplete
 | `ext` | The `ext` of the run, as assemble plugins wrote it. |
 
 Each table holds at most `--top` rows.
+
+## `core.critical_path`
+
+Version 1. The longest chain of actions that waited for each other, with the
+reason for every wait. With any number of cores a session cannot end before its
+chain does. The chain follows the `waited_for` edges of `enriched.json`.
+
+| Key | Meaning |
+|-----|---------|
+| `chains` | One chain per session that ran actions (build, test, install), in pipeline order. A wait never crosses sessions, since a later session always finds the earlier one finished. |
+| `unavailable` | A sentence about why `chains` is empty, or `null`. A run with no target graph points to the hints of `core.summary`. |
+| `unattributed` | Custom commands that belong to no target, longest first, at most `--top`. Each has `action`, `name` (outputs, or the command line) and `duration_ms`. Their waits may be missing from the chains. |
+
+A chain has `session`, `lower_bound_ms`, `span_ms`, `sum_ms` and `links`:
+
+- `lower_bound_ms` is the weight of the chain: the least time the session could take.
+- `span_ms` is what the session took, wrapper commands included. The modeled waits
+  may overlap the measured times by up to 2 ms each, so the bound can exceed the
+  span by up to 2 ms per link. It is not clamped.
+- `sum_ms` adds up the durations of every command of every link.
+
+A link has these keys:
+
+| Key | Meaning |
+|-----|---------|
+| `action`, `kind` | Id and kind of the action: `compile`, `link`, `custom`, `test` or `install`. |
+| `target` | Name of the target the action belongs to, or `null`. |
+| `name`, `path` | A source path, the output files or a test name, and a rooted path to show in full (`null` when there is none). |
+| `weight_ms` | The action's span: first command's start to last command's end. It is what the chain adds up. |
+| `sum_ms` | The durations of its commands added up. It differs from `weight_ms` when commands overlap or leave gaps, as `ar` followed by `ranlib` can. |
+| `model_start_ms` | Start on the chain's own clock: the first link at 0, every other where the one before ends. |
+| `start_ms`, `end_ms` | Measured start and end, epoch milliseconds. |
+| `waited` | Why the link waited for the one before it, as the `reason` of the edge (`text`, `facts`, `at`); `null` for the first link. `at` holds the `CMakeLists.txt` frames, so a renderer can print the line without a lookup. |
+
+A tie between equal chains goes to the larger action id, so the same run always
+gives the same chain.

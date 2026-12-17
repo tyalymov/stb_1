@@ -32,6 +32,23 @@
               }
             }
           ]
+        },
+        "core.critical_path": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/section"
+            },
+            {
+              "properties": {
+                "version": {
+                  "const": 1
+                },
+                "data": {
+                  "$ref": "#/$defs/critical_path"
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -241,6 +258,175 @@
         "slowest_custom",
         "hints",
         "ext"
+      ],
+      "additionalProperties": false
+    },
+    "critical_path_link": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "compile",
+            "link",
+            "custom",
+            "test",
+            "install"
+          ]
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "oneOf": [
+            {
+              "$ref": "run.schema.json#/$defs/rooted"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weight_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sum_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model_start_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "waited": {
+          "oneOf": [
+            {
+              "$ref": "enriched.schema.json#/$defs/reason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "kind",
+        "target",
+        "name",
+        "path",
+        "weight_ms",
+        "sum_ms",
+        "model_start_ms",
+        "start_ms",
+        "end_ms",
+        "waited"
+      ],
+      "additionalProperties": false
+    },
+    "critical_path_chain": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "enum": [
+            "configure",
+            "build",
+            "test",
+            "install"
+          ]
+        },
+        "lower_bound_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sum_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/critical_path_link"
+          }
+        }
+      },
+      "required": [
+        "session",
+        "lower_bound_ms",
+        "span_ms",
+        "sum_ms",
+        "links"
+      ],
+      "additionalProperties": false
+    },
+    "critical_path_unattributed": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "action",
+        "name",
+        "duration_ms"
+      ],
+      "additionalProperties": false
+    },
+    "critical_path": {
+      "type": "object",
+      "properties": {
+        "chains": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/critical_path_chain"
+          }
+        },
+        "unavailable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unattributed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/critical_path_unattributed"
+          }
+        }
+      },
+      "required": [
+        "chains",
+        "unavailable",
+        "unattributed"
       ],
       "additionalProperties": false
     }

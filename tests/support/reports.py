@@ -22,14 +22,14 @@ from longpole.plugins import (
 )
 from longpole.plugins.api import Plugin
 from longpole.report import REPORT_FILE, Report
-from longpole.run import Command, Run, Session, SessionKind
+from longpole.run import Command, Run, Session, SessionKind, TargetEdge
 from tests.support.runs import (
     CMakeStandIn,
     command,
-    links,
     listed_test,
     run_of,
     target,
+    target_edge,
 )
 from tests.support.schemas import report_errors
 
@@ -59,6 +59,17 @@ def session(kind: SessionKind, start: int, duration: int, *, capture: str | None
         environment=Environment(cmake_version="4.4.4", generator="Ninja", cpu_count=8),
         host=None,
     )
+
+
+def _chain_edges() -> list[TargetEdge]:
+    """``b`` and ``c`` link what is before them (``CMakeLists.txt`` 40-42) and are ordered so."""
+    pairs = (("b", "a", 40), ("c", "b", 41), ("c", "a", 42))
+    edges: list[TargetEdge] = []
+    for dependent, dependency, line in pairs:
+        ids = (f"{dependent}::@1", f"{dependency}::@1")
+        edges.append(target_edge("links", *ids, line=line, command="target_link_libraries"))
+        edges.append(target_edge("depends", *ids))
+    return edges
 
 
 def sample_run() -> Run:
@@ -123,7 +134,7 @@ def sample_run() -> Run:
     run = run_of(
         *commands,
         targets=[target(f"{n}::@1", n, artifacts=(f"lib{n}.dylib",)) for n in ("a", "b", "c")],
-        edges=[links("b::@1", "a::@1"), links("c::@1", "b::@1"), links("c::@1", "a::@1")],
+        edges=_chain_edges(),
         tests=[listed_test("t1", line=12)],
     )
     return replace(

@@ -42,6 +42,11 @@ BUILTIN = (
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
+        name="core.critical_path",
+        value="longpole.plugins.core_critical_path:PLUGIN",
+        group=ENTRY_POINT_GROUP,
+    ),
+    EntryPoint(
         name="core.summary", value="longpole.plugins.core_summary:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(

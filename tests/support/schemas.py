@@ -35,13 +35,14 @@ def report_errors(document: object) -> list[str]:
 
 
 def _errors(name: str, document: object) -> list[str]:
-    """Violations of one schema that points into ``run.schema.json``.
+    """Violations of one schema that points into the others.
 
-    Both are registered under their ids so the reference resolves.
+    All three are registered under their ids so the references resolve.
     """
-    run, schema = _schema("run.schema.json"), _schema(name)
+    schema = _schema(name)
     registry: Registry[Any] = Registry().with_resources(  # pyright: ignore[reportUnknownArgumentType]
-        (each["$id"], Resource.from_contents(each)) for each in (run, schema)
+        (each["$id"], Resource.from_contents(each))
+        for each in (_schema("run.schema.json"), _schema("enriched.schema.json"), schema)
     )
     validator = Draft202012Validator(schema, registry=registry)
     return [error.message for error in validator.iter_errors(cast(Any, document))]
