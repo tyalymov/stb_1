@@ -1,15 +1,17 @@
 # Recording the demo
 
 The README links to a short recording: a project builds, the status line
-appears, `longpole analyze` shows the critical path. This is how to make it
-again when the output changes.
+appears, and `assemble`, `enrich` and `analyze` turn it into a report that
+shows the critical path. This is how to make it again when the output
+changes.
 
 ## What is recorded
 
 1. `longpole enable build` on a fresh tree of `tests/fixtures/chain`.
 2. `cmake -S . -B build -G Ninja` and `cmake --build build`; the status line
    from the callback ends the build output.
-3. `longpole analyze`, paused on the critical path table.
+3. `longpole assemble`, `longpole enrich` and `longpole analyze`, paused on the
+   critical path table.
 4. `longpole export --perfetto trace.json`, then the trace opened in
    https://ui.perfetto.dev (a screenshot, not part of the terminal recording).
 

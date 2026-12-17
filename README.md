@@ -14,7 +14,8 @@ is no wrapper around the build.
 It works through CMake's instrumentation API. One query file tells CMake to
 call `longpole capture` after each configure, build, install and test run;
 the callback copies what CMake recorded into a capture before CMake deletes
-it; `longpole analyze` reads the capture back.
+it. Later commands turn captures into a run, add the graph of what waited for
+what, and write a report that the exports draw from.
 
 ## Install
 
@@ -46,128 +47,83 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-Each build prints one line on standard error when it finishes:
+Each configure and build prints one line on standard error when it finishes:
 
 ```
-longpole: postCMakeBuild recorded as 20261031T140557Z-5d3136: 100 snippets (longpole analyze)
+longpole: postCMakeBuild recorded as 20261217T064431.866Z-db5e56: 10 snippets (longpole analyze)
 ```
 
-Then look at it:
+Captures are raw. Four commands turn them into something to read, each one
+reading the file the one before wrote:
 
 ```sh
-longpole analyze
+longpole assemble   # captures of one tree -> runs/<id>/run.json
+longpole enrich     # run.json             -> enriched.json: actions, files, waits
+longpole analyze    # enriched.json        -> report.json, and prints it
+longpole export     # report.json          -> terminal, Markdown or Perfetto
 ```
 
-Here is {fmt}, the formatting library, built from scratch with Ninja on a
-16-core laptop (CMake 4.4, Release, tests included):
+Each command takes the newest run by default. `assemble` picks the newest
+configure capture of the tree and the build captures after it; that configure
+supplies the target graph. Here is the `chain` fixture of this repository,
+three targets that link one after another, each with a custom command that
+generates its source (shortened):
 
 ```
-capture 20261031T140557.811Z-5d3136  postCMakeBuild  2026-10-31T14:05:57.811652+00:00
-build dir: /work/fmt/build
-span  │ 8.3 s
-busy  │ 1m 44s across the leaf steps
-steps │ 100
+run 20261217T064431.961Z-93885a
+build dir: /tmp/lpd/build
+source dir: /tmp/lpd/src
 
-phases
-phase   ┃ steps ┃  total ┃ share
-━━━━━━━━╇━━━━━━━╇━━━━━━━━╇━━━━━━
-custom  │     2 │  1.9 s │    2%
-compile │    53 │ 1m 40s │   96%
-link    │    44 │  2.2 s │    2%
+sessions
+session   ┃   span ┃   busy ┃ commands ┃ failed
+━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━
+configure │ 220 ms │ 215 ms │        2 │      0
+build     │  1.6 s │  1.4 s │       10 │      0
 
 slowest targets
-name                  ┃   time ┃ steps ┃ detail
-━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━
-format-impl-test      │ 10.3 s │     7 │ 6 compile, 1 link
-scan-test             │  8.3 s │     6 │ 5 compile, 1 link
-chrono-test           │  8.0 s │     2 │ 1 compile, 1 link
-printf-test           │  7.5 s │     2 │ 1 compile, 1 link
-unicode-test          │  7.3 s │     6 │ 5 compile, 1 link
-format-test           │  6.9 s │     2 │ 1 compile, 1 link
-no-builtin-types-test │  6.8 s │     6 │ 5 compile, 1 link
-core-test             │  5.3 s │     2 │ 1 compile, 1 link
-ranges-test           │  5.0 s │     3 │ 2 compile, 1 link
-gtest                 │  4.9 s │     5 │ 1 compile, 4 link
+name ┃   time ┃ commands ┃ detail
+━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+a    │ 685 ms │        3 │ 1 custom, 1 compile, 1 link
+b    │ 387 ms │        3 │ 1 custom, 1 compile, 1 link
+c    │ 285 ms │        3 │ 1 custom, 1 compile, 1 link
 
-slowest sources (under /work/fmt)
-name                          ┃  time ┃ steps ┃ detail
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━╇━━━━━━━
-test/gtest-extra.cc           │ 8.8 s │     6 │ C++
-test/chrono-test.cc           │ 7.9 s │     1 │ C++
-test/printf-test.cc           │ 7.4 s │     1 │ C++
-test/util.cc                  │ 7.0 s │     6 │ C++
-test/format-test.cc           │ 6.8 s │     1 │ C++
-src/os.cc                     │ 6.4 s │     5 │ C++
-test/core-test.cc             │ 5.2 s │     1 │ C++
-test/gtest/gmock-gtest-all.cc │ 4.8 s │     1 │ C++
-test/xchar-test.cc            │ 4.2 s │     1 │ C++
-test/ranges-test.cc           │ 4.1 s │     1 │ C++
+critical path, build: 1.4 s lower bound, 87% of the 1.6 s span
+target ┃ kind    ┃   time ┃ what       ┃ waited because
+━━━━━━━╇━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+a      │ custom  │ 622 ms │ gen_a.c    │
+a      │ compile │  32 ms │ gen_a.c    │ reads gen_a.c, written by the custom command
+a      │ link    │  31 ms │ liba.dylib │ reads gen_a.c.o, written by the compile
+b      │ custom  │ 324 ms │ gen_b.c    │ b links a (CMakeLists.txt:40)
+...
 
-slowest custom commands
-name    ┃   time ┃ steps ┃ detail
-━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━
-fmt.pcm │  1.6 s │     1 │ passed
-fmt.o   │ 216 ms │     1 │ passed
-
-critical path: 8.0 s lower bound, 96% of the 8.3 s span
-target      ┃ step    ┃  time ┃ what
-━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-chrono-test │ compile │ 7.9 s │ /work/fmt/test/chrono-test.cc
-chrono-test │ link    │ 42 ms │ bin/chrono-test
-
-parallelism: peak 18 of 16 cores, average 12.5
-active 8.3 s, idle 14 ms, single-step tail 304 ms (4%)
-At its peak 18 steps ran at once on 16 cores (12.5 on average), so more jobs would not help on this
-machine. 4% of the active time ran a single step.
-
-artifacts: 59.0 MiB in 84 files
-kind       ┃ files ┃     size
-━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━
-executable │    24 │ 19.7 MiB
-library    │     5 │  1.3 MiB
-object     │    53 │ 13.1 MiB
-generated  │     2 │ 24.8 MiB
-
-largest artifacts
-path                                             ┃     size ┃ kind       ┃ target
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━
-fmt.pcm                                          │ 24.5 MiB │ generated  │
-bin/printf-test                                  │  1.6 MiB │ executable │ printf-test
-bin/format-test                                  │  1.6 MiB │ executable │ format-test
-test/CMakeFiles/format-test.dir/format-test.cc.o │  1.6 MiB │ object     │ format-test
-test/CMakeFiles/printf-test.dir/printf-test.cc.o │  1.6 MiB │ object     │ printf-test
-bin/chrono-test                                  │  1.5 MiB │ executable │ chrono-test
-test/CMakeFiles/chrono-test.dir/chrono-test.cc.o │  1.5 MiB │ object     │ chrono-test
-bin/module-test                                  │  1.4 MiB │ executable │ module-test
-bin/core-test                                    │  1.3 MiB │ executable │ core-test
-bin/xchar-test                                   │  1.1 MiB │ executable │ xchar-test
+parallelism, build: peak 1 of 16 cores, average 1.0
+active 1.4 s, idle 173 ms, single-command tail 1.4 s (100%)
 ```
 
 The critical path is the part worth reading first. It is the longest chain
-of steps that have to wait for each other, priced from what the target
-graph guarantees: a target's compiles wait only for generated sources, its
-link waits for its own compiles and for the links of the targets it depends
-on. However many cores the machine has, the build cannot finish before that
-chain does. Here the chain is one file: `test/chrono-test.cc` compiles for
-7.9 s of the 8.3 s build, so more jobs would not help and splitting that
-file would. When the bound is well below the span, the build was waiting
-either for cores or for ordering the target graph does not record, such as
-a custom command that depends on another target's output.
+of commands that have to wait for each other, and each link says why it
+waited: a file one command wrote and the next read, or a dependency between
+targets with the line of `CMakeLists.txt` that declared it. However many
+cores the machine has, the build cannot finish before that chain does. When
+the bound is well below the span, the build was waiting for cores or for an
+ordering that CMake does not record.
 
 Other commands:
 
 ```sh
 longpole captures                      # every capture, oldest first
-longpole captures --since 7d           # last week only
 longpole captures show latest~1        # the manifest of the capture before the last
 longpole captures prune --keep 20      # drop old captures
+longpole runs                          # every run, with the stages it has reached
+longpole runs show latest              # one run
+longpole runs prune --keep 5           # drop old runs, keep their captures
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
 longpole export --markdown run.md      # a snapshot for a CI job summary
-longpole analyze --output-format json  # everything above as JSON
+longpole analyze --output-format json  # the report as JSON
 ```
 
-A capture reference is an id or a prefix of one, `latest`, `latest~N`,
-`label:<name>`, or the path of a capture directory.
+A run reference is an id or a prefix of one, `latest`, `latest~N`,
+`label:<name>`, or the path of a run directory. Captures take the same forms.
 
 ## What a capture holds
 
@@ -176,9 +132,11 @@ and, after a configure, the File API reply the target graph comes from.
 Next to them a manifest with what is only knowable at capture time: the
 hook, the tree, the CMake version and generator, ccache's
 counters and your labels. The callback copies and stops; parsing happens
-when a capture is read, so one written by an older longpole still reads
-with a newer one. The layout is described in
-[docs/dump-format.md](docs/dump-format.md).
+later, in `assemble`. The layout is described in
+[docs/dump-format.md](docs/dump-format.md). The files the later stages write
+are in [docs/run-format.md](docs/run-format.md),
+[docs/enriched-format.md](docs/enriched-format.md) and
+[docs/report-format.md](docs/report-format.md).
 
 Captures live in the store `enable` was given, `./.longpole` by default. The
 store, made absolute, and any
@@ -203,7 +161,7 @@ longpole enable build --store "$RUNNER_TEMP/longpole" \
   the command launcher those generators have; Visual Studio and Xcode have
   none, so CMake records nothing there.
 - A tree configured before you ran `enable` records only the outer build
-  step, and no target graph, until you run `cmake` on it again; `analyze`
+  step, and no target graph, until you run `cmake` on it again; the report
   tells you when that is the case.
 - Within a target, compile steps and independent custom commands are taken
   to run in parallel and link steps one after another. That is exact for

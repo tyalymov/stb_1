@@ -18,6 +18,6 @@ Sleep 1s
 Type "cmake -S src -B build -G Ninja > /dev/null && cmake --build build"
 Enter
 Sleep 3s
-Type "longpole analyze"
+Type "longpole assemble && longpole enrich && longpole analyze"
 Enter
 Sleep 4s

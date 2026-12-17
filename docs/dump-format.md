@@ -102,15 +102,16 @@ A copy of `<build>/.cmake/api/v1/reply/`, taken by the `postGenerate` hook
 right after CMake rewrote it. It answers the query `enable` planted: codemodel
 version 2 (targets, dependencies, sources, artifacts) and toolchains version 1.
 
-Only a configure's capture carries this directory. A build capture has none, because
-the launcher that records its steps was written into the build system by the
-configure before it, and the graph did not change since. A reader therefore
-takes the graph of a build from the newest capture of the same `build_dir`,
-captured no later than the build, that has `raw/core.cmake/fileapi/`. A build with no
-such capture, which happens when the tree was generated before recording was
-enabled, has no graph until the next `cmake` run on the tree.
+Only a configure's capture carries this directory. A build capture has none,
+because the launcher that records its steps was written into the build system
+by the configure before it, and the graph did not change since. A build with
+no configure capture before it, which happens when the tree was generated
+before recording was enabled, has no graph until the next `cmake` run on the
+tree.
 
-`longpole assemble` takes the graph of a run from the reply of the configure
-capture it selected, and the source directory with it (`paths.source` of the
-codemodel). Runs refer to files in a capture (`docs/run-format.md`), so they
+`longpole assemble` reads the target graph from the reply of the configure
+capture of the run, and the source directory with it (`paths.source` of the
+codemodel). The build captures of the run do not carry a graph of their own.
+The toolchains object is kept in the copy for a person to read; no stage reads it.
+Runs refer to files in a capture (`docs/run-format.md`), so they
 are only as durable as the captures.
