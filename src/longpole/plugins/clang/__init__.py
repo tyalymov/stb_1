@@ -31,14 +31,15 @@ time is the one that adds up.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 from longpole import __version__
 from longpole.enriched import ActionNode, PluginNode, Reason
 from longpole.jsonfields import FieldError, load_dataclass
-from longpole.paths import PathRoots, RootedPath
+from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext, EnrichContext, ExportContext
 from longpole.plugins.clang.trace import Include, Phase, summarize
 from longpole.run import Attachment, Command
@@ -55,8 +56,12 @@ NO_TRACES_HINT = (
     "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) "
     "with CMake 4.4 or newer; `longpole enable` already asks for compileTrace"
 )
+NOT_ENRICHED_HINT = (
+    'clang did not run at enrich: select it there too, for example --plugins "core.*,clang"'
+)
 NO_HEADERS_HINT = (
-    "the traces hold no include events: lower -ftime-trace-granularity (the default is 500 us)"
+    "the traces report include time but hold no include events: "
+    "lower -ftime-trace-granularity (the default is 500 us)"
 )
 
 HEADER_TYPE = f"{ID}.header"
@@ -166,7 +171,8 @@ class Clang:
                 for command_id in node.commands:
                     by_command[command_id] = node
         commands = {command.id: command for command in ctx.run.commands}
-        roots = PathRoots.of(build_dir=ctx.run.run.build_dir, source_root=ctx.run.run.source_root)
+        # Many compiles include the same headers, and rooting was a third of enrich time.
+        rooted = lru_cache(maxsize=None)(ctx.roots.rooted)
         warnings: list[str] = []
         traced: set[str] = set()
         for attachment in ctx.attachments(TRACE_KIND):
@@ -178,13 +184,24 @@ class Clang:
                     f"{action.id} has more than one trace; kept the first, skipped {attachment.id}"
                 )
             elif self._enrich_one(
-                ctx, attachment, action, commands[attachment.command or ""], roots, warnings
+                ctx, attachment, action, commands[attachment.command or ""], rooted, warnings
             ):
                 traced.add(action.id)
         return tuple(warnings)
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Rank the headers and compiles by the time the traces measured."""
+        """Rank the headers and compiles by the time the traces measured.
+
+        Without a record of this plugin in the enrich stage the section says to
+        select it there; when enrich failed, there is no section.
+        """
+        warnings: list[str] = []
+        enrich_record = next((p for p in ctx.enriched.plugins if p.id == ID), None)
+        if enrich_record is None:
+            warnings.append(f"{ID} did not run at enrich; its section has no traces")
+        elif enrich_record.status != "ok":
+            reason = enrich_record.message or enrich_record.status
+            return (f"{ID} enrich {enrich_record.status}: {reason}; no section",)
         traced: dict[str, _ActionExt] = {}
         sources: dict[str, RootedPath | None] = {}
         untraced = 0
@@ -231,9 +248,12 @@ class Clang:
         ]
         compiles.sort(key=lambda c: (-(c.compiler_us or 0), c.action))
         hints: list[str] = []
-        if not traced:
+        if enrich_record is None:
+            hints.append(NOT_ENRICHED_HINT)
+        elif not traced:
             hints.append(NO_TRACES_HINT)
-        elif not headers:
+        elif not headers and any(data.headers_us for data in traced.values()):
+            # Without Total Source time, the compiles may simply be C files with no includes.
             hints.append(NO_HEADERS_HINT)
         ctx.set_section(
             ClangSection(
@@ -246,7 +266,7 @@ class Clang:
             ),
             version=SECTION_VERSION,
         )
-        return ()
+        return tuple(warnings)
 
     def export(self, ctx: ExportContext) -> tuple[str, ...]:
         """Draw the section as a table for the terminal and Markdown.
@@ -280,7 +300,7 @@ class Clang:
         attachment: Attachment,
         action: ActionNode,
         command: Command,
-        roots: PathRoots,
+        rooted: Callable[..., RootedPath],
         warnings: list[str],
     ) -> bool:
         """Add one trace to the graph; say whether it was used."""
@@ -295,18 +315,18 @@ class Clang:
         costs: dict[RootedPath, Include] = {}
         for include in summary.includes:
             try:
-                rooted = roots.rooted(include.path, base=base)
+                place = rooted(include.path, base=base)
             except ValueError:  # a relative path, and the compile has no directory to join it to
                 warnings.append(
                     f"{attachment.id}: header {include.path} skipped, no base directory"
                 )
                 continue
-            seen = costs.get(rooted)
-            costs[rooted] = (
+            seen = costs.get(place)
+            costs[place] = (
                 include
                 if seen is None
                 else Include(
-                    path=rooted.path,
+                    path=place.path,
                     us=seen.us + include.us,
                     self_us=seen.self_us + include.self_us,
                     count=seen.count + include.count,

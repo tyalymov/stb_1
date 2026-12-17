@@ -154,6 +154,8 @@ def test_source_dir_comes_from_the_configure_reply(
     assert run.run.build_dir == "/work/project/build"
     assert run.run.source_dir == "/work/project"
     assert run.run.source_root == "/work/project"
+    assert run.run.source_spellings == ("/work/project",)
+    assert "/work/project/build" in run.run.build_spellings
     compile_command = next(c for c in run.commands if c.role == "compile")
     assert compile_command.source is not None
     assert compile_command.source.root == "build"

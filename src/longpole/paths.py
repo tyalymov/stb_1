@@ -60,10 +60,14 @@ class PathRoots:
     Attributes:
         source: Spellings of the source root; empty when it is unknown.
         build: Spellings of the build directory; empty when it is unknown.
+        resolve: Whether a path that matches no root as written is looked up
+            through symlinks. Assemble, which reads the live tree, does; enrich
+            must not, or the same run would give other ids on another day.
     """
 
     source: tuple[str, ...]
     build: tuple[str, ...]
+    resolve: bool = True
 
     @classmethod
     def of(
@@ -83,10 +87,10 @@ class PathRoots:
         """Classify ``path``.
 
         A relative path is first joined to ``base``. The path is matched
-        lexically, then, if that fails, by its realpath, and the longest root wins, so a build
-        directory inside the source tree gives ``build``. A path in neither
-        tree is ``external`` with its realpath, which leaves a path that does
-        not exist as it is.
+        lexically, then, if that fails and :attr:`resolve` is set, by its
+        realpath. The longest root wins, so a build directory inside the source
+        tree gives ``build``. A path in neither tree is ``external``: with its
+        realpath when :attr:`resolve` is set, else normalized as written.
 
         Raises:
             ValueError: The path is relative and ``base`` is missing or relative.
@@ -98,6 +102,8 @@ class PathRoots:
         lexical = self._match(os.path.normpath(path))
         if lexical is not None:
             return lexical
+        if not self.resolve:
+            return RootedPath(root="external", path=os.path.normpath(path))
         # realpath touches the file system, so it is asked only when the path as
         # written is in neither tree.
         resolved = os.path.realpath(path)

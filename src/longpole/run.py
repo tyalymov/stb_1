@@ -79,6 +79,10 @@ class RunHeader:
         source_dir: Top source dir of the project, or ``None`` without a configure capture.
         source_root: What ``source`` paths are relative to: the repo root if given, else
             ``source_dir``.
+        source_spellings: Every spelling of the source root known at assemble:
+            as written and resolved. Enrich matches paths against these and
+            never asks the file system, so ids do not depend on it.
+        build_spellings: The same for the build directory.
     """
 
     id: str
@@ -87,6 +91,8 @@ class RunHeader:
     build_dir: str | None
     source_dir: str | None
     source_root: str | None
+    source_spellings: tuple[str, ...] = ()
+    build_spellings: tuple[str, ...] = ()
 
     def absolute(self, path: RootedPath) -> str:
         """The path as a person reads it: joined to its root, when the run knows the root.
@@ -558,6 +564,8 @@ def parse_header(fields: Fields) -> RunHeader:
         build_dir=fields.optional_string("build_dir"),
         source_dir=fields.optional_string("source_dir"),
         source_root=fields.optional_string("source_root"),
+        source_spellings=fields.strings("source_spellings"),
+        build_spellings=fields.strings("build_spellings"),
     )
 
 

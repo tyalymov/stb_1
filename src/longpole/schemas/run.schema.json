@@ -771,6 +771,18 @@
             "string",
             "null"
           ]
+        },
+        "source_spellings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "build_spellings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [

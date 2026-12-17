@@ -313,5 +313,7 @@ def assemble_run(
         build_dir=selection.build_dir,
         source_dir=found.source_dir,
         source_root=found.source_root,
+        source_spellings=found.roots.source,
+        build_spellings=found.roots.build,
     )
     return draft.finish(header, statuses, (*selection.warnings, *found.warnings))

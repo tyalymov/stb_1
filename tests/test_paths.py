@@ -102,3 +102,16 @@ def test_realpath_is_asked_only_when_the_path_as_written_is_in_no_tree(
     assert calls == []
     assert roots.rooted("/usr/include/x.h").root == "external"
     assert len(calls) == 1
+
+
+def test_roots_without_resolve_never_call_realpath(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The enrich form: an outside path is external as written, normalized."""
+    import os
+
+    def refuse(path: str) -> str:
+        pytest.fail(f"realpath({path})")
+
+    monkeypatch.setattr(os.path, "realpath", refuse)
+    roots = PathRoots(source=("/s",), build=("/b",), resolve=False)
+    assert roots.rooted("/usr/lib/../include/x.h") == rooted("external", "/usr/include/x.h")
+    assert roots.rooted("/s/a.c") == rooted("source", "a.c")

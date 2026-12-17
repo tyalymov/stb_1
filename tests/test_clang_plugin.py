@@ -159,3 +159,41 @@ def test_an_odd_trace_is_a_warning_for_that_trace_only(tmp_path: Path, text: str
     (status,) = (p for p in result.plugins if p.id == "clang")
     assert len(status.warnings) <= 1
     assert "clang.header:source:include/heavy.hpp" in {e.node.id for e in result.graph.nodes}
+
+
+def test_header_ids_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> None:
+    """The source dir was configured as ``link``, which is resolved to ``real`` in the run.
+
+    The trace spells headers through ``link``. The link does not exist at
+    enrich, and the ids are still ``source:``, from the spellings assemble kept.
+    """
+    link, real = tmp_path / "link", tmp_path / "real"
+    spelled = trace(*pair(f"{link}/include/x.hpp", 0, 10))
+    result = enrich(
+        tmp_path,
+        {1: spelled},
+        [attachment(1, "build:1")],
+        header={
+            "source_dir": str(real),
+            "source_root": str(real),
+            "source_spellings": (str(link), str(real)),
+        },
+    )
+    ids = {e.node.id for e in result.graph.nodes if e.node.type == "clang.header"}
+    assert ids == {"clang.header:source:include/x.hpp"}
+
+
+def test_enrich_never_asks_the_file_system_about_a_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A header outside both trees is external, as written and normalized, without realpath."""
+    import os
+
+    def refuse(path: str) -> str:
+        raise AssertionError(f"realpath({path!r}) at enrich")
+
+    monkeypatch.setattr(os.path, "realpath", refuse)
+    text = trace(*pair("/sdk/x/../y.h", 0, 10), *pair("/s/include/z.h", 0, 10))
+    result = enrich(tmp_path, {1: text}, [attachment(1, "build:1")])
+    ids = {e.node.id for e in result.graph.nodes if e.node.type == "clang.header"}
+    assert ids == {"clang.header:external:/sdk/y.h", "clang.header:source:include/z.h"}

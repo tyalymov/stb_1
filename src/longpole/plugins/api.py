@@ -146,6 +146,10 @@ class AssembleContext:
         return self._draft.attach(self.plugin_id, kind=kind, path=str(relative), command=command).id
 
 
+def _known(directory: str | None) -> tuple[str, ...]:
+    return () if directory is None else (directory,)
+
+
 @dataclass(frozen=True, kw_only=True)
 class EnrichContext:
     """What an enrich plugin gets: the run, read-only, and a checked way to add to the graph.
@@ -165,6 +169,16 @@ class EnrichContext:
     run: Run
     store_root: Path
     _graph: ExecutionGraph
+
+    @property
+    def roots(self) -> PathRoots:
+        """The path roots as assemble knew them; classifying a path never asks the file system."""
+        header = self.run.run
+        return PathRoots(
+            source=header.source_spellings or _known(header.source_root),
+            build=header.build_spellings or _known(header.build_dir),
+            resolve=False,
+        )
 
     def add_node(self, node: ActionNode | PluginNode) -> None:
         """Add an action, or a node of type ``<plugin id>.<name>`` with an id ``<type>:...``.

@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from longpole.analyze import analyze_run
 from longpole.enriched import Enriched
 from longpole.export import export_report
 from longpole.jsonfields import load_dataclass
+from longpole.model import PluginStatus
 from longpole.paths import RootedPath
 from longpole.plugins import core_markdown, core_terminal
 from longpole.plugins.clang import (
     NO_HEADERS_HINT,
     NO_TRACES_HINT,
+    NOT_ENRICHED_HINT,
     PLUGIN,
     SECTION_VERSION,
     ClangSection,
@@ -135,10 +138,42 @@ def test_no_traces_gives_the_flag_hint(tmp_path: Path) -> None:
     assert (section.headers, section.compiles, section.phases) == ((), (), ())
 
 
-def test_traces_without_includes_give_the_granularity_hint(tmp_path: Path) -> None:
-    """Short includes are not written, so a trace may hold none."""
-    enriched = enrich(tmp_path, {1: trace()}, [attachment(1, "build:1")])
+def test_include_time_without_include_events_gives_the_granularity_hint(tmp_path: Path) -> None:
+    """The compiler spent time in includes, but all were under the granularity."""
+    enriched = enrich(tmp_path, {1: trace(total("Source", 300))}, [attachment(1, "build:1")])
     assert _section(enriched).hints == (NO_HEADERS_HINT,)
+
+
+def test_traces_of_files_without_includes_give_no_granularity_hint(tmp_path: Path) -> None:
+    """A trace with no include time at all (a C file, say) is not a granularity problem."""
+    enriched = enrich(tmp_path, {1: trace()}, [attachment(1, "build:1")])
+    assert _section(enriched).hints == ()
+
+
+def _with_clang_record(enriched: Enriched, record: PluginStatus | None) -> Enriched:
+    others = tuple(p for p in enriched.plugins if p.id != "clang")
+    return replace(enriched, plugins=others if record is None else (*others, record))
+
+
+def test_a_run_enriched_without_clang_says_to_select_it_there(tmp_path: Path) -> None:
+    """No enrich record is not the same as no traces: a hint and a warning say what to do."""
+    enriched = _with_clang_record(_both(tmp_path), None)
+    report = analyze_run(enriched, [PLUGIN], top=10)
+    (status,) = report.plugins
+    assert status.status == "ok"
+    assert any("did not run at enrich" in w for w in status.warnings)
+    data = load_dataclass(ClangSection, report.sections["clang"].data)
+    assert data.hints == (NOT_ENRICHED_HINT,)
+
+
+def test_a_failed_enrich_leaves_no_section_and_names_the_failure(tmp_path: Path) -> None:
+    """The section would claim no traces, which is wrong; the warning carries the reason."""
+    failed = PluginStatus(id="clang", version="0", status="failed", elapsed_ms=1, message="boom")
+    enriched = _with_clang_record(_both(tmp_path), failed)
+    report = analyze_run(enriched, [PLUGIN], top=10)
+    (status,) = report.plugins
+    assert "clang" not in report.sections
+    assert any("enrich failed: boom" in w for w in status.warnings)
 
 
 def test_the_section_is_in_a_report_the_schema_and_a_reader_accept(tmp_path: Path) -> None:

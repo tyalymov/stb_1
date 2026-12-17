@@ -11,7 +11,7 @@ page, and the tests check the writer against it.
 | Key | Meaning |
 |-----|---------|
 | `format_version` | `1`. A reader refuses any other number. |
-| `run` | The identity of the run: `id`, `labels`, `tool_version`, `build_dir`, `source_dir`, `source_root`. Carried from `run.json`, so an exporter can name the run and resolve paths even when the summary section is missing. |
+| `run` | The identity of the run: `id`, `labels`, `tool_version`, `build_dir`, `source_dir`, `source_root`, `source_spellings`, `build_spellings`. Carried from `run.json`, so an exporter can name the run and resolve paths even when the summary section is missing. |
 | `sections` | One entry per analyzer that succeeded, keyed by plugin id. |
 | `plugins` | What each analyze plugin did: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
 | `warnings` | What analyze noticed; the terminal and Markdown exports show one line for each. |
