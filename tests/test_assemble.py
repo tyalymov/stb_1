@@ -170,3 +170,65 @@ def test_a_workflow_capture_named_by_reference_is_a_usage_error(
         code, _, _ = _assemble(tmp_path, capsys, "--capture", "20261201T000009")
     assert code == 1
     assert "postCMakeWorkflow" in caplog.text
+
+
+def test_the_run_carries_the_target_graph_of_the_configure_reply(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Nodes and edges come from the reply; labels from the content file the snippet names."""
+    store = Store(tmp_path)
+    ids = sample_pass(store)
+    content = store.captures_dir / ids["configure"] / "raw/core.cmake/data/content/cmake-1.json"
+    content.parent.mkdir(parents=True)
+    content.write_text(
+        json.dumps({"targets": {"a": {"type": "SHARED_LIBRARY", "labels": ["core"]}}})
+    )
+    _, out, _ = _assemble(tmp_path, capsys)
+    run = read_run(tmp_path / "runs" / out.strip())
+    assert sorted(t.name for t in run.targets.nodes) == ["a", "b", "c"]
+    labels = {t.name: t.labels for t in run.targets.nodes}
+    assert labels == {"a": ("core",), "b": (), "c": ()}
+    assert {t.name: t.artifacts[0].path for t in run.targets.nodes}["c"] == "c"
+    assert [(a.kind, a.plugin, a.command) for a in run.attachments] == [
+        ("cmake-content", "core.cmake", None)
+    ]
+    assert (tmp_path / run.attachments[0].path).is_file()
+
+
+def test_no_configure_capture_gives_empty_targets_and_a_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A build alone is a usable run; the warning says why it has no targets."""
+    sample_pass(Store(tmp_path), kinds=("build",))
+    _, out, _ = _assemble(tmp_path, capsys)
+    run = read_run(tmp_path / "runs" / out.strip())
+    assert run.targets.nodes == ()
+    assert run.warnings == ("no configure capture: the run has no targets",)
+
+
+def test_repo_root_moves_the_root_source_paths_are_relative_to(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With --repo-root /work, the project at /work/project gets paths like project/..."""
+    sample_pass(Store(tmp_path))
+    _, out, _ = _assemble(tmp_path, capsys, "--repo-root", "/work")
+    run = read_run(tmp_path / "runs" / out.strip())
+    assert run.run.source_dir == "/work/project"
+    assert run.run.source_root == "/work"
+    configure = next(c for c in run.commands if c.session == "configure")
+    assert (configure.working_dir.root, configure.working_dir.path) == ("source", "project")
+    assert (
+        schema_errors(json.loads((tmp_path / "runs" / out.strip() / "run.json").read_text())) == []
+    )
+
+
+def test_a_repo_root_that_is_not_an_ancestor_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The source directory must lie under --repo-root; nothing is written otherwise."""
+    sample_pass(Store(tmp_path))
+    code, out, err = _assemble(tmp_path, capsys, "--repo-root", "/elsewhere")
+    assert code == 1
+    assert out == ""
+    assert "/elsewhere" in err
+    assert not (tmp_path / "runs").exists()

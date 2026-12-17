@@ -291,7 +291,7 @@ class Attachment:
 
     Attributes:
         id: ``<plugin>/<n>``.
-        kind: What the file is, e.g. ``clang-time-trace``.
+        kind: What the file is, e.g. ``cmake-compile-trace``.
         plugin: Id of the plugin that attached it.
         path: Path relative to the store root; the file is not copied.
         command: Id of the command it belongs to, if any.

@@ -109,3 +109,8 @@ takes the graph of a build from the newest capture of the same `build_dir`,
 captured no later than the build, that has `raw/core.cmake/fileapi/`. A build with no
 such capture, which happens when the tree was generated before recording was
 enabled, has no graph until the next `cmake` run on the tree.
+
+`longpole assemble` takes the graph of a run from the reply of the configure
+capture it selected, and the source directory with it (`paths.source` of the
+codemodel). Runs refer to files in a capture (`docs/run-format.md`), so they
+are only as durable as the captures.

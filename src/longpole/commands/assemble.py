@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
 
 from longpole import output
 from longpole.assemble import assemble_run, select_captures
@@ -29,6 +30,7 @@ def assemble(
     *,
     store: StorePath = DEFAULT_STORE,
     capture: tuple[str, ...] = (),
+    repo_root: Path | None = None,
     plugins: PluginMasks = DEFAULT_PLUGINS,
 ) -> int:
     """Assemble the captures of one pass over a build tree into a run.
@@ -43,11 +45,14 @@ def assemble(
         store: Store to read the captures from and write the run to.
         capture: Capture to use instead of the newest of its kind: id or prefix,
             latest, latest~N, label:<name> or a dump path; may be repeated.
+        repo_root: Directory that source paths in the run are relative to; must contain
+            the source directory CMake reported (default: that source directory).
         plugins: Plugins to run, as comma-separated glob masks.
 
     Raises:
-        UsageError: A mask is malformed, the masks select no assemble plugin, the
-            store holds several build trees, or the captures named cannot make one run.
+        UsageError: A mask is malformed, the masks select no assemble plugin,
+            the repo root does not contain the source directory, the store holds several
+            build trees, or the captures named cannot make one run.
         UnknownReferenceError: A reference names no single capture.
         PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         OSError: The store cannot be written.
@@ -56,7 +61,7 @@ def assemble(
     where = Store(store)
     explicit = [CaptureSummary.read(where.resolve(ref)) for ref in capture]
     selection = select_captures(where.summaries(), explicit)
-    run = assemble_run(where, selection, chosen, repo_root=None, now=datetime.now(UTC))
+    run = assemble_run(where, selection, chosen, repo_root=repo_root, now=datetime.now(UTC))
     where.write_run(run.run.id, run)
     output.stdout(run.run.id)
     kinds = ", ".join(f"{kind} {summary.capture_id}" for kind, summary in selection.captures)

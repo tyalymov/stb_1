@@ -44,3 +44,24 @@ otherwise, so a project in a subdirectory of a repository gets paths like
 `build`: the longest root wins. Each root is matched under every spelling it
 is known by (as CMake wrote it and with symlinks resolved), so the result is
 the same on a machine where the files do not exist.
+
+## Attachments
+
+An attachment points at a file in a capture; nothing is copied, so `captures
+prune` can leave an old run with attachments whose files are gone. `kind` says
+where the file came from. `core.cmake` attaches:
+
+- `cmake-compile-trace`: the `traceFile` of a compile snippet, with that
+  command's id in `command`. A trace exists when the project passes
+  `-ftime-trace` to a compiler that writes one and the query asks for
+  `compileTrace`.
+- `cmake-content`: the content file of the configure capture (targets, labels
+  and the project's own `CUSTOM_CONTENT`), without a command.
+
+## Targets and tests
+
+`targets` comes from the File API reply the configure capture kept. A target's
+`labels` come from the content file the configure snippet names, since the
+reply does not carry them. Without a configure capture, or without a reply in
+it, `targets` is empty and `warnings` says so. `tests` comes from the
+`ctest.json` of the newest selected configure or build capture that has one.

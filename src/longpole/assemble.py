@@ -218,7 +218,6 @@ def roots_for(
     roots = PathRoots.of(
         build_dir=selection.build_dir,
         source_root=written_root,
-        source_spellings=[written_source] if written_source is not None else (),
         build_spellings=[written_build] if written_build is not None else (),
     )
     return roots, source_dir, source_root

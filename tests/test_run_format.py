@@ -162,7 +162,7 @@ def full_run() -> Run:
         attachments=(
             Attachment(
                 id="core.cmake/0",
-                kind="clang-time-trace",
+                kind="cmake-compile-trace",
                 plugin="core.cmake",
                 path="captures/x/raw/core.cmake/data/compile-trace/a.json",
                 command="build:3",
