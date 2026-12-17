@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 
 from longpole.enrich import enrich_run
@@ -10,21 +9,11 @@ from longpole.enriched import ActionNode, Enriched
 from longpole.model import PluginStatus
 from longpole.plugins.core_actions import PLUGIN
 from longpole.run import Run
-from tests.support.runs import build_file, command, links, run_of, source_file, target
-
-
-@dataclass
-class _CMake:
-    """Stands in for ``core.cmake``, which ``core.actions`` requires; it has no enrich hook."""
-
-    id: str = "core.cmake"
-    requires: tuple[str, ...] = ()
-    version: str = "1"
-    api_version: int = 1
+from tests.support.runs import CMakeStandIn, build_file, command, links, run_of, source_file, target
 
 
 def _enrich(run: Run) -> Enriched:
-    return enrich_run(run, [_CMake(), PLUGIN], store_root=Path("/nowhere"))
+    return enrich_run(run, [CMakeStandIn(), PLUGIN], store_root=Path("/nowhere"))
 
 
 def _actions(result: Enriched) -> dict[str, ActionNode]:

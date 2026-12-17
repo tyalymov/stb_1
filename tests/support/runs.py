@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from longpole.enriched import ENRICHED_FILE
@@ -24,6 +25,16 @@ from longpole.run import (
 from tests.support.schemas import enriched_errors
 
 BUILD = RootedPath(root="build", path=".")
+
+
+@dataclass
+class CMakeStandIn:
+    """Stands in for ``core.cmake``, which the enrich plugins require; it has no enrich hook."""
+
+    id: str = "core.cmake"
+    requires: tuple[str, ...] = ()
+    version: str = "1"
+    api_version: int = 1
 
 
 def build_file(path: str) -> RootedPath:
