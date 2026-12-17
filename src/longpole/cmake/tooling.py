@@ -144,6 +144,32 @@ def read_cache(build_dir: Path) -> CacheInfo:
     )
 
 
+_UNLISTED_DIRECTORIES = {"CMakeFiles", "Testing"}
+"""Directories of a build tree that never hold tests. Dot-directories are skipped too:
+``.cmake`` holds the instrumentation lock, and a store may sit under the tree."""
+
+
+def _is_top_custom(name: str, directory: str, build_dir: Path) -> bool:
+    """Whether a file is the build tree's own ``CTestCustom.cmake``."""
+    return name == "CTestCustom.cmake" and Path(directory) == build_dir
+
+
+def _replace_in_strings(value: object, old: tuple[str, ...], new: str) -> object:
+    """Replace each ``old`` spelling with ``new`` inside every string of a parsed JSON value."""
+    if isinstance(value, str):
+        for spelling in old:
+            value = value.replace(spelling, new)
+        return value
+    if isinstance(value, list):
+        return [_replace_in_strings(item, old, new) for item in cast(list[object], value)]
+    if isinstance(value, dict):
+        return {
+            key: _replace_in_strings(item, old, new)
+            for key, item in cast(dict[str, object], value).items()
+        }
+    return value
+
+
 def ctest_show_only(ctest: Path, build_dir: Path, *, timeout: float = 30.0) -> str:
     """List a build tree's tests as ``ctest --show-only=json-v1`` prints them.
 
@@ -153,15 +179,20 @@ def ctest_show_only(ctest: Path, build_dir: Path, *, timeout: float = 30.0) -> s
     ``CTestTestfile.cmake`` files (and a top-level ``CTestCustom.cmake``) are
     copied into a temporary tree of the same layout, which has no
     instrumentation, and ``ctest`` lists that. Working directories in the
-    answer name the copy, so its path is replaced with ``build_dir``.
+    answer name the copy, so in every string of the parsed answer its path
+    is replaced with ``build_dir``.
 
     Raises:
-        CMakeToolError: ``ctest`` cannot run, fails or times out.
+        CMakeToolError: ``ctest`` cannot run, fails, times out or prints no JSON.
     """
     with tempfile.TemporaryDirectory() as scratch:
         mirror = Path(scratch)
         for directory, subdirectories, files in os.walk(build_dir):
-            subdirectories[:] = [d for d in subdirectories if d not in _UNLISTED_DIRECTORIES]
+            subdirectories[:] = [
+                d
+                for d in subdirectories
+                if d not in _UNLISTED_DIRECTORIES and not d.startswith(".")
+            ]
             wanted = [
                 f
                 for f in files
@@ -173,19 +204,14 @@ def ctest_show_only(ctest: Path, build_dir: Path, *, timeout: float = 30.0) -> s
                 for name in wanted:
                     shutil.copy2(Path(directory) / name, target / name)
         listing = _run(ctest, "--show-only=json-v1", "--test-dir", str(mirror), timeout=timeout)
-        # ctest may print the resolved spelling of the temporary directory.
-        for spelling in {str(mirror.resolve()), str(mirror)}:
-            listing = listing.replace(spelling, str(build_dir))
-    return listing
-
-
-_UNLISTED_DIRECTORIES = {".cmake", "CMakeFiles", "Testing"}
-"""Directories of a build tree that never hold tests; ``.cmake`` holds the lock."""
-
-
-def _is_top_custom(name: str, directory: str, build_dir: Path) -> bool:
-    """Whether a file is the build tree's own ``CTestCustom.cmake``."""
-    return name == "CTestCustom.cmake" and Path(directory) == build_dir
+        # ctest may print the resolved spelling; the longer one first, since it can contain
+        # the shorter (/private/var/x holds /var/x).
+        spellings = tuple(sorted({str(mirror.resolve()), str(mirror)}, key=len, reverse=True))
+    try:
+        document: object = json.loads(listing)
+    except json.JSONDecodeError as exc:
+        raise CMakeToolError(f"{ctest} --show-only=json-v1 did not print JSON: {exc}") from exc
+    return json.dumps(_replace_in_strings(document, spellings, str(build_dir)), indent=2) + "\n"
 
 
 def data_version_for_line(version_tuple: tuple[int, int, int]) -> DataVersion | None:

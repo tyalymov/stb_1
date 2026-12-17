@@ -106,6 +106,10 @@ def test_ctest_show_only_lists_a_copy_and_names_the_build_tree(
     (build / "sub").mkdir(parents=True)
     (build / "CMakeFiles" / "x").mkdir(parents=True)
     (build / ".cmake").mkdir()
+    (build / ".longpole" / "x").mkdir(parents=True)
+    (build / ".longpole" / "x" / "CTestTestfile.cmake").write_text(
+        'add_test(in_store "/usr/bin/true")\n', encoding="utf-8"
+    )
     (build / "CTestTestfile.cmake").write_text(
         'add_test(top "/usr/bin/true")\nsubdirs("sub")\n', encoding="utf-8"
     )
@@ -125,6 +129,15 @@ def test_ctest_show_only_lists_a_copy_and_names_the_build_tree(
         for test in listing["tests"]
     }
     assert directories == {"top": str(build), "nested": str(build / "sub")}
+
+
+def test_ctest_show_only_that_prints_no_json_is_a_tool_error(tmp_path: Path) -> None:
+    """The answer is parsed to rewrite paths, so text that is not JSON is reported as such."""
+    fake = tmp_path / "ctest"
+    fake.write_text("#!/bin/sh\necho not json\n", encoding="utf-8")
+    fake.chmod(0o755)
+    with pytest.raises(CMakeToolError, match="did not print JSON"):
+        ctest_show_only(fake, tmp_path)
 
 
 def test_ctest_show_only_reports_a_ctest_that_cannot_run(tmp_path: Path) -> None:
