@@ -52,6 +52,7 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
         "core.schedule",
         "core.critical_path",
         "core.timeline",
+        "core.perfetto",
         "core.utilization",
     ]
     assert module not in sys.modules
@@ -77,6 +78,7 @@ def test_a_selected_plugin_loads_and_runs_in_id_order(
         "core.schedule",
         "core.critical_path",
         "core.timeline",
+        "core.perfetto",
         "core.utilization",
     ]
     assert _ids("acme.probe,nothing.like.this") == ["acme.probe"]
@@ -138,6 +140,7 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
         "core.schedule",
         "core.critical_path",
         "core.timeline",
+        "core.perfetto",
         "core.utilization",
     ]
     with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
@@ -232,6 +235,7 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
         "import longpole.plugins.core_utilization\n"
         "import longpole.plugins.core_sizes\n"
         "import longpole.plugins.core_markdown\n"
+        "import longpole.plugins.core_perfetto\n"
         "import longpole.plugins.core_terminal\n"
         "import longpole.cli\n"
         "heavy = [m for m in ('networkx', 'jsonschema') if m in sys.modules]\n"
@@ -272,6 +276,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
             "core.schedule",
             "core.critical_path",
             "core.timeline",
+            "core.perfetto",
             "core.utilization",
         ]
     assert "--plugins clang matches no known plugin" in caplog.text

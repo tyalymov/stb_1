@@ -65,6 +65,11 @@ BUILTIN = (
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
+        name="core.perfetto",
+        value="longpole.plugins.core_perfetto:PLUGIN",
+        group=ENTRY_POINT_GROUP,
+    ),
+    EntryPoint(
         name="core.summary", value="longpole.plugins.core_summary:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(
