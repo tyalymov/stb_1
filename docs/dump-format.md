@@ -1,12 +1,14 @@
 # Capture format, version 4
 
 A capture is what `longpole capture` writes for one CMake instrumentation
-index and what every other command reads. It is a directory (or a `.tar.zst`
+index and what `longpole assemble` reads; `longpole captures` lists and
+shows it. It is a directory (or a `.tar.zst`
 of that directory) holding a manifest and the files CMake wrote, unchanged,
 kept under the name of the part of longpole that stored them, `core.cmake`.
 Nothing is normalised at capture time: the callback runs while CMake is about
-to delete its data, so it copies and stops. Steps, graph and host description
-are parsed out of `raw/core.cmake/` on every read, with the readers in `longpole.cmake`.
+to delete its data, so it copies and stops. `longpole assemble` parses
+`raw/core.cmake/` once into `run.json` (`docs/run-format.md`), and no later
+stage reads `raw/`.
 
 ```
 <capture-id>/
@@ -35,7 +37,7 @@ newest capture.
 | `hook` | string | CMake hook that produced the index (`postGenerate`, `postCMakeBuild`, `postCTest`, ...). |
 | `build_dir` | string | Build tree from the index, with symlinks resolved (`/private/var/...` rather than `/var/...` on macOS). |
 | `environment` | object | See below. |
-| `labels` | array of strings | What `enable --label` gave the callback. |
+| `labels` | array of strings | What `enable --label` or `LONGPOLE_LABELS` gave the callback. |
 | `plugins` | array of objects | What each capture plugin did, in the order they ran (a plugin needed by another runs first). See below. |
 
 Each entry of `plugins`:
@@ -52,8 +54,9 @@ Each entry of `plugins`:
 A plugin that fails does not lose the capture, and neither does one that is
 skipped because a plugin it needs failed (it has no `raw/<id>/`): the manifest is still written,
 with that plugin marked `failed` or `skipped`, and the callback exits 1. A capture whose
-`core.cmake` failed may lack `raw/core.cmake/index.json`; it lists with no steps,
-and reading it fails with the plugin's message from the manifest.
+`core.cmake` failed may lack `raw/core.cmake/index.json`; it lists with no steps.
+`assemble` skips such a capture with a warning, and refuses it when it is
+named with `--capture`.
 
 `environment` holds what is true only at capture time:
 
@@ -81,7 +84,7 @@ is not copied and leaves a warning in the manifest.
 Neither the callback nor the readers validate against the vendored schema:
 a CMake newer than it writes fields and versions the schema forbids, and the
 point of keeping raw files is that such a dump is still stored and still
-reads, unknown snippet fields landing in `Command.extra`. The schema serves the
+reads, unknown snippet fields landing in a command's `extra` in `run.json`. The schema serves the
 tests, which check longpole's reading of the format against CMake's own
 description of it.
 
@@ -99,8 +102,11 @@ the plugin's `warnings` in the manifest say why.
 ## raw/core.cmake/fileapi/
 
 A copy of `<build>/.cmake/api/v1/reply/`, taken by the `postGenerate` hook
-right after CMake rewrote it. It answers the query `enable` planted: codemodel
-version 2 (targets, dependencies, sources, artifacts) and toolchains version 1.
+right after CMake rewrote it. It answers the query that `enable` planted, or the module's
+`cmake_file_api(QUERY ...)`: codemodel version 2 (targets, dependencies,
+sources, artifacts) and toolchains version 1. The module's answer is a shared
+query: `codemodel-v2` is listed at the top of the reply index, not under
+`client-longpole`. `assemble` reads both forms (`docs/cmake-behaviors.md`, row 17).
 
 Only a configure's capture carries this directory. A build capture has none,
 because the launcher that records its steps was written into the build system

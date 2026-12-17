@@ -1,9 +1,9 @@
 # Recording the demo
 
-The README links to a short recording: a project builds, the status line
-appears, and `assemble`, `enrich` and `analyze` turn it into a report that
-shows the critical path. This is how to make it again when the output
-changes.
+`demo.tape` records the quickstart as `docs/demo.gif`: a project builds, the
+status line appears, and `assemble`, `enrich` and `analyze` turn it into a
+report that shows the critical path. The GIF is not kept in the repository.
+Make it for a README or a release page, and again when the output changes.
 
 ## What is recorded
 
@@ -32,5 +32,5 @@ The tape copies the fixture into a temporary directory and sets
 `CMAKE_CONFIG_DIR` there, so a user-level query on the recording machine does
 not leak into the demo and the demo does not leave a query behind.
 
-Keep the GIF under a couple of megabytes: 100 columns, 30 rows, a 1.5 s pause
+Keep the GIF under a couple of megabytes: 100 columns, 30 rows, a 4 s pause
 on the analysis, and no idle time before the first command.
