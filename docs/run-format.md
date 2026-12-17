@@ -1,0 +1,46 @@
+# Run format, version 1
+
+A run is what `longpole assemble` makes out of the captures of one build tree.
+It is one file, `runs/<run-id>/run.json`, and every later stage reads only
+that. Captures stay as they are; a run points into them and copies nothing.
+`src/longpole/schemas/run.schema.json` is the machine-readable form of this
+page, and the tests check the writer against it.
+
+Run ids are made like capture ids (`YYYYMMDDTHHMMSS.mmmZ-xxxxxx`), at the time
+`assemble` ran.
+
+## Shape
+
+| Key | Meaning |
+|-----|---------|
+| `format_version` | `1`. A reader refuses any other number. |
+| `run` | `id`, `labels` (union of the captures' labels), `tool_version`, `build_dir`, `source_dir`, `source_root`. The last three are `null` for a run without captures; `source_dir` is also `null` without a configure capture. |
+| `sessions` | One per selected capture, in pipeline order (configure, build, test, install): `kind`, `capture`, `hook`, `data_version`, `start_ms`, `duration_ms`, `environment`, `host`. The time is the span of the session's commands. |
+| `targets` | `nodes` (`id`, `name`, `type`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`. |
+| `commands` | One per snippet: `id` (`<session>:<n>`), `session`, `role`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`. `extra` holds the snippet fields that have no field of their own. |
+| `tests` | The test listing: `name`, `config`, `argv`, `program`, `working_dir`, `defined_at`, `properties`. |
+| `attachments` | Files plugins point at: `id` (`<plugin>/<n>`), `kind`, `plugin`, `path` (relative to the store root), `command`. |
+| `ext` | Plugin output, one key per plugin id. A plugin writes only its own key. |
+| `plugins` | What each assemble plugin did: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
+| `warnings` | What assemble noticed, for the report to show. |
+
+Times are integer milliseconds since the Unix epoch. Objects are closed: the
+schema rejects unknown keys everywhere except `ext`, `extra`, `properties` and
+`host.extra`.
+
+## Paths
+
+The run never stores a path as written on the capture machine. A path is
+`{"root": ..., "path": ...}`:
+
+- `source` and `build`: `path` is POSIX and relative to the source root or the
+  build directory, and `.` for the root itself.
+- `external`: anything in neither tree, such as a system header. `path` is
+  absolute.
+
+The source root is `--repo-root` when given and the project's source dir
+otherwise, so a project in a subdirectory of a repository gets paths like
+`sub/CMakeLists.txt`. A build directory inside the source tree classifies as
+`build`: the longest root wins. Each root is matched under every spelling it
+is known by (as CMake wrote it and with symlinks resolved), so the result is
+the same on a machine where the files do not exist.

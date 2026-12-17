@@ -82,3 +82,11 @@ class PluginError(LongpoleError):
     packages; and when the selection requires a plugin it does not contain
     or the requirements form a cycle. The message names the plugin.
     """
+
+
+class RunFormatError(LongpoleError):
+    """A ``run.json`` does not have the layout ``docs/run-format.md`` describes.
+
+    Raised for a file that is not JSON, has another ``format_version``, or
+    has a field of the wrong type or a missing one.
+    """

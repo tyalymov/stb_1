@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from longpole.paths import PathRoots, RootedPath
+from longpole.paths import PathRoots, Root, RootedPath
 
 
-def rooted(root: str, path: str) -> RootedPath:
+def rooted(root: Root, path: str) -> RootedPath:
     """Shorthand for the expected value."""
-    return RootedPath(root=root, path=path)  # type: ignore[arg-type]
+    return RootedPath(root=root, path=path)
 
 
 def test_paths_are_source_build_or_external() -> None:

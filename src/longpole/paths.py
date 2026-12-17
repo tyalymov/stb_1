@@ -98,13 +98,17 @@ class PathRoots:
             path = f"{base}/{path}"
         lexical = os.path.normpath(path)
         resolved = os.path.realpath(path)
+        trees: tuple[tuple[Root, tuple[str, ...]], ...] = (
+            ("source", self.source),
+            ("build", self.build),
+        )
         for candidate in (lexical, resolved):
             best: tuple[int, RootedPath] | None = None
-            for root, spellings in (("source", self.source), ("build", self.build)):
+            for root, spellings in trees:
                 for spelling in spellings:
                     inside = _under(spelling, candidate)
                     if inside is not None and (best is None or len(spelling) > best[0]):
-                        best = (len(spelling), RootedPath(root=root, path=inside))  # type: ignore[arg-type]
+                        best = (len(spelling), RootedPath(root=root, path=inside))
             if best is not None:
                 return best[1]
         return RootedPath(root="external", path=resolved)
