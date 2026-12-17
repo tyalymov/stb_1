@@ -386,11 +386,21 @@ def test_queries_see_what_earlier_plugins_added() -> None:
         seen["all"] = len(ctx.nodes())
         seen["writes"] = len(ctx.edges("writes", source=link_id("a::@1")))
         seen["none"] = len(ctx.edges("reads"))
+        seen["into"] = len(ctx.edges(target=ctx.file(LIB)))
+        seen["unknown"] = len(ctx.edges(source="nope")) + len(ctx.edges(target="nope"))
         assert ctx.node("nope") is None
         assert ctx.node(link_id("a::@1")) is not None
 
     _enrich(Probe("acme.a", first), Probe("acme.b", second, requires=("acme.a",)))
-    assert seen == {"actions": 1, "files": 1, "all": 2, "writes": 1, "none": 0}
+    assert seen == {
+        "actions": 1,
+        "files": 1,
+        "all": 2,
+        "writes": 1,
+        "none": 0,
+        "into": 1,
+        "unknown": 0,
+    }
 
 
 def test_a_failing_plugin_leaves_no_nodes_edges_or_ext_but_others_stay() -> None:

@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from longpole.enrich import enrich_run
 from longpole.enriched import Enriched
-from longpole.plugins import core_actions, core_custom, core_files, core_link_inputs
+from longpole.plugins import (
+    core_actions,
+    core_custom,
+    core_files,
+    core_link_inputs,
+    core_schedule,
+    core_tests,
+)
 from longpole.run import Run
 from tests.support.runs import CMakeStandIn, command, run_of, target
 
@@ -174,3 +182,29 @@ def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
         "build:1 names target ghost, which the run lacks",
         "target name twin belongs to several targets",
     )
+
+
+def test_one_target_with_two_thousand_compiles_enriches_in_seconds() -> None:
+    """Edge lookups are indexed, so the work grows with the run and not with its square."""
+    count = 2000
+    compiles = [
+        command(f"build:{i}", "compile", target="big", source=f"s{i}.c", outputs=(f"s{i}.o",))
+        for i in range(count)
+    ]
+    link = command("build:link", "link", start=100, target="big", outputs=("libbig.a",))
+    run = run_of(*compiles, link, targets=[target("big::@1", "big", artifacts=("libbig.a",))])
+    plugins = [
+        CMakeStandIn(),
+        core_actions.PLUGIN,
+        core_files.PLUGIN,
+        core_link_inputs.PLUGIN,
+        core_custom.PLUGIN,
+        core_tests.PLUGIN,
+        core_schedule.PLUGIN,
+    ]
+    started = time.monotonic()
+    result = enrich_run(run, plugins, store_root=Path("/nowhere"))
+    elapsed = time.monotonic() - started
+    assert len(_edges(result, "reads", "core.link_inputs")) == count
+    assert all(s.status == "ok" for s in result.plugins)
+    assert elapsed < 10, f"enrich took {elapsed:.1f} s"

@@ -52,6 +52,7 @@ class ExecutionGraph:
         self._run = run
         self._graph: nx.MultiDiGraph[str] = nx.MultiDiGraph()
         self._edge_ext: dict[_EdgeKey, dict[str, object]] = {}
+        self._added = 0
         self._commands = {command.id for command in run.commands}
         self._targets = {target.id for target in run.targets.nodes}
         self._tests = {test.name for test in run.tests}
@@ -162,7 +163,8 @@ class ExecutionGraph:
         if self._graph.has_edge(source, target, key=type_):
             raise PluginError(f"plugin {plugin_id} added edge {type_} {source} -> {target} twice")
         edge = Edge(type=type_, source=source, target=target, origin=origin, reason=reason)
-        self._graph.add_edge(source, target, key=type_, edge=edge, by=plugin_id)
+        self._added += 1
+        self._graph.add_edge(source, target, key=type_, edge=edge, by=plugin_id, seq=self._added)
         self._edge_ext[(type_, source, target)] = {}
         return edge
 
@@ -203,14 +205,23 @@ class ExecutionGraph:
     def edges(
         self, type_: str | None = None, *, source: str | None = None, target: str | None = None
     ) -> tuple[Edge, ...]:
-        """Every edge that matches the given type, source and target, in the order added."""
-        return tuple(
-            data["edge"]
-            for _, _, _, data in self._edge_items()
-            if (type_ is None or data["edge"].type == type_)
-            and (source is None or data["edge"].source == source)
-            and (target is None or data["edge"].target == target)
-        )
+        """Every edge that matches the given type, source and target, in the order added.
+
+        With a source or a target it reads that node's adjacency, so the cost is
+        the node's degree and not the size of the graph.
+        """
+        if source is not None and self._graph.has_node(source):
+            found = list(cast("Any", self._graph.out_edges(source, keys=True, data=True)))
+        elif target is not None and self._graph.has_node(target):
+            found = list(cast("Any", self._graph.in_edges(target, keys=True, data=True)))
+        elif source is None and target is None:
+            found = self._edge_items()
+        else:
+            return ()
+        matching = [
+            data for _, _, _, data in found if _matches(data["edge"], type_, source, target)
+        ]
+        return tuple(data["edge"] for data in sorted(matching, key=lambda data: data["seq"]))
 
     def discard(self, plugin_id: str) -> None:
         """Remove everything the plugin added or wrote: its edges, then its nodes, then its ext.
@@ -285,3 +296,13 @@ class ExecutionGraph:
         if kind == "attachment":
             return value in self._attachments
         return False
+
+
+def _matches(
+    edge: Edge, type_: str | None, source: str | None = None, target: str | None = None
+) -> bool:
+    return (
+        (type_ is None or edge.type == type_)
+        and (source is None or edge.source == source)
+        and (target is None or edge.target == target)
+    )

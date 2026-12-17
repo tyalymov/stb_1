@@ -12,6 +12,7 @@ from longpole import __version__
 from longpole.enriched import ActionNode, Reason
 from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
+from longpole.run import Command
 
 ID = "core.files"
 
@@ -34,10 +35,11 @@ class CoreFiles:
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Add ``writes``, ``reads`` and ``artifact_of`` edges; warn on a file with two writers."""
         writers: dict[RootedPath, list[str]] = {}
+        commands = {command.id: command for command in ctx.run.commands}
         for action in ctx.nodes("action"):
             if not isinstance(action, ActionNode):
                 continue
-            _add_writes(ctx, action, writers)
+            _add_writes(ctx, action, commands, writers)
             if action.source is not None:
                 ctx.add_edge(
                     "reads",
@@ -71,10 +73,12 @@ class CoreFiles:
 
 
 def _add_writes(
-    ctx: EnrichContext, action: ActionNode, writers: dict[RootedPath, list[str]]
+    ctx: EnrichContext,
+    action: ActionNode,
+    commands: dict[str, Command],
+    writers: dict[RootedPath, list[str]],
 ) -> None:
     """One ``writes`` edge per output of the action, with the commands that wrote it as facts."""
-    commands = {command.id: command for command in ctx.run.commands}
     for output in action.outputs:
         by = tuple(
             cid for cid in action.commands if any(o.path == output for o in commands[cid].outputs)
