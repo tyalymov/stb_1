@@ -38,8 +38,9 @@ Plugins from other packages go into the same environment. For example:
 
 ## Record a build
 
-There are two ways to record. Use one for each build tree. They refuse each
-other.
+There are two ways to record. Use one for each build tree. `longpole enable`
+refuses a tree that the module records. The module stays off on a tree that
+`longpole enable` records, and says so in a status line.
 
 ### With `longpole enable`
 
@@ -99,7 +100,7 @@ include(longpole OPTIONAL)
 CMake prints where the captures go:
 
 ```
--- longpole: recording into /tmp/lpd/m/proj/build/.longpole
+-- longpole: recording into /tmp/lpd/build/.longpole
 ```
 
 **The store is inside the build tree, not in the current directory.** Pass
@@ -116,6 +117,9 @@ and says so:
 WARNING: no capture to assemble
 longpole: run 20261217T111202.779Z-5f61ea from no captures in .longpole; 1 warning
 ```
+
+That run lands in `./.longpole` in the source directory. Delete that stray
+directory, or later commands without `--store` pick up the empty run.
 
 These cache variables change what the module does:
 
@@ -167,8 +171,10 @@ longpole analyze    # enriched.json        -> report.json, and prints it
 longpole export     # report.json          -> terminal, Markdown or Perfetto
 ```
 
-Each command prints the id of the run on standard output and one status line
-on standard error:
+With the CMake module, add `--store build/.longpole` to each of them.
+
+`assemble` and `enrich` print the id of the run on standard output. `analyze`
+prints the report. Each of the three prints one status line on standard error:
 
 ```
 longpole: run 20261217T111149.453Z-38ab2c from configure 20261217T111147.685Z-d726a3, build 20261217T111149.356Z-41f2ad; 0 warnings
@@ -243,7 +249,8 @@ Every stage runs plugins. The built-in ones:
 | analyze | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
 | export | `core.terminal`, `core.markdown`, `core.perfetto` |
 
-Every command takes `--plugins`, a comma-separated list of glob masks. A
+Every stage command (`enable`, `capture`, `assemble`, `enrich`, `analyze`,
+`export`) takes `--plugins`, a comma-separated list of glob masks. A
 mask adds the plugins it matches, and `-mask` removes them. The default is
 `core.*`. Write `--plugins=MASKS` when the list starts with `-`. Each command
 has its own list, and capture masks are fixed when you run `enable` or

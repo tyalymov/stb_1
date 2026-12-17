@@ -8,7 +8,9 @@ this repository: see [plugins/clang.md](plugins/clang.md).
 
 The project is pre-alpha. The only API this page promises is what
 `longpole.plugins.api` defines, and the model types it names:
-`longpole.enriched`, `longpole.run`, `longpole.report` and `longpole.paths`.
+`longpole.enriched`, `longpole.run`, `longpole.report`, `longpole.paths`,
+`longpole.model.Manifest` (in `CaptureInput.manifest`) and
+`longpole.errors.PluginError`, which context methods raise.
 Everything else may change.
 
 ## What a plugin is
@@ -56,7 +58,8 @@ $ pipx inject longpole acme-longpole
 
 ## Select plugins
 
-Every command takes `--plugins`, a comma-separated list of glob masks. The
+Every stage command (`enable`, `capture`, `assemble`, `enrich`, `analyze`,
+`export`) takes `--plugins`, a comma-separated list of glob masks. The
 masks are read from left to right. A mask adds the plugins it matches. A mask
 that starts with `-` removes the plugins it matches from what was added so far.
 The default is `core.*`. For example, `core.*,-core.sizes,acme.*` selects the

@@ -7,6 +7,7 @@ changes one of these, the test fails and this table gets a new row.
 
 Observed on 2026-10-31, macOS 26 (arm64), Ninja generator, CMake 4.3.6,
 4.4.4, 4.4.5 and 4.5.0-rc2. All rows held on every version unless noted.
+On 2026-12-17 the behaviour tests also passed on CMake 4.5.1.
 Rows 14 to 16 were observed on 2026-12-16 on the same machine with CMake 4.3.4,
 4.4.4 and 4.5.1. Row 17 was observed on 2026-12-17 with the same three.
 
