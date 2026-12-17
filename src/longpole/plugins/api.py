@@ -1,10 +1,25 @@
-"""What a capture plugin is given."""
+"""What a plugin is, and what each stage gives it.
+
+A plugin module is imported whenever the plugin is selected, and capture runs
+on every build, so keep the import cheap: no ``networkx`` or other heavy
+imports at module level. Import only types from here, and take builders from
+the stage's context.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol, runtime_checkable
+
+PLUGIN_API_VERSION = 1
+"""The plugin API this longpole provides; a plugin must declare exactly this."""
+
+ENTRY_POINT_GROUP = "longpole.plugins"
+"""Entry point group an installed package registers its plugins in."""
+
+Stage = Literal["capture", "assemble", "enrich", "analyze", "export"]
+"""The stages of the pipeline, in the order they run."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -28,16 +43,29 @@ class CaptureContext:
     raw_dir: Path
 
 
-class CapturePlugin(Protocol):
-    """A part of longpole that stores files for one index at capture time.
+class Plugin(Protocol):
+    """A part of longpole that takes part in one or more stages.
 
-    ``id`` names the plugin and the directory it writes under ``raw/``.
-    ``capture`` writes into ``ctx.raw_dir`` and returns warnings; raising
-    means the plugin failed.
+    ``id`` names the plugin; for a capture plugin it is also the directory
+    under ``raw/``. ``api_version`` is the plugin API the plugin was written
+    for. ``requires`` lists ids of plugins that must be selected with it and
+    run before it. A plugin takes part in a stage by having the stage's hook,
+    a method named after the stage; the hooks are optional.
     """
 
     id: str
     version: str
+    api_version: int
+    requires: tuple[str, ...]
+
+
+@runtime_checkable
+class CaptureHook(Protocol):
+    """The capture hook: store this plugin's files for one index.
+
+    ``capture`` writes into ``ctx.raw_dir`` and returns warnings; raising
+    means the plugin failed.
+    """
 
     def capture(self, ctx: CaptureContext) -> tuple[str, ...]:
         """Store this plugin's files for the index in ``ctx``."""

@@ -16,7 +16,7 @@ from longpole import __version__
 from longpole.cmake import fileapi, tooling
 from longpole.errors import CMakeToolError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.plugins.api import CaptureContext
+from longpole.plugins.api import PLUGIN_API_VERSION, CaptureContext
 
 ID = "core.cmake"
 
@@ -136,11 +136,13 @@ class CMakeCapture:
     Attributes:
         id: Plugin id, the directory name under ``raw/``.
         version: Version that wrote a capture; longpole's own.
+        api_version: Plugin API this plugin was written for.
         requires: Ids of plugins that must have run first.
     """
 
     id = ID
     version = __version__
+    api_version = PLUGIN_API_VERSION
     requires: tuple[str, ...] = ()
 
     def capture(self, ctx: CaptureContext) -> tuple[str, ...]:

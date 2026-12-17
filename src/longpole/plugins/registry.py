@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import logging
+from typing import Protocol
 
 from longpole.errors import UsageError
 from longpole.plugins import core_cmake
-from longpole.plugins.api import CapturePlugin
+from longpole.plugins.api import CaptureHook, Plugin
 from longpole.plugins.masks import parse_masks, select
 
 log = logging.getLogger(__name__)
+
+
+class CapturePlugin(Plugin, CaptureHook, Protocol):
+    """A plugin that has the capture hook."""
+
 
 CAPTURE_PLUGINS: dict[str, CapturePlugin] = {core_cmake.PLUGIN.id: core_cmake.PLUGIN}
 """Capture plugins by id."""

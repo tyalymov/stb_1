@@ -71,3 +71,12 @@ class UnknownReferenceError(LongpoleError):
     Raised for an id prefix that matches nothing or several captures, a
     ``label:`` with no match, or ``latest`` in an empty store.
     """
+
+
+class PluginError(LongpoleError):
+    """A plugin cannot be used.
+
+    Raised when a selected plugin cannot be imported, lacks a required
+    attribute, was written for another plugin API version, or requires a
+    plugin that is not selected. The message names the plugin.
+    """

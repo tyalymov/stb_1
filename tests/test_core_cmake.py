@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from longpole.plugins import core_cmake
+from longpole.plugins import api, core_cmake
 
 
 def _write(path: Path, document: object = None) -> None:
@@ -77,3 +77,10 @@ def test_a_snippet_name_outside_the_data_directory_fails_the_plugin(tmp_path: Pa
         with pytest.raises(ValueError, match="not inside the data directory"):
             core_cmake.copy_index(data / "index-1.json", data, tmp_path / "raw", snippets=(name,))
     assert not (tmp_path / "raw" / "outside.json").exists()
+
+
+def test_the_plugin_object_satisfies_the_api_for_this_longpole() -> None:
+    """core.cmake declares the current API version and has the capture hook."""
+    assert isinstance(core_cmake.PLUGIN, api.CaptureHook)
+    assert core_cmake.PLUGIN.api_version == api.PLUGIN_API_VERSION == 1
+    assert core_cmake.PLUGIN.requires == ()

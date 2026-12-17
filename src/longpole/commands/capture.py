@@ -33,8 +33,8 @@ from longpole.commands.options import DEFAULT_PLUGINS, PluginMasks
 from longpole.errors import IndexFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import Manifest, PluginState, PluginStatus, new_capture_id
-from longpole.plugins.api import CaptureContext, CapturePlugin
-from longpole.plugins.registry import select_capture_plugins
+from longpole.plugins.api import CaptureContext
+from longpole.plugins.registry import CapturePlugin, select_capture_plugins
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
