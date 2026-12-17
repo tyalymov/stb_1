@@ -84,7 +84,7 @@ class PathRoots:
         """Classify ``path``.
 
         A relative path is first joined to ``base``. The path is matched
-        lexically, then by its realpath, and the longest root wins, so a build
+        lexically, then, if that fails, by its realpath, and the longest root wins, so a build
         directory inside the source tree gives ``build``. A path in neither
         tree is ``external`` with its realpath, which leaves a path that does
         not exist as it is.
@@ -96,19 +96,24 @@ class PathRoots:
             if base is None or not PurePosixPath(base).is_absolute():
                 raise ValueError(f"relative path {path!r} needs an absolute base, got {base!r}")
             path = f"{base}/{path}"
-        lexical = os.path.normpath(path)
+        lexical = self._match(os.path.normpath(path))
+        if lexical is not None:
+            return lexical
+        # realpath touches the file system, so it is asked only when the path as
+        # written is in neither tree.
         resolved = os.path.realpath(path)
+        return self._match(resolved) or RootedPath(root="external", path=resolved)
+
+    def _match(self, candidate: str) -> RootedPath | None:
+        """The tree ``candidate`` lies in, under the longest spelling, or ``None``."""
+        best: tuple[int, RootedPath] | None = None
         trees: tuple[tuple[Root, tuple[str, ...]], ...] = (
             ("source", self.source),
             ("build", self.build),
         )
-        for candidate in (lexical, resolved):
-            best: tuple[int, RootedPath] | None = None
-            for root, spellings in trees:
-                for spelling in spellings:
-                    inside = _under(spelling, candidate)
-                    if inside is not None and (best is None or len(spelling) > best[0]):
-                        best = (len(spelling), RootedPath(root=root, path=inside))
-            if best is not None:
-                return best[1]
-        return RootedPath(root="external", path=resolved)
+        for root, spellings in trees:
+            for spelling in spellings:
+                inside = _under(spelling, candidate)
+                if inside is not None and (best is None or len(spelling) > best[0]):
+                    best = (len(spelling), RootedPath(root=root, path=inside))
+        return best[1] if best is not None else None

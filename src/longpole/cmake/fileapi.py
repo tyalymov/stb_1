@@ -267,7 +267,7 @@ def _target(
     target_id = target.string("id")
     name = target.string("name")
     trace = target.optional_object("backtraceGraph")
-    graph = Fields(trace) if trace is not None else None
+    graph = _read_graph(Fields(trace)) if trace is not None else None
 
     def trace_of(owner: Fields) -> Backtrace:
         index = owner.optional_int("backtrace")
@@ -275,7 +275,7 @@ def _target(
             return ()
         if graph is None:
             raise FieldError(f"target {name!r} has a backtrace but no backtraceGraph")
-        return backtrace(graph, index, roots, base=source_dir)
+        return _walk(graph, index, roots, base=source_dir)
 
     groups = target.objects("compileGroups")
     sources: list[Source] = []
@@ -323,6 +323,28 @@ def _target(
     return node, tuple(edges)
 
 
+@dataclass(frozen=True, kw_only=True)
+class _BacktraceGraph:
+    """A ``backtraceGraph`` with its three arrays wrapped once, for many walks."""
+
+    nodes: tuple[Fields, ...]
+    files: tuple[str, ...]
+    commands: tuple[str, ...]
+
+
+def _read_graph(graph: Fields) -> _BacktraceGraph:
+    """Wrap the arrays of a ``backtraceGraph``.
+
+    Raises:
+        FieldError: An array is missing or has the wrong type.
+    """
+    return _BacktraceGraph(
+        nodes=graph.objects("nodes"),
+        files=graph.strings("files"),
+        commands=graph.strings("commands"),
+    )
+
+
 def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -> Backtrace:
     """Walk a File API ``backtraceGraph`` from one node to the top, innermost call first.
 
@@ -337,9 +359,18 @@ def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -
     """
     if node is None:
         return ()
-    nodes = graph.objects("nodes")
-    files = graph.strings("files")
-    commands = graph.strings("commands")
+    return _walk(_read_graph(graph), node, roots, base=base)
+
+
+def _walk(graph: _BacktraceGraph, node: int | None, roots: PathRoots, *, base: str) -> Backtrace:
+    """The walk of :func:`backtrace` over a graph that is already wrapped.
+
+    Raises:
+        FieldError: An index points outside the graph, or the parents form a loop.
+    """
+    if node is None:
+        return ()
+    nodes, files, commands = graph.nodes, graph.files, graph.commands
     frames: list[Frame] = []
     current: int | None = node
     for _ in range(len(nodes) + 1):

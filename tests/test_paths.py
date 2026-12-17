@@ -83,3 +83,24 @@ def test_unknown_roots_leave_everything_external() -> None:
     """A run without a configure capture knows no source dir."""
     roots = PathRoots.of(build_dir=None, source_root=None)
     assert roots.rooted("/w/src/a.c") == rooted("external", "/w/src/a.c")
+
+
+def test_realpath_is_asked_only_when_the_path_as_written_is_in_no_tree(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A path that matches lexically costs no file system call; an outside one still resolves."""
+    import os
+
+    calls: list[str] = []
+    real = os.path.realpath
+
+    def spy(path: str) -> str:
+        calls.append(path)
+        return real(path)
+
+    roots = PathRoots.of(build_dir="/b", source_root="/s")
+    monkeypatch.setattr(os.path, "realpath", spy)
+    assert roots.rooted("/s/a.c") == RootedPath(root="source", path="a.c")
+    assert calls == []
+    assert roots.rooted("/usr/include/x.h").root == "external"
+    assert len(calls) == 1

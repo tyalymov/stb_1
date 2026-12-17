@@ -259,9 +259,14 @@ class Store:
 
         Raises:
             UnknownReferenceError: Nothing matches, or an id prefix matches more than one run.
-            RunFormatError: A stored ``run.json`` cannot be read.
+            RunFormatError: ``label:`` is used and a stored ``run.json`` cannot be read.
         """
-        entries = [(summary.run_id, summary.labels) for summary in self.run_summaries()]
+        # Only a label lives inside run.json; every other form is settled by the
+        # directory names, so a store of many runs is not parsed to find the latest.
+        if ref.startswith("label:"):
+            entries = [(summary.run_id, summary.labels) for summary in self.run_summaries()]
+        else:
+            entries = [(path.name, ()) for path in self._run_dirs()]
         return _resolve(ref, entries, self.runs_dir, runfile.RUN_FILE, "run")
 
     def read_run(self, ref: str) -> Run:

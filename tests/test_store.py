@@ -486,3 +486,15 @@ def test_a_broken_run_file_is_a_run_format_error(tmp_path: Path) -> None:
     (store.runs_dir / "20261031T120100.000Z-000002" / "run.json").write_text("{", encoding="utf-8")
     with pytest.raises(RunFormatError, match="not JSON"):
         store.run_summaries()
+
+
+def test_id_prefix_and_latest_references_do_not_read_run_files(tmp_path: Path) -> None:
+    """Only label: needs the headers, so a broken run elsewhere does not block the rest."""
+    store = Store(tmp_path / "store")
+    runs = _three_runs(store)
+    (store.runs_dir / runs[0].run.id / "run.json").write_text("{", encoding="utf-8")
+    assert store.resolve_run("latest").name == runs[2].run.id
+    assert store.resolve_run("latest~1").name == runs[1].run.id
+    assert store.resolve_run(runs[1].run.id[:20]).name == runs[1].run.id
+    with pytest.raises(RunFormatError):
+        store.resolve_run("label:anything")
