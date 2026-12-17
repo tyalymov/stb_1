@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Final, Literal, cast, get_args
 
-from longpole.errors import RunFormatError
+from longpole.errors import PluginError, RunFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import (
     DataVersion,
@@ -348,6 +348,84 @@ class Run:
     ext: dict[str, object]
     plugins: tuple[PluginStatus, ...]
     warnings: tuple[str, ...]
+
+
+class RunDraft:
+    """What the assemble plugins have written so far; :meth:`finish` makes the run of it.
+
+    Each plugin reaches it through its context, which fixes whose ``ext`` and
+    attachments it writes. Parts are kept per plugin, so that a plugin that
+    failed can be dropped whole: a run never holds half of a plugin's output.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing written."""
+        self._records_owner: str | None = None
+        self._records: RunRecords | None = None
+        self._ext: dict[str, dict[str, object]] = {}
+        self._attachments: dict[str, list[Attachment]] = {}
+
+    def records(self) -> RunRecords | None:
+        """The records a plugin handed over, or ``None`` before that."""
+        return self._records
+
+    def set_records(self, plugin_id: str, records: RunRecords) -> None:
+        """Take the records of the run; only one plugin may give them, once.
+
+        Raises:
+            PluginError: Records were already set, by this or another plugin.
+        """
+        if self._records_owner is not None:
+            raise PluginError(
+                f"plugin {plugin_id} set the records of the run, "
+                f"but {self._records_owner} already did"
+            )
+        self._records_owner = plugin_id
+        self._records = records
+
+    def set_ext(self, plugin_id: str, data: dict[str, object]) -> None:
+        """Replace the plugin's ``ext`` entry."""
+        self._ext[plugin_id] = data
+
+    def attach(self, plugin_id: str, *, kind: str, path: str, command: str | None) -> Attachment:
+        """Add an attachment of the plugin and give it the id ``<plugin>/<n>``."""
+        mine = self._attachments.setdefault(plugin_id, [])
+        attachment = Attachment(
+            id=f"{plugin_id}/{len(mine)}", kind=kind, plugin=plugin_id, path=path, command=command
+        )
+        mine.append(attachment)
+        return attachment
+
+    def finish(
+        self, header: RunHeader, statuses: tuple[PluginStatus, ...], warnings: tuple[str, ...]
+    ) -> Run:
+        """Build the run, leaving out what plugins that did not end ``ok`` wrote.
+
+        An attachment that points at a command the kept records do not have
+        goes with them.
+        """
+        failed = {status.id for status in statuses if status.status != "ok"}
+        records = self._records if self._records_owner not in failed else None
+        records = records or RunRecords()
+        known = {command.id for command in records.commands}
+        attachments = tuple(
+            attachment
+            for plugin_id, mine in self._attachments.items()
+            if plugin_id not in failed
+            for attachment in mine
+            if attachment.command is None or attachment.command in known
+        )
+        return Run(
+            run=header,
+            sessions=records.sessions,
+            targets=records.targets,
+            commands=records.commands,
+            tests=records.tests,
+            attachments=attachments,
+            ext={pid: data for pid, data in self._ext.items() if pid not in failed},
+            plugins=statuses,
+            warnings=warnings,
+        )
 
 
 def write_run(directory: Path, run: Run) -> None:
