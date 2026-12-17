@@ -12,9 +12,15 @@ import pytest
 from longpole import dump
 from longpole.cmake import fileapi, snippets
 from longpole.env import collect
-from longpole.errors import DumpFormatError, SnippetFormatError, UnknownReferenceError
+from longpole.errors import (
+    DumpFormatError,
+    RunFormatError,
+    SnippetFormatError,
+    UnknownReferenceError,
+)
 from longpole.model import Capture, DataVersion, Manifest, new_capture_id
 from longpole.plugins import core_cmake
+from longpole.run import Run, RunHeader, TargetGraph
 from longpole.store import CaptureSummary, Store
 from tests.conftest import BuiltChain
 from tests.support.captures import raw_files, sample_capture, write_capture, write_dump
@@ -109,6 +115,8 @@ def test_a_capture_whose_core_cmake_failed_lists_but_does_not_read(tmp_path: Pat
     directory = write_capture(store, _failed_core_cmake(sample_capture()))
     (directory / "raw" / "core.cmake" / "index.json").unlink()
     assert [summary.step_count for summary in store.summaries()] == [0]
+    (summary,) = store.summaries()
+    assert summary.problem == "core.cmake failed: FileNotFoundError: ghost-1.json"
     with pytest.raises(DumpFormatError, match=r"core\.cmake failed: FileNotFoundError"):
         store.read("latest")
 
@@ -359,3 +367,108 @@ def test_runs_captured_within_one_second_keep_capture_order(tmp_path: Path) -> N
     ]
     assert store.resolve("latest") == store.captures_dir / "20261031T120000.900Z-aaaaaa"
     assert store.resolve("latest~1") == store.captures_dir / "20261031T120000.100Z-zzzzzz"
+
+
+def _run(run_id: str, *, labels: tuple[str, ...] = (), build_dir: str | None = "/b") -> Run:
+    """An empty run with the given identity."""
+    return Run(
+        run=RunHeader(
+            id=run_id,
+            labels=labels,
+            tool_version="test",
+            build_dir=build_dir,
+            source_dir=None,
+            source_root=None,
+        ),
+        sessions=(),
+        targets=TargetGraph(),
+        commands=(),
+        tests=(),
+        attachments=(),
+        ext={},
+        plugins=(),
+        warnings=(),
+    )
+
+
+def _three_runs(store: Store) -> list[Run]:
+    """Store three runs with distinct ids and labels."""
+    runs = [
+        _run("20261031T120000.000Z-000001", labels=("first",)),
+        _run("20261031T120100.000Z-000002", labels=("ci:7",), build_dir="/elsewhere"),
+        _run("20261031T120200.000Z-000003", build_dir=None),
+    ]
+    for run in runs:
+        store.write_run(run.run.id, run)
+    return runs
+
+
+def test_run_references_resolve_like_capture_references(tmp_path: Path) -> None:
+    """latest, latest~N, id prefixes, label: and a path all find their run."""
+    store = Store(tmp_path / "store")
+    first, second, third = _three_runs(store)
+    assert store.read_run("latest") == third
+    assert store.read_run("latest~1") == second
+    assert store.read_run("latest~2") == first
+    assert store.read_run("20261031T120000") == first
+    assert store.read_run("label:ci:7") == second
+    assert store.read_run(str(store.runs_dir / second.run.id)) == second
+
+
+def test_unresolvable_run_references_say_why(tmp_path: Path) -> None:
+    """Nothing found, too far back, no such label and an ambiguous prefix are distinct."""
+    store = Store(tmp_path / "store")
+    _three_runs(store)
+    with pytest.raises(UnknownReferenceError, match="no run matches"):
+        store.resolve_run("zzz")
+    with pytest.raises(UnknownReferenceError, match="only 3 run"):
+        store.resolve_run("latest~3")
+    with pytest.raises(UnknownReferenceError, match="no run labelled 'nope'"):
+        store.resolve_run("label:nope")
+    with pytest.raises(UnknownReferenceError, match="ambiguous"):
+        store.resolve_run("20261031T12")
+    with pytest.raises(UnknownReferenceError, match="only 0 run"):
+        Store(tmp_path / "empty").resolve_run("latest")
+
+
+def test_run_summaries_come_from_the_header_oldest_first(tmp_path: Path) -> None:
+    """The listing needs id, labels and build dir, and nothing from the staging leftovers."""
+    store = Store(tmp_path / "store")
+    runs = _three_runs(store)
+    (store.runs_dir / ".tmp-leftover").mkdir()
+    assert [(s.run_id, s.labels, s.build_dir) for s in store.run_summaries()] == [
+        (run.run.id, run.run.labels, run.run.build_dir) for run in runs
+    ]
+    assert Store(tmp_path / "empty").run_summaries() == []
+
+
+def test_runs_and_captures_live_side_by_side(tmp_path: Path) -> None:
+    """A run in the store does not show up as a capture, and the other way round."""
+    store = Store(tmp_path / "store")
+    _three_captures(store)
+    _three_runs(store)
+    assert len(store.summaries()) == 3
+    assert len(store.run_summaries()) == 3
+    assert sorted(path.name for path in (tmp_path / "store").iterdir()) == ["captures", "runs"]
+
+
+def test_a_failed_run_write_leaves_nothing_and_a_repeat_is_refused(tmp_path: Path) -> None:
+    """The run appears whole or not at all; an id is written once."""
+    store = Store(tmp_path / "store")
+    bad = replace(_run("20261031T120000.000Z-000001"), ext={"x": object()})
+    with pytest.raises(TypeError):
+        store.write_run(bad.run.id, bad)
+    assert list(store.runs_dir.iterdir()) == []
+    good = _run("20261031T120000.000Z-000001")
+    store.write_run(good.run.id, good)
+    with pytest.raises(FileExistsError, match=r"run 20261031T120000\.000Z-000001 already exists"):
+        store.write_run(good.run.id, good)
+
+
+def test_a_broken_run_file_is_a_run_format_error(tmp_path: Path) -> None:
+    """Listing names the file instead of skipping it."""
+    store = Store(tmp_path / "store")
+    _three_runs(store)
+    (store.runs_dir / "20261031T120100.000Z-000002" / "run.json").write_text("{", encoding="utf-8")
+    with pytest.raises(RunFormatError, match="not JSON"):
+        store.run_summaries()

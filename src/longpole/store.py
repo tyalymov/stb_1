@@ -1,7 +1,8 @@
 """Where captures live and how they are found again.
 
-A store is a directory with one ``captures/<capture_id>/`` dump per capture and
-nothing else. The directory name is the only place the id is kept. Capture
+A store is a directory with one ``captures/<capture_id>/`` dump per capture,
+one ``runs/<run_id>/run.json`` per assembled run, and nothing else. The
+directory name is the only place the id is kept. Capture
 ids start with the capture time to the millisecond, so listing the directory
 in name order is listing the captures in capture order, and the newest
 capture is the last name. Every command gets the store's path
@@ -13,25 +14,93 @@ capture comes from the configure before it: a ``postGenerate`` capture keeps a c
 of the File API reply, and :meth:`Store.read` finds the newest such copy
 for the same tree captured no later than the capture being read.
 
-Captures are addressed by references: a full or prefix id, ``latest``,
-``latest~N``, ``label:<name>``, or
-a path to a dump directory.
+Captures and runs are addressed by references: a full or prefix id, ``latest``,
+``latest~N``, ``label:<name>``, or a path to the directory. Both kinds share
+one resolver and one atomic writer.
 """
 
 from __future__ import annotations
 
 import re
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from longpole import dump
+from longpole import run as runfile
 from longpole.errors import UnknownReferenceError
 from longpole.model import Capture, Manifest, capture_time
+from longpole.run import Run
 
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
+
+
+def _resolve(
+    ref: str,
+    entries: Sequence[tuple[str, tuple[str, ...]]],
+    directory: Path,
+    marker: str,
+    noun: str,
+) -> Path:
+    """Turn a reference into a directory under ``directory``.
+
+    ``entries`` are the ids and labels of what is stored, oldest first.
+    A reference that is itself a directory holding ``marker`` is returned as is.
+
+    Raises:
+        UnknownReferenceError: Nothing matches, or an id prefix matches more than one.
+    """
+    as_path = Path(ref)
+    if as_path.is_dir() and (as_path / marker).is_file():
+        return as_path
+    newest_first = list(reversed(entries))
+    latest = _LATEST_PATTERN.match(ref)
+    if latest:
+        back = int(latest.group(1) or 0)
+        if back >= len(entries):
+            raise UnknownReferenceError(f"{ref}: the store has only {len(entries)} {noun}(s)")
+        return directory / newest_first[back][0]
+    if ref.startswith("label:"):
+        wanted = ref[len("label:") :]
+        for entry_id, labels in newest_first:
+            if wanted in labels:
+                return directory / entry_id
+        raise UnknownReferenceError(f"no {noun} labelled {wanted!r}")
+    matches = [entry_id for entry_id, _ in entries if entry_id.startswith(ref)]
+    if len(matches) == 1:
+        return directory / matches[0]
+    if not matches:
+        raise UnknownReferenceError(f"no {noun} matches {ref!r}")
+    raise UnknownReferenceError(f"{ref!r} is ambiguous: {', '.join(matches)}")
+
+
+def _write_dir(parent: Path, name: str, noun: str, fill: Callable[[Path], None]) -> Path:
+    """Create ``parent/name`` atomically: ``fill`` writes into a staging directory.
+
+    The staging directory is renamed into place only after ``fill`` returns, so
+    a crash mid-write never leaves a half-written directory under ``parent``.
+
+    Raises:
+        FileExistsError: ``parent/name`` already exists.
+        OSError: A file cannot be written.
+    """
+    final = parent / name
+    if final.exists():
+        raise FileExistsError(f"{noun} {name} already exists in {parent.parent}")
+    parent.mkdir(parents=True, exist_ok=True)
+    staging = parent / f".tmp-{name}"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir()
+    try:
+        fill(staging)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    staging.rename(final)
+    return final
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -44,6 +113,7 @@ class CaptureSummary:
         build_dir: Build tree the capture came from.
         labels: The capture's labels.
         step_count: Number of snippets the index listed; 0 when ``core.cmake`` failed.
+        problem: Why ``core.cmake`` left no usable files, or ``None`` when it was fine.
     """
 
     capture_id: str
@@ -51,6 +121,7 @@ class CaptureSummary:
     build_dir: str
     labels: tuple[str, ...]
     step_count: int
+    problem: str | None
 
     @property
     def created_at(self) -> datetime:
@@ -68,7 +139,8 @@ class CaptureSummary:
         """
         manifest = dump.read_manifest(directory)
         step_count = 0  # core.cmake did not store the index
-        if dump.core_cmake_problem(manifest) is None:
+        problem = dump.core_cmake_problem(manifest)
+        if problem is None:
             step_count = len(dump.read_index(directory).snippet_paths)
         return cls(
             capture_id=directory.name,
@@ -76,7 +148,23 @@ class CaptureSummary:
             build_dir=manifest.build_dir,
             labels=manifest.labels,
             step_count=step_count,
+            problem=problem,
         )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RunSummary:
+    """What listing and resolving need from a run, read from the header of its ``run.json``.
+
+    Attributes:
+        run_id: Store id of the run, the name of its directory.
+        labels: The run's labels.
+        build_dir: Build tree of the run, or ``None`` for a run without captures.
+    """
+
+    run_id: str
+    labels: tuple[str, ...]
+    build_dir: str | None
 
 
 class Store:
@@ -109,25 +197,67 @@ class Store:
             FileExistsError: A capture with that id is already stored.
             OSError: A file cannot be copied or the store cannot be written.
         """
-        final = self.captures_dir / capture_id
-        if final.exists():
-            raise FileExistsError(f"capture {capture_id} already exists in {self.root}")
-        self.captures_dir.mkdir(parents=True, exist_ok=True)
-        staging = self.captures_dir / f".tmp-{capture_id}"
-        if staging.exists():
-            shutil.rmtree(staging)
-        staging.mkdir()
-        try:
+
+        def fill_dump(staging: Path) -> None:
             dump.write_manifest(staging, fill(staging))
-        except BaseException:
-            shutil.rmtree(staging, ignore_errors=True)
-            raise
-        staging.rename(final)
-        return final
+
+        return _write_dir(self.captures_dir, capture_id, "capture", fill_dump)
+
+    @property
+    def runs_dir(self) -> Path:
+        """Directory holding one subdirectory per assembled run."""
+        return self.root / "runs"
+
+    def write_run(self, run_id: str, run: Run) -> Path:
+        """Store a run under ``runs/<run_id>/run.json``, atomically.
+
+        Raises:
+            FileExistsError: A run with that id is already stored.
+            OSError: The store cannot be written.
+        """
+        return _write_dir(
+            self.runs_dir, run_id, "run", lambda staging: runfile.write_run(staging, run)
+        )
+
+    def run_summaries(self) -> list[RunSummary]:
+        """Every stored run, oldest first, by directory name.
+
+        Raises:
+            RunFormatError: A stored ``run.json`` cannot be read.
+        """
+        summaries: list[RunSummary] = []
+        for path in self._run_dirs():
+            header = runfile.read_run(path).run
+            summaries.append(
+                RunSummary(run_id=path.name, labels=header.labels, build_dir=header.build_dir)
+            )
+        return summaries
+
+    def resolve_run(self, ref: str) -> Path:
+        """Turn a run reference into the run directory it names.
+
+        Accepts what :meth:`resolve` does: an id or prefix, ``latest``,
+        ``latest~N``, ``label:<name>`` or a path to a run directory.
+
+        Raises:
+            UnknownReferenceError: Nothing matches, or an id prefix matches more than one run.
+            RunFormatError: A stored ``run.json`` cannot be read.
+        """
+        entries = [(summary.run_id, summary.labels) for summary in self.run_summaries()]
+        return _resolve(ref, entries, self.runs_dir, runfile.RUN_FILE, "run")
+
+    def read_run(self, ref: str) -> Run:
+        """Load the run a reference names.
+
+        Raises:
+            UnknownReferenceError: The reference names no single run.
+            RunFormatError: The ``run.json`` cannot be read.
+        """
+        return runfile.read_run(self.resolve_run(ref))
 
     def summaries(self) -> list[CaptureSummary]:
         """Every stored capture, oldest first, by directory name."""
-        return [CaptureSummary.read(path) for path in self._run_dirs()]
+        return [CaptureSummary.read(path) for path in self._capture_dirs()]
 
     def list(
         self,
@@ -154,34 +284,8 @@ class Store:
             UnknownReferenceError: Nothing matches, or an id prefix matches more
                 than one capture.
         """
-        as_path = Path(ref)
-        if as_path.is_dir() and (as_path / dump.MANIFEST).is_file():
-            return as_path
-        summaries = self.summaries()
-        newest_first = list(reversed(summaries))
-
-        latest = _LATEST_PATTERN.match(ref)
-        if latest:
-            back = int(latest.group(1) or 0)
-            if back >= len(summaries):
-                raise UnknownReferenceError(
-                    f"{ref}: the store has only {len(summaries)} capture(s)"
-                )
-            return self.captures_dir / newest_first[back].capture_id
-        if ref.startswith("label:"):
-            wanted = ref[len("label:") :]
-            for summary in newest_first:
-                if wanted in summary.labels:
-                    return self.captures_dir / summary.capture_id
-            raise UnknownReferenceError(f"no capture labelled {wanted!r}")
-        matches = [summary for summary in summaries if summary.capture_id.startswith(ref)]
-        if len(matches) == 1:
-            return self.captures_dir / matches[0].capture_id
-        if not matches:
-            raise UnknownReferenceError(f"no capture matches {ref!r}")
-        raise UnknownReferenceError(
-            f"{ref!r} is ambiguous: {', '.join(m.capture_id for m in matches)}"
-        )
+        entries = [(summary.capture_id, summary.labels) for summary in self.summaries()]
+        return _resolve(ref, entries, self.captures_dir, dump.MANIFEST, "capture")
 
     def read(self, ref: str) -> Capture:
         """Load and parse the capture a reference names, graph included when one applies.
@@ -258,6 +362,18 @@ class Store:
         return sorted(doomed)
 
     def _run_dirs(self) -> list[Path]:
+        """Run directories under ``runs/``, ignoring staging leftovers."""
+        if not self.runs_dir.is_dir():
+            return []
+        return sorted(
+            path
+            for path in self.runs_dir.iterdir()
+            if path.is_dir()
+            and not path.name.startswith(".")
+            and (path / runfile.RUN_FILE).is_file()
+        )
+
+    def _capture_dirs(self) -> list[Path]:
         """Dump directories under ``captures/``, ignoring staging leftovers."""
         if not self.captures_dir.is_dir():
             return []
