@@ -117,11 +117,13 @@ def export_report(
 ) -> tuple[str | None, tuple[PluginStatus, ...]]:
     """Render the report in one format with the export plugins.
 
-    ``plugins`` must be in run order and hold the whole selection. A plugin
-    that failed, or whose analyzer it requires did not end ``ok`` in analyze,
-    is skipped and recorded in the statuses. A section format is always
-    produced; a one-document format gives ``None`` when no plugin wrote the
-    document. Markdown is run again with fewer rows per table until it fits
+    ``plugins`` must be in run order and hold the whole selection. Only the
+    export plugins that draw ``format`` run and get a status (see
+    :class:`longpole.plugins.api.ExportHook`), so another format's plugin
+    cannot fail this one. A plugin that failed, or whose analyzer it requires
+    did not end ``ok`` in analyze, is skipped and recorded in the statuses.
+    A section format is always produced; a one-document format gives ``None``
+    when no plugin wrote the document. Markdown is run again with fewer rows per table until it fits
     ``limit_bytes``.
     """
     if format != "markdown":
@@ -153,10 +155,17 @@ def _export_once(
         return plugin.export(context)
 
     prior = engine.prior_states([(ANALYZE, report.plugins)], plugins)
-    statuses = engine.run_stage(EXPORT, plugins, invoke, prior, on_failure=draft.discard)
+    drawing = [p for p in plugins if not isinstance(p, ExportHook) or _draws(p, format)]
+    statuses = engine.run_stage(EXPORT, drawing, invoke, prior, on_failure=draft.discard)
     if format not in SECTION_FORMATS:
         return draft.document(), statuses
     return _assemble(report, format, draft, rows=rows, truncated=truncated), statuses
+
+
+def _draws(plugin: ExportHook, format: str) -> bool:
+    """Whether the plugin draws ``format``; one that declares no ``formats`` draws all."""
+    formats = cast("tuple[str, ...] | None", getattr(plugin, "formats", None))
+    return formats is None or format in formats
 
 
 def _assemble(

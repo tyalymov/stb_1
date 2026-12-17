@@ -146,12 +146,12 @@ def test_the_snapshot_shrinks_to_fit_the_limit() -> None:
 
 
 def test_other_formats_are_left_alone() -> None:
-    """The plugin returns without touching the context for the terminal."""
+    """The plugin does not run for the terminal, so it has no status there."""
     text, statuses = export_report(
         analyzed(sample_run(), *ANALYZERS), "terminal", [core_markdown.PLUGIN]
     )
     assert text is not None and "```mermaid" not in text
-    assert [s.status for s in statuses] == ["ok"]
+    assert statuses == ()
 
 
 def test_a_section_of_an_unknown_version_or_shape_is_left_to_the_tree() -> None:

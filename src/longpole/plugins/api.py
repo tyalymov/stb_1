@@ -327,8 +327,10 @@ class AnalyzeContext:
 class ExportContext:
     """What an export plugin gets: the report, read-only, and a way to render it.
 
-    Every export plugin is called once per format, so a plugin that does not
-    handle ``format`` returns without touching the context. A format made of
+    A plugin is called once for each format it lists in ``formats``, or for
+    every format when it lists none (see :class:`ExportHook`), so a plugin
+    without ``formats`` returns without touching the context for a format it
+    does not handle. A format made of
     sections (``terminal``, ``markdown``) is put together by longpole: a
     plugin gives the text of the sections it knows how to draw with
     :meth:`render`, and every other section gets a generic key and value tree.
@@ -447,6 +449,11 @@ class ExportHook(Plugin, Protocol):
 
     ``export`` writes through ``ctx`` and returns warnings; raising means the
     plugin failed and nothing it drew is kept.
+
+    A plugin may also have ``formats: tuple[str, ...]``, the formats it draws.
+    The export stage calls it, and counts its outcome toward the exit code, only
+    for those formats. It is not part of this protocol, so that a plugin
+    without it is still recognised: such a plugin is called for every format.
     """
 
     def export(self, ctx: ExportContext) -> tuple[str, ...]:

@@ -207,10 +207,10 @@ def test_an_unknown_critical_path_version_only_loses_the_track() -> None:
 
 
 def test_other_formats_are_left_alone() -> None:
-    """The plugin writes nothing for the terminal."""
+    """The plugin does not run for the terminal, so it has no status there."""
     text, statuses = export_report(_sample(), "terminal", _PLUGINS)
     assert text is not None and '"traceEvents"' not in text
-    assert [s.status for s in statuses] == ["ok"]
+    assert statuses == ()
 
 
 def test_other_data_names_the_run() -> None:

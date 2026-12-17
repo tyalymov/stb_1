@@ -184,6 +184,12 @@ def test_a_requirement_that_failed_in_an_earlier_stage_skips_the_plugin() -> Non
     assert calls == []
 
 
+def test_two_plugins_with_one_id_are_refused_by_name() -> None:
+    """A duplicate id is a clear error, not a crash in the cycle finder."""
+    with pytest.raises(PluginError, match="plugin id a is given more than once"):
+        engine.order([Fake("a"), Fake("b", ("a",)), Fake("a")])
+
+
 def test_an_open_selection_allows_requirements_outside_it() -> None:
     """With ``closed=False`` the missing requirement is ignored for the order."""
     plugins = [Fake("b", ("a",)), Fake("c", ("b", "elsewhere"))]
@@ -195,7 +201,7 @@ def test_a_requirement_outside_the_selection_runs_only_if_a_prior_stage_says_ok(
     plugins: list[Plugin] = [Fake("b", ("a",))]
     statuses, calls = _run(plugins)
     assert [(s.status, s.message) for s in statuses] == [
-        ("skipped", "needs a, which skipped in an earlier stage")
+        ("skipped", "needs a, which has no record")
     ]
     assert calls == []
     statuses, calls = _run(plugins, prior={"a": "ok"})

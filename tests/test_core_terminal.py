@@ -125,9 +125,9 @@ def test_data_that_does_not_fit_is_a_warning_and_a_tree_not_a_failure() -> None:
 
 
 def test_other_formats_are_left_alone() -> None:
-    """The plugin returns without touching the context for markdown."""
+    """The plugin does not run for markdown, so it has no status there."""
     text, statuses = export_report(
         analyzed(sample_run(), *ANALYZERS), "markdown", [core_terminal.PLUGIN]
     )
     assert text is not None and "parallelism, build" not in text
-    assert [s.status for s in statuses] == ["ok"]
+    assert statuses == ()

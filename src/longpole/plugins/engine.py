@@ -69,10 +69,14 @@ def order(
     only so the error can say that a missing requirement is there to select.
 
     Raises:
-        PluginError: A plugin requires one that is not in the selection (unless
-            ``closed`` is false), or the requirements form a cycle.
+        PluginError: Two plugins share an id, a plugin requires one that is not
+            in the selection (unless ``closed`` is false), or the requirements
+            form a cycle.
     """
     by_id = {plugin.id: plugin for plugin in plugins}
+    if len(by_id) < len(plugins):
+        twice = sorted({p.id for p in plugins if [q.id for q in plugins].count(p.id) > 1})
+        raise PluginError(f"plugin id {', '.join(twice)} is given more than once")
     for plugin in plugins:
         for required in plugin.requires:
             if required not in by_id and closed:
@@ -148,8 +152,11 @@ def run_stage(
         state: PluginState = "ok"
         if blocker is not None:
             state = "skipped"
-            where = "" if blocker in ran else " in an earlier stage"
-            message = f"needs {blocker}, which {outcome.get(blocker, 'skipped')}{where}"
+            if blocker in outcome:
+                where = "" if blocker in ran else " in an earlier stage"
+                message = f"needs {blocker}, which {outcome[blocker]}{where}"
+            else:
+                message = f"needs {blocker}, which has no record"
         else:
             try:
                 warnings = _checked(stage.name, invoke(hook))

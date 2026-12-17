@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from longpole.cli import main
+from longpole.plugins import core_timeline
 from longpole.report import read_report
 from longpole.store import Store
 from tests.support.cmake import CMakeProject
@@ -125,6 +126,24 @@ def test_an_upstream_failure_is_reported_and_the_file_is_still_written(
     assert "core.critical_path" not in report.sections
     assert "core.summary" in report.sections
     validate_report(store / "runs" / RUN_ID)
+
+
+def test_a_failed_timeline_is_the_only_not_ok_plugin_of_the_terminal_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The perfetto plugin does not draw the terminal, so it cannot add a skip of its own."""
+
+    def boom(ctx: object) -> tuple[str, ...]:
+        raise RuntimeError("no timeline")
+
+    monkeypatch.setattr(core_timeline.PLUGIN, "analyze", boom)
+    store = _enriched_store(tmp_path)
+    capsys.readouterr()
+    code, out, err = _analyze(capsys, "--store", str(store))
+    assert code == 1
+    assert "slowest targets" in out
+    assert "core.timeline failed" in err and "core.perfetto" not in err
+    assert "1 plugin not ok" in err
 
 
 def test_a_run_that_was_not_enriched_says_to_run_enrich(

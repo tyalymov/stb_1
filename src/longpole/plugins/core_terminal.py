@@ -46,12 +46,14 @@ class CoreTerminal:
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
         requires: Ids of plugins that must have run first.
+        formats: The formats this plugin draws.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
     requires: tuple[str, ...] = ()
+    formats: tuple[str, ...] = ("terminal",)
 
     def export(self, ctx: ExportContext) -> tuple[str, ...]:
         """Draw every core section this plugin understands; do nothing for other formats."""

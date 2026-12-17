@@ -16,6 +16,7 @@ from cyclopts import Parameter
 
 from longpole import output
 from longpole.commands.options import DEFAULT_PLUGINS, DEFAULT_STORE, PluginMasks, StorePath
+from longpole.errors import UsageError
 from longpole.export import export_report
 from longpole.plugins import engine
 from longpole.plugins.api import EXPORT
@@ -40,9 +41,9 @@ def export(
     Read runs/<id>/report.json (run longpole analyze first) and let the export
     plugins draw it. --perfetto writes a Chrome JSON trace that ui.perfetto.dev
     opens directly; --markdown writes a snapshot for a CI job summary or check
-    run. With neither, the terminal tables are printed. When an export plugin
-    fails or is skipped the other formats are still written, and the exit code
-    is 1.
+    run. With neither, the terminal tables are printed. Only the plugins that
+    draw a requested format count: when one fails or is skipped the other
+    formats are still written, and the exit code is 1.
 
     Args:
         run: Run id or prefix, latest, latest~N, label:<name>, or a run directory.
@@ -53,19 +54,21 @@ def export(
 
     Raises:
         UnknownReferenceError: The reference names no single run.
-        UsageError: The run has no report, a mask is malformed, or the masks select no
-            export plugin.
+        UsageError: The run has no report, a mask is malformed, the masks select no
+            export plugin, or '-' is given for more than one format.
         ReportFormatError: The stored report.json is malformed.
         PluginError: A selected plugin cannot be loaded.
         OSError: A destination cannot be written.
     """
-    chosen = engine.select(plugins, EXPORT, closed=False)
-    report = Store(store).read_report(run)
     wanted = [
         (name, destination)
         for name, destination in (("perfetto", perfetto), ("markdown", markdown))
         if destination is not None
     ] or [("terminal", STDOUT)]
+    if [destination for _, destination in wanted].count(STDOUT) > 1:
+        raise UsageError("only one format can go to standard output ('-')")
+    chosen = engine.select(plugins, EXPORT, closed=False)
+    report = Store(store).read_report(run)
     failed = False
     for name, destination in wanted:
         text, statuses = export_report(report, name, chosen)

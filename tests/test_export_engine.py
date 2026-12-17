@@ -286,3 +286,31 @@ def test_the_markdown_tree_is_a_details_block_of_bullets() -> None:
 def test_the_tree_takes_a_section_that_is_not_a_dict(data: object) -> None:
     """Any JSON value is a valid section, so the tree must not crash on one."""
     assert tree_terminal("acme.a", data, None).startswith("acme.a")
+
+
+@dataclass
+class _Perfetto(Exporter):
+    """An exporter that declares the one format it draws."""
+
+    formats: tuple[str, ...] = ("perfetto",)
+
+
+def test_only_the_plugins_of_the_requested_format_run_and_report() -> None:
+    """A plugin of another format is not called, and cannot fail this one; no formats means all."""
+    report = replace(
+        _report(**{"acme.a": {"n": 1}}),
+        plugins=(PluginStatus(id="acme.t", version="1", status="failed", elapsed_ms=1),),
+    )
+    other = _Perfetto("acme.trace", lambda c: c.write("{}"), requires=("acme.t",))
+    any_format = Exporter("acme.any", lambda _: None)
+    analyzer = _AnalyzerStub("acme.t")
+    text, statuses = export_report(
+        report, "terminal", cast("tuple[Plugin, ...]", (analyzer, any_format, other))
+    )
+    assert text is not None
+    assert [(s.id, s.status) for s in statuses] == [("acme.any", "ok")]
+    assert other.calls == []
+    _, statuses = export_report(
+        report, "perfetto", cast("tuple[Plugin, ...]", (analyzer, any_format, other))
+    )
+    assert [(s.id, s.status) for s in statuses] == [("acme.any", "ok"), ("acme.trace", "skipped")]

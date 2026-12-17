@@ -164,6 +164,37 @@ def test_a_section_nobody_draws_is_shown_as_a_tree_and_a_plugin_can_draw_its_own
     assert "probe says 7" in out and "widgets" not in out
 
 
+def test_a_report_without_a_timeline_exports_text_formats_with_exit_0(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """core.perfetto needs the timeline, but only a perfetto export may fail for it."""
+    store = Store(tmp_path / "store")
+    store.write_run(sample_run())
+    assert main(["enrich", "--store", str(store.root)]) == 0
+    masks = "--plugins=core.*,-core.timeline,-core.perfetto"
+    assert main(["analyze", "--store", str(store.root), masks]) == 0
+    capsys.readouterr()
+    snapshot = tmp_path / "run.md"
+    assert main(["export", "--store", str(store.root)]) == 0
+    assert main(["export", "--store", str(store.root), "--markdown", str(snapshot)]) == 0
+    assert snapshot.is_file()
+    capsys.readouterr()
+    assert main(["export", "--store", str(store.root), "--perfetto", "-"]) == 1
+    captured = capsys.readouterr()
+    assert "core.perfetto skipped" in captured.err
+
+
+def test_standard_output_takes_one_format(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two documents on one stream cannot be told apart."""
+    store = _analyzed_store(tmp_path, capsys)
+    argv = ["export", "--store", str(store), "--markdown", "-", "--perfetto", "-"]
+    assert main(argv) == 1
+    captured = capsys.readouterr()
+    assert captured.out == "" and "only one format can go to standard output" in captured.err
+
+
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_real_chain_gives_markdown_and_perfetto(
