@@ -49,16 +49,19 @@ the same on a machine where the files do not exist.
 
 `assemble` takes one capture per kind from one build tree: the newest, unless
 `--capture` names one. Captures named with `--capture` win for their kinds and
-the other kinds come from their tree. A configure, build, test or install
-capture can be chosen; workflow and manual captures cannot. Several trees,
-two captures of one kind and a capture whose `core.cmake` failed are refused
-when named on the command line. Without `--capture` the last is skipped with a
-warning. These things only warn, and the warning goes to `warnings`:
+the other kinds come from their tree. A named capture must be in the store. A
+configure, build, test or install capture can be chosen; workflow and manual
+captures cannot. Several trees, two captures of one kind, a capture whose
+`core.cmake` failed and a `ctest -N` capture (it lists tests and runs none) are
+refused when named on the command line. Without `--capture` a capture with no
+usable files is skipped with a warning and a `ctest -N` capture is skipped
+without one. These things only warn, and the warning goes to `warnings`:
 
 - a kind captured more than once (the newest is taken);
 - a step captured before the one it follows (a test older than the build, a
   build older than the configure);
-- no configure capture, which leaves `targets` empty.
+- no configure capture, which leaves `targets` empty;
+- a configure reply that cannot be read, which leaves `source_dir` `null`.
 
 A store with nothing to assemble gives an empty run: no sessions, a `null`
 `build_dir` and a warning, with exit code 0, so `assemble`, `analyze` and

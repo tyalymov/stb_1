@@ -30,7 +30,8 @@ from pathlib import Path
 
 from longpole import dump
 from longpole import run as runfile
-from longpole.errors import UnknownReferenceError
+from longpole.cmake import snippets
+from longpole.errors import IndexFormatError, SnippetFormatError, UnknownReferenceError
 from longpole.model import Capture, Manifest, capture_time
 from longpole.run import Run
 
@@ -112,8 +113,10 @@ class CaptureSummary:
         hook: Hook that produced the capture.
         build_dir: Build tree the capture came from.
         labels: The capture's labels.
-        step_count: Number of snippets the index listed; 0 when ``core.cmake`` failed.
-        problem: Why ``core.cmake`` left no usable files, or ``None`` when it was fine.
+        step_count: Number of snippets the index listed; 0 when there are no usable files.
+        problem: Why the capture has no usable files (``core.cmake`` failed, or its
+            index or snippets cannot be read), or ``None`` when it was fine.
+        show_only: A ``postCTest`` capture of ``ctest -N``, which lists tests and runs none.
     """
 
     capture_id: str
@@ -122,6 +125,7 @@ class CaptureSummary:
     labels: tuple[str, ...]
     step_count: int
     problem: str | None
+    show_only: bool = False
 
     @property
     def created_at(self) -> datetime:
@@ -132,16 +136,29 @@ class CaptureSummary:
     def read(cls, directory: Path) -> CaptureSummary:
         """Summarise a dump on disk.
 
+        A dump whose manifest says ``core.cmake`` was fine but whose index or
+        snippets cannot be read is summarised with a ``problem``, so one broken
+        capture does not hide the others.
+
         Raises:
             DumpFormatError: The manifest is malformed.
-            FileNotFoundError: The manifest says ``core.cmake`` was fine but the index is missing.
-            IndexFormatError: The copied index is not v1 data.
         """
         manifest = dump.read_manifest(directory)
-        step_count = 0  # core.cmake did not store the index
+        step_count = 0  # no usable files, or core.cmake did not store the index
+        show_only = False
         problem = dump.core_cmake_problem(manifest)
         if problem is None:
-            step_count = len(dump.read_index(directory).snippet_paths)
+            try:
+                paths = dump.read_index(directory).snippet_paths
+                step_count = len(paths)
+                if manifest.hook == "postCTest":
+                    show_only = any(
+                        snippets.read_snippet(path, validate_schema=False).show_only is True
+                        for path in paths
+                    )
+            except (OSError, IndexFormatError, SnippetFormatError) as exc:
+                problem = f"index or snippets unreadable: {exc}"
+                step_count = 0
         return cls(
             capture_id=directory.name,
             hook=manifest.hook,
@@ -149,6 +166,7 @@ class CaptureSummary:
             labels=manifest.labels,
             step_count=step_count,
             problem=problem,
+            show_only=show_only,
         )
 
 

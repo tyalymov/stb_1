@@ -10,6 +10,7 @@ import pytest
 from longpole.cli import main
 from longpole.paths import RootedPath
 from longpole.run import read_run
+from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.schemas import schema_errors
 
@@ -75,3 +76,26 @@ def test_compile_traces_become_attachments_of_their_compile_commands(
     compile_ids = {c.id for c in run.commands if c.role == "compile"}
     assert {a.command for a in traces} == compile_ids
     assert all((store / a.path).is_file() for a in traces)
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_ctest_listing_does_not_replace_the_test_run(
+    tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``ctest -N`` after the real run is flagged by CMake's showOnly and left out."""
+    project = make_project("workflow", tmp_path, cmake_on_path)
+    store = tmp_path / "store"
+    assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
+    project.configure()
+    project.build()
+    project.run_ctest()
+    project.run_ctest("-N")
+    capsys.readouterr()
+
+    summaries = [s for s in Store(store).summaries() if s.hook == "postCTest"]
+    assert [s.show_only for s in summaries] == [False, True]
+    assert main(["assemble", "--store", str(store)]) == 0
+    run = read_run(store / "runs" / capsys.readouterr().out.strip())
+    assert [s.capture for s in run.sessions if s.kind == "test"] == [summaries[0].capture_id]
+    assert run.warnings == ()

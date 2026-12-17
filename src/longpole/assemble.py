@@ -23,7 +23,7 @@ from typing import Final
 
 from longpole import __version__, dump
 from longpole.cmake import fileapi
-from longpole.errors import UsageError
+from longpole.errors import FileApiError, UsageError
 from longpole.model import PluginStatus, new_capture_id
 from longpole.paths import PathRoots
 from longpole.plugins import engine
@@ -68,13 +68,14 @@ def select_captures(
     Without ``explicit`` the tree is the only one the store has, and each kind
     takes its newest capture. With ``explicit`` the tree is the one they name,
     they win for their kinds, and the other kinds are filled from the same
-    tree. Captures whose ``core.cmake`` failed are skipped with a warning.
+    tree. Captures with no usable files are skipped with a warning, and a
+    ``ctest -N`` capture, which ran no test, is skipped quietly.
     An empty result is a selection with a warning, not an error.
 
     Raises:
         UsageError: Several trees and no ``explicit``; or an ``explicit`` capture
-            has no session kind, has no usable files, shares its kind with
-            another, or comes from another tree than the rest.
+            has no session kind, has no usable files, is a ``ctest -N`` listing,
+            shares its kind with another, or comes from another tree than the rest.
     """
     refs = sorted({s.capture_id: s for s in explicit}.values(), key=lambda s: s.capture_id)
     tree = _refs_tree(refs) if refs else _only_tree(summaries)
@@ -88,6 +89,9 @@ def select_captures(
     for summary in summaries:
         kind = HOOK_KIND.get(summary.hook)
         if kind is None or summary.build_dir != tree or kind in chosen:
+            continue
+        if summary.show_only:
+            _LOG.debug("skipped capture %s: ctest only listed the tests", summary.capture_id)
             continue
         if summary.problem is not None:
             warnings.append(f"skipped capture {summary.capture_id}: {summary.problem}")
@@ -121,7 +125,8 @@ def _kind_of(ref: CaptureSummary) -> SessionKind:
     """Session kind of a capture named on the command line.
 
     Raises:
-        UsageError: The hook has no kind, or ``core.cmake`` left nothing to read.
+        UsageError: The hook has no kind, nothing is readable in the capture, or it
+            only listed tests with ``ctest -N``.
     """
     kind = HOOK_KIND.get(ref.hook)
     if kind is None:
@@ -130,6 +135,8 @@ def _kind_of(ref: CaptureSummary) -> SessionKind:
         )
     if ref.problem is not None:
         raise UsageError(f"capture {ref.capture_id} has no usable files: {ref.problem}")
+    if ref.show_only:
+        raise UsageError(f"capture {ref.capture_id} is a ctest -N listing; no test ran in it")
     return kind
 
 
@@ -181,31 +188,48 @@ def _order_warnings(ordered: Sequence[tuple[SessionKind, CaptureSummary]]) -> li
     return warnings
 
 
-def roots_for(
-    store: Store, selection: Selection, repo_root: Path | None
-) -> tuple[PathRoots, str | None, str | None]:
+@dataclass(frozen=True, kw_only=True)
+class RunRoots:
+    """Where the paths of a run are rooted.
+
+    Attributes:
+        roots: What classifies a path as source, build or external.
+        source_dir: The resolved top source directory, or ``None`` when unknown.
+        source_root: The resolved directory ``source`` paths are relative to.
+        warnings: What went wrong finding them, for the run to show.
+    """
+
+    roots: PathRoots
+    source_dir: str | None
+    source_root: str | None
+    warnings: tuple[str, ...] = ()
+
+
+def roots_for(store: Store, selection: Selection, repo_root: Path | None) -> RunRoots:
     """Fix the path roots of a run before any plugin runs.
 
     The build root is the tree. The source directory is the top directory the
-    selected configure capture's File API reply names; without that capture it
-    is unknown. The source root, which ``source`` paths are relative to, is
-    ``repo_root`` when given and the source directory otherwise. Both are
-    returned resolved, with the spellings CMake used kept for matching.
-
-    Returns:
-        The roots, the resolved source directory and the resolved source root.
+    selected configure capture's File API reply names; without that capture, or
+    when its reply cannot be read, it is unknown and a warning says so (the
+    plugin that reads the same reply fails on its own and is recorded). The
+    source root, which ``source`` paths are relative to, is ``repo_root`` when
+    given and the source directory otherwise. Both are returned resolved, with
+    the spellings CMake used kept for matching.
 
     Raises:
         UsageError: ``repo_root`` does not contain the source directory.
-        FileApiError: The configure capture's reply cannot be read.
     """
     written_source: str | None = None
     written_build: str | None = None
+    warnings: list[str] = []
     for kind, summary in selection.captures:
         if kind == "configure":
-            reply = fileapi.read_reply(dump.reply_dir(store.captures_dir / summary.capture_id))
-            if reply is not None:
-                written_source, written_build = fileapi.codemodel_paths(reply)
+            try:
+                reply = fileapi.read_reply(dump.reply_dir(store.captures_dir / summary.capture_id))
+                if reply is not None:
+                    written_source, written_build = fileapi.codemodel_paths(reply)
+            except FileApiError as exc:
+                warnings.append(f"source directory unknown: {exc}")
     source_dir = os.path.realpath(written_source) if written_source is not None else None
     if repo_root is None:
         source_root, written_root = source_dir, written_source
@@ -220,7 +244,9 @@ def roots_for(
         source_root=written_root,
         build_spellings=[written_build] if written_build is not None else (),
     )
-    return roots, source_dir, source_root
+    return RunRoots(
+        roots=roots, source_dir=source_dir, source_root=source_root, warnings=tuple(warnings)
+    )
 
 
 def _contains(root: str, path: str) -> bool:
@@ -243,10 +269,10 @@ def assemble_run(
 
     Raises:
         UsageError: ``repo_root`` does not contain the source directory.
-        FileApiError: The configure capture's reply cannot be read.
         DumpFormatError: A selected capture's manifest is malformed.
     """
-    roots, source_dir, source_root = roots_for(store, selection, repo_root)
+    found = roots_for(store, selection, repo_root)
+    roots = found.roots
     run_id = new_capture_id(now)
     manifests = {
         summary.capture_id: dump.read_manifest(store.captures_dir / summary.capture_id)
@@ -282,7 +308,7 @@ def assemble_run(
         labels=tuple(labels),
         tool_version=__version__,
         build_dir=selection.build_dir,
-        source_dir=source_dir,
-        source_root=source_root,
+        source_dir=found.source_dir,
+        source_root=found.source_root,
     )
-    return draft.finish(header, statuses, selection.warnings)
+    return draft.finish(header, statuses, (*selection.warnings, *found.warnings))

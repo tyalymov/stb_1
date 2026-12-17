@@ -12,7 +12,7 @@ import pytest
 from longpole.cli import main
 from longpole.run import read_run
 from longpole.store import Store
-from tests.support.captures import sample_capture, sample_pass, write_capture
+from tests.support.captures import sample_capture, sample_pass, write_capture, write_dump
 from tests.support.plugins import install_plugin
 from tests.support.schemas import schema_errors
 
@@ -171,6 +171,39 @@ def test_a_workflow_capture_named_by_reference_is_a_usage_error(
         code, _, _ = _assemble(tmp_path, capsys, "--capture", "20261201T000009")
     assert code == 1
     assert "postCMakeWorkflow" in caplog.text
+
+
+def test_a_capture_outside_the_store_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A dump directory elsewhere could not be found from the run, so --capture refuses it."""
+    store = Store(tmp_path / "store")
+    sample_pass(store)
+    elsewhere = write_dump(
+        tmp_path / "elsewhere" / "20261201T000009.000Z-bld009",
+        sample_capture(capture_id="20261201T000009.000Z-bld009"),
+    )
+    with caplog.at_level(logging.ERROR):
+        code = main(["assemble", "--store", str(store.root), "--capture", str(elsewhere)])
+    assert code == 1
+    assert "must be in the store" in caplog.text
+    assert not (store.root / "runs").exists()
+
+
+def test_an_unreadable_reply_leaves_the_source_dir_unknown_and_warns(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A broken File API reply does not stop the run; the plugin that reads it fails alone."""
+    store = Store(tmp_path)
+    ids = sample_pass(store, kinds=("configure", "build"))
+    reply = tmp_path / "captures" / ids["configure"] / "raw" / "core.cmake" / "fileapi"
+    for target in reply.glob("codemodel-*.json"):
+        target.write_text("{not json", encoding="utf-8")
+    code, out, _ = _assemble(tmp_path, capsys)
+    run = read_run(tmp_path / "runs" / out.strip())
+    assert code == 1
+    assert run.run.source_dir is None
+    assert any(w.startswith("source directory unknown") for w in run.warnings)
 
 
 def test_the_run_carries_the_target_graph_of_the_configure_reply(

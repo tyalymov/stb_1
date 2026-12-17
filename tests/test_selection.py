@@ -16,7 +16,14 @@ _HOOKS = {
 }
 
 
-def _cap(kind: str, second: int, *, tree: str = "/b", problem: str | None = None) -> CaptureSummary:
+def _cap(
+    kind: str,
+    second: int,
+    *,
+    tree: str = "/b",
+    problem: str | None = None,
+    show_only: bool = False,
+) -> CaptureSummary:
     hook = _HOOKS.get(kind, kind)
     return CaptureSummary(
         capture_id=f"20261201T0000{second:02d}.000Z-{kind[:3]}{second:03d}",
@@ -25,6 +32,7 @@ def _cap(kind: str, second: int, *, tree: str = "/b", problem: str | None = None
         labels=(),
         step_count=0 if problem else 1,
         problem=problem,
+        show_only=show_only,
     )
 
 
@@ -155,3 +163,18 @@ def test_a_store_of_only_failed_captures_gives_an_empty_selection() -> None:
     assert selection.build_dir is None
     assert selection.captures == ()
     assert any("gone" in w for w in selection.warnings)
+
+
+def test_a_ctest_listing_is_not_a_test_session() -> None:
+    """``ctest -N`` ran no test: the older real run is taken, and nothing warns."""
+    real, listing = _cap("test", 2), _cap("test", 3, show_only=True)
+    selection = select_captures([_cap("configure", 1), real, listing], [])
+    assert ("test", real.capture_id) in _ids(selection)
+    assert selection.warnings == ()
+
+
+def test_a_ctest_listing_named_by_reference_is_refused() -> None:
+    """Naming a ``ctest -N`` capture is an error, not a quiet skip."""
+    listing = _cap("test", 3, show_only=True)
+    with pytest.raises(UsageError, match="ctest -N"):
+        select_captures([_cap("configure", 1), listing], [listing])

@@ -121,6 +121,20 @@ def test_a_capture_whose_core_cmake_failed_lists_but_does_not_read(tmp_path: Pat
         store.read("latest")
 
 
+def test_a_capture_with_an_unreadable_index_is_a_problem_not_a_crash(tmp_path: Path) -> None:
+    """The manifest says core.cmake was fine but the index is gone: the others still list."""
+    store = Store(tmp_path / "store")
+    broken = write_capture(store, sample_capture(capture_id="20261031T120000.000Z-bad001"))
+    write_capture(store, sample_capture(capture_id="20261031T120001.000Z-good01"))
+    (broken / "raw" / "core.cmake" / "index.json").unlink()
+    bad, good = store.summaries()
+    assert bad.problem is not None
+    assert "index or snippets unreadable" in bad.problem
+    assert bad.step_count == 0
+    assert good.problem is None
+    assert good.step_count > 0
+
+
 def test_a_fill_that_raises_leaves_no_staging_directory(tmp_path: Path) -> None:
     """A crash while filling is passed on, and nothing half-written stays under captures/."""
     store = Store(tmp_path / "store")

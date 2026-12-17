@@ -19,6 +19,7 @@ from pathlib import Path
 from longpole import output
 from longpole.assemble import assemble_run, select_captures
 from longpole.commands.options import DEFAULT_PLUGINS, DEFAULT_STORE, PluginMasks, StorePath
+from longpole.errors import UsageError
 from longpole.plugins import engine
 from longpole.plugins.api import ASSEMBLE
 from longpole.store import CaptureSummary, Store
@@ -44,7 +45,7 @@ def assemble(
     Args:
         store: Store to read the captures from and write the run to.
         capture: Capture to use instead of the newest of its kind: id or prefix,
-            latest, latest~N, label:<name> or a dump path; may be repeated.
+            latest, latest~N or label:<name>; the capture must be in the store; may be repeated.
         repo_root: Directory that source paths in the run are relative to; must contain
             the source directory CMake reported (default: that source directory).
         plugins: Plugins to run, as comma-separated glob masks.
@@ -52,14 +53,15 @@ def assemble(
     Raises:
         UsageError: A mask is malformed, the masks select no assemble plugin,
             the repo root does not contain the source directory, the store holds several
-            build trees, or the captures named cannot make one run.
+            build trees, a capture named is outside the store, or the captures named
+            cannot make one run.
         UnknownReferenceError: A reference names no single capture.
         PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         OSError: The store cannot be written.
     """
     chosen = engine.select(plugins, ASSEMBLE)
     where = Store(store)
-    explicit = [CaptureSummary.read(where.resolve(ref)) for ref in capture]
+    explicit = [CaptureSummary.read(_stored(where, ref)) for ref in capture]
     selection = select_captures(where.summaries(), explicit)
     run = assemble_run(where, selection, chosen, repo_root=repo_root, now=datetime.now(UTC))
     where.write_run(run.run.id, run)
@@ -74,3 +76,19 @@ def assemble(
     for status in bad:
         output.stderr(f"longpole: {status.id} {status.status}: {status.message}")
     return 1 if bad else 0
+
+
+def _stored(store: Store, ref: str) -> Path:
+    """The capture directory ``ref`` names, which must lie in the store.
+
+    A run points into the store's captures by id, so a directory elsewhere
+    could not be found again.
+
+    Raises:
+        UnknownReferenceError: ``ref`` names no single capture.
+        UsageError: ``ref`` is a directory outside ``<store>/captures``.
+    """
+    directory = store.resolve(ref)
+    if directory.resolve().parent != store.captures_dir.resolve():
+        raise UsageError(f"--capture {ref}: a capture must be in the store {store.root}")
+    return directory
