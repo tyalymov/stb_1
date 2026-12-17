@@ -60,6 +60,11 @@ BUILTIN = (
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
+        name="core.markdown",
+        value="longpole.plugins.core_markdown:PLUGIN",
+        group=ENTRY_POINT_GROUP,
+    ),
+    EntryPoint(
         name="core.summary", value="longpole.plugins.core_summary:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(
