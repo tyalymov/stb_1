@@ -87,11 +87,17 @@ def enable(
 
     Raises:
         UsageError: A plugin mask is malformed or selects no capture plugin, or a
-            label or the store path has a quote or a backslash in it.
+            label or the store path has a quote or a backslash in it, or the CMake module
+            records the tree already.
         PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         OSError: A query directory cannot be created or written.
     """
     engine.select(plugins, CAPTURE)
+    if module_records(build_dir):
+        raise UsageError(
+            f"the CMake module records {build_dir}; a second callback would store every hook "
+            "twice. Configure with -DLONGPOLE=OFF to use 'longpole enable' instead"
+        )
     result = write_query(build_dir, labels=label, store=store, plugins=plugins)
     output.result(result, output_format, text=lambda r: f"enabled: {r.query}")
     return 0
@@ -150,6 +156,24 @@ def _requested_data_version() -> DataVersion:
         )
         return DataVersion(major=1, minor=0)
     return info.data_version
+
+
+def module_records(build_dir: Path) -> bool:
+    """Whether the CMake module registered a callback for this build tree.
+
+    The module calls ``cmake_instrumentation()``, so CMake keeps its query in
+    ``query/generated/``; a query whose callback passes ``--module-protocol``
+    is ours. A file that is not valid JSON is not ours either.
+    """
+    generated = query_location(build_dir).parent / "generated"
+    for path in sorted(generated.glob("*.json")):
+        try:
+            callbacks = json.loads(path.read_text(encoding="utf-8")).get("callbacks", [])
+        except (OSError, ValueError, AttributeError):
+            continue
+        if any(isinstance(c, str) and "capture --module-protocol" in c for c in callbacks):
+            return True
+    return False
 
 
 def query_location(build_dir: Path) -> Path:

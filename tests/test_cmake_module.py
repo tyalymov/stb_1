@@ -406,6 +406,18 @@ def test_module_steps_aside_when_enable_records_the_tree(
 
 @pytest.mark.cmake
 @pytest.mark.slow
+def test_enable_and_disable_see_the_tree_the_module_records(
+    module_project: CMakeProject, cmake_on_path: Path
+) -> None:
+    """A module-recorded tree is told apart from the query CMake really wrote."""
+    _configure(module_project)
+    build = str(module_project.build_dir)
+    assert main(["enable", build, "--store", str(module_project.build_dir / "s")]) == 1
+    assert main(["disable", build]) == 1
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
 def test_module_says_so_when_the_generator_records_no_steps(
     tmp_path: Path, cmake_binary: Path
 ) -> None:

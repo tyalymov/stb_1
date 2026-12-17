@@ -185,6 +185,48 @@ def test_disable_deletes_the_queries_but_keeps_the_store(
     assert capsys.readouterr().out.splitlines()[-1] == f"removed {query}"
 
     assert main(["disable", str(build)]) == 0
+    assert capsys.readouterr().out.startswith("nothing to remove")
+
+
+def _module_query(build: Path) -> None:
+    """A generated query as the CMake module leaves it."""
+    generated = build / ".cmake" / "instrumentation" / "v1" / "query" / "generated"
+    generated.mkdir(parents=True)
+    callback = "/x/longpole capture --module-protocol 1 --store /s --plugins=core.*"
+    (generated / "abc.json").write_text(json.dumps({"callbacks": [callback]}), encoding="utf-8")
+
+
+def test_enable_refuses_a_tree_the_module_records(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A second callback would double every capture, so nothing is written."""
+    build = tmp_path / "build"
+    _module_query(build)
+    assert main(["enable", str(build), "--store", str(tmp_path / "s")]) == 1
+    assert "CMake module records" in capsys.readouterr().err
+    assert not (build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json").exists()
+
+
+def test_disable_says_the_module_records_the_tree(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No file of enable exists, so no 'removed'; the way out is -DLONGPOLE=OFF."""
+    build = tmp_path / "build"
+    _module_query(build)
+    assert main(["disable", str(build)]) == 1
+    captured = capsys.readouterr()
+    assert "-DLONGPOLE=OFF" in captured.err
+    assert "removed" not in captured.out
+
+
+def test_other_generated_queries_are_not_the_module(tmp_path: Path) -> None:
+    """A project's own cmake_instrumentation() query, or a broken file, is left alone."""
+    build = tmp_path / "build"
+    generated = build / ".cmake" / "instrumentation" / "v1" / "query" / "generated"
+    generated.mkdir(parents=True)
+    (generated / "own.json").write_text(json.dumps({"callbacks": ["tool a"]}), encoding="utf-8")
+    (generated / "bad.json").write_text("{", encoding="utf-8")
+    assert not enable.module_records(build)
 
 
 @pytest.mark.cmake
