@@ -70,7 +70,7 @@ def assemble(
     kinds = ", ".join(f"{kind} {summary.capture_id}" for kind, summary in selection.captures)
     count = len(run.warnings)
     output.stderr(
-        f"longpole: run {run.run.id} from {kinds or 'no captures'}; "
+        f"longpole: run {run.run.id} from {kinds or f'no captures in {store}'}; "
         f"{count} warning{'s' if count != 1 else ''}"
     )
     bad = [status for status in run.plugins if status.status != "ok"]

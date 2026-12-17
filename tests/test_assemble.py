@@ -121,6 +121,7 @@ def test_an_empty_store_gives_an_empty_run_with_a_warning(
     assert run.run.build_dir is None
     assert run.warnings == ("no capture to assemble",)
     assert "no capture to assemble" in err
+    assert f"from no captures in {tmp_path};" in err
 
 
 def test_plugins_record_core_cmake_ok(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

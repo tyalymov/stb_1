@@ -151,6 +151,7 @@ def test_an_empty_run_gives_zeros_and_the_no_captures_hint() -> None:
     assert (data.sessions, data.phases, data.slowest_targets) == ((), (), ())
     assert data.hints == (core_summary.NO_CAPTURES_HINT,)
     assert "PATH" in core_summary.NO_CAPTURES_HINT
+    assert "--store" in core_summary.NO_CAPTURES_HINT
 
 
 def test_a_build_without_configure_gets_the_configure_hint() -> None:

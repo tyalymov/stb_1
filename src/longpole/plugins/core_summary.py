@@ -44,7 +44,8 @@ NO_CAPTURES_HINT = (
     "No captures were recorded. If you built after `longpole enable`, the callback could not "
     "run: `longpole` was probably not on the PATH of the process that ran CMake, and CMake "
     "then prints only 'no such file or directory'. Visual Studio and Xcode generators record "
-    "nothing."
+    "nothing. With the CMake module, captures go to `.longpole` in the build directory; pass it "
+    "with --store."
 )
 
 NO_CONFIGURE_HINT = (
