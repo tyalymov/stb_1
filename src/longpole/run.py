@@ -481,6 +481,11 @@ def read_run(directory: Path) -> Run:
 
 
 def _rooted(fields: Fields) -> RootedPath:
+    """A rooted path from its ``root`` and ``path`` fields.
+
+    Raises:
+        FieldError: The root is not one of the known roots, or a field is missing.
+    """
     root = fields.string("root")
     if root not in get_args(Root):
         raise FieldError(f"field 'root' must be one of {get_args(Root)}, got {root!r}")
@@ -488,11 +493,21 @@ def _rooted(fields: Fields) -> RootedPath:
 
 
 def _optional_rooted(fields: Fields, key: str) -> RootedPath | None:
+    """A rooted path stored under ``key``, or ``None`` when the key is absent or null.
+
+    Raises:
+        FieldError: The object under ``key`` is not a rooted path.
+    """
     nested = fields.optional_object(key)
     return None if nested is None else _rooted(Fields(nested))
 
 
 def _backtrace(fields: Fields, key: str) -> Backtrace:
+    """The frames stored under ``key``, innermost call first; an absent key is no frames.
+
+    Raises:
+        FieldError: A frame lacks its file or has a field of the wrong type.
+    """
     return tuple(
         Frame(
             file=_rooted(item.object("file")),
@@ -504,6 +519,11 @@ def _backtrace(fields: Fields, key: str) -> Backtrace:
 
 
 def _header(fields: Fields) -> RunHeader:
+    """The ``run`` object: identity, labels and the three directories.
+
+    Raises:
+        FieldError: A required field is missing or has the wrong type.
+    """
     return RunHeader(
         id=fields.string("id"),
         labels=fields.strings("labels"),
@@ -515,6 +535,11 @@ def _header(fields: Fields) -> RunHeader:
 
 
 def _kind(fields: Fields, key: str) -> SessionKind:
+    """A session kind stored under ``key``.
+
+    Raises:
+        FieldError: The value is not one of the session kinds.
+    """
     kind = fields.string(key)
     if kind not in get_args(SessionKind):
         raise FieldError(f"field {key!r} must be one of {get_args(SessionKind)}, got {kind!r}")
@@ -522,6 +547,11 @@ def _kind(fields: Fields, key: str) -> SessionKind:
 
 
 def _host(fields: Fields) -> Host:
+    """A session's ``host`` object; every value may be ``null``.
+
+    Raises:
+        FieldError: A field has the wrong type.
+    """
     return Host(
         os_name=fields.optional_string("os_name"),
         os_version=fields.optional_string("os_version"),
@@ -535,6 +565,11 @@ def _host(fields: Fields) -> Host:
 
 
 def _environment(fields: Fields) -> Environment:
+    """A session's ``environment`` object; ccache values are read as strings.
+
+    Raises:
+        FieldError: A field has the wrong type.
+    """
     ccache = fields.optional_object("ccache")
     return Environment(
         cmake_version=fields.optional_string("cmake_version"),
@@ -545,6 +580,11 @@ def _environment(fields: Fields) -> Environment:
 
 
 def _session(fields: Fields) -> Session:
+    """One entry of ``sessions``.
+
+    Raises:
+        FieldError: A required field is missing or has the wrong type.
+    """
     version = fields.object("data_version")
     host = fields.optional_object("host")
     return Session(
@@ -560,6 +600,11 @@ def _session(fields: Fields) -> Session:
 
 
 def _graph(fields: Fields) -> TargetGraph:
+    """The ``targets`` object: nodes with their sources, then edges.
+
+    Raises:
+        FieldError: A required field is missing or has the wrong type.
+    """
     nodes = tuple(
         Target(
             id=item.string("id"),
@@ -585,6 +630,11 @@ def _graph(fields: Fields) -> TargetGraph:
 
 
 def _edge(fields: Fields) -> TargetEdge:
+    """One entry of ``targets.edges``.
+
+    Raises:
+        FieldError: The kind is unknown, or a field has the wrong type.
+    """
     kind = fields.string("kind")
     if kind not in get_args(EdgeKind):
         raise FieldError(f"field 'kind' must be one of {get_args(EdgeKind)}, got {kind!r}")
@@ -598,6 +648,11 @@ def _edge(fields: Fields) -> TargetEdge:
 
 
 def _command(fields: Fields) -> Command:
+    """One entry of ``commands``; ``extra`` is kept as it is.
+
+    Raises:
+        FieldError: A required field is missing or has the wrong type.
+    """
     argv = fields.value("argv")
     metrics = fields.optional_object("metrics")
     load = fields.optional_object("host_load")
@@ -627,6 +682,11 @@ def _command(fields: Fields) -> Command:
 
 
 def _metrics(fields: Fields) -> ProcessMetrics:
+    """A command's ``metrics`` object.
+
+    Raises:
+        FieldError: A field is missing or is not an integer.
+    """
     return ProcessMetrics(
         max_rss_kib=fields.integer("max_rss_kib"),
         user_time_us=fields.integer("user_time_us"),
@@ -635,6 +695,11 @@ def _metrics(fields: Fields) -> ProcessMetrics:
 
 
 def _host_load(fields: Fields) -> HostLoad:
+    """A command's ``host_load`` object.
+
+    Raises:
+        FieldError: A field is missing or is not a number.
+    """
     return HostLoad(
         memory_used_before_kib=fields.number("memory_used_before_kib"),
         memory_used_after_kib=fields.number("memory_used_after_kib"),
@@ -644,6 +709,11 @@ def _host_load(fields: Fields) -> HostLoad:
 
 
 def _test(fields: Fields) -> TestDefinition:
+    """One entry of ``tests``.
+
+    Raises:
+        FieldError: A required field is missing or has the wrong type.
+    """
     argv = fields.value("argv")
     return TestDefinition(
         name=fields.string("name"),
@@ -657,6 +727,11 @@ def _test(fields: Fields) -> TestDefinition:
 
 
 def _attachment(fields: Fields) -> Attachment:
+    """One entry of ``attachments``.
+
+    Raises:
+        FieldError: A required field is missing or has the wrong type.
+    """
     return Attachment(
         id=fields.string("id"),
         kind=fields.string("kind"),
@@ -667,6 +742,11 @@ def _attachment(fields: Fields) -> Attachment:
 
 
 def _plugin(fields: Fields) -> PluginStatus:
+    """One entry of ``plugins``.
+
+    Raises:
+        FieldError: The status is unknown, or a field has the wrong type.
+    """
     status = fields.string("status")
     if status not in get_args(PluginState):
         raise FieldError(f"field 'status' must be one of {get_args(PluginState)}, got {status!r}")

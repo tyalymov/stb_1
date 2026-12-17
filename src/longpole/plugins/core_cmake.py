@@ -337,10 +337,12 @@ def _labels(
 def _tests(ctx: AssembleContext) -> tuple[TestDefinition, ...]:
     """The test listing of the newest selected configure or build capture that has one.
 
+    Newest means the latest capture id, whatever the pipeline order is.
+
     Raises:
         CMakeToolError: The listing lacks a field ``ctest`` promises.
     """
-    for capture in reversed(ctx.captures):
+    for capture in sorted(ctx.captures, key=lambda c: c.capture_id, reverse=True):
         listing = ctest_path(capture.raw_dir)
         if capture.kind in ("configure", "build") and listing.is_file():
             return ctest.tests_from_listing(

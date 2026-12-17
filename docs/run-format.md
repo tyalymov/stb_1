@@ -16,8 +16,8 @@ Run ids are made like capture ids (`YYYYMMDDTHHMMSS.mmmZ-xxxxxx`), at the time
 | `format_version` | `1`. A reader refuses any other number. |
 | `run` | `id`, `labels` (union of the captures' labels), `tool_version`, `build_dir`, `source_dir`, `source_root`. The last three are `null` for a run without captures; `source_dir` is also `null` without a configure capture. |
 | `sessions` | One per selected capture, in pipeline order (configure, build, test, install): `kind`, `capture`, `hook`, `data_version`, `start_ms`, `duration_ms`, `environment`, `host`. The time is the span of the session's commands. |
-| `targets` | `nodes` (`id`, `name`, `type`, `imported`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`, `depends`. |
-| `commands` | One per snippet: `id` (`<session>:<n>`), `session`, `role`, `command_line`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`. `extra` holds the snippet fields that have no field of their own. `command_line` is the line as CMake wrote it. CMake does not shell-quote it, so `argv`, a split of it, is a guess meant for display; read `command_line` for facts. |
+| `targets` | `nodes` (`id`, `name`, `type`, `imported`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`, `depends`. An edge whose `dependency` is `null` carries a `fragment` instead: a link item that is no target, such as `-lm`. |
+| `commands` | One per snippet: `id` (`<session>:<n>`), `session`, `role`, `command_line`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`. `extra` holds the snippet fields that have no field of their own: `stdout`, `stderr`, `targetLabels`, `cmakeContent`, `traceFile` and whatever a newer CMake adds. `target` is the target name as the snippet gives it, `null` for a custom command that belongs to no target; commands are tied to targets by that name, and custom commands through their `outputs`. `command_line` is the line as CMake wrote it. CMake does not shell-quote it, so `argv`, a split of it, is a guess meant for display; read `command_line` for facts. |
 | `tests` | The test listing: `name`, `config`, `argv`, `program`, `working_dir`, `defined_at`, `properties`. |
 | `attachments` | Files plugins point at: `id` (`<plugin>/<n>`), `kind`, `plugin`, `path` (relative to the store root), `command`. |
 | `ext` | Plugin output, one key per plugin id. A plugin writes only its own key. |
@@ -30,20 +30,20 @@ schema rejects unknown keys everywhere except `ext`, `extra`, `properties` and
 
 ## Paths
 
-The run never stores a path as written on the capture machine. A path is
-`{"root": ..., "path": ...}`:
+The run never stores a rooted path field as written on the capture machine. Such
+a field is `{"root": ..., "path": ...}`:
 
 - `source` and `build`: `path` is POSIX and relative to the source root or the
   build directory, and `.` for the root itself.
 - `external`: anything in neither tree, such as a system header. `path` is
-  absolute.
+  absolute and resolved through symlinks (`realpath`), so it is the file's real
+  location on the capture machine.
 
 The source root is `--repo-root` when given and the project's source dir
 otherwise, so a project in a subdirectory of a repository gets paths like
 `sub/CMakeLists.txt`. A build directory inside the source tree classifies as
 `build`: the longest root wins. Each root is matched under every spelling it
-is known by (as CMake wrote it and with symlinks resolved), so the result is
-the same on a machine where the files do not exist.
+is known by (as CMake wrote it and with symlinks resolved).
 
 ## Selection
 

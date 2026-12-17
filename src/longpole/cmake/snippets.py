@@ -78,7 +78,9 @@ MAPPED_FIELDS = frozenset(
 """Snippet fields that become a field of :class:`~longpole.run.Command`.
 
 ``version`` is neither mapped nor kept: the session records the data version.
-Every other snippet field goes to ``Command.extra``.
+Every other snippet field goes to ``Command.extra``. ``cmakeContent`` and
+``traceFile`` must stay there: ``core.cmake`` reads them from ``extra`` to
+attach the files they name.
 """
 
 
@@ -240,7 +242,7 @@ def _step(snippet: Json) -> Step:
 def command_from_snippet(
     snippet: Json, *, id: str, session: SessionKind, roots: PathRoots
 ) -> tuple[Command, tuple[str, ...]]:
-    """Turn one parsed snippet into a run command.
+    """Turn one parsed snippet into a run command, with the warnings it raised.
 
     Pure: no I/O, and no join with the target graph, so ``target`` stays the
     name the snippet gives. The command line is kept as CMake wrote it, and
@@ -249,9 +251,6 @@ def command_from_snippet(
     raises a warning. Outputs are relative
     to the working directory and come with their sizes. Fields without a slot
     in :class:`~longpole.run.Command` are kept verbatim in ``extra``.
-
-    Returns:
-        The command and its warnings.
 
     Raises:
         SnippetFormatError: A required field is missing, a field has the wrong

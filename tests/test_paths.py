@@ -65,9 +65,7 @@ def test_a_symlinked_spelling_matches_the_resolved_root(tmp_path: Path) -> None:
     link.symlink_to(real)
     roots = PathRoots.of(build_dir=str(tmp_path / "build"), source_root=str(real / "src"))
     assert roots.rooted(str(link / "src" / "a.c")) == rooted("source", "a.c")
-    spelled = PathRoots.of(
-        build_dir=None, source_root=str(link / "src"), source_spellings=[str(real / "src")]
-    )
+    spelled = PathRoots.of(build_dir=None, source_root=str(link / "src"))
     assert spelled.rooted(str(real / "src" / "a.c")) == rooted("source", "a.c")
     assert spelled.rooted(str(link / "src" / "a.c")) == rooted("source", "a.c")
 

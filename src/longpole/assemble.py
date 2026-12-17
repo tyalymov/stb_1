@@ -8,6 +8,10 @@ rules can be tested without a store on disk.
 A capture takes part when its hook maps to a session kind (:data:`HOOK_KIND`).
 Workflow and manual captures do not: the per-step hooks are always registered
 with them, so a workflow index holds nothing the step captures lack.
+
+:func:`select_captures` makes the pick. :func:`roots_for` then fixes the path
+roots of the run, which every plugin shares, and :func:`assemble_run` runs the
+assemble plugins over the picked captures and builds the :class:`~longpole.run.Run`.
 """
 
 from __future__ import annotations

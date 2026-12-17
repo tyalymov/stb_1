@@ -207,7 +207,7 @@ def target_graph(
     build_dir: str,
     labels: Mapping[str, tuple[str, ...]],
 ) -> tuple[TargetGraph, tuple[str, ...]]:
-    """Build the run's target graph from a codemodel reply.
+    """Build the run's target graph from a codemodel reply, with the warnings raised on the way.
 
     Nodes carry where the target was defined, its artifacts and sources, and
     the ``LABELS`` the caller found by target name. Interface and imported
@@ -221,9 +221,6 @@ def target_graph(
     Paths in a target file are relative to ``source_dir``, artifacts to
     ``build_dir``. A multi-configuration generator describes every target once
     per configuration; the first configuration is used, and the warning says so.
-
-    Returns:
-        The graph and the warnings raised while reading it.
 
     Raises:
         FileApiError: The codemodel or a target file lacks a promised field.

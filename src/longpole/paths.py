@@ -71,12 +71,11 @@ class PathRoots:
         *,
         build_dir: str | None,
         source_root: str | None,
-        source_spellings: Sequence[str] = (),
         build_spellings: Sequence[str] = (),
     ) -> PathRoots:
-        """Build the roots; each given path and each extra spelling also counts resolved."""
+        """Build the roots; each given path and each extra build spelling also counts resolved."""
         return cls(
-            source=_spellings([source_root, *source_spellings]),
+            source=_spellings([source_root]),
             build=_spellings([build_dir, *build_spellings]),
         )
 
