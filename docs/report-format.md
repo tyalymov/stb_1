@@ -142,3 +142,50 @@ with no target goes by the file extension), and any other action `generated`.
 
 `by_target` and `largest` hold at most `--top` rows. `total_bytes` and `by_kind`
 cover every artifact.
+
+## `core.tests`
+
+Version 1. The tests that ran and how they went. The plugin has an enrich hook
+and an analyze hook under one id. The analyze hook does not depend on the enrich
+hook: if enrich failed, a test has no `target` and no `defined_at`.
+
+| Key | Meaning |
+|-----|---------|
+| `count` | Tests that ran. |
+| `failed` | Tests whose last run did not exit with 0. |
+| `total_ms` | Every run of every test added up. |
+| `slowest` | Tests by total time, longest first. |
+| `failures` | The failed tests, slowest first. |
+| `not_run` | Names of tests in the listing that no session ran. Empty when the run has no test session. |
+
+A test has `name`, `target` (the target whose program it runs, or `null`),
+`defined_at` (the `add_test` frame with `file`, `line` and `command`, or `null`),
+`runs` (more than 1 with `--repeat`), `total_ms`, `passed` (the last run; `null`
+if its status is unknown) and `result` (the last run's exit status). `slowest`,
+`failures` and `not_run` hold at most `--top` rows.
+
+## `core.timeline`
+
+Version 1. Every command with its times, the actions they group into, and the
+waits between actions, so an export that draws a timeline needs nothing else.
+It needs `core.actions`. The waits come from `core.schedule`; without it
+`waits` is empty.
+
+| Key | Meaning |
+|-----|---------|
+| `targets` | Names of the targets that are not imported. |
+| `sessions` | One entry per session, in pipeline order. |
+
+A session has `kind`, `start_ms`, `cmake_version`, `generator` and three lists:
+
+- `commands`: every command of the session, wrappers included, ordered by start.
+  Each has `id`, `role`, `start_ms`, `duration_ms`, `result`, `argv`, `outputs`
+  (`path` and `size`) and `metrics` (or `null`).
+- `actions`: `id`, `kind`, `target`, `name` (named as in `core.critical_path`),
+  `commands` (ids, in the order they ran) and `ext` (what other plugins wrote on
+  the action, by plugin id).
+- `waits`: `waiter`, `waited` and `reason` (the sentence of the edge). The
+  waiter belongs to this session. The action it waited for may belong to an
+  earlier one.
+
+The report is large for a big build: it carries `argv` of every command.

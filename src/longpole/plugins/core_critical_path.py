@@ -252,7 +252,7 @@ def _links(
     for index, action_id in enumerate(ids):
         action = actions[action_id]
         start, end = action_span(action, commands)
-        name, path = _describe(action, commands)
+        name, path = describe(action, commands)
         links.append(
             Link(
                 action=action_id,
@@ -272,8 +272,8 @@ def _links(
     return tuple(links)
 
 
-def _describe(action: ActionNode, commands: Mapping[str, Command]) -> tuple[str, RootedPath | None]:
-    """What an action is called, and the file it is about."""
+def describe(action: ActionNode, commands: Mapping[str, Command]) -> tuple[str, RootedPath | None]:
+    """What an action is called, and the file it is about (``core.timeline`` names too)."""
     if action.kind == "compile" and action.source is not None:
         return action.source.path, action.source
     if action.kind == "test":
@@ -304,7 +304,7 @@ def _unattributed(
     found = [
         Unattributed(
             action=a.id,
-            name=_describe(a, commands)[0],
+            name=describe(a, commands)[0],
             duration_ms=sum(commands[c].duration_ms for c in a.commands),
         )
         for a in actions

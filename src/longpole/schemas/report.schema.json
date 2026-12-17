@@ -83,6 +83,40 @@
               }
             }
           ]
+        },
+        "core.tests": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/section"
+            },
+            {
+              "properties": {
+                "version": {
+                  "const": 1
+                },
+                "data": {
+                  "$ref": "#/$defs/tests"
+                }
+              }
+            }
+          ]
+        },
+        "core.timeline": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/section"
+            },
+            {
+              "properties": {
+                "version": {
+                  "const": 1
+                },
+                "data": {
+                  "$ref": "#/$defs/timeline"
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -646,6 +680,329 @@
         "by_kind",
         "by_target",
         "largest"
+      ],
+      "additionalProperties": false
+    },
+    "tests_result": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "defined_at": {
+          "oneOf": [
+            {
+              "$ref": "run.schema.json#/$defs/frame"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "result": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "target",
+        "defined_at",
+        "runs",
+        "total_ms",
+        "passed",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "tests": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "slowest": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tests_result"
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tests_result"
+          }
+        },
+        "not_run": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "count",
+        "failed",
+        "total_ms",
+        "slowest",
+        "failures",
+        "not_run"
+      ],
+      "additionalProperties": false
+    },
+    "timeline_command": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "start_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "argv": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "run.schema.json#/$defs/output"
+          }
+        },
+        "metrics": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "max_rss_kib": {
+                  "type": "integer"
+                },
+                "user_time_us": {
+                  "type": "integer"
+                },
+                "system_time_us": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "max_rss_kib",
+                "user_time_us",
+                "system_time_us"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "start_ms",
+        "duration_ms",
+        "result",
+        "argv",
+        "outputs",
+        "metrics"
+      ],
+      "additionalProperties": false
+    },
+    "timeline_action": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "compile",
+            "link",
+            "custom",
+            "test",
+            "install"
+          ]
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ext": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "target",
+        "name",
+        "commands",
+        "ext"
+      ],
+      "additionalProperties": false
+    },
+    "timeline_wait": {
+      "type": "object",
+      "properties": {
+        "waiter": {
+          "type": "string"
+        },
+        "waited": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "waiter",
+        "waited",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "timeline_session": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "configure",
+            "build",
+            "test",
+            "install"
+          ]
+        },
+        "start_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cmake_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "generator": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/timeline_command"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/timeline_action"
+          }
+        },
+        "waits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/timeline_wait"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "start_ms",
+        "cmake_version",
+        "generator",
+        "commands",
+        "actions",
+        "waits"
+      ],
+      "additionalProperties": false
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/timeline_session"
+          }
+        }
+      },
+      "required": [
+        "targets",
+        "sessions"
       ],
       "additionalProperties": false
     }
