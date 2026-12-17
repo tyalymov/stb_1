@@ -29,8 +29,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from longpole import dump
+from longpole import enriched as enrichedfile
 from longpole import run as runfile
 from longpole.cmake import snippets
+from longpole.enriched import Enriched
 from longpole.errors import IndexFormatError, SnippetFormatError, UnknownReferenceError
 from longpole.model import Capture, Manifest, capture_time
 from longpole.run import Run
@@ -236,6 +238,37 @@ class Store:
         return _write_dir(
             self.runs_dir, run.run.id, "run", lambda staging: runfile.write_run(staging, run)
         )
+
+    def write_enriched(self, run_id: str, enriched: Enriched) -> Path:
+        """Store ``enriched.json`` in the run's directory, replacing an earlier one atomically.
+
+        Raises:
+            FileNotFoundError: The store has no run with this id.
+            OSError: The store cannot be written.
+        """
+        directory = self.runs_dir / run_id
+        if not (directory / runfile.RUN_FILE).is_file():
+            raise FileNotFoundError(f"run {run_id} is not in the store {self.root}")
+        staging = self.runs_dir / f".tmp-enriched-{run_id}"
+        shutil.rmtree(staging, ignore_errors=True)
+        staging.mkdir()
+        try:
+            enrichedfile.write_enriched(staging, enriched)
+            final = directory / enrichedfile.ENRICHED_FILE
+            (staging / enrichedfile.ENRICHED_FILE).replace(final)
+            return final
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+
+    def read_enriched(self, ref: str) -> Enriched:
+        """Load the enriched run a reference names.
+
+        Raises:
+            UnknownReferenceError: The reference names no single run.
+            FileNotFoundError: The run has not been enriched.
+            EnrichedFormatError: The ``enriched.json`` cannot be read.
+        """
+        return enrichedfile.read_enriched(self.resolve_run(ref))
 
     def run_summaries(self) -> list[RunSummary]:
         """Every stored run, oldest first, by directory name.

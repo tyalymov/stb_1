@@ -12,6 +12,7 @@ hook delivers, and shows what actually gated it.
 │ captures     List captures; 'captures show' prints one, 'captures prune' deletes old ones.       │
 │ disable      Switch CMake instrumentation off for a build tree.                                  │
 │ enable       Switch CMake instrumentation on for a build tree.                                   │
+│ enrich       Enrich a run: group its commands into actions and link them into a graph.           │
 │ export       Write a capture as a Perfetto trace or a Markdown snapshot.                         │
 │ --help (-h)  Display this message and exit.                                                      │
 │ --version    Display application version.                                                        │
@@ -32,7 +33,16 @@ from cyclopts import App, Parameter
 from rich.console import Console
 
 from longpole import __version__
-from longpole.commands import analyze, assemble, capture, captures, disable, enable, export
+from longpole.commands import (
+    analyze,
+    assemble,
+    capture,
+    captures,
+    disable,
+    enable,
+    enrich,
+    export,
+)
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +66,7 @@ app.command(enable.enable)
 app.command(disable.disable)
 app.command(capture.capture)
 app.command(assemble.assemble)
+app.command(enrich.enrich)
 app.command(analyze.analyze)
 app.command(export.export)
 app.command(captures.app)

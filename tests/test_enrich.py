@@ -1,0 +1,102 @@
+"""``longpole enrich`` reads a run and writes ``enriched.json`` next to it."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from longpole.cli import main
+from longpole.enriched import read_enriched
+from longpole.model import PluginStatus
+from longpole.store import Store
+from tests.support.runs import command, run_of, target, validate_enriched
+
+RUN_ID = "20261217T101500.123Z-a1b2c3"
+
+
+def _run(tmp_path: Path, capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, str]:
+    code = main(["enrich", "--store", str(tmp_path), *args])
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def _store_with(tmp_path: Path, plugins: list[PluginStatus] | None = None) -> Store:
+    store = Store(tmp_path)
+    store.write_run(
+        run_of(
+            command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
+            command("build:2", "link", start=20, target="a", outputs=("liba.a",)),
+            targets=[target("a::@1", "a")],
+            plugins=plugins,
+        )
+    )
+    return store
+
+
+def test_the_run_id_is_printed_and_the_file_matches_its_schema(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Stdout is the id; runs/<id>/enriched.json exists, validates and reads back."""
+    _store_with(tmp_path)
+    code, out, err = _run(tmp_path, capsys)
+    directory = tmp_path / "runs" / RUN_ID
+    assert (code, out.strip()) == (0, RUN_ID)
+    assert "2 actions, 0 files, 0 waits, 0 warnings" in err
+    validate_enriched(directory)
+    enriched = read_enriched(directory)
+    assert [s.id for s in enriched.plugins] == ["core.actions"]
+    assert [s.id for s in enriched.assemble.plugins] == ["core.cmake"]
+    assert len(enriched.commands) == 2
+    assert {tmp.name for tmp in (tmp_path / "runs").iterdir()} == {RUN_ID}
+
+
+def test_the_run_is_found_by_reference_and_the_result_replaces_an_earlier_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A prefix names the run; enriching again rewrites the file."""
+    store = _store_with(tmp_path)
+    for _ in range(2):
+        code, out, _ = _run(tmp_path, capsys, RUN_ID[:12])
+        assert (code, out.strip()) == (0, RUN_ID)
+    assert store.read_enriched("latest").graph.nodes != ()
+
+
+def test_a_run_whose_core_cmake_failed_is_enriched_with_the_plugin_skipped(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The file is still written, with an empty graph; the exit code says something failed."""
+    failed = PluginStatus(id="core.cmake", version="0", status="failed", elapsed_ms=1, message="x")
+    _store_with(tmp_path, plugins=[failed])
+    code, out, err = _run(tmp_path, capsys)
+    assert (code, out.strip()) == (1, RUN_ID)
+    assert "core.actions skipped: needs core.cmake, which failed in an earlier stage" in err
+    enriched = read_enriched(tmp_path / "runs" / RUN_ID)
+    assert enriched.graph.nodes == ()
+    assert [s.status for s in enriched.plugins] == ["skipped"]
+    assert [s.status for s in enriched.assemble.plugins] == ["failed"]
+
+
+def test_an_empty_run_gives_an_empty_graph(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Nothing to group is not a failure."""
+    Store(tmp_path).write_run(run_of())
+    code, out, _ = _run(tmp_path, capsys)
+    assert (code, out.strip()) == (0, RUN_ID)
+    document = json.loads((tmp_path / "runs" / RUN_ID / "enriched.json").read_text())
+    assert document["graph"] == {"nodes": [], "edges": []}
+    validate_enriched(tmp_path / "runs" / RUN_ID)
+
+
+def test_nothing_is_written_when_the_run_or_the_plugins_are_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refusals come before any file."""
+    _store_with(tmp_path)
+    code, _, err = _run(tmp_path, capsys, "nope")
+    assert (code, "nope" in err) == (1, True)
+    assert _run(tmp_path, capsys, "--plugins=-core.*")[0] == 1
+    assert not (tmp_path / "runs" / RUN_ID / "enriched.json").exists()
+    assert main(["enrich", "--store", str(tmp_path / "empty")]) == 1

@@ -20,6 +20,9 @@ log = logging.getLogger(__name__)
 
 BUILTIN = (
     EntryPoint(
+        name="core.actions", value="longpole.plugins.core_actions:PLUGIN", group=ENTRY_POINT_GROUP
+    ),
+    EntryPoint(
         name="core.cmake", value="longpole.plugins.core_cmake:PLUGIN", group=ENTRY_POINT_GROUP
     ),
 )
