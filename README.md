@@ -5,17 +5,17 @@ Find the long pole in your CMake build.
 CMake 4.3 and later can record every step of a build: each configure,
 compile, link, custom command and test, with its command line, duration,
 exit status and the size of what it wrote. longpole switches that recording
-on, stores what it delivers, and tells you what actually gated it: the
-chain of dependent targets the build could not finish before, how many
-cores were busy from moment to moment, the slowest translation units and
-targets, and how big the results are. Your project does not change. There
-is no wrapper around the build.
+on, from the command line or from your `CMakeLists.txt`. It stores what CMake
+delivers and tells you what gated the build: the chain of dependent targets
+it could not finish before, how many cores were busy from moment to moment,
+the slowest translation units and targets, and how big the results are. Your
+build does not change. There is no wrapper around it.
 
-It works through CMake's instrumentation API. One query file tells CMake to
-call `longpole capture` after each configure, build, install and test run;
-the callback copies what CMake recorded into a capture before CMake deletes
-it. Later commands turn captures into a run, add the graph of what waited for
-what, and write a report that the exports draw from.
+It works through CMake's instrumentation API. CMake calls `longpole capture`
+after each configure, build, install and test run, and the callback copies
+what CMake recorded into a capture before CMake deletes it. Four more stages
+turn captures into a report: `assemble`, `enrich`, `analyze` and `export`.
+Each stage is made of plugins.
 
 ## Install
 
@@ -33,28 +33,132 @@ pip install git+https://github.com/tyalymov/longpole
 You need Python 3.11 or newer and CMake 4.3 or newer on the machine that
 builds; `longpole enable` warns when the CMake on PATH is older.
 
-## Use
+Plugins from other packages go into the same environment. For example:
+`uv tool install git+https://github.com/tyalymov/longpole --with acme-longpole`.
 
-Turn recording on once, then build as you always do. Runs go to the store
-given with `--store`; locally it defaults to `.longpole` in the current
-directory, so run the commands from the same place (and add `.longpole/` to
-your `.gitignore`):
+## Record a build
+
+There are two ways to record. Use one for each build tree. They refuse each
+other.
+
+### With `longpole enable`
+
+Nothing in the project changes. Run it once, before you configure the tree:
 
 ```sh
-longpole enable build        # before you configure the tree
+longpole enable build        # build is the build directory; it may not exist yet
 
 cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
+```
+enabled: build/.cmake/instrumentation/v1/query/longpole.json
+```
+
+`longpole disable build` undoes it.
+
+- Captures go to the store given with `--store`. It defaults to `.longpole`
+  in the current directory, so run the later commands from the same place
+  and add `.longpole/` to your `.gitignore`.
+- A tree that was configured before `enable` records only the outer build
+  step, and no target graph, until you run `cmake` on it again. The report
+  says so when that happens.
+- The callback is a bare `longpole capture`, found on the `PATH` of whatever
+  runs `cmake`. An IDE or a runner with its own environment may not have it.
+  CMake then prints only `no such file or directory` and records nothing.
+
+A CI job states once where captures go and how they are tagged:
+
+```sh
+longpole enable build --store "$RUNNER_TEMP/longpole" \
+  --label "sha:$GITHUB_SHA" --label "ci:$GITHUB_RUN_ID"
+```
+
+The store, made absolute, the labels and the plugin masks are written into
+the callback, so it never has to work out where to write.
+
+### With the CMake module
+
+The project carries a copy of a CMake module, and every configure of the
+tree is recorded with no `enable` step. Write the module once and keep it in
+the repository:
+
+```sh
+mkdir -p cmake
+longpole cmake-module > cmake/longpole.cmake
+```
+
+Then add two lines to the top-level `CMakeLists.txt`, after `project()`:
+
+```cmake
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(longpole OPTIONAL)
+```
+
+CMake prints where the captures go:
+
+```
+-- longpole: recording into /tmp/lpd/m/proj/build/.longpole
+```
+
+**The store is inside the build tree, not in the current directory.** Pass
+it to every later command, or they look in `./.longpole` and find nothing:
+
+```sh
+longpole assemble --store build/.longpole
+```
+
+Without `--store`, `assemble` in the source directory makes an empty run,
+and says so:
+
+```
+WARNING: no capture to assemble
+longpole: run 20261217T111202.779Z-5f61ea from no captures in .longpole; 1 warning
+```
+
+These cache variables change what the module does:
+
+| Variable | Meaning | Default |
+|----------|---------|---------|
+| `LONGPOLE` | Record this tree. | `ON` |
+| `LONGPOLE_STORE` | The store. A relative path is taken from the build directory. | `.longpole` there |
+| `LONGPOLE_LABELS` | Labels for every capture, a list: `"sha:abc;ci:42"`. | none |
+| `LONGPOLE_PLUGINS` | Capture plugins, comma-separated masks. | `core.*` |
+| `LONGPOLE_EXECUTABLE` | The longpole program. | found on `PATH` |
+
+A project sets its defaults with `set(... CACHE ...)` before the `include`.
+A build overrides them with `-D`. A CI job can use
+`-DLONGPOLE_STORE=... -DLONGPOLE_LABELS="sha:...;ci:..."`.
+`-DLONGPOLE=OFF` switches recording off and prints
+`-- longpole: off (LONGPOLE is OFF)`. Only the top-level project records.
+
+The module never breaks the build. When it cannot record, it gives one
+warning and registers nothing:
+
+```
+CMake Warning at cmake/longpole.cmake:68 (message):
+  longpole: disabled: longpole not found; install it or set
+  LONGPOLE_EXECUTABLE
+```
+
+The other reasons are CMake older than 4.3, the Visual Studio or Xcode
+generators, and a module that speaks another protocol than the installed
+longpole. Write the module again after you upgrade longpole. Because the
+module uses the path of the program it found, the `PATH` caveat of `enable`
+does not apply.
+
+## From captures to a report
+
 Each configure and build prints one line on standard error when it finishes:
 
 ```
-longpole: postCMakeBuild recorded as 20261217T064431.866Z-db5e56: 10 snippets (longpole assemble)
+longpole: postCMakeBuild recorded as 20261217T111149.356Z-41f2ad: 10 snippets (longpole assemble)
 ```
 
-Captures are raw. Four commands turn them into something to read, each one
-reading the file the one before wrote:
+The pipeline is `enable`, `capture`, `assemble`, `enrich`, `analyze` and
+`export`. CMake runs `capture`. You run the other four, and each one reads
+the file the one before wrote. None of them runs another:
 
 ```sh
 longpole assemble   # captures of one tree -> runs/<id>/run.json
@@ -63,44 +167,58 @@ longpole analyze    # enriched.json        -> report.json, and prints it
 longpole export     # report.json          -> terminal, Markdown or Perfetto
 ```
 
-Each command takes the newest run by default. `assemble` picks the newest
-configure capture of the tree and the build captures after it; that configure
-supplies the target graph. Here is the `chain` fixture of this repository,
-three targets that link one after another, each with a custom command that
-generates its source (shortened):
+Each command prints the id of the run on standard output and one status line
+on standard error:
 
 ```
-run 20261217T072655.533Z-02e85f
+longpole: run 20261217T111149.453Z-38ab2c from configure 20261217T111147.685Z-d726a3, build 20261217T111149.356Z-41f2ad; 0 warnings
+longpole: enriched 20261217T111149.453Z-38ab2c: 9 actions, 9 files, 15 waits, 0 warnings
+longpole: report for run 20261217T111149.453Z-38ab2c: 6 sections, 0 plugins not ok
+```
+
+Each command takes the newest run by default. `assemble` picks the newest
+configure capture of the tree and the build captures after it. That configure
+supplies the target graph. Here is the `chain` fixture of this repository,
+three targets that link one after another, each with a custom command that
+generates its source (shortened). On macOS the tool prints `/tmp` as its real
+path under `/private`; the output below shows `/tmp/lpd`:
+
+```
+run 20261217T111149.453Z-38ab2c
 build dir: /tmp/lpd/build
 source dir: /tmp/lpd/src
 
 sessions
 session   ┃   span ┃   busy ┃ commands ┃ failed
 ━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━
-configure │ 241 ms │ 236 ms │        2 │      0
-build     │  1.7 s │  1.3 s │       10 │      0
+configure │ 222 ms │ 218 ms │        2 │      0
+build     │  1.5 s │  1.4 s │       10 │      0
+
+...
 
 slowest targets
 name ┃   time ┃ commands ┃ detail
 ━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-a    │ 678 ms │        3 │ 1 custom, 1 compile, 1 link
-b    │ 376 ms │        3 │ 1 custom, 1 compile, 1 link
-c    │ 278 ms │        3 │ 1 custom, 1 compile, 1 link
+a    │ 686 ms │        3 │ 1 custom, 1 compile, 1 link
+b    │ 388 ms │        3 │ 1 custom, 1 compile, 1 link
+c    │ 285 ms │        3 │ 1 custom, 1 compile, 1 link
 
-critical path, build: 1.3 s lower bound, 79% of the 1.7 s span
+...
+
+critical path, build: 1.4 s lower bound, 88% of the 1.5 s span (under /tmp/lpd/build)
 target ┃ kind    ┃   time ┃ what       ┃ waited because
 ━━━━━━━╇━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 a      │ custom  │ 626 ms │ gen_a.c    │
-a      │ compile │  23 ms │ gen_a.c    │ compile gen_a.c reads gen_a.c, written by custom command
+a      │ compile │  30 ms │ gen_a.c    │ compile gen_a.c reads gen_a.c, written by custom command
        │         │        │            │ gen_a.c
-a      │ link    │  29 ms │ liba.dylib │ link liba.dylib reads CMakeFiles/a.dir/gen_a.c.o, written
+a      │ link    │  30 ms │ liba.dylib │ link liba.dylib reads CMakeFiles/a.dir/gen_a.c.o, written
        │         │        │            │ by compile gen_a.c
-b      │ custom  │ 324 ms │ gen_b.c    │ b links a (CMakeLists.txt:40 target_link_libraries);
-       │         │        │            │ custom command gen_b.c is a command of b
+b      │ custom  │ 326 ms │ gen_b.c    │ b links a (CMakeLists.txt:40 target_link_libraries); custom
+       │         │        │            │ command gen_b.c is a command of b
 ...
 
 parallelism, build: peak 1 of 16 cores, average 1.0
-active 1.3 s, idle 289 ms, single-command tail 1.3 s (100%)
+active 1.4 s, idle 166 ms, single-command tail 1.4 s (100%)
 ```
 
 The critical path is the part worth reading first. It is the longest chain
@@ -111,7 +229,49 @@ cores the machine has, the build cannot finish before that chain does. When
 the bound is well below the span, the build was waiting for cores or for an
 ordering that CMake does not record.
 
-Other commands:
+When a plugin fails, its section is left out of the report, the file is
+still written, and the command exits with 1.
+
+## Plugins
+
+Every stage runs plugins. The built-in ones:
+
+| Stage | Plugins |
+|-------|---------|
+| capture, assemble | `core.cmake` |
+| enrich | `core.actions`, `core.files`, `core.link_inputs`, `core.custom`, `core.tests`, `core.schedule` |
+| analyze | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
+| export | `core.terminal`, `core.markdown`, `core.perfetto` |
+
+Every command takes `--plugins`, a comma-separated list of glob masks. A
+mask adds the plugins it matches, and `-mask` removes them. The default is
+`core.*`. Write `--plugins=MASKS` when the list starts with `-`. Each command
+has its own list, and capture masks are fixed when you run `enable` or
+set `LONGPOLE_PLUGINS`. Give every later stage the same list.
+
+```sh
+longpole analyze --plugins "core.*,-core.sizes"    # a report without sizes
+```
+
+A plugin needs the plugins it requires. If you leave one out, the command
+refuses:
+
+```
+$ longpole analyze --plugins "core.*,-core.schedule"
+ERROR: plugin core.critical_path requires core.schedule, which is installed but not selected; select it in --plugins
+```
+
+The `clang` plugin is installed with longpole but not built in. It reads
+the `-ftime-trace` files of Clang and shows which headers cost the most. It
+needs CMake 4.4 or newer, `-DCMAKE_CXX_FLAGS=-ftime-trace`, and
+`--plugins "core.*,clang"` at enrich, analyze and export. See
+[docs/plugins/clang.md](docs/plugins/clang.md).
+
+A package can add plugins. It registers them in the entry point group
+`longpole.plugins`, and longpole imports a plugin only when a mask selects
+it. [docs/plugins.md](docs/plugins.md) says how to write one.
+
+## Other commands
 
 ```sh
 longpole captures                      # every capture, oldest first
@@ -123,6 +283,8 @@ longpole runs prune --keep 5           # drop old runs, keep their captures
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
 longpole export --markdown run.md      # a snapshot for a CI job summary
 longpole analyze --output-format json  # the report as JSON
+longpole disable build                 # stop recording a tree set up with enable
+longpole cmake-module --protocol       # the module protocol this longpole speaks
 ```
 
 A run reference is an id or a prefix of one, `latest`, `latest~N`,
@@ -130,55 +292,41 @@ A run reference is an id or a prefix of one, `latest`, `latest~N`,
 
 ## What a capture holds
 
-The files CMake wrote, unchanged: the index, one snippet per launched step
-and, after a configure, the File API reply the target graph comes from.
-Next to them a manifest with what is only knowable at capture time: the
-hook, the tree, the CMake version and generator, ccache's
-counters and your labels. The callback copies and stops; parsing happens
+The files CMake wrote, unchanged: the index, one snippet per launched step,
+the compile traces CMake 4.4 and later copy, and, after a configure, the File
+API reply the target graph comes from. Next to them are the list of the
+tree's tests (from `ctest`) and a manifest with what is only knowable at
+capture time: the hook, the tree, the CMake version and generator, ccache's
+counters and your labels. The callback copies and stops. Parsing happens
 later, in `assemble`. The layout is described in
 [docs/dump-format.md](docs/dump-format.md). The files the later stages write
 are in [docs/run-format.md](docs/run-format.md),
 [docs/enriched-format.md](docs/enriched-format.md) and
 [docs/report-format.md](docs/report-format.md).
 
-Captures live in the store `enable` was given, `./.longpole` by default. The
-store, made absolute, and any
-`enable --label NAME` are written into the callback itself, so the callback
-never has to work out where to write and a CI job can say once where its
-captures go and how they are tagged. `enable --plugins MASKS` picks the
-plugins the callback runs, as comma-separated glob masks where
-`-mask` excludes (default `core.*`; write `--plugins=MASKS` when the list
-starts with `-`):
-
-```sh
-longpole enable build --store "$RUNNER_TEMP/longpole" \
-  --label "sha:$GITHUB_SHA" --label "ci:$GITHUB_RUN_ID"
-```
-
 ## Limits
 
-- CMake 4.3 or newer; older releases do not record anything. CMake 4.4
-  adds captured output, 4.5 adds per-step CPU time and peak memory, and
-  longpole reads whatever the installed version writes.
+- CMake 4.3 or newer. Older releases do not record anything. CMake 4.4 adds
+  captured output and compile traces, and 4.5 adds per-step CPU time and
+  peak memory. longpole reads whatever the installed version writes.
 - Makefile, Ninja and FASTBuild generators. The instrumentation hooks into
-  the command launcher those generators have; Visual Studio and Xcode have
-  none, so CMake records nothing there.
+  the command launcher those generators have. Visual Studio and Xcode have
+  none, so CMake records nothing there, and the CMake module warns and stays
+  off.
+- With a multi-config generator, longpole reads the first configuration and
+  warns about it.
 - A tree configured before you ran `enable` records only the outer build
-  step, and no target graph, until you run `cmake` on it again; the report
-  tells you when that is the case.
-- Within a target, compile steps and independent custom commands are taken
-  to run in parallel and link steps one after another. That is exact for
-  the usual shapes and never worse than the sum of the target's steps.
-- Where the time inside a compiler goes (which header, which template) is
-  not something CMake records, and longpole does not read compiler-specific
-  traces.
+  step, and no target graph, until you run `cmake` on it again.
+- The critical path is a lower bound. Waits are modeled on Ninja. These are
+  not modeled: the `DEPENDS` of a custom command, objects that come from an
+  `OBJECT` library, and the `DEPENDS` and `FIXTURES` of a test. Makefiles
+  wait for more than the model shows.
+- The core plugins do not look inside the compiler. The `clang` plugin reads
+  `-ftime-trace`.
 - The recorded steps are what CMake launched. Work that happens outside
   them, such as `ccache` serving a hit, appears only as a short step.
-- The callback is `longpole capture`, found on the PATH of whatever runs
-  `cmake`. An IDE or a runner with its own environment may not have it; CMake
-  then prints only `no such file or directory` and records nothing.
 
-Known behaviour of the instrumentation API across CMake releases, as
+Known behavior of the instrumentation API across CMake releases, as
 measured by this project's tests, is in
 [docs/cmake-behaviors.md](docs/cmake-behaviors.md).
 
@@ -194,7 +342,8 @@ each CMake release does, so they need CMake 4.3 or newer and a C and C++
 toolchain; the dev container in `.devcontainer/` has both. `LONGPOLE_CMAKE`
 selects a `cmake` that is not first on `PATH`, and CI runs the tests on
 every release line. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules for
-code and docstrings. [docs/demo.md](docs/demo.md) explains how the demo
+code, docstrings, plugins and tests, and [docs/plugins.md](docs/plugins.md)
+explains how to write a plugin. [docs/demo.md](docs/demo.md) explains how the demo
 recording is made.
 
 ## License
