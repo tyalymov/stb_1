@@ -20,6 +20,7 @@ def _command(command_id: str) -> Command:
         id=command_id,
         session="build",
         role="compile",
+        command_line=None,
         argv=None,
         working_dir=RootedPath(root="build", path="."),
         result=0,

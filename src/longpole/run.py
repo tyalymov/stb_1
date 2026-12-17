@@ -230,7 +230,13 @@ class Command:
         id: ``<session>:<n>``, ``n`` being the position in the capture's index.
         session: Kind of the session it belongs to.
         role: What kind of command it was, as the snippet says.
-        argv: The command line split into words; ``None`` for the ``build`` role.
+        command_line: The command line exactly as CMake wrote it; ``None`` for the
+            ``build`` role. CMake does not shell-quote it (an argument is wrapped in
+            ``"`` only when it has a space, and inner quotes are not escaped), so
+            this string is the fact and cannot always be split back into words.
+        argv: A best-effort split of ``command_line`` into words, for display; ``None``
+            when there is no command line. It can be wrong for arguments with quotes
+            or backslashes, so nothing may be derived from it.
         working_dir: Directory it ran in.
         result: Exit code, or ``None`` when CMake could not tell.
         start_ms: Start, milliseconds since the epoch.
@@ -250,6 +256,7 @@ class Command:
     id: str
     session: SessionKind
     role: str
+    command_line: str | None
     argv: tuple[str, ...] | None
     working_dir: RootedPath
     result: int | None
@@ -598,6 +605,7 @@ def _command(fields: Fields) -> Command:
         id=fields.string("id"),
         session=_kind(fields, "session"),
         role=fields.string("role"),
+        command_line=fields.optional_string("command_line"),
         argv=None if argv is None else fields.strings("argv"),
         working_dir=_rooted(fields.object("working_dir")),
         result=fields.optional_int("result"),

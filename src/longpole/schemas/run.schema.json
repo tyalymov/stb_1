@@ -486,6 +486,12 @@
         "role": {
           "type": "string"
         },
+        "command_line": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "argv": {
           "anyOf": [
             {
@@ -620,6 +626,7 @@
         "id",
         "session",
         "role",
+        "command_line",
         "argv",
         "working_dir",
         "result",

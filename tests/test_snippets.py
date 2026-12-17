@@ -263,6 +263,7 @@ def test_a_snippet_becomes_a_command_with_rooted_paths_and_sized_outputs() -> No
     assert command.id == "build:3"
     assert command.session == "build"
     assert command.role == "compile"
+    assert command.command_line == "cc -c /src/a.c -o a.o"
     assert command.argv == ("cc", "-c", "/src/a.c", "-o", "a.o")
     assert command.working_dir == RootedPath(root="build", path=".")
     assert command.source == RootedPath(root="source", path="lib/a.c")
@@ -353,6 +354,22 @@ def test_a_snippet_that_does_not_fit_is_a_format_error(overrides: Json) -> None:
     snippet.update(overrides)
     with pytest.raises(SnippetFormatError, match="build:3"):
         _command(snippet)
+
+
+def test_the_command_line_is_kept_as_cmake_wrote_it() -> None:
+    """CMake does not shell-quote the line, so the raw text is the fact and argv a guess."""
+    line = r"""/usr/bin/cc -DBS=a\b "-DNAME="a b"" -DS='x' -c "/tmp/x/src dir/u v.c" """.strip()
+    command, _ = _command(_compile_snippet(command=line))
+    assert command.command_line == line
+    assert command.argv is not None
+    assert command.argv[0] == "/usr/bin/cc"
+
+
+def test_a_build_snippet_has_no_command_line() -> None:
+    """The ``build`` role is recorded without a command."""
+    command, _ = _command({**_compile_snippet(), "role": "build", "command": None})
+    assert command.command_line is None
+    assert command.argv is None
 
 
 @pytest.mark.cmake

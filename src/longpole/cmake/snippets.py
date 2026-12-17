@@ -243,8 +243,10 @@ def command_from_snippet(
     """Turn one parsed snippet into a run command.
 
     Pure: no I/O, and no join with the target graph, so ``target`` stays the
-    name the snippet gives. The command line is split into words; a line that
-    cannot be split stays one word and raises a warning. Outputs are relative
+    name the snippet gives. The command line is kept as CMake wrote it, and
+    split into words for display only: CMake does not shell-quote it, so the
+    split is a guess and a line that cannot be split stays one word and
+    raises a warning. Outputs are relative
     to the working directory and come with their sizes. Fields without a slot
     in :class:`~longpole.run.Command` are kept verbatim in ``extra``.
 
@@ -290,6 +292,7 @@ def _command(
         id=id,
         session=session,
         role=role,
+        command_line=line if role != "build" else None,
         argv=argv,
         working_dir=roots.rooted(working_dir),
         result=fields.optional_int("result"),
