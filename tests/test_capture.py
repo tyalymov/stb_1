@@ -389,6 +389,24 @@ def test_an_installed_plugin_that_raises_fails_alone(
     assert plugins["acme.probe"].message == "RuntimeError: probe broke"
 
 
+def test_an_installed_plugin_that_returns_no_warnings_tuple_fails_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A hook returning None is a failed plugin; the capture and core.cmake are fine."""
+    source = plugin_source("acme.probe").replace("return ()", "return None")
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=source)
+    index = _stored_index(tmp_path)
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.*"]) == 1
+    (summary,) = Store(store_dir).summaries()
+    directory = Store(store_dir).captures_dir / summary.capture_id
+    plugins = {p.id: p for p in dump.read_manifest(directory).plugins}
+    assert plugins["core.cmake"].status == "ok"
+    assert plugins["acme.probe"].status == "failed"
+    assert plugins["acme.probe"].message is not None
+    assert "not a tuple of warnings" in plugins["acme.probe"].message
+
+
 def test_a_plugin_that_needs_a_failed_one_is_skipped_and_the_capture_still_exits_1(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -14,17 +14,18 @@ from collections.abc import Sequence
 from importlib.metadata import EntryPoint, entry_points
 
 from longpole.errors import PluginError
-from longpole.plugins import core_cmake
 from longpole.plugins.api import ENTRY_POINT_GROUP, PLUGIN_API_VERSION, Plugin
 
 log = logging.getLogger(__name__)
 
 BUILTIN = (
     EntryPoint(
-        name=core_cmake.ID, value="longpole.plugins.core_cmake:PLUGIN", group=ENTRY_POINT_GROUP
+        name="core.cmake", value="longpole.plugins.core_cmake:PLUGIN", group=ENTRY_POINT_GROUP
     ),
 )
-"""Built-in plugins, loaded the same way and with the same checks as external ones."""
+"""Built-in plugins, loaded the same way and with the same checks as external ones.
+
+Named by literals so that importing this module does not import any plugin."""
 
 _ID = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
 
@@ -59,7 +60,7 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
 
     Raises:
         PluginError: Several packages provide the id, the import fails, the
-            object lacks ``id``, ``version``, ``api_version`` or ``requires``
+            object is a class, lacks ``id``, ``version``, ``api_version`` or ``requires``
             or has them with the wrong types, its ``id`` is not the entry
             point name, or it was written for another plugin API version.
     """
@@ -72,10 +73,15 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
         )
     try:
         loaded = entries[0].load()
-    except Exception as exc:  # any failure of foreign code is a refusal, not a crash
+    except (Exception, SystemExit) as exc:  # foreign code failing, even by exiting, is a refusal
         raise PluginError(
             f"plugin {name} ({entries[0].value}) cannot be imported: {type(exc).__name__}: {exc}"
         ) from exc
+    if isinstance(loaded, type):
+        raise PluginError(
+            f"plugin {name} ({entries[0].value}): the entry point must name a plugin object, "
+            f"not a class"
+        )
     api_version = getattr(loaded, "api_version", None)
     if not isinstance(api_version, int) or isinstance(api_version, bool):
         raise PluginError(f"plugin {name} has no integer api_version")

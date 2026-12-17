@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import subprocess
 import sys
 from pathlib import Path
 
@@ -144,3 +145,37 @@ def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     with pytest.raises(UsageError, match="selects no capture plugin"):
         _ids("core.*,-core.cmake")
     assert _ids("acme.later,core.cmake") == ["acme.later", "core.cmake"]
+
+
+def test_a_class_instead_of_a_plugin_object_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The entry point names an object; a class would fail on every attribute later."""
+    source = plugin_source("acme.probe") + "\nPLUGIN = Probe\n"
+    _install(tmp_path, monkeypatch, "acme.probe", source)
+    with pytest.raises(PluginError, match=r"acme\.probe.*must name a plugin object, not a class"):
+        _ids("acme.probe")
+
+
+def test_a_plugin_module_that_exits_on_import_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SystemExit at import is a refusal of that plugin, not the end of the process."""
+    _install(tmp_path, monkeypatch, "acme.probe", "raise SystemExit(2)\n")
+    with pytest.raises(PluginError, match=r"acme\.probe.*cannot be imported.*SystemExit"):
+        _ids("acme.probe")
+
+
+def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
+    """Capture runs on every build; the registry and core.* must not pull in the big libraries."""
+    code = (
+        "import sys\n"
+        "import longpole.plugins.registry\n"
+        "assert 'longpole.plugins.core_cmake' not in sys.modules\n"
+        "from longpole.plugins import engine\n"
+        "engine.select('core.*', engine.CAPTURE)\n"
+        "heavy = [m for m in ('networkx', 'jsonschema') if m in sys.modules]\n"
+        "assert not heavy, heavy\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr

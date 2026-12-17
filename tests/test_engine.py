@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
 from longpole.errors import PluginError
 from longpole.plugins import engine
-from longpole.plugins.api import CaptureContext, Plugin
+from longpole.plugins.api import CaptureContext, CaptureHook, Plugin
 
 CTX = CaptureContext(
     index=Path("index.json"),
@@ -109,3 +110,45 @@ def test_a_plugin_without_the_hook_has_no_status_and_does_not_break_the_chain() 
     statuses = engine.run_stage(engine.CAPTURE, plugins, lambda hook: hook.capture(CTX))
     assert [(s.id, s.status) for s in statuses] == [("a", "failed"), ("c", "skipped")]
     assert CALLS == ["a"]
+
+
+def test_a_failed_requirement_is_named_before_a_skipped_one() -> None:
+    """The reason points at the root cause, even when the skipped plugin sorts first."""
+    plugins = [
+        Fake("z", fail=True),
+        Fake("a", ("z",)),
+        Fake("b", fail=True),
+        Fake("c", ("a", "b")),
+    ]
+    statuses = engine.run_stage(engine.CAPTURE, plugins, lambda hook: hook.capture(CTX))
+    assert statuses[3].message == "needs b, which failed"
+
+
+def test_a_hook_that_returns_no_warnings_tuple_has_failed() -> None:
+    """A plugin returning None is a failure with a message, not a crash later on."""
+    statuses = engine.run_stage(engine.CAPTURE, [Fake("a")], lambda _: cast(Any, None))
+    assert [(s.status, s.message) for s in statuses] == [
+        ("failed", "TypeError: capture hook returned NoneType, not a tuple of warnings")
+    ]
+
+
+def test_a_plugin_that_exits_has_failed_too() -> None:
+    """SystemExit from plugin code must not end the callback."""
+
+    def invoke(hook: CaptureHook) -> tuple[str, ...]:
+        raise SystemExit(3)
+
+    statuses = engine.run_stage(engine.CAPTURE, [Fake("a")], invoke)
+    assert [(s.status, s.message) for s in statuses] == [("failed", "SystemExit: 3")]
+
+
+def test_a_requirement_that_failed_in_an_earlier_stage_skips_the_plugin() -> None:
+    """The outcomes of earlier stages seed the skip rule."""
+    plugins: list[Plugin] = [NoHook("a"), Fake("b", ("a",))]
+    statuses = engine.run_stage(
+        engine.CAPTURE, plugins, lambda hook: hook.capture(CTX), prior={"a": "failed"}
+    )
+    assert [(s.id, s.status, s.message) for s in statuses] == [
+        ("b", "skipped", "needs a, which failed in an earlier stage")
+    ]
+    assert CALLS == []

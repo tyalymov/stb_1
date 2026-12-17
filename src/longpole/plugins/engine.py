@@ -11,8 +11,9 @@ from __future__ import annotations
 import heapq
 import logging
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Generic, TypeVar, cast
 
 from longpole.errors import PluginError, UsageError
@@ -127,6 +128,7 @@ def run_stage(
     stage: StageSpec[H],
     plugins: Sequence[Plugin],
     invoke: Callable[[H], tuple[str, ...]],
+    prior: Mapping[str, PluginState] = MappingProxyType({}),
 ) -> tuple[PluginStatus, ...]:
     """Run ``invoke`` for each plugin that has the stage's hook, in the order given.
 
@@ -134,11 +136,14 @@ def run_stage(
     gets the plugin as its hook and returns warnings; raising marks the
     plugin failed, since one plugin failing must not stop the others or lose
     what the stage already wrote. A plugin is skipped when any plugin it
-    requires, directly or not, ran here and did not end ``ok``. Plugins
-    without the hook get no status.
+    requires, directly or not, did not end ``ok``, here or in an earlier stage
+    (``prior`` maps plugin ids to how they ended there). A hook that returns
+    anything but a tuple of strings has failed. Plugins without the hook get
+    no status.
     """
     by_id = {plugin.id: plugin for plugin in plugins}
-    outcome: dict[str, PluginState] = {}
+    outcome: dict[str, PluginState] = dict(prior)
+    ran: set[str] = set()
     statuses: list[PluginStatus] = []
     for plugin in plugins:
         if not isinstance(plugin, stage.hook):
@@ -151,14 +156,16 @@ def run_stage(
         state: PluginState = "ok"
         if blocker is not None:
             state = "skipped"
-            message = f"needs {blocker}, which {outcome[blocker]}"
+            where = "" if blocker in ran else " in an earlier stage"
+            message = f"needs {blocker}, which {outcome[blocker]}{where}"
         else:
             try:
-                warnings = invoke(hook)
-            except Exception as exc:  # the plugin failing is data for the report, not a crash
+                warnings = _checked(stage.name, invoke(hook))
+            except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
                 state = "failed"
                 message = f"{type(exc).__name__}: {exc}"
         outcome[plugin.id] = state
+        ran.add(plugin.id)
         for warning in warnings:
             log.warning("%s: %s", plugin.id, warning)
         if state != "ok":
@@ -179,7 +186,7 @@ def run_stage(
 def _blocker(
     plugin: Plugin, by_id: dict[str, Plugin], outcome: dict[str, PluginState]
 ) -> str | None:
-    """The first id, sorted, among everything ``plugin`` requires that did not end ok."""
+    """What ``plugin`` requires, directly or not, that did not end ok: failed ones first, by id."""
     seen: set[str] = set()
     pending = list(plugin.requires)
     while pending:
@@ -188,5 +195,20 @@ def _blocker(
             continue
         seen.add(required)
         pending.extend(by_id[required].requires)
-    bad = sorted(r for r in seen if outcome.get(r, "ok") != "ok")
+    bad = sorted(
+        (r for r in seen if outcome.get(r, "ok") != "ok"), key=lambda r: (outcome[r] != "failed", r)
+    )
     return bad[0] if bad else None
+
+
+def _checked(stage: Stage, result: object) -> tuple[str, ...]:
+    """The warnings a hook returned; plugin code is untyped at runtime, so look.
+
+    Raises:
+        TypeError: The result is not a tuple of strings.
+    """
+    kind = type(result).__name__
+    items = cast("tuple[object, ...]", result) if isinstance(result, tuple) else None
+    if items is not None and all(isinstance(item, str) for item in items):
+        return cast("tuple[str, ...]", items)
+    raise TypeError(f"{stage} hook returned {kind}, not a tuple of warnings")
