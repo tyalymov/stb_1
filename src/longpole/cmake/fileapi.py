@@ -90,12 +90,10 @@ def read_reply(reply_dir: Path) -> Reply | None:
     if not indexes:
         return None
     try:
-        index = Fields(load_object(indexes[-1]))
-        responses = index.object("reply").optional_object(CLIENT)
-        if responses is None:
-            return None
-        answers = Fields(responses).object("query.json").objects("responses")
-        files = {answer.string("kind"): answer.string("jsonFile") for answer in answers}
+        reply = Fields(load_object(indexes[-1])).object("reply")
+        files = _client_files(reply)
+        if "codemodel" not in files:
+            files = _shared_files(reply)
         if "codemodel" not in files:
             return None
         toolchains = files.get("toolchains")
@@ -106,6 +104,29 @@ def read_reply(reply_dir: Path) -> Reply | None:
         )
     except FieldError as exc:
         raise FileApiError(f"File API reply in {reply_dir}: {exc}") from exc
+
+
+def _client_files(reply: Fields) -> dict[str, str]:
+    """Reply files of the stateful query in ``client-longpole``, by object kind."""
+    responses = reply.optional_object(CLIENT)
+    if responses is None:
+        return {}
+    answers = Fields(responses).object("query.json").objects("responses")
+    return {answer.string("kind"): answer.string("jsonFile") for answer in answers}
+
+
+def _shared_files(reply: Fields) -> dict[str, str]:
+    """Reply files of the shared stateless query, as ``cmake_file_api(QUERY ...)`` asks it.
+
+    CMake lists those at the top of ``reply`` as ``codemodel-v2`` and
+    ``toolchains-v1``. An entry without ``jsonFile`` is an error report and is skipped.
+    """
+    files: dict[str, str] = {}
+    for key, kind in (("codemodel-v2", "codemodel"), ("toolchains-v1", "toolchains")):
+        entry = reply.optional_object(key)
+        if entry is not None and isinstance(entry.get("jsonFile"), str):
+            files[kind] = Fields(entry).string("jsonFile")
+    return files
 
 
 def graph_from_reply(reply: Reply, *, configuration: str | None = None) -> Graph:

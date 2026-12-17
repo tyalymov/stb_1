@@ -389,3 +389,30 @@ def test_query_written_after_generate_is_answered_by_the_next_configure(
 
     chain.configure()
     assert read_reply(reply_dir(chain.build_dir)) is not None
+
+
+def test_shared_query_entries_at_the_top_of_the_index_are_read(tmp_path: Path) -> None:
+    """A shared query is answered at the top of the index; entries without a file are skipped."""
+    reply_path = reply_dir(tmp_path)
+    reply_path.mkdir(parents=True)
+    (reply_path / "codemodel-v2-1.json").write_text(
+        json.dumps({"paths": {"source": "/src", "build": "/build"}, "configurations": []})
+    )
+    (reply_path / "toolchains-v1-1.json").write_text(json.dumps({"toolchains": []}))
+    index = {
+        "reply": {
+            "codemodel-v2": {"kind": "codemodel", "jsonFile": "codemodel-v2-1.json"},
+            "toolchains-v1": {"kind": "toolchains", "jsonFile": "toolchains-v1-1.json"},
+            "cache-v2": {"error": "not asked for"},
+        }
+    }
+    (reply_path / "index-1.json").write_text(json.dumps(index))
+
+    reply = read_reply(reply_path)
+    assert reply is not None
+    assert codemodel_paths(reply) == ("/src", "/build")
+    assert reply.toolchains == {"toolchains": []}
+
+    index["reply"]["codemodel-v2"] = {"error": "no codemodel"}
+    (reply_path / "index-2.json").write_text(json.dumps(index))
+    assert read_reply(reply_path) is None
