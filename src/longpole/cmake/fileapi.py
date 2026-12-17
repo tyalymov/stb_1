@@ -295,12 +295,13 @@ def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -
     """Walk a File API ``backtraceGraph`` from one node to the top, innermost call first.
 
     ``graph`` is the ``backtraceGraph`` object of a target file or of the
-    ``ctest`` listing. The last frame is the top-level file, which CMake
-    records as a node with neither ``command`` nor ``line``. File paths
-    relative to ``base`` (the top source dir) are rooted against it.
+    ``ctest`` listing. The top-level file, which CMake records as a node with
+    neither ``command`` nor ``line``, is left out. File paths relative to
+    ``base`` (the top source dir) are rooted against it.
 
     Raises:
-        FieldError: The graph lacks a field or an index points outside it.
+        FieldError: The graph lacks a field, an index points outside it, or the
+            parents form a loop.
     """
     if node is None:
         return ()
@@ -309,23 +310,29 @@ def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -
     commands = graph.strings("commands")
     frames: list[Frame] = []
     current: int | None = node
-    while current is not None:
-        if not 0 <= current < len(nodes) or len(frames) >= len(nodes):
-            raise FieldError(f"backtrace node {current} is outside the graph or loops")
+    for _ in range(len(nodes) + 1):
+        if current is None:
+            return tuple(frames)
+        if not 0 <= current < len(nodes):
+            raise FieldError(f"backtrace node {current} is outside the graph")
         entry = nodes[current]
         file = entry.integer("file")
         command = entry.optional_int("command")
+        line = entry.optional_int("line")
         if not 0 <= file < len(files) or (command is not None and not 0 <= command < len(commands)):
             raise FieldError(f"backtrace node {current} names a file or command that is not listed")
-        frames.append(
-            Frame(
-                file=roots.rooted(files[file], base=base),
-                line=entry.optional_int("line"),
-                command=commands[command] if command is not None else None,
+        # The top-level file is a node of its own with no call in it; it says nothing
+        # the frames below it do not.
+        if line is not None or command is not None:
+            frames.append(
+                Frame(
+                    file=roots.rooted(files[file], base=base),
+                    line=line,
+                    command=commands[command] if command is not None else None,
+                )
             )
-        )
         current = entry.optional_int("parent")
-    return tuple(frames)
+    raise FieldError("backtrace graph has a parent loop")
 
 
 def toolchains_from_reply(reply: Reply) -> tuple[Toolchain, ...]:

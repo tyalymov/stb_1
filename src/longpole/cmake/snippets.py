@@ -15,6 +15,7 @@ vendored schemas first, then normalise CMake's field names into
 
 from __future__ import annotations
 
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +23,8 @@ from longpole.cmake.schema import validate
 from longpole.errors import IndexFormatError, SnippetFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import DataVersion, HostLoad, ProcessMetrics, Step, SystemInfo
+from longpole.paths import PathRoots
+from longpole.run import Command, Output, SessionKind
 
 KNOWN_SNIPPET_FIELDS = frozenset(
     {
@@ -51,6 +54,32 @@ KNOWN_SNIPPET_FIELDS = frozenset(
     }
 )
 """Snippet fields of data versions 1.0 to 1.2. Anything else lands in ``Step.extra``."""
+
+
+MAPPED_FIELDS = frozenset(
+    {
+        "role",
+        "command",
+        "workingDir",
+        "result",
+        "timeStart",
+        "duration",
+        "target",
+        "outputs",
+        "outputSizes",
+        "source",
+        "language",
+        "config",
+        "testName",
+        "processMetrics",
+        "dynamicSystemInformation",
+    }
+)
+"""Snippet fields that become a field of :class:`~longpole.run.Command`.
+
+``version`` is neither mapped nor kept: the session records the data version.
+Every other snippet field goes to ``Command.extra``.
+"""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -206,6 +235,84 @@ def _step(snippet: Json) -> Step:
         host_load=_host_load(load) if load is not None else None,
         extra={key: value for key, value in snippet.items() if key not in KNOWN_SNIPPET_FIELDS},
     )
+
+
+def command_from_snippet(
+    snippet: Json, *, id: str, session: SessionKind, roots: PathRoots
+) -> tuple[Command, tuple[str, ...]]:
+    """Turn one parsed snippet into a run command.
+
+    Pure: no I/O, and no join with the target graph, so ``target`` stays the
+    name the snippet gives. The command line is split into words; a line that
+    cannot be split stays one word and raises a warning. Outputs are relative
+    to the working directory and come with their sizes. Fields without a slot
+    in :class:`~longpole.run.Command` are kept verbatim in ``extra``.
+
+    Returns:
+        The command and its warnings.
+
+    Raises:
+        SnippetFormatError: A required field is missing, a field has the wrong
+            type, ``outputs`` and ``outputSizes`` differ in length, or the
+            working directory is not an absolute path.
+    """
+    try:
+        return _command(snippet, id=id, session=session, roots=roots)
+    except (FieldError, ValueError) as exc:
+        raise SnippetFormatError(f"snippet {id}: {exc}") from exc
+
+
+def _command(
+    snippet: Json, *, id: str, session: SessionKind, roots: PathRoots
+) -> tuple[Command, tuple[str, ...]]:
+    """Build a command, reporting bad fields as ``FieldError`` or ``ValueError``."""
+    fields = Fields(snippet)
+    warnings: list[str] = []
+    role = fields.string("role")
+    line = fields.optional_string("command")
+    argv: tuple[str, ...] | None = None
+    if line is not None and role != "build":
+        try:
+            argv = tuple(shlex.split(line))
+        except ValueError:
+            argv = (line,)
+            warnings.append(f"{id}: the command line cannot be split into words, kept as one")
+    working_dir = fields.string("workingDir")
+    if not working_dir.startswith("/"):
+        raise ValueError(f"working directory {working_dir!r} is not an absolute path")
+    paths, sizes = fields.strings("outputs"), fields.integers("outputSizes")
+    if len(paths) != len(sizes):
+        raise FieldError(f"{len(paths)} outputs but {len(sizes)} output sizes")
+    source = fields.optional_string("source")
+    metrics = fields.optional_object("processMetrics")
+    load = fields.optional_object("dynamicSystemInformation")
+    command = Command(
+        id=id,
+        session=session,
+        role=role,
+        argv=argv,
+        working_dir=roots.rooted(working_dir),
+        result=fields.optional_int("result"),
+        start_ms=fields.integer("timeStart"),
+        duration_ms=fields.integer("duration"),
+        outputs=tuple(
+            Output(path=roots.rooted(path, base=working_dir), size=size)
+            for path, size in zip(paths, sizes, strict=True)
+        ),
+        target=fields.optional_string("target"),
+        source=roots.rooted(source, base=working_dir) if source is not None else None,
+        language=fields.optional_string("language"),
+        config=fields.optional_string("config") or None,
+        test_name=fields.optional_string("testName"),
+        metrics=_process_metrics(metrics) if metrics is not None else None,
+        host_load=_host_load(load) if load is not None else None,
+        extra={
+            key: value
+            for key, value in snippet.items()
+            if key not in MAPPED_FIELDS and key != "version"
+        },
+    )
+    return command, tuple(warnings)
 
 
 def system_info_from_static(static: Json) -> SystemInfo:

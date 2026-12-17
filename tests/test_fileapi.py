@@ -237,12 +237,12 @@ def test_a_link_fragment_becomes_an_edge_without_a_dependency(tmp_path: Path) ->
         ("compiles_with", "app::@1", "lib::@1", None),
     ]
     links, _, orders, _ = graph.edges
-    assert [frame.line for frame in links.backtrace] == [31, None]
+    assert [frame.line for frame in links.backtrace] == [31]
     assert orders.backtrace == ()
 
 
 def test_a_backtrace_runs_from_the_innermost_call_to_the_top_file(tmp_path: Path) -> None:
-    """``make_lib`` called from an included file: the add_library line comes first."""
+    """``make_lib`` called from an included file: the add_library line comes first, no top file."""
     _write_reply(tmp_path)
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
@@ -253,7 +253,6 @@ def test_a_backtrace_runs_from_the_innermost_call_to_the_top_file(tmp_path: Path
         Frame(file=helpers, line=4, command="add_library"),
         Frame(file=helpers, line=3, command="make_lib"),
         Frame(file=_src("CMakeLists.txt"), line=20, command="include"),
-        Frame(file=_src("CMakeLists.txt"), line=None, command=None),
     )
     assert app.defined_at[0] == Frame(
         file=_src("CMakeLists.txt"), line=30, command="add_executable"

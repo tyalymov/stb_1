@@ -9,6 +9,8 @@ import pytest
 
 from longpole.cmake.snippets import (
     KNOWN_SNIPPET_FIELDS,
+    MAPPED_FIELDS,
+    command_from_snippet,
     read_index,
     read_snippet,
     read_steps,
@@ -16,7 +18,9 @@ from longpole.cmake.snippets import (
 )
 from longpole.errors import IndexFormatError, SchemaError, SnippetFormatError
 from longpole.jsonfields import Json
-from longpole.model import DataVersion
+from longpole.model import DataVersion, HostLoad, ProcessMetrics
+from longpole.paths import PathRoots, RootedPath
+from longpole.run import Command, Output
 from tests.conftest import BuiltChain
 
 
@@ -241,3 +245,143 @@ def test_real_compile_steps_carry_what_their_data_version_allows(built_chain: Bu
     assert all(step.output_sizes[0] > 0 for step in compiles)
     has_metrics = all(step.process_metrics is not None for step in compiles)
     assert has_metrics == (built_chain.version[:2] >= (4, 5))
+
+
+ROOTS = PathRoots.of(build_dir="/build", source_root="/src")
+
+
+def _command(snippet: Json) -> tuple[Command, tuple[str, ...]]:
+    return command_from_snippet(snippet, id="build:3", session="build", roots=ROOTS)
+
+
+def test_a_snippet_becomes_a_command_with_rooted_paths_and_sized_outputs() -> None:
+    """Outputs are relative to the working dir; the source is absolute and rooted."""
+    command, warnings = _command(
+        _compile_snippet(source="/src/lib/a.c", outputs=["CMakeFiles/a.o"], outputSizes=[7])
+    )
+    assert warnings == ()
+    assert command.id == "build:3"
+    assert command.session == "build"
+    assert command.role == "compile"
+    assert command.argv == ("cc", "-c", "/src/a.c", "-o", "a.o")
+    assert command.working_dir == RootedPath(root="build", path=".")
+    assert command.source == RootedPath(root="source", path="lib/a.c")
+    assert command.outputs == (
+        Output(path=RootedPath(root="build", path="CMakeFiles/a.o"), size=7),
+    )
+    assert (command.result, command.start_ms, command.duration_ms) == (0, 1700000000000, 12)
+    assert (command.target, command.language) == ("a", "C")
+
+
+def test_an_empty_config_is_none() -> None:
+    """Single-config generators write an empty string; the run says no configuration."""
+    assert _command(_compile_snippet(config=""))[0].config is None
+    assert _command(_compile_snippet(config="Debug"))[0].config == "Debug"
+
+
+def test_the_command_line_is_split_and_a_broken_one_stays_whole_with_a_warning() -> None:
+    """An unbalanced quote cannot be split; the line is kept as one word."""
+    command, _ = _command(_compile_snippet(command="cc -DNAME='a b' x.c"))
+    assert command.argv == ("cc", "-DNAME=a b", "x.c")
+    broken, warnings = _command(_compile_snippet(command="cc -DNAME='a b"))
+    assert broken.argv == ("cc -DNAME='a b",)
+    assert len(warnings) == 1
+    assert warnings[0].startswith("build:3")
+
+
+def test_a_build_snippet_has_no_argv() -> None:
+    """CMake records no command line for the plain ``build`` role."""
+    snippet = _compile_snippet(role="build")
+    del snippet["command"]
+    assert _command(snippet)[0].argv is None
+
+
+def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
+    """Only ``version`` is dropped: stdout, trace file, labels and unknown fields go to extra."""
+    snippet = _compile_snippet(
+        minor=1, stdout="out", stderr="", traceFile="compile-trace/a.json", futureField=[1]
+    )
+    command, _ = _command(snippet)
+    assert command.extra == {
+        "stdout": "out",
+        "stderr": "",
+        "traceFile": "compile-trace/a.json",
+        "futureField": [1],
+        "targetLabels": ["core"],
+        "cmakeContent": "content/cmake-1.json",
+    }
+    assert MAPPED_FIELDS | set(command.extra) | {"version"} >= set(snippet)
+
+
+def test_metrics_and_host_load_are_mapped() -> None:
+    """Data 1.1 and 1.2 extras land in their own fields, and are None otherwise."""
+    command, _ = _command(
+        _compile_snippet(
+            minor=2,
+            processMetrics={"maxRSS": 5, "userTime": 6, "systemTime": 7},
+            dynamicSystemInformation={
+                "beforeHostMemoryUsed": 1.0,
+                "afterHostMemoryUsed": 2.0,
+                "beforeCPULoadAverage": 0.5,
+                "afterCPULoadAverage": 0.25,
+            },
+        )
+    )
+    assert command.metrics == ProcessMetrics(max_rss_kib=5, user_time_us=6, system_time_us=7)
+    assert command.host_load == HostLoad(
+        memory_used_before_kib=1.0,
+        memory_used_after_kib=2.0,
+        load_average_before=0.5,
+        load_average_after=0.25,
+    )
+    plain, _ = _command(_compile_snippet())
+    assert plain.metrics is None
+    assert plain.host_load is None
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        pytest.param({"outputSizes": []}, id="sizes-differ"),
+        pytest.param({"workingDir": "build"}, id="relative-working-dir"),
+        pytest.param({"duration": "fast"}, id="wrong-type"),
+    ],
+)
+def test_a_snippet_that_does_not_fit_is_a_format_error(overrides: Json) -> None:
+    """The error names the command id."""
+    snippet = _compile_snippet()
+    snippet.update(overrides)
+    with pytest.raises(SnippetFormatError, match="build:3"):
+        _command(snippet)
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_real_build_snippets_become_commands_without_losing_a_field(
+    built_chain: BuiltChain,
+) -> None:
+    """On a real build every snippet maps, and what the model has no slot for is in extra."""
+    capture = built_chain.build_capture
+    index = read_index(capture.directory / "index.json", data_dir=capture.directory / "snippets")
+    project = built_chain.project
+    roots = PathRoots.of(build_dir=str(project.build_dir), source_root=str(project.source_dir))
+    commands: list[Command] = []
+    for number, path in enumerate(index.snippet_paths):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        command, warnings = command_from_snippet(
+            document, id=f"build:{number}", session="build", roots=roots
+        )
+        assert warnings == ()
+        assert "version" not in command.extra
+        assert set(document) <= MAPPED_FIELDS | set(command.extra) | {"version"}
+        commands.append(command)
+    compiles = [c for c in commands if c.role == "compile"]
+    assert {c.target for c in compiles} == {"a", "b", "c"}
+    for command in compiles:
+        assert command.config is None
+        assert command.source is not None
+        assert command.source.root == "build"
+        assert command.outputs[0].path.root == "build"
+        assert command.outputs[0].size > 0
+        assert command.argv is not None
+        assert command.argv[0].endswith("cc")
