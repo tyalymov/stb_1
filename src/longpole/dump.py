@@ -83,6 +83,19 @@ def read_index(directory: Path) -> snippets.Index:
     )
 
 
+def core_cmake_problem(manifest: Manifest) -> str | None:
+    """Why the capture has no usable CMake files, or ``None`` when ``core.cmake`` was fine.
+
+    A manifest with no ``core.cmake`` entry is taken as fine: the entry is
+    what says otherwise.
+    """
+    for plugin in manifest.plugins:
+        if plugin.id == core_cmake.ID and plugin.status != "ok":
+            detail = f": {plugin.message}" if plugin.message else ""
+            return f"{plugin.id} {plugin.status}{detail}"
+    return None
+
+
 def reply_dir(directory: Path) -> Path:
     """Where a dump keeps its copy of the File API reply, existing or not."""
     return core_cmake.reply_dir(core_cmake.raw_dir(directory))
@@ -98,12 +111,16 @@ def read_capture(directory: Path, *, reply_from: Path | None = None) -> Capture:
 
     Raises:
         FileNotFoundError: The manifest, the index or a listed snippet is missing.
-        DumpFormatError: The manifest is malformed.
+        DumpFormatError: The manifest is malformed, or says ``core.cmake`` did
+            not store its files.
         IndexFormatError: The index is not v1 data.
         SnippetFormatError: A snippet is not v1 data.
         FileApiError: The reply exists but cannot be read.
     """
     manifest = read_manifest(directory)
+    problem = core_cmake_problem(manifest)
+    if problem is not None:
+        raise DumpFormatError(f"capture {directory}: {problem}")
     index = read_index(directory)
     steps = snippets.read_steps(index, validate_schema=False)
     own = reply_dir(directory)

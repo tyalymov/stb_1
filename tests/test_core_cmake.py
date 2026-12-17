@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from longpole.plugins import core_cmake
 
 
@@ -62,4 +64,15 @@ def test_every_referenced_file_is_mirrored_once_and_the_odd_ones_warn(tmp_path: 
         "/etc/hostname: not inside the data directory, not copied",
         "../outside.json: not inside the data directory, not copied",
     )
+    assert not (tmp_path / "raw" / "outside.json").exists()
+
+
+def test_a_snippet_name_outside_the_data_directory_fails_the_plugin(tmp_path: Path) -> None:
+    """The index's own snippet list gets the same check as the files the snippets name."""
+    data = tmp_path / "data"
+    _write(tmp_path / "outside.json")
+    for name in ("../outside.json", str(tmp_path / "outside.json")):
+        _write(data / "index-1.json", {"snippets": [name]})
+        with pytest.raises(ValueError, match="not inside the data directory"):
+            core_cmake.copy_index(data / "index-1.json", data, tmp_path / "raw", source_reply=None)
     assert not (tmp_path / "raw" / "outside.json").exists()

@@ -66,6 +66,7 @@ def copy_index(
     Raises:
         FileNotFoundError: The index or a snippet it lists is missing.
         FieldError: The index has no list of snippets.
+        ValueError: A snippet name is absolute or climbs out with ``..``.
         OSError: A file cannot be copied.
     """
     document = Fields(load_object(index))
@@ -77,6 +78,8 @@ def copy_index(
     referenced: dict[str, None] = {}  # ordered set: one copy per file, warnings stay in order
     trace = document.optional_string("trace")
     for name in names:
+        if not _inside_data_dir(name):
+            raise ValueError(f"snippet {name!r} is not inside the data directory")
         destination = target / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source_data / name, destination)
@@ -99,6 +102,12 @@ def copy_index(
     return tuple(warnings)
 
 
+def _inside_data_dir(path: str) -> bool:
+    """Whether a path from CMake's data stays under the data directory: relative, no ``..``."""
+    parts = PurePosixPath(path)
+    return not parts.is_absolute() and ".." not in parts.parts
+
+
 def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
     """Copy one file a snippet or the index points at; the warning says why not.
 
@@ -106,8 +115,7 @@ def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
     path or one climbing out of it is not copied: the capture must not read
     from or write to places the data directory does not own.
     """
-    parts = PurePosixPath(path)
-    if parts.is_absolute() or ".." in parts.parts:
+    if not _inside_data_dir(path):
         return f"{path}: not inside the data directory, not copied"
     source = source_data / path
     if not source.is_file():

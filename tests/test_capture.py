@@ -383,6 +383,8 @@ def test_a_missing_snippet_fails_the_plugin_but_the_capture_is_stored(
     assert "core.cmake failed" in capsys.readouterr().err
 
     assert main(["captures", "--store", str(store_dir)]) == 0
+    assert main(["analyze", "--store", str(store_dir)]) == 1
+    assert "core.cmake failed: FileNotFoundError" in capsys.readouterr().err
     (summary,) = Store(store_dir).summaries()
     manifest = dump.read_manifest(Store(store_dir).captures_dir / summary.capture_id)
     (plugin,) = manifest.plugins

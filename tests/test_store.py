@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -94,12 +95,35 @@ def test_plugin_statuses_survive_the_manifest(tmp_path: Path) -> None:
     assert manifest.plugins[0].warnings == ("ctest --show-only failed: no ctest",)
 
 
-def test_a_capture_whose_index_was_never_stored_still_lists(tmp_path: Path) -> None:
-    """core.cmake can fail before copying the index; the capture lists with no steps."""
+def _failed_core_cmake(run: Capture) -> Capture:
+    """The same run with core.cmake marked failed, as a callback that crashed leaves it."""
+    failed = replace(
+        run.manifest.plugins[0], status="failed", message="FileNotFoundError: ghost-1.json"
+    )
+    return replace(run, manifest=replace(run.manifest, plugins=(failed,)))
+
+
+def test_a_capture_whose_core_cmake_failed_lists_but_does_not_read(tmp_path: Path) -> None:
+    """It lists with no steps; reading it says what failed instead of a missing file."""
     store = Store(tmp_path / "store")
-    directory = write_capture(store, sample_capture())
+    directory = write_capture(store, _failed_core_cmake(sample_capture()))
     (directory / "raw" / "core.cmake" / "index.json").unlink()
     assert [summary.step_count for summary in store.summaries()] == [0]
+    with pytest.raises(DumpFormatError, match=r"core\.cmake failed: FileNotFoundError"):
+        store.read("latest")
+
+
+def test_a_fill_that_raises_leaves_no_staging_directory(tmp_path: Path) -> None:
+    """A crash while filling is passed on, and nothing half-written stays under captures/."""
+    store = Store(tmp_path / "store")
+
+    def fill(directory: Path) -> Manifest:
+        (directory / "raw").mkdir()
+        raise OSError("disk full")
+
+    with pytest.raises(OSError, match="disk full"):
+        store.write("20261031T120000.000Z-abc123", fill)
+    assert list(store.captures_dir.iterdir()) == []
 
 
 def test_broken_manifest_is_a_dump_format_error(tmp_path: Path) -> None:

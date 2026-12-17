@@ -43,7 +43,7 @@ class CaptureSummary:
         hook: Hook that produced the capture.
         build_dir: Build tree the capture came from.
         labels: The capture's labels.
-        step_count: Number of snippets the index listed; 0 when the index was not stored.
+        step_count: Number of snippets the index listed; 0 when ``core.cmake`` failed.
     """
 
     capture_id: str
@@ -63,13 +63,13 @@ class CaptureSummary:
 
         Raises:
             DumpFormatError: The manifest is malformed.
+            FileNotFoundError: The manifest says ``core.cmake`` was fine but the index is missing.
             IndexFormatError: The copied index is not v1 data.
         """
         manifest = dump.read_manifest(directory)
-        try:
+        step_count = 0  # core.cmake did not store the index
+        if dump.core_cmake_problem(manifest) is None:
             step_count = len(dump.read_index(directory).snippet_paths)
-        except FileNotFoundError:  # core.cmake failed before copying the index
-            step_count = 0
         return cls(
             capture_id=directory.name,
             hook=manifest.hook,
@@ -117,7 +117,11 @@ class Store:
         if staging.exists():
             shutil.rmtree(staging)
         staging.mkdir()
-        dump.write_manifest(staging, fill(staging))
+        try:
+            dump.write_manifest(staging, fill(staging))
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
         staging.rename(final)
         return final
 

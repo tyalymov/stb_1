@@ -163,7 +163,7 @@ def _run_plugin(plugin: CMakeCapture, ctx: CaptureContext) -> PluginStatus:
         warnings = plugin.capture(ctx)
     except Exception as exc:  # the plugin failing is data for the manifest, not a crash
         state = "failed"
-        message = str(exc)
+        message = f"{type(exc).__name__}: {exc}"
     for warning in warnings:
         log.warning("%s: %s", plugin.id, warning)
     return PluginStatus(

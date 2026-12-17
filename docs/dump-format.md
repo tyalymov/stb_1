@@ -51,8 +51,8 @@ Each entry of `plugins`:
 
 A plugin that fails does not lose the capture: the manifest is still written,
 with that plugin marked `failed`, and the callback exits 1. A capture whose
-`core.cmake` failed may lack `raw/core.cmake/index.json`; it lists with no steps
-and `analyze` cannot read it.
+`core.cmake` failed may lack `raw/core.cmake/index.json`; it lists with no steps,
+and reading it fails with the plugin's message from the manifest.
 
 `environment` holds what is true only at capture time:
 
