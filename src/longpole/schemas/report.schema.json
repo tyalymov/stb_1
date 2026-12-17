@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://longpole.invalid/report.schema.json",
+  "title": "longpole report.json, format version 1",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "run": {
+      "$ref": "run.schema.json#/$defs/header"
+    },
+    "sections": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/section"
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "$ref": "run.schema.json#/$defs/plugin"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "run",
+    "sections",
+    "plugins",
+    "warnings"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "section": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "data": {}
+      },
+      "required": [
+        "version",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,122 @@
+"""The report: what ``longpole analyze`` makes out of an enriched run.
+
+``report.json`` holds the run's identity, one section per analyzer, and how
+each analyzer ended. Export reads this file and nothing else, so a section must
+carry everything a renderer needs. ``docs/report-format.md`` describes the
+file; :func:`write_report` and :func:`read_report` are the only code that
+touches it.
+
+This module has no graph library in it, so plugins can import it cheaply.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, is_dataclass
+from pathlib import Path
+from typing import Final
+
+from longpole.errors import ReportFormatError
+from longpole.jsonfields import FieldError, Fields, load_dataclass, load_object
+from longpole.model import PluginStatus
+from longpole.run import RunHeader
+
+REPORT_FORMAT_VERSION: Final = 1
+"""Version of the ``report.json`` layout in ``docs/report-format.md``."""
+
+REPORT_FILE: Final = "report.json"
+"""Name of the file inside ``runs/<id>/``."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Section:
+    """What one analyzer found.
+
+    Attributes:
+        version: Format version of ``data``, declared by the analyzer. A renderer
+            draws the section its own way only if it knows this number.
+        data: Plain JSON, shaped as the analyzer's own documentation says.
+    """
+
+    version: int
+    data: object
+
+
+@dataclass(frozen=True, kw_only=True)
+class Report:
+    """The whole of ``report.json``.
+
+    Attributes:
+        format_version: :data:`REPORT_FORMAT_VERSION`.
+        run: Identity of the run, carried so an exporter can name it and resolve
+            paths even when the summary section is missing.
+        sections: Analyzer id to its section; a failed analyzer has none.
+        plugins: How each analyze plugin ended.
+        warnings: What analyze noticed and an export should show.
+    """
+
+    format_version: int = REPORT_FORMAT_VERSION
+    run: RunHeader
+    sections: dict[str, Section]
+    plugins: tuple[PluginStatus, ...]
+    warnings: tuple[str, ...]
+
+
+def section_json(data: object) -> object:
+    """Section data as plain JSON: a dataclass becomes its fields, tuples become lists.
+
+    The value goes through ``json`` at once, so what cannot be stored fails
+    where the analyzer produced it, not when the report is written.
+
+    Raises:
+        TypeError: The data holds something JSON cannot carry.
+        ValueError: The data holds a number JSON cannot carry (``nan``, ``inf``).
+    """
+    return json.loads(json.dumps(data, default=_plain, allow_nan=False))
+
+
+def _plain(value: object) -> object:
+    """A dataclass nested anywhere in section data, as its fields."""
+    if is_dataclass(value) and not isinstance(value, type):
+        return asdict(value)
+    raise TypeError(f"{type(value).__name__} is not JSON-serialisable")
+
+
+def write_report(directory: Path, report: Report) -> None:
+    """Write ``report.json`` into an existing directory.
+
+    Sections are written sorted by id, so the same findings always give the same file.
+    """
+    document = {
+        "format_version": report.format_version,
+        "run": asdict(report.run),
+        "sections": {
+            name: {"version": section.version, "data": section.data}
+            for name, section in report.sections.items()
+        },
+        "plugins": [asdict(item) for item in report.plugins],
+        "warnings": report.warnings,
+    }
+    text = json.dumps(document, indent=2, sort_keys=True) + "\n"
+    (directory / REPORT_FILE).write_text(text, encoding="utf-8")
+
+
+def read_report(directory: Path) -> Report:
+    """Read ``report.json`` from a run directory.
+
+    Raises:
+        FileNotFoundError: The directory has no ``report.json``.
+        ReportFormatError: The file is not JSON, has another format version, or
+            has a missing field or a field of the wrong type.
+    """
+    path = directory / REPORT_FILE
+    try:
+        document = load_object(path)
+        version = Fields(document).integer("format_version")
+        if version != REPORT_FORMAT_VERSION:
+            raise ReportFormatError(
+                f"{path}: format version {version}, this longpole reads {REPORT_FORMAT_VERSION}"
+            )
+        return load_dataclass(Report, document)
+    except FieldError as exc:
+        raise ReportFormatError(f"{path}: {exc}") from exc

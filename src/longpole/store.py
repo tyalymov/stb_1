@@ -28,15 +28,25 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TypeVar
 
 from longpole import dump
 from longpole import enriched as enrichedfile
+from longpole import report as reportfile
 from longpole import run as runfile
 from longpole.cmake import snippets
 from longpole.enriched import Enriched
-from longpole.errors import IndexFormatError, SnippetFormatError, UnknownReferenceError
+from longpole.errors import (
+    IndexFormatError,
+    SnippetFormatError,
+    UnknownReferenceError,
+    UsageError,
+)
 from longpole.model import Capture, Manifest, capture_time
+from longpole.report import Report
 from longpole.run import Run
+
+_T = TypeVar("_T")
 
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
 
@@ -247,18 +257,9 @@ class Store:
             FileNotFoundError: The store has no run with this id.
             OSError: The store cannot be written.
         """
-        directory = self.runs_dir / run_id
-        if not (directory / runfile.RUN_FILE).is_file():
-            raise FileNotFoundError(f"run {run_id} is not in the store {self.root}")
-        # Unique, so two enrich runs of one run cannot write into each other's staging.
-        staging = Path(tempfile.mkdtemp(prefix=f".tmp-enriched-{run_id}-", dir=self.runs_dir))
-        try:
-            enrichedfile.write_enriched(staging, enriched)
-            final = directory / enrichedfile.ENRICHED_FILE
-            (staging / enrichedfile.ENRICHED_FILE).replace(final)
-            return final
-        finally:
-            shutil.rmtree(staging, ignore_errors=True)
+        return self._replace_in_run(
+            run_id, enrichedfile.ENRICHED_FILE, enrichedfile.write_enriched, enriched
+        )
 
     def read_enriched(self, ref: str) -> Enriched:
         """Load the enriched run a reference names.
@@ -269,6 +270,58 @@ class Store:
             EnrichedFormatError: The ``enriched.json`` cannot be read.
         """
         return enrichedfile.read_enriched(self.resolve_run(ref))
+
+    def write_report(self, run_id: str, report: Report) -> Path:
+        """Store ``report.json`` in the run's directory, replacing an earlier one atomically.
+
+        Raises:
+            FileNotFoundError: The store has no run with this id.
+            OSError: The store cannot be written.
+        """
+        return self._replace_in_run(run_id, reportfile.REPORT_FILE, reportfile.write_report, report)
+
+    def read_report(self, ref: str) -> Report:
+        """Load the report a reference names.
+
+        Raises:
+            UnknownReferenceError: The reference names no single run.
+            UsageError: The run has no report yet.
+            ReportFormatError: The ``report.json`` cannot be read.
+        """
+        directory = self.resolve_run(ref)
+        try:
+            return reportfile.read_report(directory)
+        except FileNotFoundError:
+            raise UsageError(
+                f"run {directory.name} has no report; run `longpole analyze {directory.name}` first"
+            ) from None
+
+    def _replace_in_run(
+        self, run_id: str, name: str, write: Callable[[Path, _T], None], document: _T
+    ) -> Path:
+        """Put one stage's file into a run's directory, atomically.
+
+        ``write`` fills a private staging directory, and the file is renamed
+        into place, so a reader never sees half a file.
+
+        Raises:
+            FileNotFoundError: The store has no run with this id.
+            OSError: The store cannot be written.
+        """
+        directory = self.runs_dir / run_id
+        if not (directory / runfile.RUN_FILE).is_file():
+            raise FileNotFoundError(f"run {run_id} is not in the store {self.root}")
+        # Unique, so two writers of one run cannot write into each other's staging.
+        staging = Path(
+            tempfile.mkdtemp(prefix=f".tmp-{Path(name).stem}-{run_id}-", dir=self.runs_dir)
+        )
+        try:
+            write(staging, document)
+            final = directory / name
+            (staging / name).replace(final)
+            return final
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
 
     def run_summaries(self) -> list[RunSummary]:
         """Every stored run, oldest first, by directory name.

@@ -98,3 +98,11 @@ class EnrichedFormatError(LongpoleError):
     Raised for a file that is not JSON, has another ``format_version``, or
     has a field of the wrong type or a missing one.
     """
+
+
+class ReportFormatError(LongpoleError):
+    """A ``report.json`` does not have the layout ``docs/report-format.md`` describes.
+
+    Raised for a file that is not JSON, has another ``format_version``, or
+    has a field of the wrong type or a missing one.
+    """

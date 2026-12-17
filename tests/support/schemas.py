@@ -25,14 +25,23 @@ def schema_errors(document: object) -> list[str]:
 
 
 def enriched_errors(document: object) -> list[str]:
-    """Violations of ``enriched.schema.json``, as messages.
+    """Violations of ``enriched.schema.json``, as messages."""
+    return _errors("enriched.schema.json", document)
 
-    The schema points into ``run.schema.json`` for the parts it carries, so
-    both are registered under their ids.
+
+def report_errors(document: object) -> list[str]:
+    """Violations of ``report.schema.json``, as messages."""
+    return _errors("report.schema.json", document)
+
+
+def _errors(name: str, document: object) -> list[str]:
+    """Violations of one schema that points into ``run.schema.json``.
+
+    Both are registered under their ids so the reference resolves.
     """
-    run, enriched = _schema("run.schema.json"), _schema("enriched.schema.json")
+    run, schema = _schema("run.schema.json"), _schema(name)
     registry: Registry[Any] = Registry().with_resources(  # pyright: ignore[reportUnknownArgumentType]
-        (schema["$id"], Resource.from_contents(schema)) for schema in (run, enriched)
+        (each["$id"], Resource.from_contents(each)) for each in (run, schema)
     )
-    validator = Draft202012Validator(enriched, registry=registry)
+    validator = Draft202012Validator(schema, registry=registry)
     return [error.message for error in validator.iter_errors(cast(Any, document))]
