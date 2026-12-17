@@ -45,6 +45,25 @@ otherwise, so a project in a subdirectory of a repository gets paths like
 is known by (as CMake wrote it and with symlinks resolved), so the result is
 the same on a machine where the files do not exist.
 
+## Selection
+
+`assemble` takes one capture per kind from one build tree: the newest, unless
+`--capture` names one. Captures named with `--capture` win for their kinds and
+the other kinds come from their tree. A configure, build, test or install
+capture can be chosen; workflow and manual captures cannot. Several trees,
+two captures of one kind and a capture whose `core.cmake` failed are refused
+when named on the command line. Without `--capture` the last is skipped with a
+warning. These things only warn, and the warning goes to `warnings`:
+
+- a kind captured more than once (the newest is taken);
+- a step captured before the one it follows (a test older than the build, a
+  build older than the configure);
+- no configure capture, which leaves `targets` empty.
+
+A store with nothing to assemble gives an empty run: no sessions, a `null`
+`build_dir` and a warning, with exit code 0, so `assemble`, `analyze` and
+`export` can run in a row in CI.
+
 ## Attachments
 
 An attachment points at a file in a capture; nothing is copied, so `captures
@@ -65,3 +84,15 @@ where the file came from. `core.cmake` attaches:
 reply does not carry them. Without a configure capture, or without a reply in
 it, `targets` is empty and `warnings` says so. `tests` comes from the
 `ctest.json` of the newest selected configure or build capture that has one.
+
+## Plugins
+
+The assemble stage runs the plugins `--plugins` selects (default `core.*`) in
+dependency order. `core.cmake` hands over the records: sessions, targets,
+commands and tests. Other plugins have equal rights, whatever their origin,
+through a narrow context: each writes only its own `ext` key and its own
+attachments, and a file may be attached only from the plugin's own `raw/<id>/`
+directory of a selected capture. A plugin that needs command ids requires
+`core.cmake` and reads the records. `plugins` lists how each ended. When one
+fails, or is skipped, the run is still written without what that plugin put
+in it, and the exit code is 1.
