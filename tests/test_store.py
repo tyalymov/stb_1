@@ -453,3 +453,12 @@ def test_id_prefix_and_latest_references_do_not_read_run_files(tmp_path: Path) -
     assert store.resolve_run(runs[1].run.id[:20]).name == runs[1].run.id
     with pytest.raises(RunFormatError):
         store.resolve_run("label:anything")
+
+
+def test_prune_refuses_a_negative_keep(tmp_path: Path) -> None:
+    """The store guards the count itself, whoever calls it."""
+    store = Store(tmp_path / "store")
+    with pytest.raises(ValueError, match="keep must not be negative"):
+        store.prune_runs(keep=-1)
+    with pytest.raises(ValueError, match="keep must not be negative"):
+        store.prune(keep=-1)

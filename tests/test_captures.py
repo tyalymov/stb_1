@@ -117,3 +117,14 @@ def test_prune_deletes_old_runs_and_needs_a_limit(
     assert [e["capture_id"] for e in json.loads(capsys.readouterr().out)] == [
         "20261031T120100.000Z-000002"
     ]
+
+
+def test_prune_refuses_a_negative_keep_and_deletes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--keep -1 would otherwise destroy every raw capture."""
+    store = _store(tmp_path)
+    assert main(["captures", "prune", "--keep", "-1", "--store", str(store)]) == 1
+    assert "--keep must not be negative" in capsys.readouterr().err
+    assert main(["captures", "--store", str(store), "--output-format", "json"]) == 0
+    assert len(json.loads(capsys.readouterr().out)) == 2

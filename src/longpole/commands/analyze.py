@@ -53,12 +53,15 @@ def analyze(
 
     Raises:
         UnknownReferenceError: The reference names no single run.
-        UsageError: The run has not been enriched, a mask is malformed, the masks select no
-            analyze plugin, or the run is a directory outside the store.
+        UsageError: --top is less than 1, the run has not been enriched, a mask is
+            malformed, the masks select no analyze plugin, or the run is a directory
+            outside the store.
         EnrichedFormatError: The stored enriched.json is malformed.
         PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         OSError: The store cannot be written.
     """
+    if top < 1:
+        raise UsageError("--top must be at least 1")
     where = Store(store)
     chosen = engine.select(plugins, ANALYZE)
     directory = where.resolve_run(run)

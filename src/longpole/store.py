@@ -94,7 +94,12 @@ def _prune(
 
     ``ids`` are the stored ids, oldest first; their time is read from the id. Returns the
     deleted ids, sorted.
+
+    Raises:
+        ValueError: ``keep`` is negative, which would delete everything and more.
     """
+    if keep is not None and keep < 0:
+        raise ValueError(f"keep must not be negative, got {keep}")
     doomed: set[str] = set()
     if keep is not None and keep < len(ids):
         doomed.update(ids[: len(ids) - keep])

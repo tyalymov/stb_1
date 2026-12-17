@@ -84,10 +84,12 @@ def prune(
         output_format: text, or json for a program.
 
     Raises:
-        UsageError: Neither limit was given.
+        UsageError: Neither limit was given, or --keep is negative.
     """
     if keep is None and older_than is None:
         raise UsageError("captures prune: give --keep N, --older-than AGE, or both")
+    if keep is not None and keep < 0:
+        raise UsageError("captures prune: --keep must not be negative")
     return _prune(Store(store), keep=keep, older_than=older_than, output_format=output_format)
 
 

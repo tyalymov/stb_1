@@ -88,10 +88,12 @@ def prune(
         output_format: text, or json for a program.
 
     Raises:
-        UsageError: Neither limit was given.
+        UsageError: Neither limit was given, or --keep is negative.
     """
     if keep is None and older_than is None:
         raise UsageError("runs prune: give --keep N, --older-than AGE, or both")
+    if keep is not None and keep < 0:
+        raise UsageError("runs prune: --keep must not be negative")
     deleted = Store(store).prune_runs(keep=keep, older_than=older_than)
     output.result(deleted, output_format, text="\n".join)
     log.info("deleted %d run(s) from %s", len(deleted), store)

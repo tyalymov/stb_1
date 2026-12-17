@@ -137,3 +137,14 @@ def test_prune_by_age_and_leaves_captures_alone(
     assert capsys.readouterr().out.strip() == "20200101T000000.000Z-000002"
     assert [s.capture_id for s in store.summaries()] == ["20200101T000000.000Z-000001"]
     assert store.run_summaries() == []
+
+
+def test_prune_refuses_a_negative_keep_and_deletes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--keep -1 would otherwise delete every run."""
+    store = _store(tmp_path)
+    assert main(["runs", "prune", "--keep", "-1", "--store", str(store)]) == 1
+    assert "--keep must not be negative" in capsys.readouterr().err
+    assert main(["runs", "--store", str(store), "--output-format", "json"]) == 0
+    assert len(json.loads(capsys.readouterr().out)) == 2

@@ -92,6 +92,19 @@ def test_top_limits_the_tables(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert len(summary["slowest_targets"]) == 1
 
 
+@pytest.mark.parametrize("top", ["0", "-1"])
+def test_top_below_one_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], top: str
+) -> None:
+    """--top 0 would empty every table and --top -1 would drop the last row."""
+    store = _enriched_store(tmp_path)
+    capsys.readouterr()
+    code, out, err = _analyze(capsys, "--store", str(store), "--top", top)
+    assert (code, out) == (1, "")
+    assert "--top must be at least 1" in err
+    assert not (store / "runs" / RUN_ID / "report.json").exists()
+
+
 def test_a_reference_picks_the_run_and_the_default_is_the_newest(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
