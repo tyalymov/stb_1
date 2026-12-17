@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -249,9 +250,8 @@ class Store:
         directory = self.runs_dir / run_id
         if not (directory / runfile.RUN_FILE).is_file():
             raise FileNotFoundError(f"run {run_id} is not in the store {self.root}")
-        staging = self.runs_dir / f".tmp-enriched-{run_id}"
-        shutil.rmtree(staging, ignore_errors=True)
-        staging.mkdir()
+        # Unique, so two enrich runs of one run cannot write into each other's staging.
+        staging = Path(tempfile.mkdtemp(prefix=f".tmp-enriched-{run_id}-", dir=self.runs_dir))
         try:
             enrichedfile.write_enriched(staging, enriched)
             final = directory / enrichedfile.ENRICHED_FILE

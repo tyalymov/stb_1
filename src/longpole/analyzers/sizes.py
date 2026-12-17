@@ -103,7 +103,7 @@ def artifact_sizes(run: Capture, *, top: int = 10) -> ArtifactSizes:
     """Collect the artifacts of a capture and rank them.
 
     Pure: reads the capture, touches nothing else. An output written by several
-    steps, as a static library is by ``ar`` and then ``ranlib``, counts once,
+    steps, as a static library is by ``ar``, ``ranlib`` and ``touch``, counts once,
     with the size the last step left it at.
     """
     artifacts = _artifacts(run.steps, run.graph)

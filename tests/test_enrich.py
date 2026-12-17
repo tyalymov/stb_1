@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -169,3 +170,48 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     assert nodes["acme.probe.thing:1"].by == "acme.probe"
     assert "thing:1" not in nodes
     validate_enriched(store / "runs" / RUN_ID)
+
+
+def test_a_run_directory_outside_the_store_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A copy of a run directory elsewhere would be enriched into the store's run of that name."""
+    store = tmp_path / "store"
+    _store_with(store)
+    elsewhere = tmp_path / "elsewhere" / RUN_ID
+    elsewhere.parent.mkdir()
+    shutil.copytree(store / "runs" / RUN_ID, elsewhere)
+    code, out, err = _run(store, capsys, str(elsewhere))
+    assert (code, out) == (1, "")
+    assert f"a run must be in the store {store}" in err
+    assert not (store / "runs" / RUN_ID / "enriched.json").exists()
+
+
+def test_a_run_directory_inside_the_store_is_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The path form still works for the store's own directory."""
+    _store_with(tmp_path)
+    code, out, _ = _run(tmp_path, capsys, str(tmp_path / "runs" / RUN_ID))
+    assert (code, out.strip()) == (0, RUN_ID)
+
+
+def test_a_failed_write_keeps_the_earlier_enriched_file_and_leaves_no_staging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The new file is built in a private directory and moved over the old one only when whole."""
+    store = _store_with(tmp_path)
+    assert _run(tmp_path, capsys)[0] == 0
+    final = tmp_path / "runs" / RUN_ID / "enriched.json"
+    before = final.read_bytes()
+    enriched = read_enriched(final.parent)
+
+    def broken(directory: Path, _enriched: object) -> None:
+        (directory / "enriched.json").write_text("{half")
+        raise OSError("disk full")
+
+    monkeypatch.setattr("longpole.store.enrichedfile.write_enriched", broken)
+    with pytest.raises(OSError, match="disk full"):
+        store.write_enriched(RUN_ID, enriched)
+    assert final.read_bytes() == before
+    assert {path.name for path in (tmp_path / "runs").iterdir()} == {RUN_ID}

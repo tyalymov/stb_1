@@ -103,7 +103,8 @@ class Step:
     """One command CMake launched and timed: a normalised instrumentation snippet.
 
     One snippet is one launched command, not one CMake-level action. A static
-    library therefore yields two ``link`` steps (``ar`` and ``ranlib``) and a
+    library therefore yields several ``link`` steps (four under Ninja: ``rm``,
+    ``ar``, ``ranlib`` and ``touch``; two under Makefiles) and a
     custom command with two ``COMMAND`` entries yields two ``custom`` steps.
     Group by ``target`` or ``outputs`` before reasoning about a target's cost.
 

@@ -14,7 +14,8 @@ and those of the targets it depends on have capture, an order-only dependency,
 and they capture alongside each other and alongside the compile and link steps
 of the targets they depend on. A target's link steps wait for its own
 compiles and for the link steps of its dependencies, and capture one after
-another (a static library is ``ar`` followed by ``ranlib``).
+another (a static library is ``ar`` followed by ``ranlib``, and under Ninja also
+``rm`` and ``touch``).
 
 Ordering the graph does not record, such as a custom command that
 ``DEPENDS`` on another target's artifact, is not counted. The real build can

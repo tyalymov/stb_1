@@ -43,7 +43,9 @@ plugin never needs to change a node another plugin made.
 
 Commands that wrap other commands make no action: `configure`, `generate`,
 `build`, `cmakeBuild`, `cmakeInstall` and `ctest`. They stay in `commands`.
-A wrapper would otherwise dominate any longest path.
+A wrapper would otherwise dominate any longest path. The one exception is
+`cmakeInstall`: when the run has no per-script `install` commands, the
+`cmakeInstall` command is the install action, because it is all there is.
 
 An action has no weight of its own. Its span is from the earliest start to the
 latest end of its commands, and `longpole.enriched.action_span` computes it.

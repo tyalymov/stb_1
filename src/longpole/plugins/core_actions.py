@@ -1,11 +1,11 @@
 """The ``core.actions`` plugin: groups a run's commands into actions.
 
 One action is one thing the build did, however many commands it took: a
-compile, a link (``ar`` then ``ranlib`` is one), a custom command, a test
-(``ctest --repeat`` is one) or the install. Commands that only wrap others
-(``configure``, ``generate``, ``build``, ``cmakeBuild``, ``cmakeInstall``,
-``ctest``) make no action, since a wrapper that spans its children would
-outweigh every one of them on a longest path. The one exception is install:
+compile, a link (a static library's ``rm``, ``ar``, ``ranlib`` and ``touch`` are
+one), a custom command, a test (``ctest --repeat`` is one) or the install.
+Commands that only wrap others (``configure``, ``generate``, ``build``,
+``cmakeBuild``, ``cmakeInstall``, ``ctest``) make no action, since a wrapper that
+spans its children would outweigh every one of them on a longest path. The one exception is install:
 when CMake recorded no per-script ``install`` commands, the ``cmakeInstall``
 wrapper is the install action, as it is all there is.
 

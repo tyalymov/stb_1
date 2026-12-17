@@ -4,7 +4,7 @@ The summary answers the first questions about a build: how long it took,
 how much of that was spent working, where the time went by kind of step,
 and which translation units, targets, tests and custom commands cost the
 most. It groups by what a person thinks of as one thing: a static library
-produces two link snippets (``ar`` and ``ranlib``), so target totals add
+produces several link snippets (``ar`` and ``ranlib`` among them), so target totals add
 up every step that names the target.
 """
 
