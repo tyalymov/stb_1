@@ -40,16 +40,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        cmake: ["4.3.6", "4.4.5"]
+        cmake: ["4.3.6", "4.4.5", "4.5.1"]
+        # A release candidate goes in as an include with experimental: true.
         experimental: [false]
-        include:
-          # Release candidates may break; they inform, they do not block.
-          - os: ubuntu-latest
-            cmake: "4.5.0-rc2"
-            experimental: true
-          - os: macos-latest
-            cmake: "4.5.0-rc2"
-            experimental: true
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -60,7 +53,7 @@ jobs:
       # The action's tag follows the newest CMake in its release catalog;
       # bump it together with the matrix.
       - id: cmake
-        uses: lukka/get-cmake@v4.4.5
+        uses: lukka/get-cmake@v4.5.1
         with:
           cmakeVersion: ${{ matrix.cmake }}
       - run: cmake --version
