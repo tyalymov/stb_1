@@ -5,13 +5,14 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from longpole.enriched import Enriched
 from longpole.plugins import registry
 from longpole.run import Attachment
-from tests.support.clang import attachment, enrich, pair, trace, two_traces
+from tests.support.clang import attachment, enrich, pair, total, trace, two_traces
 
 
 def _status(result: Enriched) -> str:
@@ -130,3 +131,31 @@ def test_core_selection_does_not_import_the_plugin() -> None:
         "sys.exit(1 if 'longpole.plugins.clang' in sys.modules else 0)"
     )
     assert subprocess.run([sys.executable, "-I", "-c", code], check=False).returncode == 0
+
+
+def test_all_phases_of_a_compile_are_stored(tmp_path: Path) -> None:
+    """The cut belongs to the display, so the action keeps every phase."""
+    text = trace(*(total(f"P{n:02d}", n + 1) for n in range(30)))
+    result = enrich(tmp_path, {1: text}, [attachment(1, "build:1")])
+    action = next(e for e in result.graph.nodes if e.node.id == "compile:app:source:a.cpp")
+    clang_ext: dict[str, Any] = action.ext["clang"]  # pyright: ignore[reportAssignmentType]
+    assert len(clang_ext["phases"]) == 30
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"traceEvents": [{"name": "Total X", "ph": "X", "dur": 1e999, "args": {"count": 1}}]}',
+        '{"traceEvents": [{"name": "Source", "ph": "X", "ts": Infinity, "dur": 1}]}',
+        "[" * 100_000 + "]" * 100_000,
+    ],
+    ids=["huge-total", "infinite-ts", "deep-nesting"],
+)
+def test_an_odd_trace_is_a_warning_for_that_trace_only(tmp_path: Path, text: str) -> None:
+    """A number or nesting that cannot be read does not fail the plugin or the other traces."""
+    traces = {1: text, 2: two_traces()[2]}
+    result = enrich(tmp_path, traces, [attachment(1, "build:1"), attachment(2, "build:2")])
+    assert _status(result) == "ok"
+    (status,) = (p for p in result.plugins if p.id == "clang")
+    assert len(status.warnings) <= 1
+    assert "clang.header:source:include/heavy.hpp" in {e.node.id for e in result.graph.nodes}

@@ -7,7 +7,7 @@ and CMake is 4.4 or newer; see ``docs/cmake-behaviors.md``.
 Enrich reads the traces that ``core.cmake`` attached and writes:
 
 - ``ext["clang"]`` on each compile action: the compiler, frontend, backend and
-  include totals, and the longest phases;
+  include totals, and every phase;
 - a ``clang.header`` node for each header, shared by all compiles;
 - a ``clang.includes`` edge from a compile action to each header it included,
   with the time of that header in that compile. There are no edges between
@@ -287,7 +287,8 @@ class Clang:
         try:
             document = json.loads(ctx.attachment_path(attachment.id).read_text(encoding="utf-8"))
             summary = summarize(document)
-        except (OSError, ValueError) as exc:  # a pruned file, bad JSON, another format
+        except (OSError, ValueError, OverflowError, RecursionError) as exc:
+            # a pruned file, bad JSON, another format, a number or nesting no one can read
             warnings.append(f"trace {attachment.id} skipped: {exc}")
             return False
         base = ctx.run.run.absolute(command.working_dir)

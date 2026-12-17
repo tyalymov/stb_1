@@ -56,6 +56,16 @@ def test_markdown_has_the_header_table_and_folds_the_compiles(tmp_path: Path) ->
     assert "| `ParseClass` | 0.7 ms | 3 |" in text
 
 
+def test_a_time_that_rounds_to_a_second_is_not_shown_as_a_thousand_milliseconds(
+    tmp_path: Path,
+) -> None:
+    """999.96 ms is above the largest value the millisecond format can print."""
+    traces = {1: trace(total("Slow", 999_960), total("Quick", 999_940)), 2: trace()}
+    text, _, _ = _export(_report(tmp_path, traces), "markdown")
+    assert "1000.0 ms" not in text
+    assert "| `Quick` | 999.9 ms | 1 |" in text
+
+
 def test_markdown_honours_the_row_budget(tmp_path: Path) -> None:
     """A tiny size limit lowers the rows until the folded blocks go and the table is cut."""
     report = _report(tmp_path)

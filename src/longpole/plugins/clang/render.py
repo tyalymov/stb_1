@@ -27,7 +27,7 @@ def _time(us: int | None) -> str:
     """Microseconds as milliseconds with a decimal, or whole seconds and minutes when long."""
     if us is None:
         return "-"
-    if us < 1_000_000:
+    if us < 999_950:  # 999.96 ms would print as 1000.0 ms
         return f"{us / 1000:.1f} ms"
     return units.duration(us // 1000)
 

@@ -157,3 +157,17 @@ def test_both_text_formats_show_the_section_as_a_generic_tree(tmp_path: Path) ->
         assert text is not None
         assert "clang" in text
         assert "include/heavy.hpp" in text
+
+
+def test_phases_are_summed_over_all_names_and_cut_only_by_top(tmp_path: Path) -> None:
+    """Two compiles with different phase sets: a phase outside each top 12 still adds up."""
+    first = [total(f"P{n:02d}", 100 + n) for n in range(20)]
+    second = [total(f"P{n:02d}", 100 + n) for n in range(10, 30)]
+    traces = {1: trace(*first), 2: trace(*second)}
+    attachments = [attachment(1, "build:1"), attachment(2, "build:2")]
+    enriched = enrich(tmp_path, traces, attachments)
+    full = _section(enriched, top=100).phases
+    assert len(full) == 30
+    assert {p.name: p.us for p in full}["P05"] == 105
+    assert {p.name: p.us for p in full}["P15"] == 230
+    assert [p.name for p in _section(enriched, top=3).phases] == ["P19", "P18", "P17"]

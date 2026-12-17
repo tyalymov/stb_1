@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
-from longpole.plugins.clang.trace import MAX_PHASES, Include, Phase, summarize
+from longpole.plugins.clang.trace import Include, Phase, summarize
 
 
 def pair(
@@ -148,13 +150,54 @@ def test_totals_fill_the_named_fields_and_the_rest_are_phases() -> None:
     )
 
 
-def test_phases_are_capped_at_the_longest() -> None:
-    """Only ``MAX_PHASES`` phases stay, and the shortest go."""
-    events = [total(f"P{n:02d}", n + 1) for n in range(MAX_PHASES + 3)]
+def test_every_phase_is_kept() -> None:
+    """Sums over compiles need all of them, so nothing is cut here."""
+    events = [total(f"P{n:02d}", n + 1) for n in range(60)]
     phases = summarize(doc(*events)).phases
-    assert len(phases) == MAX_PHASES
-    assert phases[0].name == f"P{MAX_PHASES + 2:02d}"
-    assert min(phase.us for phase in phases) == 4
+    assert len(phases) == 60
+    assert phases[0].name == "P59"
+    assert phases[-1].name == "P00"
+
+
+def test_a_header_that_includes_itself_is_counted_once_per_nesting() -> None:
+    """The X-macro pattern: only the outermost entry adds to the inclusive time."""
+    events = [*pair("x.h", 20, 40), *pair("x.h", 10, 60), *pair("x.h", 0, 100)]
+    assert summarize(doc(*events)).includes == (Include(path="x.h", us=100, self_us=100, count=3),)
+
+
+def test_the_same_header_twice_in_a_row_is_still_summed() -> None:
+    """Siblings are not nested, so both add up."""
+    events = [*pair("a.h", 0, 100), *pair("x.h", 10, 30), *pair("x.h", 40, 70)]
+    by_path = {i.path: i for i in summarize(doc(*events)).includes}
+    assert by_path["x.h"] == Include(path="x.h", us=50, self_us=50, count=2)
+
+
+def test_equal_intervals_make_the_later_event_the_parent() -> None:
+    """Clang writes the inner include first, so the later one of two equal ones is the outer."""
+    events = [*pair("in.h", 0, 10), *pair("out.h", 0, 10)]
+    by_path = {i.path: i for i in summarize(doc(*events)).includes}
+    assert (by_path["out.h"].us, by_path["out.h"].self_us) == (10, 0)
+    assert (by_path["in.h"].us, by_path["in.h"].self_us) == (10, 10)
+
+
+@pytest.mark.parametrize("bad", [float("inf"), float("-inf"), float("nan")])
+def test_numbers_that_int_cannot_take_are_skipped(bad: Any) -> None:
+    """``Infinity`` in a trace drops that event and leaves the others."""
+    events = [
+        *pair("ok.h", 0, 10),
+        *pair("bad.h", bad, 20),
+        {"pid": 1, "tid": 1, "ph": "X", "ts": 0, "dur": bad, "name": "Source",
+         "args": {"detail": "bad2.h"}},
+        total("Frontend", bad),
+        total("Backend", 4),
+        {"pid": 1, "tid": 9, "ph": "X", "ts": 0, "dur": 7, "name": "Total Odd",
+         "args": {"count": bad}},
+    ]  # fmt: skip
+    summary = summarize(doc(*events))
+    assert [i.path for i in summary.includes] == ["ok.h"]
+    assert summary.frontend_us is None
+    assert summary.backend_us == 4
+    assert summary.phases == (Phase(name="Odd", us=7, count=0),)
 
 
 def test_a_missing_total_is_none() -> None:

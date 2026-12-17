@@ -41,8 +41,8 @@ that is about a thousand headers per compile, so `enriched.json` grows.
 ## What enrich writes
 
 - `ext["clang"]` on each compile action: `compiler_us`, `frontend_us`,
-  `backend_us`, `headers_us`, the number of `headers`, and the longest
-  `phases` (`name`, `us`, `count`). A total the trace lacks is `null`.
+  `backend_us`, `headers_us`, the number of `headers`, and every
+  phase (`phases`: `name`, `us`, `count`; about 50 names per compile). A total the trace lacks is `null`.
 - A `clang.header` node per header, shared by all compiles. Its id is
   `clang.header:<root>:<path>`, and `attrs.path` is the rooted path.
 - A `clang.includes` edge from the compile action to each header it included,
@@ -65,6 +65,10 @@ microseconds.
 | `compiles` | Compiles by compiler time: `action`, `source`, `compiler_us`, `frontend_us`, `backend_us`, `headers_us`. |
 | `phases` | Phases added up over all compiles: `name`, `us`, `count`. |
 | `hints` | What to change when the section is empty or thin. |
+
+`headers_us` is Clang's own total for includes (`Total Source`). Clang leaves
+some includes out of it, so it need not equal the sum over the header edges.
+A header that includes itself is counted once for the outermost entry.
 
 The inclusive time of a header holds the time of the headers it includes, so
 the `total_us` of different headers overlap and the column must not be added
