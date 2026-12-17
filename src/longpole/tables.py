@@ -43,7 +43,7 @@ def table(
     for index, column in enumerate(columns):
         built.add_column(column, justify="right" if index in aligned else "left", no_wrap=False)
     for row in rows:
-        built.add_row(*row)
+        built.add_row(*(Text(cell) for cell in row))  # Text: no markup, no :emoji: codes
     if title is None:
         return built
     return Group(Text(title), built)

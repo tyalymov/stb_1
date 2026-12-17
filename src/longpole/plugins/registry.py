@@ -63,6 +63,11 @@ BUILTIN = (
         name="core.summary", value="longpole.plugins.core_summary:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(
+        name="core.terminal",
+        value="longpole.plugins.core_terminal:PLUGIN",
+        group=ENTRY_POINT_GROUP,
+    ),
+    EntryPoint(
         name="core.tests", value="longpole.plugins.core_tests:PLUGIN", group=ENTRY_POINT_GROUP
     ),
 )

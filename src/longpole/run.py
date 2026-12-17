@@ -88,6 +88,16 @@ class RunHeader:
     source_dir: str | None
     source_root: str | None
 
+    def absolute(self, path: RootedPath) -> str:
+        """The path as a person reads it: joined to its root, when the run knows the root.
+
+        A path whose root is unknown stays as stored, relative to that root.
+        """
+        base = {"source": self.source_root, "build": self.build_dir}.get(path.root)
+        if base is None or path.path == ".":
+            return base or path.path
+        return f"{base.rstrip('/')}/{path.path}"
+
 
 @dataclass(frozen=True, kw_only=True)
 class Host:
