@@ -2,20 +2,25 @@
 
 A plugin module is imported whenever the plugin is selected, and capture runs
 on every build, so keep the import cheap: no ``networkx`` or other heavy
-imports at module level. Import only types from here. Builders for heavy objects
-will arrive in the contexts of the stages that need them (assemble, enrich).
+imports at module level. The enrich context reaches the graph, which uses
+``networkx``, only through its type, imported for the type checker alone.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
+from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
 
+from longpole.enriched import ActionNode, Edge, Node, Origin, PluginNode, Reason
 from longpole.model import Manifest
-from longpole.paths import PathRoots
-from longpole.run import RunDraft, RunRecords, SessionKind
+from longpole.paths import PathRoots, RootedPath
+from longpole.run import Attachment, Run, RunDraft, RunRecords, SessionKind
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 PLUGIN_API_VERSION = 1
 """The plugin API this longpole provides; a plugin must declare exactly this."""
@@ -138,6 +143,113 @@ class AssembleContext:
         return self._draft.attach(self.plugin_id, kind=kind, path=str(relative), command=command).id
 
 
+@dataclass(frozen=True, kw_only=True)
+class EnrichContext:
+    """What an enrich plugin gets: the run, read-only, and a checked way to add to the graph.
+
+    Every call acts as :attr:`plugin_id`, so a plugin can write only its own
+    ``ext`` entry and is the author of what it adds. Plugins run one after
+    another; what an earlier one added can be read. If a plugin fails, all it
+    added and wrote is removed.
+
+    Attributes:
+        plugin_id: The plugin this context was made for.
+        run: The run being enriched.
+        store_root: The store; attachment paths are relative to it.
+    """
+
+    plugin_id: str
+    run: Run
+    store_root: Path
+    _graph: ExecutionGraph
+
+    def add_node(self, node: ActionNode | PluginNode) -> None:
+        """Add an action, or a node of type ``<plugin id>.<name>`` with an id ``<type>:...``.
+
+        Targets and files are made through :meth:`target` and :meth:`file`.
+
+        Raises:
+            PluginError: The id is taken, or the type, the id or a command id is wrong.
+        """
+        self._graph.add_node(self.plugin_id, node)
+
+    def file(self, path: RootedPath) -> str:
+        """The id of the node of a file; made, with size and ``generated`` from the run, if new."""
+        return self._graph.file(self.plugin_id, path)
+
+    def target(self, fileapi_id: str) -> str:
+        """The id of the node of a target, made if new.
+
+        Raises:
+            ValueError: The run has no target with that File API id.
+        """
+        return self._graph.target(self.plugin_id, fileapi_id)
+
+    def add_edge(
+        self, type: str, source: str, target: str, *, origin: Origin, reason: Reason
+    ) -> Edge:
+        """Add an edge of a core type or of type ``<plugin id>.<name>``.
+
+        Raises:
+            PluginError: An end is not a node, the type or origin is not allowed, the
+                reason has no facts or a fact does not resolve in the run, or the
+                edge (same type, source and target) already exists.
+        """
+        return self._graph.add_edge(
+            self.plugin_id, type, source, target, origin=origin, reason=reason
+        )
+
+    def set_ext(self, element: str | Edge, data: dict[str, object]) -> None:
+        """Replace this plugin's entry in the ``ext`` of a node (by id) or an edge.
+
+        Raises:
+            KeyError: The node or edge does not exist.
+            ValueError: ``data`` cannot be written as JSON.
+        """
+        self._graph.set_ext(self.plugin_id, element, data)
+
+    def ext(self, element: str | Edge) -> Mapping[str, object]:
+        """The ``ext`` of a node or edge, every plugin's entry.
+
+        Raises:
+            KeyError: The node or edge does not exist.
+        """
+        return self._graph.ext(element)
+
+    def node(self, id: str) -> Node | None:
+        """The node with this id, or ``None``."""
+        return self._graph.node(id)
+
+    def nodes(self, type: str | None = None) -> tuple[Node, ...]:
+        """Every node, or those of one type, in the order they were added."""
+        return self._graph.nodes(type)
+
+    def edges(
+        self, type: str | None = None, *, source: str | None = None, target: str | None = None
+    ) -> tuple[Edge, ...]:
+        """Every edge matching the filters, in the order they were added."""
+        return self._graph.edges(type, source=source, target=target)
+
+    def attachments(self, kind: str | None = None) -> tuple[Attachment, ...]:
+        """The run's attachments, or those of one kind."""
+        return tuple(a for a in self.run.attachments if kind is None or a.kind == kind)
+
+    def attachment_path(self, id: str) -> Path:
+        """Where an attachment's file is.
+
+        Raises:
+            KeyError: No attachment has this id.
+            FileNotFoundError: The file is gone, for instance after the capture was pruned.
+        """
+        found = next((a for a in self.run.attachments if a.id == id), None)
+        if found is None:
+            raise KeyError(id)
+        path = self.store_root / found.path
+        if not path.is_file():
+            raise FileNotFoundError(f"attachment {id} points at {path}, which does not exist")
+        return path
+
+
 class Plugin(Protocol):
     """A part of longpole that takes part in one or more stages.
 
@@ -180,6 +292,19 @@ class AssembleHook(Plugin, Protocol):
         ...
 
 
+@runtime_checkable
+class EnrichHook(Plugin, Protocol):
+    """A plugin with the enrich hook: add nodes, edges and ext to the execution graph.
+
+    ``enrich`` writes through ``ctx`` and returns warnings; raising means the
+    plugin failed and nothing it added is kept.
+    """
+
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+        """Add this plugin's part of the graph described by ``ctx``."""
+        ...
+
+
 H = TypeVar("H")
 
 
@@ -202,3 +327,7 @@ CAPTURE = StageSpec(name="capture", hook=CaptureHook)
 
 ASSEMBLE = StageSpec(name="assemble", hook=AssembleHook)
 """The assemble stage."""
+
+
+ENRICH = StageSpec(name="enrich", hook=EnrichHook)
+"""The enrich stage."""
