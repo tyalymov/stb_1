@@ -48,8 +48,8 @@ NO_CAPTURES_HINT = (
 )
 
 NO_CONFIGURE_HINT = (
-    "This build has no configure: the tree was configured before recording started. Run cmake "
-    "on the tree once; later builds come with the target graph."
+    "This run has no configure: the tree was configured before recording started. Run cmake "
+    "on the tree once; later runs come with the target graph."
 )
 
 
@@ -67,7 +67,8 @@ class SessionTotals:
             parallelism the span would approach ``busy_ms`` divided by the
             number of cores.
         command_count: Every command, wrappers included.
-        failed_count: Commands that exited with a non-zero status.
+        failed_count: Leaf commands that exited with a non-zero status; a wrapper
+            fails when what it encloses does, so it is not counted again.
         cmake_version: CMake that configured the tree, when known.
         generator: CMake generator of the tree, when known.
     """
@@ -201,7 +202,9 @@ def _totals(session: Session, commands: Iterable[Command]) -> SessionTotals:
         span_ms=session.duration_ms,
         busy_ms=sum(c.duration_ms for c in own if c.role not in WRAPPER_ROLES),
         command_count=len(own),
-        failed_count=sum(1 for c in own if c.result not in (0, None)),
+        failed_count=sum(
+            1 for c in own if c.role not in WRAPPER_ROLES and c.result not in (0, None)
+        ),
         cmake_version=session.environment.cmake_version,
         generator=session.environment.generator,
     )
@@ -310,7 +313,7 @@ def _hints(sessions: tuple[Session, ...]) -> tuple[str, ...]:
     kinds = {session.kind for session in sessions}
     if not sessions:
         return (NO_CAPTURES_HINT,)
-    if "build" in kinds and "configure" not in kinds:
+    if "configure" not in kinds:
         return (NO_CONFIGURE_HINT,)
     return ()
 

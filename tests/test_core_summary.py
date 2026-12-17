@@ -117,6 +117,13 @@ def test_custom_commands_are_named_by_their_outputs_and_say_how_they_ended() -> 
     assert _data(run).sessions[1].failed_count == 1
 
 
+def test_a_failing_test_counts_once_not_with_its_wrapper() -> None:
+    """The ctest wrapper fails with its test; only the test is a failed command."""
+    run = failing(failing(sample_run(), "test:2", 1), "test:1", 8)
+    test = _data(run).sessions[2]
+    assert (test.command_count, test.failed_count) == (2, 1)
+
+
 def test_the_tables_hold_at_most_top_rows() -> None:
     """``top`` limits every slowest table."""
     data = _data(sample_run(), top=1)
@@ -154,11 +161,15 @@ def test_a_build_without_configure_gets_the_configure_hint() -> None:
 
 
 def test_a_configure_alone_gets_no_hint() -> None:
-    """Only a build missing its configure is worth saying; a test run alone is not that."""
+    """A configure is the setup the hint asks for."""
     run = without_session(without_session(sample_run(), "build"), "test")
     assert _data(run).hints == ()
+
+
+def test_a_test_only_run_gets_the_configure_hint() -> None:
+    """The critical path of such a run points at the hints, so they must say something."""
     run = without_session(without_session(sample_run(), "build"), "configure")
-    assert _data(run).hints == ()
+    assert _data(run).hints == (core_summary.NO_CONFIGURE_HINT,)
 
 
 def test_the_section_obeys_the_report_schema(tmp_path: Path) -> None:

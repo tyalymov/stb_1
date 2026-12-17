@@ -21,6 +21,7 @@ from tests.support.reports import (
     sample_run,
     session,
     validate_report,
+    without_session,
 )
 from tests.support.runs import command, listed_test, run_of, target
 from tests.support.schemas import report_errors
@@ -184,11 +185,31 @@ def test_custom_commands_no_target_claims_are_listed_longest_first() -> None:
 
 def test_a_run_without_targets_says_why_there_is_no_chain() -> None:
     """No configure was recorded, so no wait could be modeled."""
-    run = replace(sample_run(), targets=replace(sample_run().targets, nodes=(), edges=()))
+    run = without_session(sample_run(), "test")
+    run = replace(run, targets=replace(run.targets, nodes=(), edges=()))
     data = _data(run)
     assert data.chains == ()
     assert data.unavailable == cp.NO_TARGETS_REASON
     assert "core.summary" in cp.NO_TARGETS_REASON
+
+
+def test_a_test_only_run_still_gets_its_test_chain() -> None:
+    """The target graph gates the build session only."""
+    run = without_session(without_session(sample_run(), "build"), "configure")
+    run = replace(run, targets=replace(run.targets, nodes=(), edges=()))
+    data = _data(run)
+    assert data.unavailable is None
+    assert [(c.session, [link.kind for link in c.links]) for c in data.chains] == [
+        ("test", ["test"])
+    ]
+
+
+def test_actions_of_zero_length_say_so_instead_of_claiming_no_action_ran() -> None:
+    """A run whose actions all weigh 0 ms is not a run without actions."""
+    run = sample_run()
+    run = replace(run, commands=tuple(replace(c, duration_ms=0) for c in run.commands))
+    data = _data(run)
+    assert data.chains == () and data.unavailable == cp.NO_TIME_REASON
 
 
 def test_a_run_without_actions_says_so() -> None:

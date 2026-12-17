@@ -40,6 +40,7 @@ NO_TARGETS_REASON = (
     "waits for is unknown; see the hints of core.summary"
 )
 NO_WORK_REASON = "no action ran in this run, so there is no chain"
+NO_TIME_REASON = "the actions took no measurable time, so there is no chain"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -163,9 +164,14 @@ class CoreCriticalPath:
         actions = [a for a in ctx.nodes("action") if isinstance(a, ActionNode)]
         targets = _target_names(ctx)
         chains: list[Chain] = []
+        no_graph = False
         for session in enriched.sessions:
             own = {a.id: a for a in actions if a.session == session.kind}
-            if not own or not enriched.targets.nodes:
+            if not own:
+                continue
+            # Only a build waits on the target graph; tests and installs have their own edges.
+            if session.kind == "build" and not enriched.targets.nodes:
+                no_graph = True
                 continue
             reasons = {
                 (e.source, e.target): e.reason
@@ -192,7 +198,7 @@ class CoreCriticalPath:
         ctx.set_section(
             CriticalPathData(
                 chains=tuple(chains),
-                unavailable=_unavailable(ctx, chains),
+                unavailable=_unavailable(chains, has_actions=bool(actions), no_graph=no_graph),
                 unattributed=_unattributed(ctx, actions, commands),
             ),
             version=SECTION_VERSION,
@@ -314,11 +320,13 @@ def _unattributed(
     return tuple(found[: ctx.top])
 
 
-def _unavailable(ctx: AnalyzeContext, chains: Sequence[Chain]) -> str | None:
+def _unavailable(chains: Sequence[Chain], *, has_actions: bool, no_graph: bool) -> str | None:
     """Why no chain could be found, if none was."""
     if chains:
         return None
-    return NO_WORK_REASON if ctx.enriched.targets.nodes else NO_TARGETS_REASON
+    if not has_actions:
+        return NO_WORK_REASON
+    return NO_TARGETS_REASON if no_graph else NO_TIME_REASON
 
 
 PLUGIN = CoreCriticalPath()

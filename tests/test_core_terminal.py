@@ -99,7 +99,7 @@ def test_sections_come_in_display_order() -> None:
 def test_the_no_configure_hint_is_shown() -> None:
     """A build without a configure says what to do about it."""
     text, _ = _terminal(analyzed(without_session(sample_run(), "configure"), *ANALYZERS))
-    assert "hint: This build has no configure" in text
+    assert "hint: This run has no configure" in text
 
 
 def test_a_section_of_another_version_falls_back_to_the_tree() -> None:

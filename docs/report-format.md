@@ -52,12 +52,12 @@ Version 1. The numbers to read first, and what to fix when the run is incomplete
 
 | Key | Meaning |
 |-----|---------|
-| `sessions` | One entry per session, in pipeline order: `kind`, `capture`, `started_at` (UTC, ISO 8601), `span_ms` (first start to last end, wrapper commands included), `busy_ms` (leaf commands added up), `command_count`, `failed_count`, `cmake_version`, `generator`. |
+| `sessions` | One entry per session, in pipeline order: `kind`, `capture`, `started_at` (UTC, ISO 8601), `span_ms` (first start to last end, wrapper commands included), `busy_ms` (leaf commands added up), `command_count`, `failed_count` (leaf commands only), `cmake_version`, `generator`. |
 | `phases` | Leaf commands of every session by role: `role`, `count`, `total_ms`. Wrapper roles (`build`, `cmakeBuild`, `cmakeInstall`, `ctest`) are left out, since they enclose the other commands. |
 | `slowest_sources` | Translation units by compile time, longest first. Each entry has `name`, `path` (a rooted path), `total_ms`, `count` (commands), `detail` (languages). |
 | `slowest_targets` | Targets by the commands of their compile and link actions, with `detail` such as `1 compile, 1 link`. `path` is `null`. Tests are not counted; `core.tests` has them. |
 | `slowest_custom` | Custom commands, named by their outputs, with `detail` `passed` or `failed (exit N)`. |
-| `hints` | Sentences about what is missing: no captures at all, or a build recorded without its configure. |
+| `hints` | Sentences about what is missing: no captures at all, or a run recorded without its configure. |
 | `ext` | The `ext` of the run, as assemble plugins wrote it. |
 
 Each table holds at most `--top` rows.
@@ -71,7 +71,7 @@ chain does. The chain follows the `waited_for` edges of `enriched.json`.
 | Key | Meaning |
 |-----|---------|
 | `chains` | One chain per session that ran actions (build, test, install), in pipeline order. A wait never crosses sessions, since a later session always finds the earlier one finished. |
-| `unavailable` | A sentence about why `chains` is empty, or `null`. A run with no target graph points to the hints of `core.summary`. |
+| `unavailable` | A sentence about why `chains` is empty, or `null`. A build with no target graph points to the hints of `core.summary`. |
 | `unattributed` | Custom commands that belong to no target, longest first, at most `--top`. Each has `action`, `name` (outputs, or the command line) and `duration_ms`. Their waits may be missing from the chains. |
 
 A chain has `session`, `lower_bound_ms`, `span_ms`, `sum_ms` and `links`:
