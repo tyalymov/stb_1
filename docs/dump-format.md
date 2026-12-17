@@ -36,21 +36,22 @@ newest capture.
 | `build_dir` | string | Build tree from the index, with symlinks resolved (`/private/var/...` rather than `/var/...` on macOS). |
 | `environment` | object | See below. |
 | `labels` | array of strings | What `enable --label` gave the callback. |
-| `plugins` | array of objects | What each capture plugin did, in the order they ran. See below. |
+| `plugins` | array of objects | What each capture plugin did, in the order they ran (a plugin needed by another runs first). See below. |
 
 Each entry of `plugins`:
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `id` | string | Plugin id; its files are in `raw/<id>/`. Today only `core.cmake`. |
+| `id` | string | Plugin id; its files are in `raw/<id>/`. `core.cmake` is built in; other plugins come from installed packages that register under the `longpole.plugins` entry point group. |
 | `version` | string | Plugin version that ran. |
 | `status` | string | `ok`, `failed` or `skipped`. |
 | `elapsed_ms` | integer | Wall time the plugin took. |
-| `message` | string or null | Why it failed or was skipped. |
+| `message` | string or null | Why it failed, or why it was skipped, e.g. `needs core.cmake, which failed`. |
 | `warnings` | array of strings | Things it could not do that leave its files usable. |
 
-A plugin that fails does not lose the capture: the manifest is still written,
-with that plugin marked `failed`, and the callback exits 1. A capture whose
+A plugin that fails does not lose the capture, and neither does one that is
+skipped because a plugin it needs failed (it has no `raw/<id>/`): the manifest is still written,
+with that plugin marked `failed` or `skipped`, and the callback exits 1. A capture whose
 `core.cmake` failed may lack `raw/core.cmake/index.json`; it lists with no steps,
 and reading it fails with the plugin's message from the manifest.
 

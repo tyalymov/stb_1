@@ -21,7 +21,6 @@ because the per-step hooks consumed everything already, records nothing.
 from __future__ import annotations
 
 import logging
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -32,9 +31,9 @@ from longpole import __version__, env, output
 from longpole.commands.options import DEFAULT_PLUGINS, PluginMasks
 from longpole.errors import IndexFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import Manifest, PluginState, PluginStatus, new_capture_id
-from longpole.plugins.api import CaptureContext
-from longpole.plugins.registry import CapturePlugin, select_capture_plugins
+from longpole.model import Manifest, PluginStatus, new_capture_id
+from longpole.plugins import engine
+from longpole.plugins.api import CaptureContext, CaptureHook
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -55,8 +54,9 @@ def capture(
     deletes the data; list the tests with ctest after a configure and a build.
     Registered as the callback by 'longpole enable', which puts the store,
     the plugin masks and the labels on its command line; rarely capture by
-    hand. One status line goes to standard error. When a capture plugin fails the capture is still
-    stored, with that plugin marked failed in its manifest, and the exit code is 1.
+    hand. One status line goes to standard error. When a capture plugin fails, or is skipped
+    because a plugin it needs failed, the capture is still stored, with that status in its
+    manifest, and the exit code is 1.
 
     Args:
         index: Index file; CMake appends it to the callback.
@@ -66,11 +66,12 @@ def capture(
 
     Raises:
         UsageError: A mask is malformed, or the masks select no capture plugin.
+        PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         FileNotFoundError: The index is already gone.
         IndexFormatError: The index does not say which files to copy.
         OSError: The store cannot be written.
     """
-    chosen = select_capture_plugins(plugins)
+    chosen = engine.select(plugins, engine.CAPTURE)
     try:
         document = load_object(index)
         fields = Fields(document)
@@ -86,39 +87,42 @@ def capture(
         return 0
 
     capture_id = new_capture_id(datetime.now(UTC))
-    statuses: list[PluginStatus] = []
+    statuses: tuple[PluginStatus, ...] = ()
 
     def fill(directory: Path) -> Manifest:
-        for plugin in chosen:
+        nonlocal statuses
+
+        def invoke(plugin: CaptureHook) -> tuple[str, ...]:
             raw = directory / "raw" / plugin.id
             raw.mkdir(parents=True)
-            ctx = CaptureContext(
-                index=index,
-                hook=hook,
-                build_dir=build_dir,
-                data_dir=data_dir,
-                snippets=snippet_names,
-                raw_dir=raw,
+            return plugin.capture(
+                CaptureContext(
+                    index=index,
+                    hook=hook,
+                    build_dir=build_dir,
+                    data_dir=data_dir,
+                    snippets=snippet_names,
+                    raw_dir=raw,
+                )
             )
-            statuses.append(_run_plugin(plugin, ctx))
+
+        statuses = engine.run_stage(engine.CAPTURE, chosen, invoke)
         return Manifest(
             tool_version=__version__,
             hook=hook,
             build_dir=str(build_dir),
             environment=env.collect(build_dir),
             labels=label,
-            plugins=tuple(statuses),
+            plugins=statuses,
         )
 
     directory = Store(store).write(capture_id, fill)
     log.info("stored %s as %s", hook, directory)
-    failed = [status for status in statuses if status.status == "failed"]
-    for status in failed:
-        log.error("%s failed: %s", status.id, status.message)
-    if failed:
+    bad = [status for status in statuses if status.status != "ok"]
+    if bad:
         output.stderr(
             f"longpole: {hook} recorded as {capture_id}, but "
-            f"{', '.join(status.id for status in failed)} failed"
+            + ", ".join(f"{status.id} {status.status}" for status in bad)
         )
         return 1
     count = len(snippet_names)
@@ -127,31 +131,3 @@ def capture(
         f"{count} snippet{'s' if count != 1 else ''} (longpole analyze)"
     )
     return 0
-
-
-def _run_plugin(plugin: CapturePlugin, ctx: CaptureContext) -> PluginStatus:
-    """Run one capture plugin and record how it went.
-
-    Any exception is the plugin failing, not the callback: the capture is
-    stored with that status, since CMake deletes its data the moment the
-    callback returns and a half capture still says what went wrong.
-    """
-    started = time.monotonic()
-    warnings: tuple[str, ...] = ()
-    message: str | None = None
-    state: PluginState = "ok"
-    try:
-        warnings = plugin.capture(ctx)
-    except Exception as exc:  # the plugin failing is data for the manifest, not a crash
-        state = "failed"
-        message = f"{type(exc).__name__}: {exc}"
-    for warning in warnings:
-        log.warning("%s: %s", plugin.id, warning)
-    return PluginStatus(
-        id=plugin.id,
-        version=plugin.version,
-        status=state,
-        elapsed_ms=round((time.monotonic() - started) * 1000),
-        message=message,
-        warnings=warnings,
-    )

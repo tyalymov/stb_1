@@ -60,8 +60,8 @@ class Plugin(Protocol):
 
 
 @runtime_checkable
-class CaptureHook(Protocol):
-    """The capture hook: store this plugin's files for one index.
+class CaptureHook(Plugin, Protocol):
+    """A plugin with the capture hook: store its files for one index.
 
     ``capture`` writes into ``ctx.raw_dir`` and returns warnings; raising
     means the plugin failed.

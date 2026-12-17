@@ -33,7 +33,7 @@ from longpole.commands.options import (
 )
 from longpole.errors import CMakeToolError, UsageError
 from longpole.model import DataVersion
-from longpole.plugins.registry import select_capture_plugins
+from longpole.plugins import engine
 
 log = logging.getLogger(__name__)
 
@@ -80,9 +80,10 @@ def enable(
     Raises:
         UsageError: A plugin mask is malformed or selects no capture plugin, or a
             label or the store path has a quote in it.
+        PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         OSError: A query directory cannot be created or written.
     """
-    select_capture_plugins(plugins)
+    engine.select(plugins, engine.CAPTURE)
     result = write_query(build_dir, labels=label, store=store, plugins=plugins)
     output.result(result, output_format, text=lambda r: f"enabled: {r.query}")
     return 0

@@ -27,14 +27,14 @@ Output = Annotated[
 """``--output-format FORMAT``."""
 
 DEFAULT_PLUGINS = "core.*"
-"""Capture plugins chosen when ``--plugins`` is not given."""
+"""Plugins chosen when ``--plugins`` is not given."""
 
 PluginMasks = Annotated[
     str,
     Parameter(
         name="--plugins",
         help=(
-            "capture plugins, comma-separated glob masks; -mask excludes (default: core.*); "
+            "plugins, comma-separated glob masks; -mask excludes (default: core.*); "
             "write --plugins=MASKS when the list starts with -"
         ),
     ),

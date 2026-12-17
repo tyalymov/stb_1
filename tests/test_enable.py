@@ -13,6 +13,7 @@ from longpole.commands import enable
 from longpole.model import DataVersion
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
+from tests.support.plugins import install_plugin, plugin_source
 
 CAPTURE_HOOKS = [
     "postGenerate",
@@ -86,6 +87,23 @@ def test_masks_that_select_no_capture_plugin_are_refused_by_enable(
     build = tmp_path / "build"
     assert main(["enable", str(build), "--store", str(tmp_path / "s"), "--plugins=-core.*"]) == 1
     assert "selects no capture plugin" in capsys.readouterr().err
+    assert not build.exists()
+
+
+def test_a_selected_plugin_for_another_api_is_refused_by_enable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Enable loads the plugins it selects, so the mismatch shows now and no query is written."""
+    install_plugin(
+        tmp_path / "site",
+        monkeypatch,
+        plugin_id="acme.probe",
+        source=plugin_source("acme.probe", api_version=2),
+    )
+    build = tmp_path / "build"
+    args = ["enable", str(build), "--store", str(tmp_path / "s"), "--plugins=core.*,acme.probe"]
+    assert main(args) == 1
+    assert "acme.probe was written for plugin API 2" in capsys.readouterr().err
     assert not build.exists()
 
 

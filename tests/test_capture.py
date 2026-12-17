@@ -16,6 +16,7 @@ from longpole.model import Capture
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, InstrumentationQuery, instrumentation_options
+from tests.support.plugins import install_plugin, plugin_source
 
 CHAIN_BUILD_ROLES = {"custom": 3, "compile": 3, "link": 3, "cmakeBuild": 1}
 
@@ -343,6 +344,92 @@ def test_a_mask_for_an_unknown_plugin_is_not_a_warning(
     (summary,) = Store(store_dir).summaries()
     manifest = dump.read_manifest(Store(store_dir).captures_dir / summary.capture_id)
     assert [plugin.id for plugin in manifest.plugins] == ["core.cmake"]
+
+
+def test_an_installed_plugin_writes_its_own_raw_directory_after_the_one_it_needs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The manifest lists core.cmake first because acme.probe requires it."""
+    install_plugin(
+        tmp_path / "site",
+        monkeypatch,
+        plugin_id="acme.probe",
+        source=plugin_source("acme.probe", requires=("core.cmake",)),
+    )
+    index = _stored_index(tmp_path)
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.*"]) == 0
+    (summary,) = Store(store_dir).summaries()
+    directory = Store(store_dir).captures_dir / summary.capture_id
+    assert [(p.id, p.status) for p in dump.read_manifest(directory).plugins] == [
+        ("core.cmake", "ok"),
+        ("acme.probe", "ok"),
+    ]
+    assert (directory / "raw" / "acme.probe" / "probe.txt").read_text() == "probe"
+
+
+def test_an_installed_plugin_that_raises_fails_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Exit 1 and the capture is stored; core.cmake still says ok."""
+    source = plugin_source("acme.probe").replace(
+        '(ctx.raw_dir / "probe.txt").write_text("probe", encoding="utf-8")',
+        'raise RuntimeError("probe broke")',
+    )
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=source)
+    index = _stored_index(tmp_path)
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.*"]) == 1
+    assert "acme.probe failed" in capsys.readouterr().err
+    (summary,) = Store(store_dir).summaries()
+    directory = Store(store_dir).captures_dir / summary.capture_id
+    plugins = {p.id: p for p in dump.read_manifest(directory).plugins}
+    assert plugins["core.cmake"].status == "ok"
+    assert plugins["acme.probe"].status == "failed"
+    assert plugins["acme.probe"].message == "RuntimeError: probe broke"
+
+
+def test_a_plugin_that_needs_a_failed_one_is_skipped_and_the_capture_still_exits_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A missing snippet fails core.cmake; the plugin that requires it never runs."""
+    install_plugin(
+        tmp_path / "site",
+        monkeypatch,
+        plugin_id="acme.probe",
+        source=plugin_source("acme.probe", requires=("core.cmake",)),
+    )
+    index = _stored_index(tmp_path, snippet="ghost-1.json", exists=False)
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.*"]) == 1
+    assert "core.cmake failed, acme.probe skipped" in capsys.readouterr().err
+    (summary,) = Store(store_dir).summaries()
+    directory = Store(store_dir).captures_dir / summary.capture_id
+    plugins = {p.id: p for p in dump.read_manifest(directory).plugins}
+    assert plugins["acme.probe"].status == "skipped"
+    assert plugins["acme.probe"].message == "needs core.cmake, which failed"
+    assert not (directory / "raw" / "acme.probe").exists()
+
+
+def test_a_selection_whose_plugins_lack_the_capture_hook_stores_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Capture refuses it, and so does enable."""
+    install_plugin(
+        tmp_path / "site",
+        monkeypatch,
+        plugin_id="acme.later",
+        source=plugin_source("acme.later", hook=False),
+    )
+    index = _stored_index(tmp_path)
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=acme.later"]) == 1
+    assert "selects no capture plugin" in capsys.readouterr().err
+    assert not store_dir.exists()
+    build = tmp_path / "build"
+    assert main(["enable", str(build), "--store", str(store_dir), "--plugins=acme.later"]) == 1
+    assert "selects no capture plugin" in capsys.readouterr().err
+    assert not build.exists()
 
 
 @pytest.mark.cmake
