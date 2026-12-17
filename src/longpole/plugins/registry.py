@@ -47,6 +47,14 @@ BUILTIN = (
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
+        name="core.utilization",
+        value="longpole.plugins.core_utilization:PLUGIN",
+        group=ENTRY_POINT_GROUP,
+    ),
+    EntryPoint(
+        name="core.sizes", value="longpole.plugins.core_sizes:PLUGIN", group=ENTRY_POINT_GROUP
+    ),
+    EntryPoint(
         name="core.summary", value="longpole.plugins.core_summary:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(

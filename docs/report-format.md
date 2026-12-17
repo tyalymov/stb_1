@@ -97,3 +97,48 @@ A link has these keys:
 
 A tie between equal chains goes to the larger action id, so the same run always
 gives the same chain.
+
+## `core.utilization`
+
+Version 1. How many commands ran at once, to tell a build that waits on its
+dependencies from one that waits on hardware. It needs no other plugin.
+
+`sessions` has one entry for each session that ran leaf commands, in pipeline
+order. The configure session has none: CMake's configure step is serial, and
+advice about cores would mislead. Wrapper commands enclose the others and a
+command with no measurable duration takes no time, so both are left out.
+
+| Key | Meaning |
+|-----|---------|
+| `kind` | Kind of the session. |
+| `cpu_count` | Logical cores of the machine, from the session's environment or else from its host description; `null` when neither is known. |
+| `peak_parallelism` | Most leaf commands running at one moment. |
+| `average_parallelism` | Commands running on average, weighted by time, over the moments when at least one ran. |
+| `active_ms` | Time with at least one command running. |
+| `idle_ms` | Time between the first start and the last end with nothing running: the build tool deciding what to do next, or waiting on something that is not a measured command. |
+| `tail_ms` | Part of `active_ms` with exactly one command running. A long tail is a dependency chain the build could not parallelise. |
+| `recommendation` | One or two sentences with these numbers in them. |
+
+A command that starts the moment another ends does not overlap it.
+
+## `core.sizes`
+
+Version 1. The sizes of what the build wrote. It needs `core.files`, which
+gives the file nodes and the `writes` edges.
+
+Every file with a recorded size and a writing action is one artifact. A file
+that several commands wrote, as `ar` and `ranlib` write a static library, counts
+once at the size the last command left it at. The writing action gives the kind:
+a compile writes an `object`, a custom command a `generated` file, a link what
+its target is (`executable` or `library`, by the File API's target type; a link
+with no target goes by the file extension), and any other action `generated`.
+
+| Key | Meaning |
+|-----|---------|
+| `total_bytes` | Every artifact added up. |
+| `by_kind` | `kind`, `count`, `total_bytes`, in the order executable, library, object, generated; only kinds present. |
+| `by_target` | `target`, `count`, `total_bytes`, largest first, objects included. A generator that belongs to no target is charged to none. |
+| `largest` | The biggest artifacts, largest first: `path` (a rooted path), `size_bytes`, `kind`, `target` (`null` when none). |
+
+`by_target` and `largest` hold at most `--top` rows. `total_bytes` and `by_kind`
+cover every artifact.

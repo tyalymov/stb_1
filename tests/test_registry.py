@@ -44,10 +44,12 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
         "core.files",
         "core.custom",
         "core.link_inputs",
+        "core.sizes",
         "core.summary",
         "core.tests",
         "core.schedule",
         "core.critical_path",
+        "core.utilization",
     ]
     assert module not in sys.modules
 
@@ -64,10 +66,12 @@ def test_a_selected_plugin_loads_and_runs_in_id_order(
         "core.files",
         "core.custom",
         "core.link_inputs",
+        "core.sizes",
         "core.summary",
         "core.tests",
         "core.schedule",
         "core.critical_path",
+        "core.utilization",
     ]
     assert _ids("acme.probe,nothing.like.this") == ["acme.probe"]
 
@@ -120,10 +124,12 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
         "core.files",
         "core.custom",
         "core.link_inputs",
+        "core.sizes",
         "core.summary",
         "core.tests",
         "core.schedule",
         "core.critical_path",
+        "core.utilization",
     ]
     with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
         _ids("acme.probe")
@@ -212,6 +218,8 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
         "engine.select('core.*', api.ANALYZE)\n"
         "import longpole.plugins.core_summary\n"
         "import longpole.plugins.core_critical_path\n"
+        "import longpole.plugins.core_utilization\n"
+        "import longpole.plugins.core_sizes\n"
         "import longpole.cli\n"
         "heavy = [m for m in ('networkx', 'jsonschema') if m in sys.modules]\n"
         "assert not heavy, heavy\n"
@@ -243,10 +251,12 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
             "core.files",
             "core.custom",
             "core.link_inputs",
+            "core.sizes",
             "core.summary",
             "core.tests",
             "core.schedule",
             "core.critical_path",
+            "core.utilization",
         ]
     assert "--plugins clang matches no known plugin" in caplog.text
 
