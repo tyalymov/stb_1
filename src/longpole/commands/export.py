@@ -1,9 +1,9 @@
-"""``longpole export``: write a capture out in a format another tool reads.
+"""``longpole export``: render a stored report in a format another tool reads.
 
-The report lives in the store as data; this command renders it. Each
-format is a flag with a destination path, so one invocation can write
-several files. A destination of ``-`` sends that format to standard output
-instead, which only makes sense for one format at a time.
+Export reads ``report.json`` and nothing else. Each format is a flag with a
+destination path, so one invocation can write several files; a destination of
+``-`` sends that format to standard output. With no flag the terminal
+rendering is printed, which shows an old report without analyzing it again.
 """
 
 from __future__ import annotations
@@ -15,12 +15,10 @@ from typing import Annotated
 from cyclopts import Parameter
 
 from longpole import output
-from longpole.analyzers.report import build_report
-from longpole.commands.options import DEFAULT_STORE, StorePath
-from longpole.errors import UnknownReferenceError, UsageError
-from longpole.exporters import markdown as markdown_snapshot
-from longpole.exporters import perfetto as perfetto_trace
-from longpole.model import Capture
+from longpole.commands.options import DEFAULT_PLUGINS, DEFAULT_STORE, PluginMasks, StorePath
+from longpole.export import export_report
+from longpole.plugins import engine
+from longpole.plugins.api import EXPORT
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -29,44 +27,55 @@ STDOUT = "-"
 
 
 def export(
-    capture: str | None = None,
+    run: str = "latest",
     /,
     *,
     store: StorePath = DEFAULT_STORE,
+    plugins: PluginMasks = DEFAULT_PLUGINS,
     perfetto: Annotated[str | None, Parameter(metavar="PATH", allow_leading_hyphen=True)] = None,
     markdown: Annotated[str | None, Parameter(metavar="PATH", allow_leading_hyphen=True)] = None,
 ) -> int:
-    """Write a capture as a Perfetto trace or a Markdown snapshot.
+    """Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.
 
-    Render one stored capture for another tool. --perfetto writes a Chrome JSON
-    trace that ui.perfetto.dev opens directly; --markdown writes a snapshot
-    for a CI job summary or check capture. Defaults to the newest capture in the
-    store.
+    Read runs/<id>/report.json (run longpole analyze first) and let the export
+    plugins draw it. --perfetto writes a Chrome JSON trace that ui.perfetto.dev
+    opens directly; --markdown writes a snapshot for a CI job summary or check
+    run. With neither, the terminal tables are printed. When an export plugin
+    fails or is skipped the other formats are still written, and the exit code
+    is 1.
 
     Args:
-        capture: Capture id or prefix, latest, latest~N, label:<name>,
-            or a dump path.
-        store: Store to read.
+        run: Run id or prefix, latest, latest~N, label:<name>, or a run directory.
+        store: Store to read the report from.
+        plugins: Plugins to run, as comma-separated glob masks.
         perfetto: Write the Perfetto trace to PATH ('-' for standard output).
         markdown: Write the Markdown snapshot to PATH ('-' for standard output).
 
     Raises:
-        UsageError: No format was requested.
-        UnknownReferenceError: The reference names no capture, or there is no capture to default to.
-        DumpFormatError: The stored capture is malformed.
+        UnknownReferenceError: The reference names no single run.
+        UsageError: The run has no report, a mask is malformed, or the masks select no
+            export plugin.
+        ReportFormatError: The stored report.json is malformed.
+        PluginError: A selected plugin cannot be loaded.
         OSError: A destination cannot be written.
     """
-    if perfetto is None and markdown is None:
-        raise UsageError(
-            "export: choose at least one format, e.g. --perfetto trace.json or --markdown run.md"
-        )
-    loaded = load_capture(Store(store), capture)
-    report = build_report(loaded)
-    if perfetto is not None:
-        _write(perfetto, perfetto_trace.format_trace(loaded, report), "Perfetto trace")
-    if markdown is not None:
-        _write(markdown, markdown_snapshot.format_markdown(report), "Markdown snapshot")
-    return 0
+    chosen = engine.select(plugins, EXPORT, closed=False)
+    report = Store(store).read_report(run)
+    wanted = [
+        (name, destination)
+        for name, destination in (("perfetto", perfetto), ("markdown", markdown))
+        if destination is not None
+    ] or [("terminal", STDOUT)]
+    failed = False
+    for name, destination in wanted:
+        text, statuses = export_report(report, name, chosen)
+        failed = failed or any(status.status != "ok" for status in statuses)
+        if text is None:
+            output.stderr(f"longpole: no export plugin wrote the {name} document; nothing written")
+            failed = True
+        else:
+            _write(destination, text, name)
+    return 1 if failed else 0
 
 
 def _write(destination: str, text: str, what: str) -> None:
@@ -76,21 +85,3 @@ def _write(destination: str, text: str, what: str) -> None:
         return
     Path(destination).write_text(text, encoding="utf-8")
     log.info("wrote %s to %s", what, destination)
-
-
-def load_capture(store: Store, ref: str | None) -> Capture:
-    """Pick the capture to export.
-
-    Raises:
-        UnknownReferenceError: The reference matches nothing, or the store is empty.
-        DumpFormatError: The capture on disk is malformed.
-    """
-    if ref is not None:
-        return store.read(ref)
-    latest = store.latest()
-    if latest is None:
-        raise UnknownReferenceError(
-            f"no captures in {store.root}; "
-            "build with instrumentation enabled first (longpole enable)"
-        )
-    return latest

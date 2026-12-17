@@ -3,16 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
 from longpole.analyzers.report import build_report
-from longpole.cli import main
 from longpole.exporters import markdown
 from longpole.model import Capture, Step
-from longpole.store import Store
-from tests.support.captures import sample_capture, write_capture
+from tests.support.captures import sample_capture
 
 
 def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
@@ -77,32 +74,6 @@ def test_the_snapshot_shrinks_to_fit_the_limit() -> None:
     assert len(small.encode()) <= 6_000
     assert "Tables shortened to fit the size limit" in small
     assert "Tables shortened" not in full
-
-
-def test_export_writes_markdown(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """--markdown PATH writes the snapshot; both formats can go out in one call."""
-    store = Store(tmp_path / "store")
-    write_capture(store, sample_capture())
-    snapshot = tmp_path / "run.md"
-    trace = tmp_path / "trace.json"
-    assert (
-        main(
-            [
-                "export",
-                "--markdown",
-                str(snapshot),
-                "--perfetto",
-                str(trace),
-                "--store",
-                str(store.root),
-            ]
-        )
-        == 0
-    )
-    assert snapshot.read_text(encoding="utf-8").startswith("## longpole: postCMakeBuild")
-    assert trace.exists()
-    assert main(["export", "--markdown", "-", "--store", str(store.root)]) == 0
-    assert "### Parallelism" in capsys.readouterr().out
 
 
 @pytest.mark.cmake

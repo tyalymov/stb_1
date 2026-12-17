@@ -264,4 +264,4 @@ def test_prior_states_take_the_worst_outcome_and_count_a_missing_status_as_skipp
         Probe("c", on_enrich=_noop),
     ]
     states = engine.prior_states([(ENRICH, [ok, failed]), (ANALYZE, [skipped])], plugins)
-    assert states == {"b": "failed", "c": "skipped"}
+    assert states == {"a": "ok", "b": "failed", "c": "skipped"}

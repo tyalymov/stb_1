@@ -12,7 +12,7 @@ hook delivers, and shows what actually gated it.
 │ disable      Switch CMake instrumentation off for a build tree.                                  │
 │ enable       Switch CMake instrumentation on for a build tree.                                   │
 │ enrich       Enrich a run: group its commands into actions and link them into a graph.           │
-│ export       Write a capture as a Perfetto trace or a Markdown snapshot.                         │
+│ export       Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.   │
 │ --help (-h)  Display this message and exit.                                                      │
 │ --version    Display application version.                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -182,3 +182,21 @@ def test_a_requirement_that_failed_in_an_earlier_stage_skips_the_plugin() -> Non
         ("b", "skipped", "needs a, which failed in an earlier stage")
     ]
     assert calls == []
+
+
+def test_an_open_selection_allows_requirements_outside_it() -> None:
+    """With ``closed=False`` the missing requirement is ignored for the order."""
+    plugins = [Fake("b", ("a",)), Fake("c", ("b", "elsewhere"))]
+    assert _ids(engine.order(plugins, closed=False)) == ["b", "c"]
+
+
+def test_a_requirement_outside_the_selection_runs_only_if_a_prior_stage_says_ok() -> None:
+    """Unknown to both the selection and the earlier stages means it did not run: skipped."""
+    plugins: list[Plugin] = [Fake("b", ("a",))]
+    statuses, calls = _run(plugins)
+    assert [(s.status, s.message) for s in statuses] == [
+        ("skipped", "needs a, which skipped in an earlier stage")
+    ]
+    assert calls == []
+    statuses, calls = _run(plugins, prior={"a": "ok"})
+    assert [s.status for s in statuses] == ["ok"] and calls == ["b"]

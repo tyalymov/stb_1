@@ -59,6 +59,7 @@ def test_command_help_lists_its_own_arguments(capsys: pytest.CaptureFixture[str]
     assert "Usage: longpole export" in out
     assert "--perfetto PATH" in out
     assert "--markdown PATH" in out
+    assert "--plugins" in out
 
 
 def test_version_prints_the_package_version(capsys: pytest.CaptureFixture[str]) -> None:

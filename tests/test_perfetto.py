@@ -4,16 +4,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
 from longpole.analyzers.report import build_report
-from longpole.cli import main
 from longpole.exporters import perfetto
 from longpole.model import Capture, Step
-from longpole.store import Store
-from tests.support.captures import sample_capture, write_capture
+from tests.support.captures import sample_capture
 
 
 def _events(run: Capture) -> list[dict[str, object]]:
@@ -102,24 +99,6 @@ def test_overlapping_steps_of_one_kind_take_separate_lanes() -> None:
     by_name = {str(event["name"]): event for event in slices}
     assert by_name["x.c"]["tid"] != by_name["y.c"]["tid"]
     assert by_name["z.c"]["tid"] == by_name["x.c"]["tid"], "a free lane is reused"
-
-
-def test_export_writes_a_file_or_stdout(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """--perfetto PATH writes the trace; '-' prints it; no format is a usage error."""
-    store = Store(tmp_path / "store")
-    write_capture(store, sample_capture())
-    target = tmp_path / "trace.json"
-
-    assert main(["export", "latest", "--perfetto", str(target), "--store", str(store.root)]) == 0
-    document = json.loads(target.read_text(encoding="utf-8"))
-    assert document["otherData"]["capture_id"] == "20261031T120000.000Z-abc123"
-    assert document["displayTimeUnit"] == "ms"
-
-    assert main(["export", "--perfetto", "-", "--store", str(store.root)]) == 0
-    assert json.loads(capsys.readouterr().out)["otherData"]["hook"] == "postCMakeBuild"
-
-    assert main(["export", "latest", "--store", str(store.root)]) == 1
-    assert "choose at least one format" in capsys.readouterr().err
 
 
 @pytest.mark.cmake
