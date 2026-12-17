@@ -8,9 +8,10 @@ will arrive in the contexts of the stages that need them (assemble, enrich).
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Generic, Literal, Protocol, TypeVar, runtime_checkable
+from typing import Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
 
 from longpole.model import Manifest
 from longpole.paths import PathRoots
@@ -54,7 +55,6 @@ class CaptureInput:
     Attributes:
         kind: Session kind the capture makes.
         capture_id: Store id of the capture.
-        directory: The capture's dump directory.
         manifest: The capture's manifest.
         raw_dir: ``raw/<plugin id>/`` of the capture, for the plugin the context
             belongs to; may not exist.
@@ -62,7 +62,6 @@ class CaptureInput:
 
     kind: SessionKind
     capture_id: str
-    directory: Path
     manifest: Manifest
     raw_dir: Path
 
@@ -82,7 +81,6 @@ class AssembleContext:
         store_root: The store; attachment paths are relative to it.
         captures: The selected captures in pipeline order.
         roots: Path roots, fixed before any plugin runs.
-        draft: What the plugins have written so far; use the methods instead.
     """
 
     plugin_id: str
@@ -90,11 +88,11 @@ class AssembleContext:
     store_root: Path
     captures: tuple[CaptureInput, ...]
     roots: PathRoots
-    draft: RunDraft
+    _draft: RunDraft
 
     def records(self) -> RunRecords | None:
         """Records set by an earlier plugin, or ``None``."""
-        return self.draft.records()
+        return self._draft.records()
 
     def set_records(self, records: RunRecords) -> None:
         """Hand over the records of the run; ``core.cmake`` does this.
@@ -102,11 +100,22 @@ class AssembleContext:
         Raises:
             PluginError: Another plugin, or this one, already set them.
         """
-        self.draft.set_records(self.plugin_id, records)
+        self._draft.set_records(self.plugin_id, records)
 
     def set_ext(self, data: dict[str, object]) -> None:
-        """Replace this plugin's entry under ``ext``; no other entry can be written."""
-        self.draft.set_ext(self.plugin_id, data)
+        """Replace this plugin's entry under ``ext``; no other entry can be written.
+
+        The data is checked here, while the plugin is still the one running, so
+        that data JSON cannot hold fails this plugin and not the write of the run.
+
+        Raises:
+            ValueError: ``data`` cannot be written as JSON.
+        """
+        try:
+            text = json.dumps(data)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"ext data of plugin {self.plugin_id} is not JSON: {exc}") from exc
+        self._draft.set_ext(self.plugin_id, cast(dict[str, object], json.loads(text)))
 
     def attach(self, file: Path, *, kind: str, command: str | None = None) -> str:
         """Point the run at a file in this plugin's ``raw/`` directory of a selected capture.
@@ -122,11 +131,11 @@ class AssembleContext:
         if not any(resolved.is_relative_to(c.raw_dir.resolve()) for c in self.captures):
             raise ValueError(f"{file} is outside the raw directories of plugin {self.plugin_id}")
         if command is not None:
-            records = self.draft.records()
+            records = self._draft.records()
             if records is None or command not in {c.id for c in records.commands}:
                 raise ValueError(f"unknown command {command!r}")
         relative = PurePosixPath(*resolved.relative_to(self.store_root.resolve()).parts)
-        return self.draft.attach(self.plugin_id, kind=kind, path=str(relative), command=command).id
+        return self._draft.attach(self.plugin_id, kind=kind, path=str(relative), command=command).id
 
 
 class Plugin(Protocol):

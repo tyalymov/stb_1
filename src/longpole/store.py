@@ -226,15 +226,15 @@ class Store:
         """Directory holding one subdirectory per assembled run."""
         return self.root / "runs"
 
-    def write_run(self, run_id: str, run: Run) -> Path:
-        """Store a run under ``runs/<run_id>/run.json``, atomically.
+    def write_run(self, run: Run) -> Path:
+        """Store a run under ``runs/<its id>/run.json``, atomically.
 
         Raises:
             FileExistsError: A run with that id is already stored.
             OSError: The store cannot be written.
         """
         return _write_dir(
-            self.runs_dir, run_id, "run", lambda staging: runfile.write_run(staging, run)
+            self.runs_dir, run.run.id, "run", lambda staging: runfile.write_run(staging, run)
         )
 
     def run_summaries(self) -> list[RunSummary]:

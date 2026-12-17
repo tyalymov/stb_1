@@ -301,6 +301,21 @@ PLUGIN = Thief()
 """
 
 
+_BAD_EXT = """
+class BadExt:
+    id = "acme.badext"
+    version = "1.0"
+    api_version = 1
+    requires = ("core.cmake",)
+
+    def assemble(self, ctx):
+        ctx.set_ext({"when": object()})
+        return ()
+
+PLUGIN = BadExt()
+"""
+
+
 def _give_probe_file(store: Store, capture_id: str) -> None:
     """What an ``acme.probe`` capture hook would have left in its raw directory."""
     raw = store.captures_dir / capture_id / "raw" / "acme.probe"
@@ -343,3 +358,18 @@ def test_a_plugin_attaching_a_file_of_another_plugin_fails_alone(
     assert run.attachments == ()
     assert len(run.commands) == 2 * STEPS
     assert "acme.thief failed" in captured.err
+
+
+def test_ext_data_that_is_not_json_fails_its_plugin_and_not_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The write of run.json would have crashed; now the plugin is recorded as failed."""
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.badext", source=_BAD_EXT)
+    store = Store(tmp_path / "store")
+    sample_pass(store, kinds=("configure", "build"))
+    code = main(["assemble", "--store", str(store.root), "--plugins=core.*,acme.*"])
+    captured = capsys.readouterr()
+    run = read_run(store.runs_dir / captured.out.strip())
+    assert code == 1
+    assert {p.id: p.status for p in run.plugins} == {"core.cmake": "ok", "acme.badext": "failed"}
+    assert run.ext == {}

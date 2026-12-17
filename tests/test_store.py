@@ -413,7 +413,7 @@ def _three_runs(store: Store) -> list[Run]:
         _run("20261031T120200.000Z-000003", build_dir=None),
     ]
     for run in runs:
-        store.write_run(run.run.id, run)
+        store.write_run(run)
     return runs
 
 
@@ -471,12 +471,12 @@ def test_a_failed_run_write_leaves_nothing_and_a_repeat_is_refused(tmp_path: Pat
     store = Store(tmp_path / "store")
     bad = replace(_run("20261031T120000.000Z-000001"), ext={"x": object()})
     with pytest.raises(TypeError):
-        store.write_run(bad.run.id, bad)
+        store.write_run(bad)
     assert list(store.runs_dir.iterdir()) == []
     good = _run("20261031T120000.000Z-000001")
-    store.write_run(good.run.id, good)
+    store.write_run(good)
     with pytest.raises(FileExistsError, match=r"run 20261031T120000\.000Z-000001 already exists"):
-        store.write_run(good.run.id, good)
+        store.write_run(good)
 
 
 def test_a_broken_run_file_is_a_run_format_error(tmp_path: Path) -> None:

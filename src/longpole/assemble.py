@@ -285,7 +285,6 @@ def assemble_run(
             CaptureInput(
                 kind=kind,
                 capture_id=summary.capture_id,
-                directory=store.captures_dir / summary.capture_id,
                 manifest=manifests[summary.capture_id],
                 raw_dir=store.captures_dir / summary.capture_id / "raw" / plugin.id,
             )
@@ -297,7 +296,7 @@ def assemble_run(
             store_root=store.root,
             captures=captures,
             roots=roots,
-            draft=draft,
+            _draft=draft,
         )
         return plugin.assemble(context)
 

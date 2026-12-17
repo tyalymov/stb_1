@@ -64,7 +64,7 @@ def assemble(
     explicit = [CaptureSummary.read(_stored(where, ref)) for ref in capture]
     selection = select_captures(where.summaries(), explicit)
     run = assemble_run(where, selection, chosen, repo_root=repo_root, now=datetime.now(UTC))
-    where.write_run(run.run.id, run)
+    where.write_run(run)
     output.stdout(run.run.id)
     kinds = ", ".join(f"{kind} {summary.capture_id}" for kind, summary in selection.captures)
     count = len(run.warnings)

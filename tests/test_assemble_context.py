@@ -55,13 +55,12 @@ def _contexts(store: Path, draft: RunDraft, *plugin_ids: str) -> list[AssembleCo
                 CaptureInput(
                     kind="build",
                     capture_id=CAPTURE,
-                    directory=directory,
                     manifest=manifest,
                     raw_dir=directory / "raw" / plugin_id,
                 ),
             ),
             roots=PathRoots.of(build_dir="/b", source_root="/s"),
-            draft=draft,
+            _draft=draft,
         )
         for plugin_id in plugin_ids
     ]
@@ -178,3 +177,23 @@ def test_finish_without_the_records_owner_gives_empty_records_and_drops_their_at
     run = draft.finish(_header(), statuses, ())
     assert run.commands == ()
     assert [a.id for a in run.attachments] == ["acme.good/1"]
+
+
+def test_set_ext_refuses_data_json_cannot_hold(tmp_path: Path) -> None:
+    """The plugin that hands over such data fails at the call, and nothing reaches the draft."""
+    draft = RunDraft()
+    (ctx,) = _contexts(tmp_path, draft, "acme.a")
+    with pytest.raises(ValueError, match="not JSON"):
+        ctx.set_ext({"x": object()})
+    run = draft.finish(_header(), _ok("acme.a"), ())
+    assert run.ext == {}
+
+
+def test_set_ext_keeps_a_copy(tmp_path: Path) -> None:
+    """Changing the dict after the call does not change the run."""
+    draft = RunDraft()
+    (ctx,) = _contexts(tmp_path, draft, "acme.a")
+    data: dict[str, object] = {"n": 1}
+    ctx.set_ext(data)
+    data["n"] = 2
+    assert draft.finish(_header(), _ok("acme.a"), ()).ext == {"acme.a": {"n": 1}}
