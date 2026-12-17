@@ -1,0 +1,160 @@
+"""Running the plugins of one stage in dependency order.
+
+Every stage works the same way: the plugins a ``--plugins`` selection chose
+are put in one order, the one ``requires`` dictates, and the stage runs the
+ones that have its hook. A plugin that needs another one that failed, or was
+skipped, in the same stage does not run.
+"""
+
+from __future__ import annotations
+
+import heapq
+import logging
+import time
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass
+from typing import Generic, TypeVar, cast
+
+from longpole.errors import PluginError
+from longpole.model import PluginState, PluginStatus
+from longpole.plugins.api import CaptureHook, Plugin, Stage
+
+log = logging.getLogger(__name__)
+
+H = TypeVar("H")
+
+
+@dataclass(frozen=True, kw_only=True)
+class StageSpec(Generic[H]):
+    """A stage and the hook protocol its plugins implement.
+
+    Attributes:
+        name: Stage name.
+        hook: Runtime-checkable protocol of the stage's hook.
+    """
+
+    name: Stage
+    hook: type[H]
+
+
+CAPTURE = StageSpec(name="capture", hook=CaptureHook)
+
+
+def order(plugins: Sequence[Plugin], *, installed: Collection[str] = ()) -> tuple[Plugin, ...]:
+    """Put a selection in run order: required plugins first, ties by id.
+
+    ``installed`` holds the ids of plugins that exist but are not selected,
+    only so the error can say that a missing requirement is there to select.
+
+    Raises:
+        PluginError: A plugin requires one that is not in the selection, or
+            the requirements form a cycle.
+    """
+    by_id = {plugin.id: plugin for plugin in plugins}
+    for plugin in plugins:
+        for required in plugin.requires:
+            if required not in by_id:
+                where = "installed but not selected" if required in installed else "not installed"
+                raise PluginError(
+                    f"plugin {plugin.id} requires {required}, which is {where}; "
+                    f"select it in --plugins"
+                )
+    waiting = {plugin.id: len(set(plugin.requires)) for plugin in plugins}
+    ready = [plugin_id for plugin_id, count in waiting.items() if count == 0]
+    heapq.heapify(ready)
+    ordered: list[Plugin] = []
+    while ready:
+        plugin_id = heapq.heappop(ready)
+        ordered.append(by_id[plugin_id])
+        for other in plugins:
+            if plugin_id in other.requires:
+                waiting[other.id] -= 1
+                if waiting[other.id] == 0:
+                    heapq.heappush(ready, other.id)
+    if len(ordered) < len(plugins):
+        stuck = {plugin_id for plugin_id, count in waiting.items() if count > 0}
+        raise PluginError(f"plugins require each other in a cycle: {_find_cycle(by_id, stuck)}")
+    return tuple(ordered)
+
+
+def _find_cycle(by_id: dict[str, Plugin], stuck: set[str]) -> str:
+    """Name a cycle among the plugins Kahn's algorithm could not place.
+
+    Every stuck plugin requires another stuck one, so walking requirements
+    from any of them must come back to a plugin already seen.
+    """
+    path = [min(stuck)]
+    while True:
+        following = min(r for r in by_id[path[-1]].requires if r in stuck)
+        if following in path:
+            return " -> ".join([*path[path.index(following) :], following])
+        path.append(following)
+
+
+def run_stage(
+    stage: StageSpec[H],
+    plugins: Sequence[Plugin],
+    invoke: Callable[[H], tuple[str, ...]],
+) -> tuple[PluginStatus, ...]:
+    """Run ``invoke`` for each plugin that has the stage's hook, in the order given.
+
+    ``plugins`` must already be in run order (see :func:`order`). ``invoke``
+    gets the plugin as its hook and returns warnings; raising marks the
+    plugin failed, since one plugin failing must not stop the others or lose
+    what the stage already wrote. A plugin is skipped when any plugin it
+    requires, directly or not, ran here and did not end ``ok``. Plugins
+    without the hook get no status.
+    """
+    by_id = {plugin.id: plugin for plugin in plugins}
+    outcome: dict[str, PluginState] = {}
+    statuses: list[PluginStatus] = []
+    for plugin in plugins:
+        if not isinstance(plugin, stage.hook):
+            continue
+        hook = cast("H", plugin)
+        blocker = _blocker(plugin, by_id, outcome)
+        started = time.monotonic()
+        warnings: tuple[str, ...] = ()
+        message: str | None = None
+        state: PluginState = "ok"
+        if blocker is not None:
+            state = "skipped"
+            message = f"needs {blocker}, which {outcome[blocker]}"
+        else:
+            try:
+                warnings = invoke(hook)
+            except Exception as exc:  # the plugin failing is data for the report, not a crash
+                state = "failed"
+                message = f"{type(exc).__name__}: {exc}"
+        outcome[plugin.id] = state
+        for warning in warnings:
+            log.warning("%s: %s", plugin.id, warning)
+        if state != "ok":
+            log.error("%s %s in %s: %s", plugin.id, state, stage.name, message)
+        statuses.append(
+            PluginStatus(
+                id=plugin.id,
+                version=plugin.version,
+                status=state,
+                elapsed_ms=round((time.monotonic() - started) * 1000),
+                message=message,
+                warnings=warnings,
+            )
+        )
+    return tuple(statuses)
+
+
+def _blocker(
+    plugin: Plugin, by_id: dict[str, Plugin], outcome: dict[str, PluginState]
+) -> str | None:
+    """The first id, sorted, among everything ``plugin`` requires that did not end ok."""
+    seen: set[str] = set()
+    pending = list(plugin.requires)
+    while pending:
+        required = pending.pop()
+        if required in seen:
+            continue
+        seen.add(required)
+        pending.extend(by_id[required].requires)
+    bad = sorted(r for r in seen if outcome.get(r, "ok") != "ok")
+    return bad[0] if bad else None
