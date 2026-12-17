@@ -8,7 +8,7 @@ changes one of these, the test fails and this table gets a new row.
 Observed on 2026-10-31, macOS 26 (arm64), Ninja generator, CMake 4.3.6,
 4.4.4, 4.4.5 and 4.5.0-rc2. All rows held on every version unless noted.
 Rows 14 to 16 were observed on 2026-12-16 on the same machine with CMake 4.3.4,
-4.4.4 and 4.5.1.
+4.4.4 and 4.5.1. Row 17 was observed on 2026-12-17 with the same three.
 
 | # | Question | Observation | What longpole does about it |
 |---|----------|-------------|-----------------------------|
@@ -28,6 +28,7 @@ Rows 14 to 16 were observed on 2026-12-16 on the same machine with CMake 4.3.4,
 | 14 | What happens with an option or minor CMake does not know? | An unknown option under a minor the CMake knows stops the configure with "Not a valid option". A query for a minor newer than the CMake knows is ignored whole: no hook fires. Which options are valid depends on the CMake version (`captureOutput` and `compileTrace` from 4.4, `processMetrics` from 4.5). `compileTrace` does not add `-ftime-trace`; `traceFile` is null unless the project passes the flag. | `enable` asks for the minor the CMake on PATH writes and lists every option that minor accepts, never the CDash ones. |
 | 15 | Can a callback run `ctest` on the tree it was called for? | No. `ctest --show-only` started from a callback never returns, on 4.3, 4.4 and 4.5: with `postCTest` registered it waits on `.cmake/instrumentation/v1/.index.lock`, which the running indexing holds. | `core.cmake` copies every `CTestTestfile.cmake` into a temporary tree with the same layout, lists that with `ctest --show-only=json-v1`, and puts the build tree's path back into the answer. |
 | 16 | Does `ctest --show-only` give a test's command before the build? | No. A test whose program does not exist yet has no `command` in the listing; after the build it has. | The tests are listed at `postGenerate` and again at `postCMakeBuild`; the later listing is the complete one. |
+| 17 | Does a query from `cmake_instrumentation()` take effect at once? | Yes, in the configure that makes the call. The query goes to `query/generated/`, `postGenerate` fires in that configure with its `configure` and `generate` snippets, and the first build fires `postCMakeBuild` with the `custom`, `compile` and `link` snippets. A File API query from `cmake_file_api(QUERY ...)` is a shared one: its answers, such as `codemodel-v2`, are listed at the top of the index's `reply`, not under a client. A configure without the calls, removed or switched off with a variable, deletes the generated query and empties the File API reply; the next build runs no callback. Data files already written stay. | The CMake module registers in the configure that includes it, and `fileapi.read_reply` accepts both reply forms. A tree whose module is switched off keeps its old captures and records nothing new. |
 
 To rerun the observations:
 

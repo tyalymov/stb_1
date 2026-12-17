@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import cmake_version_of, make_project
-from tests.support.cmake import CMakeProject, InstrumentationQuery
+from tests.support.cmake import CAPTURE_STUB, CMakeProject, InstrumentationQuery
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -302,3 +302,51 @@ def test_a_test_has_no_command_before_its_program_is_built(
     assert command() is None
     project.build()
     assert command() is not None
+
+
+def test_declared_query_takes_effect_in_its_own_configure_and_leaves_with_the_call(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """`cmake_instrumentation()` records the configure that makes the call, and stops with it.
+
+    The query lands in ``query/generated``, so ``postGenerate`` fires in the
+    same configure. A File API query from ``cmake_file_api(QUERY)`` is a shared
+    one: its answers sit at the top of the index's ``reply``, not under a
+    client. Reconfiguring without the calls deletes both queries and the reply;
+    what the first run recorded stays.
+    """
+    project = make_project("declared", tmp_path, cmake_binary)
+    callback = ";".join((sys.executable, str(CAPTURE_STUB), str(project.capture_root)))
+    generated = project.instrumentation_dir / "query" / "generated"
+
+    def newest_reply() -> dict[str, object]:
+        """What the newest index lists, or nothing when CMake left no index."""
+        reply_dir = project.build_dir / ".cmake" / "api" / "v1" / "reply"
+        indexes = sorted(reply_dir.glob("index-*"))
+        if not indexes:
+            return {}
+        return json.loads(indexes[-1].read_text(encoding="utf-8"))["reply"]
+
+    project.configure(f"-DCALLBACK={callback}")
+    configured = project.captured()
+    assert [capture.hook for capture in configured] == ["postGenerate"]
+    assert sorted(snippet["role"] for snippet in configured[0].snippets) == [
+        "configure",
+        "generate",
+    ]
+    assert len(list(generated.glob("*.json"))) == 1
+    assert "codemodel-v2" in newest_reply()
+
+    project.build()
+    built = project.captured()
+    assert [capture.hook for capture in built] == ["postGenerate", "postCMakeBuild"]
+    assert "custom" in built[1].roles()
+
+    project.configure("-DNO_QUERY=ON")
+    assert not list(generated.glob("*.json"))
+    assert "codemodel-v2" not in newest_reply()
+    assert len(project.captured()) == 2
+
+    (project.source_dir / "in.txt").write_text("changed\n", encoding="utf-8")
+    project.build()
+    assert len(project.captured()) == 2
