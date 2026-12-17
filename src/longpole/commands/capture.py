@@ -28,8 +28,9 @@ from typing import Annotated
 from cyclopts import Parameter
 
 from longpole import __version__, env, output
+from longpole.commands.cmake_module import MODULE_PROTOCOL
 from longpole.commands.options import DEFAULT_PLUGINS, PluginMasks
-from longpole.errors import IndexFormatError
+from longpole.errors import IndexFormatError, UsageError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import Manifest, PluginStatus, new_capture_id
 from longpole.plugins import engine
@@ -46,31 +47,48 @@ def capture(
     store: Annotated[Path, Parameter(name="--store", help="capture store to write the capture to")],
     plugins: PluginMasks = DEFAULT_PLUGINS,
     label: tuple[str, ...] = (),
+    module_protocol: Annotated[
+        int | None,
+        Parameter(
+            name="--module-protocol",
+            help="protocol of the CMake module that registered the callback; the module writes it",
+        ),
+    ] = None,
 ) -> int:
     """Store the capture an instrumentation index describes; CMake runs this at each hook.
 
     Copy a CMake instrumentation index, its snippets, the files they point
     at and, after a configure, the File API reply into the store before CMake
     deletes the data; list the tests with ctest after a configure and a build.
-    Registered as the callback by 'longpole enable', which puts the store,
-    the plugin masks and the labels on its command line; rarely capture by
-    hand. One status line goes to standard error. When a capture plugin fails, or is skipped
-    because a plugin it needs failed, the capture is still stored, with that status in its
-    manifest, and the exit code is 1.
+    Registered as the callback by 'longpole enable' or by the CMake module
+    'longpole cmake-module' prints; either puts the store, the plugin masks and
+    the labels on its command line. Rarely capture by hand. One status line
+    goes to standard error. When a capture plugin fails, or is skipped because
+    a plugin it needs failed, the capture is still stored, with that status in
+    its manifest, and the exit code is 1.
 
     Args:
         index: Index file; CMake appends it to the callback.
         store: Store to write the capture to.
         plugins: Plugins to run, as comma-separated glob masks.
         label: Label the capture; may be repeated.
+        module_protocol: Protocol of the CMake module that wrote the callback; absent for 'enable'.
 
     Raises:
-        UsageError: A mask is malformed, or the masks select no capture plugin.
+        UsageError: The callback comes from a CMake module of another protocol, which is
+            checked first, so nothing is read or stored; a mask is malformed, or the masks
+            select no capture plugin.
         PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         FileNotFoundError: The index is already gone.
         IndexFormatError: The index does not say which files to copy.
         OSError: The store cannot be written.
     """
+    if module_protocol is not None and module_protocol != MODULE_PROTOCOL:
+        raise UsageError(
+            f"module protocol {module_protocol} in the callback, this longpole speaks "
+            f"{MODULE_PROTOCOL}; nothing recorded: write the module again with "
+            "'longpole cmake-module > cmake/longpole.cmake' and configure again"
+        )
     chosen = engine.select(plugins, CAPTURE)
     try:
         document = load_object(index)

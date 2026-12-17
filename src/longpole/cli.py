@@ -5,17 +5,19 @@ later can write for every configure, compile, link, custom command and test step
 hook delivers, and shows what actually gated it.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ analyze      Analyze an enriched run: totals, critical path, parallelism, sizes, tests.          │
-│ assemble     Assemble the captures of one pass over a build tree into a run.                     │
-│ capture      Store the capture an instrumentation index describes; CMake runs this at each hook. │
-│ captures     List captures; 'captures show' prints one, 'captures prune' deletes old ones.       │
-│ disable      Switch CMake instrumentation off for a build tree.                                  │
-│ enable       Switch CMake instrumentation on for a build tree.                                   │
-│ enrich       Enrich a run: group its commands into actions and link them into a graph.           │
-│ export       Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.   │
-│ runs         List runs; 'runs show' prints one, 'runs prune' deletes old ones.                   │
-│ --help (-h)  Display this message and exit.                                                      │
-│ --version    Display application version.                                                        │
+│ analyze       Analyze an enriched run: totals, critical path, parallelism, sizes, tests.         │
+│ assemble      Assemble the captures of one pass over a build tree into a run.                    │
+│ capture       Store the capture an instrumentation index describes; CMake runs this at each      │
+│               hook.                                                                              │
+│ captures      List captures; 'captures show' prints one, 'captures prune' deletes old ones.      │
+│ cmake-module  Print what the CMake module of longpole needs to know.                             │
+│ disable       Switch CMake instrumentation off for a build tree.                                 │
+│ enable        Switch CMake instrumentation on for a build tree.                                  │
+│ enrich        Enrich a run: group its commands into actions and link them into a graph.          │
+│ export        Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.  │
+│ runs          List runs; 'runs show' prints one, 'runs prune' deletes old ones.                  │
+│ --help (-h)   Display this message and exit.                                                     │
+│ --version     Display application version.                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────────────────────────╮
 │ --log-level CHOICE  How much to say on stderr: debug, info, warning (the default) or error.      │
@@ -38,6 +40,7 @@ from longpole.commands import (
     assemble,
     capture,
     captures,
+    cmake_module,
     disable,
     enable,
     enrich,
@@ -72,6 +75,7 @@ app.command(analyze.analyze)
 app.command(export.export)
 app.command(captures.app)
 app.command(runs.app)
+app.command(cmake_module.cmake_module)
 
 
 @app.meta.default
