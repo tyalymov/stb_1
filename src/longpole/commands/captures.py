@@ -18,10 +18,10 @@ from cyclopts import App, Parameter, Token
 from longpole import output
 from longpole.commands.options import DEFAULT_STORE, Output, StorePath
 from longpole.errors import UsageError
-from longpole.exporters import terminal
 from longpole.model import Capture
 from longpole.output import OutputFormat
 from longpole.store import CaptureSummary, Store
+from longpole.tables import render, table
 
 log = logging.getLogger(__name__)
 
@@ -209,7 +209,7 @@ def _manifest_table(loaded: Capture) -> str:
         ("graph", "yes" if loaded.graph is not None else "no"),
         ("longpole", manifest.tool_version),
     ]
-    return terminal.render(terminal.table(None, ("", ""), rows, show_header=False))
+    return render(table(None, ("", ""), rows, show_header=False))
 
 
 def _prune(
