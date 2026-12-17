@@ -70,7 +70,7 @@ def _short(id_: str) -> str:
 def test_chain_links_wait_in_order_and_each_compile_waits_for_the_custom_before_it(
     tmp_path: Path, chain: CMakeProject, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The reasons name the target_link_libraries lines; the generators wait for nothing."""
+    """The reasons name the target_link_libraries lines; a generator waits for the links before."""
     enriched = _pipeline(chain, tmp_path, capsys, install=True)
     waits = {(_short(w), _short(d)): v for (w, d), v in _waits(enriched).items()}
     assert waits[("link:b", "link:a")] == (
@@ -83,7 +83,11 @@ def test_chain_links_wait_in_order_and_each_compile_waits_for_the_custom_before_
     )
     assert ("compile:b:build:gen_b.c", "custom:build:gen_a.c") in waits
     assert ("compile:c:build:gen_c.c", "custom:build:gen_b.c") in waits
-    assert not [w for w, _ in waits if w.startswith("custom:")]
+    assert {(w, d) for w, d in waits if w.startswith("custom:")} == {
+        ("custom:build:gen_b.c", "link:a"),
+        ("custom:build:gen_c.c", "link:a"),
+        ("custom:build:gen_c.c", "link:b"),
+    }
     assert len(_kinds(enriched)["install"]) == 1
 
 
@@ -138,3 +142,13 @@ def test_workflow_test_belongs_to_its_program_and_waited_for_the_link_across_ses
     }
     assert ("test:hello_runs", "target:hello") in belongs
     assert _kinds(enriched)["install"] == ["install"]
+
+
+def test_interface_the_link_waits_for_the_library_behind_an_interface_library(
+    tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """In app -> iface -> deep, CMake's own ``depends`` of app names deep and not iface."""
+    interface = make_project("interface", tmp_path, cmake_on_path)
+    enriched = _pipeline(interface, tmp_path, capsys)
+    waits = {(_short(w), _short(d)): v for (w, d), v in _waits(enriched).items()}
+    assert waits[("link:app", "link:deep")][0] == "CMake orders app after deep"

@@ -136,14 +136,26 @@ several give the same pair, the strongest reason is kept:
 
 1. File: an action that reads a file waits for each action that wrote it. The
    facts are the commands of both edges.
-2. Target:
-   - a compile waits for the custom commands of its own target and of every
-     target CMake orders its target after (the transitive closure of the
-     `depends` target edges);
-   - a link waits for what each directly linked or ordered dependency ends
-     with: its links and build events, else its compiles and custom commands,
-     else, for an interface library, what that is ordered after;
-   - a build event waits for the link of its target.
+2. Target. Ninja orders work by the build order CMake computed, which the
+   File API gives as the `depends` target edges, so those edges decide who
+   waits. Let D be a target that T is ordered after, directly or through other
+   `depends` edges:
+   - a compile of T waits for the custom commands of T and of D that make a
+     generated source, and for all commands of a utility target. It does not
+     wait for build events (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), its own
+     target's or D's: Ninja runs them inside the link, and a compile is not
+     ordered after that;
+   - a link of T waits for what D ends with: its links and build events, else
+     its compiles and custom commands. A dependency with no actions, such as an
+     interface library, adds nothing, because `depends` already names the
+     targets behind it;
+   - a custom command of T waits for what D ends with, as a link does. This is
+     how a generator that needs a tool, or a library linked first, is ordered;
+   - a build event of T is ordered by the measured times: one that ended
+     before the link started is something the link waits for (`PRE_BUILD`,
+     `PRE_LINK`), one that started after the link ended waits for it
+     (`POST_BUILD`). The rule proposes only the direction the times allow, so a
+     build event never causes a dropped-wait warning.
 
    The facts are the `target_edge:<index>` of the chain. When a `links`,
    `orders` or `compiles_with` edge joins the two targets, `at` is its
@@ -154,15 +166,18 @@ several give the same pair, the strongest reason is kept:
    as `ctest` does without `-j`; each waits for the one before.
 
 A wait is dropped when the measured times rule it out: the waited-for action
-ended more than 2 ms after the waiter started. This is how a `PRE_BUILD`
-command and a `POST_BUILD` command, which look alike to the rules, are told
-apart. Cycles can come only from bad data; the weakest edge of each is dropped.
+ended more than 2 ms after the waiter started. This is how a wait that the
+file or target rules propose in the wrong direction goes. Cycles can come only
+from bad data; the weakest edge of each is dropped.
 Both cases are counted in the plugin's warnings.
 
 Not modeled: the `DEPENDS` of a custom command (the snippets give it no
-inputs), order-only dependencies of custom commands, and `DEPENDS` or
-`FIXTURES_*` of tests. Under Makefile generators CMake waits more than Ninja
-does, so the graph misses some waits; it never invents one.
+inputs), the link of an executable that Ninja makes a compile wait for (a tool
+named by `add_dependencies`), and `DEPENDS` or `FIXTURES_*` of tests. Makefile
+generators build a whole target before the next one starts, so they wait for
+more than Ninja does (a compile of T also waits for the build events of its
+dependencies). The graph models the Ninja waits, which hold under Makefiles
+too, and misses the extra ones.
 
 ## Warnings and failures
 

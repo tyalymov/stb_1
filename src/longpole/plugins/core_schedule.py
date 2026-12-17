@@ -6,9 +6,10 @@ a lower bound of the build time. Every edge is modeled and carries a reason
 that leads to facts in the run. Three rules, strongest reason first:
 
 * file: an action that reads a file waits for the action that wrote it;
-* target: a compile waits for the custom commands of its target and of every
-  target CMake orders it after; a link waits for what its dependencies end
-  with; a build event (``POST_BUILD`` and the like) waits for its target's link;
+* target: a compile waits for the custom commands of its target and of the
+  generated sources and utility commands of every target CMake orders it after;
+  a link and a custom command wait for what those targets end with; a build
+  event runs before or after its target's link, whichever its times say;
 * session: tests that ran one after another, as ``ctest`` does without
   ``-j``, each waited for the one before.
 
@@ -16,8 +17,8 @@ When several rules give the same pair, the strongest wins. A wait the
 measured times rule out is dropped (the rules over-approximate, and a wait
 that did not happen must not sit on a critical path). A cycle, which only bad
 data can make, is broken at its weakest edge. Not modeled: ``DEPENDS`` of
-custom commands (the snippets give no inputs), order-only dependencies of
-custom commands, and ``DEPENDS`` or ``FIXTURES_*`` of tests.
+custom commands (the snippets give no inputs), the link of a tool that a
+compile waits for under Ninja, and ``DEPENDS`` or ``FIXTURES_*`` of tests.
 """
 
 from __future__ import annotations
@@ -81,6 +82,22 @@ class _Members:
     customs: tuple[str, ...] = ()
     """Every custom action of the target, measured ones included."""
 
+    def gating(self, *, utility: bool) -> tuple[str, ...]:
+        """The custom commands a compile of this target, or of one ordered after it, waits for.
+
+        A utility target's commands are all its work. For any other target the
+        build events are left out, its own included: Ninja runs them inside the link.
+        """
+        if utility:
+            return self.customs
+        return tuple(c for c in self.customs if c not in self.measured)
+
+    def ended(self) -> tuple[str, ...]:
+        """What the target ends with: links and build events, else compiles and commands."""
+        return tuple(
+            dict.fromkeys([*self.links, *self.measured] or [*self.compiles, *self.customs])
+        )
+
 
 class CoreSchedule:
     """Plugin that models what each action waited for as ``waited_for`` edges.
@@ -110,8 +127,8 @@ class CoreSchedule:
         spans = {a.id: action_span(a, commands) for a in actions.values()}
         found: dict[tuple[str, str], _Wait] = {}
         for wait in [
-            *_file_waits(ctx),
-            *_target_waits(ctx, actions),
+            *_file_waits(ctx, actions),
+            *_target_waits(ctx, actions, spans),
             *_session_waits(actions, spans),
         ]:
             key = (wait.waiter, wait.waited)
@@ -121,7 +138,7 @@ class CoreSchedule:
         kept: dict[tuple[str, str], _Wait] = {}
         dropped: dict[_Rule, int] = dict.fromkeys(_RULES, 0)
         for key, wait in found.items():
-            if spans[wait.waited][1] - spans[wait.waiter][0] > _SLACK_MS:
+            if not _could_wait(wait.waiter, wait.waited, spans):
                 dropped[wait.rule] += 1
             else:
                 kept[key] = wait
@@ -136,13 +153,20 @@ class CoreSchedule:
         return tuple(warnings)
 
 
-def _file_waits(ctx: EnrichContext) -> list[_Wait]:
-    """An action that reads a file waits for each action that wrote it."""
+def _file_waits(ctx: EnrichContext, actions: dict[str, ActionNode]) -> list[_Wait]:
+    """An action that reads a file waits for each action that wrote it.
+
+    Any plugin may add ``reads`` and ``writes`` from a node of its own; those
+    are not actions, have no span, and so no wait.
+    """
     writers: dict[str, list[tuple[str, Reason]]] = {}
     for edge in ctx.edges("writes"):
-        writers.setdefault(edge.target, []).append((edge.source, edge.reason))
+        if edge.source in actions:
+            writers.setdefault(edge.target, []).append((edge.source, edge.reason))
     waits: list[_Wait] = []
     for read in ctx.edges("reads"):
+        if read.target not in actions:
+            continue
         node = ctx.node(read.source)
         label = node.path.path if isinstance(node, FileNode) else read.source
         for writer, reason in writers.get(read.source, []):
@@ -163,12 +187,23 @@ def _file_waits(ctx: EnrichContext) -> list[_Wait]:
     return waits
 
 
-def _target_waits(ctx: EnrichContext, actions: dict[str, ActionNode]) -> list[_Wait]:
-    """The waits that follow from the target graph: R2 (a), (b) and (c) of the module doc."""
+def _target_waits(
+    ctx: EnrichContext, actions: dict[str, ActionNode], spans: dict[str, tuple[int, int]]
+) -> list[_Wait]:
+    """The waits that follow from the target graph, as Ninja orders them.
+
+    Ninja puts a compile after the generated sources and utility commands of
+    its own target and of every target it is ordered after, but not after build events,
+    which run inside their link. A link, and a custom command of the target,
+    wait for the outputs of all those targets. The ``depends`` edges are the
+    build order CMake itself computed, so they decide who waits; the other
+    target edges only say why.
+    """
     members = _members(ctx, actions)
     if not members:
         return []
     names = {t.id: t.name for t in ctx.run.targets.nodes}
+    utilities = {t.id for t in ctx.run.targets.nodes if t.type == "UTILITY"}
     indexed: list[_Hop] = list(enumerate(ctx.run.targets.edges))
     ordered_after: dict[str, list[_Hop]] = {}
     direct: dict[tuple[str, str], _Hop] = {}
@@ -186,45 +221,31 @@ def _target_waits(ctx: EnrichContext, actions: dict[str, ActionNode]) -> list[_W
 
     waits: list[_Wait] = []
     for fid, own in members.items():
-        # (a) a compile waits for the custom commands of the target and of what it is ordered after
         reaches = _closure(fid, ordered_after)
         for compile_ in own.compiles:
-            for dep, hops in [(fid, []), *reaches.items()]:
-                for custom in members.get(dep, _Members()).customs:
-                    waits.append(_custom_wait(compile_, custom, dep, hops, reason, actions))
-        # (b) a link waits for what each dependency ends with
-        for link in own.links:
-            for edge_index, edge in indexed:
-                if edge.target != fid or edge.kind not in ("links", "orders"):
-                    continue
-                if edge.dependency is None:
-                    continue
-                for ended, via in _terminal(edge.dependency, members, ordered_after, set()):
-                    waits.append(
-                        _Wait(
-                            waiter=link,
-                            waited=ended,
-                            rule="target",
-                            reason=reason([(edge_index, edge), *via]),
-                        )
-                    )
-        # (c) a build event of the target runs after the target's link
+            for custom in own.gating(utility=fid in utilities):
+                waits.append(_custom_wait(compile_, custom, fid, [], reason, actions, names))
+            for dep, hops in reaches.items():
+                gating = members.get(dep, _Members()).gating(utility=dep in utilities)
+                for custom in gating:
+                    waits.append(_custom_wait(compile_, custom, dep, hops, reason, actions, names))
+        for dep, hops in reaches.items():
+            ended = members.get(dep, _Members()).ended()
+            for link in own.links:
+                waits.extend(_ordered_wait(link, action, hops, reason) for action in ended)
+            for custom in own.customs:
+                why = f"{custom} is a command of {names[fid]}"
+                fact = f"command:{actions[custom].commands[0]}"
+                waits.extend(
+                    _ordered_wait(custom, action, hops, reason, why, fact) for action in ended
+                )
+        # Which side of the link a build event is on is not in the facts; the times say.
         for custom in own.measured:
             for link in own.links:
-                waits.append(
-                    _Wait(
-                        waiter=custom,
-                        waited=link,
-                        rule="target",
-                        reason=Reason(
-                            text=f"{custom} is a build event of {names[fid]}, run after its link",
-                            facts=(
-                                f"command:{actions[custom].commands[0]}",
-                                f"target:{fid}",
-                            ),
-                        ),
-                    )
-                )
+                if _could_wait(custom, link, spans):
+                    waits.append(_event_wait(custom, link, fid, names, actions, before=False))
+                elif _could_wait(link, custom, spans):
+                    waits.append(_event_wait(link, custom, fid, names, actions, before=True))
     return waits
 
 
@@ -265,33 +286,6 @@ def _closure(start: str, ordered_after: dict[str, list[_Hop]]) -> dict[str, list
     return paths
 
 
-def _terminal(
-    fid: str,
-    members: dict[str, _Members],
-    ordered_after: dict[str, list[_Hop]],
-    seen: set[str],
-) -> list[tuple[str, list[_Hop]]]:
-    """What a target ends with, each action with the edges walked to reach this target.
-
-    Its links and build events; failing those, its compiles and custom commands;
-    failing any action (an interface library), what it is ordered after, directly.
-    """
-    seen.add(fid)
-    own = members.get(fid)
-    if own is not None:
-        ending = [*own.links, *own.measured] or [*own.compiles, *own.customs]
-        if ending:
-            return [(action, []) for action in dict.fromkeys(ending)]
-    found: list[tuple[str, list[_Hop]]] = []
-    for hop in ordered_after.get(fid, []):
-        dependency = hop[1].dependency
-        if dependency is None or dependency in seen:
-            continue
-        ended = _terminal(dependency, members, ordered_after, seen)
-        found.extend((action, [hop, *via]) for action, via in ended)
-    return found
-
-
 def _custom_wait(
     compile_: str,
     custom: str,
@@ -299,6 +293,7 @@ def _custom_wait(
     hops: list[_Hop],
     reason: Callable[[list[_Hop]], Reason],
     actions: dict[str, ActionNode],
+    names: dict[str, str],
 ) -> _Wait:
     """A compile waits for a custom command of its own target or of one it is ordered after."""
     fact = f"command:{actions[custom].commands[0]}"
@@ -312,17 +307,59 @@ def _custom_wait(
                 facts=(fact, f"target:{owner}"),
             ),
         )
+    return _ordered_wait(
+        compile_, custom, hops, reason, f"{custom} is a command of {names[owner]}", fact
+    )
+
+
+def _ordered_wait(
+    waiter: str,
+    waited: str,
+    hops: list[_Hop],
+    reason: Callable[[list[_Hop]], Reason],
+    note: str | None = None,
+    fact: str | None = None,
+) -> _Wait:
+    """A wait that CMake's build order gives; ``note`` and ``fact`` add what the chain omits."""
     why = reason(hops)
     return _Wait(
-        waiter=compile_,
-        waited=custom,
+        waiter=waiter,
+        waited=waited,
         rule="target",
         reason=Reason(
-            text=f"{why.text}; {custom} is a command of {owner}",
-            facts=(*why.facts, fact),
+            text=why.text if note is None else f"{why.text}; {note}",
+            facts=why.facts if fact is None else (*why.facts, fact),
             at=why.at,
         ),
     )
+
+
+def _event_wait(
+    waiter: str,
+    waited: str,
+    owner: str,
+    names: dict[str, str],
+    actions: dict[str, ActionNode],
+    *,
+    before: bool,
+) -> _Wait:
+    """A build event of a target and its link; ``before`` means the link waits for the event."""
+    custom = waited if before else waiter
+    side = "before" if before else "after"
+    return _Wait(
+        waiter=waiter,
+        waited=waited,
+        rule="target",
+        reason=Reason(
+            text=f"{custom} is a build event of {names[owner]}, run {side} its link",
+            facts=(f"command:{actions[custom].commands[0]}", f"target:{owner}"),
+        ),
+    )
+
+
+def _could_wait(waiter: str, waited: str, spans: dict[str, tuple[int, int]]) -> bool:
+    """Whether the measured times allow ``waiter`` to have waited for ``waited``."""
+    return spans[waited][1] - spans[waiter][0] <= _SLACK_MS
 
 
 def _reason(hops: list[_Hop], names: dict[str, str], direct: dict[tuple[str, str], _Hop]) -> Reason:
