@@ -105,3 +105,74 @@ Core edge types:
 
 A plugin's own node and edge types are prefixed with its id, as in
 `clang.header`.
+
+## Core plugins
+
+`longpole enrich` runs the plugins matched by `--plugins` (default `core.*`).
+Each core plugin adds one kind of fact, and each edge names its plugin in `by`.
+The run order follows `requires`.
+
+| Plugin | Requires | Adds |
+|--------|----------|------|
+| `core.actions` | `core.cmake` | Action nodes, and `belongs_to` from each compile and link to its target, measured from the target name in the snippet. |
+| `core.files` | `core.actions` | `writes`, `reads` (a compile reads its source) and `artifact_of`, all measured. |
+| `core.link_inputs` | `core.files` | `reads` from the objects a target compiled to its own link, matched. |
+| `core.custom` | `core.files` | `belongs_to` from a custom command to a target: measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists. |
+| `core.tests` | `core.actions` | `defined_in` (the `add_test` line, measured); `belongs_to` and `reads` when the test's program is a target's artifact (matched). |
+| `core.schedule` | all of the above | `waited_for`, modeled. |
+
+No plugin reads a command line. Links between commands come from CMake's own
+facts: the target graph, the test listing and the outputs the snippets
+recorded. A link that takes objects of another target (an `OBJECT` library,
+`$<TARGET_OBJECTS:...>`) is therefore not seen; the File API's
+`objectDependencies` could close this gap later.
+
+## Waits
+
+`core.schedule` models Ninja: unlimited cores, a command starts when what it
+needs has ended. A longest path over `waited_for` with each action weighted by
+`action_span` is a lower bound of the build time. There are three rules. When
+several give the same pair, the strongest reason is kept:
+
+1. File: an action that reads a file waits for each action that wrote it. The
+   facts are the commands of both edges.
+2. Target:
+   - a compile waits for the custom commands of its own target and of every
+     target CMake orders its target after (the transitive closure of the
+     `depends` target edges);
+   - a link waits for what each directly linked or ordered dependency ends
+     with: its links and build events, else its compiles and custom commands,
+     else, for an interface library, what that is ordered after;
+   - a build event waits for the link of its target.
+
+   The facts are the `target_edge:<index>` of the chain. When a `links`,
+   `orders` or `compiles_with` edge joins the two targets, `at` is its
+   backtrace and the text names it (`c links b (CMakeLists.txt:49
+   target_link_libraries)`). When the dependency exists only as `depends`, the
+   text says `CMake orders c after a`.
+3. Session: tests of one session that never overlapped ran one after another,
+   as `ctest` does without `-j`; each waits for the one before.
+
+A wait is dropped when the measured times rule it out: the waited-for action
+ended more than 2 ms after the waiter started. This is how a `PRE_BUILD`
+command and a `POST_BUILD` command, which look alike to the rules, are told
+apart. Cycles can come only from bad data; the weakest edge of each is dropped.
+Both cases are counted in the plugin's warnings.
+
+Not modeled: the `DEPENDS` of a custom command (the snippets give it no
+inputs), order-only dependencies of custom commands, and `DEPENDS` or
+`FIXTURES_*` of tests. Under Makefile generators CMake waits more than Ninja
+does, so the graph misses some waits; it never invents one.
+
+## Warnings and failures
+
+A plugin returns warnings for things that are wrong but not fatal. They go to
+that plugin's `warnings`. Examples: a target name the File API does not know,
+a file written by two actions, a test that ran without a listing entry, waits
+dropped by the time check.
+
+A plugin that raises, or adds something the builder refuses (an unprefixed
+node type, an edge without facts, a fact that does not resolve), is `failed`.
+Everything it added and every `ext` entry it wrote is removed, the other
+plugins keep their parts, the file is still written and the exit code is 1. A
+plugin whose requirement failed in this stage, or in assemble, is `skipped`.

@@ -11,6 +11,7 @@ from longpole.cli import main
 from longpole.enriched import read_enriched
 from longpole.model import PluginStatus
 from longpole.store import Store
+from tests.support.plugins import install_plugin
 from tests.support.runs import command, run_of, target, validate_enriched
 
 RUN_ID = "20261217T101500.123Z-a1b2c3"
@@ -107,3 +108,64 @@ def test_nothing_is_written_when_the_run_or_the_plugins_are_refused(
     assert _run(tmp_path, capsys, "--plugins=-core.*")[0] == 1
     assert not (tmp_path / "runs" / RUN_ID / "enriched.json").exists()
     assert main(["enrich", "--store", str(tmp_path / "empty")]) == 1
+
+
+_PROBE = """
+from longpole.enriched import PluginNode
+
+class Probe:
+    id = "acme.probe"
+    version = "1.0"
+    api_version = 1
+    requires = ("core.actions",)
+
+    def enrich(self, ctx):
+        action = next(n for n in ctx.nodes("action") if n.kind == "compile")
+        ctx.set_ext(action.id, {"seen": True})
+        ctx.add_node(PluginNode(id="acme.probe.thing:1", type="acme.probe.thing", attrs={"n": 1}))
+        return ()
+
+PLUGIN = Probe()
+"""
+
+_BAD_TYPE = """
+from longpole.enriched import PluginNode
+
+class Bad:
+    id = "acme.bad"
+    version = "1.0"
+    api_version = 1
+    requires = ("core.actions",)
+
+    def enrich(self, ctx):
+        action = next(n for n in ctx.nodes("action") if n.kind == "compile")
+        ctx.set_ext(action.id, {"seen": True})
+        ctx.add_node(PluginNode(id="thing:1", type="thing", attrs={}))
+        return ()
+
+PLUGIN = Bad()
+"""
+
+
+def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A plugin writes its own ext and node type; an unprefixed type fails only that plugin."""
+    site = tmp_path / "site"
+    install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
+    install_plugin(site, monkeypatch, plugin_id="acme.bad", source=_BAD_TYPE)
+    store = tmp_path / "store"
+    _store_with(store)
+    code, out, err = _run(store, capsys, "--plugins=core.*,acme.*")
+    assert (code, out.strip()) == (1, RUN_ID)
+    assert "acme.bad failed" in err
+    enriched = read_enriched(store / "runs" / RUN_ID)
+    assert {s.id: s.status for s in enriched.plugins if s.id.startswith("acme.")} == {
+        "acme.bad": "failed",
+        "acme.probe": "ok",
+    }
+    nodes = {e.node.id: e for e in enriched.graph.nodes}
+    assert nodes["compile:a::@1:source:a.c"].ext == {"acme.probe": {"seen": True}}
+    assert nodes["acme.probe.thing:1"].by == "acme.probe"
+    assert "thing:1" not in nodes
+    validate_enriched(store / "runs" / RUN_ID)
