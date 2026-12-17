@@ -128,6 +128,6 @@ def capture(
     count = len(snippet_names)
     output.stderr(
         f"longpole: {hook} recorded as {capture_id}: "
-        f"{count} snippet{'s' if count != 1 else ''} (longpole analyze)"
+        f"{count} snippet{'s' if count != 1 else ''} (longpole assemble)"
     )
     return 0

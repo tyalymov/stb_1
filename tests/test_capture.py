@@ -82,7 +82,7 @@ def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
     built = project.build()
     project.run_ctest()
     assert "longpole: postCMakeBuild recorded as " in built.stderr
-    assert built.stderr.rstrip().endswith("snippets (longpole analyze)")
+    assert built.stderr.rstrip().endswith("snippets (longpole assemble)")
 
     store = Store(store_dir)
     assert [summary.hook for summary in store.summaries()] == [

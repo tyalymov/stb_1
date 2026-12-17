@@ -71,6 +71,7 @@ def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
     assert "    gen_a.c custom (24 ms)" not in text, "a custom command is labelled with its target"
     assert "    a compile (24 ms) :t" in text
     assert "    c link (36 ms) :t" in text
+    assert "    t1 test (50 ms) :t0" in text, "a test is labelled with its name, not its program"
     assert "| target | kind | time | what | waited because |" in text
     assert "b links a (CMakeLists.txt:40 target_link_libraries)" in text
     assert "<details><summary>Slowest targets</summary>" in text

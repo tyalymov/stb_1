@@ -308,7 +308,8 @@ def _gantt(chain: core_critical_path.Chain) -> list[str]:
         f"    section {chain.session}",
     ]
     for index, link in enumerate(chain.links):
-        label = f"{link.target or link.name} {link.kind} ({units.duration(link.weight_ms)})"
+        subject = link.name if link.kind == "test" else link.target or link.name
+        label = f"{subject} {link.kind} ({units.duration(link.weight_ms)})"
         # Mermaid ends a task title at a colon, and a comma or semicolon confuses its parser.
         for mark in ":,;#":
             label = label.replace(mark, " ")

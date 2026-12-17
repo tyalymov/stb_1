@@ -57,11 +57,12 @@ def enrich(
     output.stdout(directory.name)
     nodes = [entry.node for entry in result.graph.nodes]
     count = len(result.warnings) + sum(len(status.warnings) for status in result.plugins)
+    waits = sum(e.edge.type == "waited_for" for e in result.graph.edges)
     output.stderr(
         f"longpole: enriched {directory.name}: "
         f"{sum(isinstance(n, ActionNode) for n in nodes)} actions, "
         f"{sum(isinstance(n, FileNode) for n in nodes)} files, "
-        f"{sum(e.edge.type == 'waited_for' for e in result.graph.edges)} waits, "
+        f"{waits} wait{'s' if waits != 1 else ''}, "
         f"{count} warning{'s' if count != 1 else ''}"
     )
     bad = [status for status in result.plugins if status.status != "ok"]

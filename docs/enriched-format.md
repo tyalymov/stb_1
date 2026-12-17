@@ -137,7 +137,9 @@ needs has ended. A longest path over `waited_for` with each action weighted by
 several give the same pair, the strongest reason is kept:
 
 1. File: an action that reads a file waits for each action that wrote it. The
-   facts are the commands of both edges.
+   facts are the commands of both edges. The text names actions by what they
+   work on, not by id (`compile gen_a.c reads gen_a.c, written by custom
+   command gen_a.c`).
 2. Target. Ninja orders work by the build order CMake computed, which the
    File API gives as the `depends` target edges, so those edges decide who
    waits. Let D be a target that T is ordered after, directly or through other
@@ -164,6 +166,12 @@ several give the same pair, the strongest reason is kept:
    backtrace and the text names it (`c links b (CMakeLists.txt:49
    target_link_libraries)`). When the dependency exists only as `depends`, the
    text says `CMake orders c after a`.
+
+The text of every reason uses target names and paths relative to their root,
+as in `link liba.dylib reads CMakeFiles/a.dir/gen_a.c.o, written by compile
+gen_a.c`, and a build event reads `custom command b.stamp is a build event of
+b, run before its link`. Action ids and File API ids are in `facts` and in the
+edge's `source` and `target`, not in the text.
 3. Session: tests of one session that never overlapped ran one after another,
    as `ctest` does without `-j`; each waits for the one before.
 

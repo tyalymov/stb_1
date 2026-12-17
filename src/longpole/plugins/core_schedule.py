@@ -33,7 +33,8 @@ from typing import Literal
 from longpole import __version__
 from longpole.enriched import ActionNode, FileNode, Reason, TargetNode, action_span
 from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
-from longpole.run import Backtrace, TargetEdge
+from longpole.plugins.core_critical_path import describe
+from longpole.run import Backtrace, Command, TargetEdge
 
 ID = "core.schedule"
 
@@ -60,6 +61,11 @@ _PHRASE = {
 
 _Hop = tuple[int, TargetEdge]
 """A target edge and its index in ``run.targets.edges``."""
+
+_Labels = dict[str, str]
+"""What a person calls each action: a source path, an output file, a test name.
+
+The ids are File API hashes and paths; they stay in the facts of a reason, not in its text."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -125,10 +131,11 @@ class CoreSchedule:
         actions = {a.id: a for a in ctx.nodes("action") if isinstance(a, ActionNode)}
         commands = {c.id: c for c in ctx.run.commands}
         spans = {a.id: action_span(a, commands) for a in actions.values()}
+        labels = {a.id: _label(a, commands) for a in actions.values()}
         found: dict[tuple[str, str], _Wait] = {}
         for wait in [
-            *_file_waits(ctx, actions),
-            *_target_waits(ctx, actions, spans),
+            *_file_waits(ctx, actions, labels),
+            *_target_waits(ctx, actions, spans, labels),
             *_session_waits(actions, spans),
         ]:
             key = (wait.waiter, wait.waited)
@@ -147,13 +154,21 @@ class CoreSchedule:
             for rule, count in dropped.items()
             if count
         )
-        _break_cycles(kept, warnings)
+        _break_cycles(kept, warnings, labels)
         for key in sorted(kept):
             ctx.add_edge("waited_for", key[0], key[1], origin="modeled", reason=kept[key].reason)
         return tuple(warnings)
 
 
-def _file_waits(ctx: EnrichContext, actions: dict[str, ActionNode]) -> list[_Wait]:
+def _label(action: ActionNode, commands: dict[str, Command]) -> str:
+    """What an action is called in a reason: its kind and what ``describe`` names it by."""
+    name = describe(action, commands)[0]
+    if action.kind in ("compile", "link", "custom", "test"):
+        return f"{'custom command' if action.kind == 'custom' else action.kind} {name}"
+    return name
+
+
+def _file_waits(ctx: EnrichContext, actions: dict[str, ActionNode], labels: _Labels) -> list[_Wait]:
     """An action that reads a file waits for each action that wrote it.
 
     Any plugin may add ``reads`` and ``writes`` from a node of its own; those
@@ -178,7 +193,7 @@ def _file_waits(ctx: EnrichContext, actions: dict[str, ActionNode]) -> list[_Wai
                     waited=writer,
                     rule="file",
                     reason=Reason(
-                        text=f"{read.target} reads {label}, written by {writer}",
+                        text=f"{labels[read.target]} reads {label}, written by {labels[writer]}",
                         facts=tuple(dict.fromkeys((*read.reason.facts, *reason.facts))),
                         at=read.reason.at,
                     ),
@@ -188,7 +203,10 @@ def _file_waits(ctx: EnrichContext, actions: dict[str, ActionNode]) -> list[_Wai
 
 
 def _target_waits(
-    ctx: EnrichContext, actions: dict[str, ActionNode], spans: dict[str, tuple[int, int]]
+    ctx: EnrichContext,
+    actions: dict[str, ActionNode],
+    spans: dict[str, tuple[int, int]],
+    labels: _Labels,
 ) -> list[_Wait]:
     """The waits that follow from the target graph, as Ninja orders them.
 
@@ -224,17 +242,21 @@ def _target_waits(
         reaches = _closure(fid, ordered_after)
         for compile_ in own.compiles:
             for custom in own.gating(utility=fid in utilities):
-                waits.append(_custom_wait(compile_, custom, fid, [], reason, actions, names))
+                waits.append(
+                    _custom_wait(compile_, custom, fid, [], reason, actions, names, labels)
+                )
             for dep, hops in reaches.items():
                 gating = members.get(dep, _Members()).gating(utility=dep in utilities)
                 for custom in gating:
-                    waits.append(_custom_wait(compile_, custom, dep, hops, reason, actions, names))
+                    waits.append(
+                        _custom_wait(compile_, custom, dep, hops, reason, actions, names, labels)
+                    )
         for dep, hops in reaches.items():
             ended = members.get(dep, _Members()).ended()
             for link in own.links:
                 waits.extend(_ordered_wait(link, action, hops, reason) for action in ended)
             for custom in own.customs:
-                why = f"{custom} is a command of {names[fid]}"
+                why = f"{labels[custom]} is a command of {names[fid]}"
                 fact = f"command:{actions[custom].commands[0]}"
                 waits.extend(
                     _ordered_wait(custom, action, hops, reason, why, fact) for action in ended
@@ -243,9 +265,13 @@ def _target_waits(
         for custom in own.measured:
             for link in own.links:
                 if _could_wait(custom, link, spans):
-                    waits.append(_event_wait(custom, link, fid, names, actions, before=False))
+                    waits.append(
+                        _event_wait(custom, link, fid, names, actions, labels, before=False)
+                    )
                 elif _could_wait(link, custom, spans):
-                    waits.append(_event_wait(link, custom, fid, names, actions, before=True))
+                    waits.append(
+                        _event_wait(link, custom, fid, names, actions, labels, before=True)
+                    )
     return waits
 
 
@@ -294,6 +320,7 @@ def _custom_wait(
     reason: Callable[[list[_Hop]], Reason],
     actions: dict[str, ActionNode],
     names: dict[str, str],
+    labels: _Labels,
 ) -> _Wait:
     """A compile waits for a custom command of its own target or of one it is ordered after."""
     fact = f"command:{actions[custom].commands[0]}"
@@ -303,12 +330,12 @@ def _custom_wait(
             waited=custom,
             rule="target",
             reason=Reason(
-                text=f"{compile_} waits for {custom}, a command of its own target",
+                text=f"{labels[compile_]} waits for {labels[custom]}, a command of its own target",
                 facts=(fact, f"target:{owner}"),
             ),
         )
     return _ordered_wait(
-        compile_, custom, hops, reason, f"{custom} is a command of {names[owner]}", fact
+        compile_, custom, hops, reason, f"{labels[custom]} is a command of {names[owner]}", fact
     )
 
 
@@ -340,6 +367,7 @@ def _event_wait(
     owner: str,
     names: dict[str, str],
     actions: dict[str, ActionNode],
+    labels: _Labels,
     *,
     before: bool,
 ) -> _Wait:
@@ -351,7 +379,7 @@ def _event_wait(
         waited=waited,
         rule="target",
         reason=Reason(
-            text=f"{custom} is a build event of {names[owner]}, run {side} its link",
+            text=f"{labels[custom]} is a build event of {names[owner]}, run {side} its link",
             facts=(f"command:{actions[custom].commands[0]}", f"target:{owner}"),
         ),
     )
@@ -433,7 +461,7 @@ def _session_waits(
     return waits
 
 
-def _break_cycles(kept: dict[tuple[str, str], _Wait], warnings: list[str]) -> None:
+def _break_cycles(kept: dict[tuple[str, str], _Wait], warnings: list[str], labels: _Labels) -> None:
     """Drop the weakest edge of each cycle until there is none; a tie goes to the first found."""
     while True:
         sorter: TopologicalSorter[str] = TopologicalSorter()
@@ -451,7 +479,9 @@ def _break_cycles(kept: dict[tuple[str, str], _Wait], warnings: list[str]) -> No
             key=lambda key: _RULES.index(kept[key].rule),
         )
         del kept[weakest]
-        warnings.append(f"{weakest[0]} waiting for {weakest[1]} dropped: it closes a cycle")
+        warnings.append(
+            f"{labels[weakest[0]]} waiting for {labels[weakest[1]]} dropped: it closes a cycle"
+        )
 
 
 PLUGIN = CoreSchedule()

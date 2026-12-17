@@ -60,8 +60,7 @@ def test_the_critical_path_row_gives_the_reason_and_the_cmake_line() -> None:
     assert "critical path, build: 132 ms lower bound, 9% of the 1.5 s span" in text
     assert "b links a (CMakeLists.txt:40 target_link_libraries)" in text
     assert "c links b (CMakeLists.txt:41 target_link_libraries)" in text
-    # An action id with ``:a:`` in it is text, not an emoji code.
-    assert "link:a::@1 reads CMakeFiles/a.dir/gen_a.c.o" in text
+    assert "link liba.dylib reads CMakeFiles/a.dir/gen_a.c.o" in text
 
 
 def test_each_session_gets_its_own_chain_and_parallelism() -> None:

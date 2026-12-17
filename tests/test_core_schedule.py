@@ -100,7 +100,7 @@ def test_a_compile_waits_for_the_custom_that_made_its_source_and_a_link_for_its_
     first = waits[(compile_, "custom:build:gen.c")]
     assert first.origin == "modeled"
     assert first.reason.facts == ("command:build:2", "command:build:1")
-    assert "reads gen.c, written by custom:build:gen.c" in first.reason.text
+    assert first.reason.text == "compile gen.c reads gen.c, written by custom command gen.c"
     assert _warnings(result) == ()
 
 
@@ -133,7 +133,8 @@ def test_a_compile_waits_for_the_custom_of_a_target_it_is_ordered_after_transiti
     waits = _waits(_enrich(_chain()))
     edge = waits[("compile:c::@1:source:c.c", "custom:build:a.h")]
     assert (
-        edge.reason.text == "CMake orders c after a, through b; custom:build:a.h is a command of a"
+        edge.reason.text
+        == "CMake orders c after a, through b; custom command a.h is a command of a"
     )
     assert edge.reason.facts == (
         "target_edge:1",
@@ -254,7 +255,7 @@ def test_a_link_waits_for_a_pre_link_command_of_its_target() -> None:
     """A build event that ended before the link started is something the link waits for."""
     waits = _waits(_enrich(_events(event_start=10)))
     edge = waits[("link:b::@1", "custom:build:b.stamp")]
-    assert edge.reason.text == "custom:build:b.stamp is a build event of b, run before its link"
+    assert edge.reason.text == "custom command b.stamp is a build event of b, run before its link"
     assert edge.reason.facts == ("command:build:4", "target:b::@1")
 
 
@@ -282,7 +283,7 @@ def test_a_custom_command_waits_for_what_the_targets_of_its_target_end_with() ->
         )
     )
     edge = _waits(result)[("custom:build:gen.c", "link:a::@1")]
-    assert edge.reason.text == "CMake orders b after a; custom:build:gen.c is a command of b"
+    assert edge.reason.text == "CMake orders b after a; custom command gen.c is a command of b"
     assert edge.reason.facts == ("target_edge:0", "command:build:2")
 
 

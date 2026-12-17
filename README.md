@@ -50,7 +50,7 @@ cmake --build build
 Each configure and build prints one line on standard error when it finishes:
 
 ```
-longpole: postCMakeBuild recorded as 20261217T064431.866Z-db5e56: 10 snippets (longpole analyze)
+longpole: postCMakeBuild recorded as 20261217T064431.866Z-db5e56: 10 snippets (longpole assemble)
 ```
 
 Captures are raw. Four commands turn them into something to read, each one
@@ -70,34 +70,37 @@ three targets that link one after another, each with a custom command that
 generates its source (shortened):
 
 ```
-run 20261217T064431.961Z-93885a
+run 20261217T072655.533Z-02e85f
 build dir: /tmp/lpd/build
 source dir: /tmp/lpd/src
 
 sessions
 session   ┃   span ┃   busy ┃ commands ┃ failed
 ━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━
-configure │ 220 ms │ 215 ms │        2 │      0
-build     │  1.6 s │  1.4 s │       10 │      0
+configure │ 241 ms │ 236 ms │        2 │      0
+build     │  1.7 s │  1.3 s │       10 │      0
 
 slowest targets
 name ┃   time ┃ commands ┃ detail
 ━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-a    │ 685 ms │        3 │ 1 custom, 1 compile, 1 link
-b    │ 387 ms │        3 │ 1 custom, 1 compile, 1 link
-c    │ 285 ms │        3 │ 1 custom, 1 compile, 1 link
+a    │ 678 ms │        3 │ 1 custom, 1 compile, 1 link
+b    │ 376 ms │        3 │ 1 custom, 1 compile, 1 link
+c    │ 278 ms │        3 │ 1 custom, 1 compile, 1 link
 
-critical path, build: 1.4 s lower bound, 87% of the 1.6 s span
+critical path, build: 1.3 s lower bound, 79% of the 1.7 s span
 target ┃ kind    ┃   time ┃ what       ┃ waited because
-━━━━━━━╇━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-a      │ custom  │ 622 ms │ gen_a.c    │
-a      │ compile │  32 ms │ gen_a.c    │ reads gen_a.c, written by the custom command
-a      │ link    │  31 ms │ liba.dylib │ reads gen_a.c.o, written by the compile
-b      │ custom  │ 324 ms │ gen_b.c    │ b links a (CMakeLists.txt:40)
+━━━━━━━╇━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+a      │ custom  │ 626 ms │ gen_a.c    │
+a      │ compile │  23 ms │ gen_a.c    │ compile gen_a.c reads gen_a.c, written by custom command
+       │         │        │            │ gen_a.c
+a      │ link    │  29 ms │ liba.dylib │ link liba.dylib reads CMakeFiles/a.dir/gen_a.c.o, written
+       │         │        │            │ by compile gen_a.c
+b      │ custom  │ 324 ms │ gen_b.c    │ b links a (CMakeLists.txt:40 target_link_libraries);
+       │         │        │            │ custom command gen_b.c is a command of b
 ...
 
 parallelism, build: peak 1 of 16 cores, average 1.0
-active 1.4 s, idle 173 ms, single-command tail 1.4 s (100%)
+active 1.3 s, idle 289 ms, single-command tail 1.3 s (100%)
 ```
 
 The critical path is the part worth reading first. It is the longest chain

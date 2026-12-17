@@ -45,7 +45,7 @@ def test_the_run_id_is_printed_and_the_file_matches_its_schema(
     code, out, err = _run(tmp_path, capsys)
     directory = tmp_path / "runs" / RUN_ID
     assert (code, out.strip()) == (0, RUN_ID)
-    assert "2 actions, 3 files, 1 waits, 0 warnings" in err
+    assert "2 actions, 3 files, 1 wait, 0 warnings" in err
     validate_enriched(directory)
     enriched = read_enriched(directory)
     assert [s.id for s in enriched.plugins] == [
