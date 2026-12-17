@@ -31,9 +31,9 @@ from longpole.commands.options import (
     PluginMasks,
     StorePath,
 )
-from longpole.errors import CMakeToolError
+from longpole.errors import CMakeToolError, UsageError
 from longpole.model import DataVersion
-from longpole.plugins.masks import parse_masks
+from longpole.plugins.registry import select_capture_plugins
 
 log = logging.getLogger(__name__)
 
@@ -78,10 +78,11 @@ def enable(
         output_format: text, or json for a program.
 
     Raises:
-        UsageError: A plugin mask is empty or has a quote or a space.
+        UsageError: A plugin mask is malformed or selects no capture plugin, or a
+            label or the store path has a quote in it.
         OSError: A query directory cannot be created or written.
     """
-    parse_masks(plugins)
+    select_capture_plugins(plugins)
     result = write_query(build_dir, labels=label, store=store, plugins=plugins)
     output.result(result, output_format, text=lambda r: f"enabled: {r.query}")
     return 0
@@ -104,6 +105,7 @@ def write_query(
     harmless. The File API query is planted as well.
 
     Raises:
+        UsageError: The store path or a label has a quote in it.
         OSError: A directory cannot be created or a file written.
     """
     data_version = _requested_data_version()
@@ -199,8 +201,15 @@ def callback_command(
     made absolute for the same reason. The masks are joined with ``=``
     because a list may start with ``-``, which the parser would otherwise
     take for an option; they need no quotes, since a mask has no space or
-    quote in it.
+    quote in it. A quote in the store path or a label would end the quoting
+    early, so it is refused.
+
+    Raises:
+        UsageError: The store path or a label has a quote in it.
     """
+    for value in (str(store), *labels):
+        if '"' in value:
+            raise UsageError(f"{value!r}: a quote cannot go into the callback command line")
     command = f'longpole capture --store "{store.resolve()}" --plugins={plugins}'
     for label in labels:
         command += f' --label "{label}"'

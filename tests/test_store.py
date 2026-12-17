@@ -92,7 +92,7 @@ def test_plugin_statuses_survive_the_manifest(tmp_path: Path) -> None:
     run = sample_capture()
     manifest = dump.read_manifest(_dump(run, tmp_path))
     assert manifest.plugins == run.manifest.plugins
-    assert manifest.plugins[0].warnings == ("ctest --show-only failed: no ctest",)
+    assert manifest.plugins[0].warnings == ("tests not listed: no ctest",)
 
 
 def _failed_core_cmake(run: Capture) -> Capture:
@@ -273,7 +273,10 @@ def _copy_real_capture(
         index.path,
         index.path.parent / "snippets",
         core_cmake.raw_dir(directory),
-        source_reply=fileapi.reply_dir(built_chain.project.build_dir),
+        snippets=tuple(path.name for path in index.snippet_paths),
+    )
+    core_cmake.copy_reply(
+        fileapi.reply_dir(built_chain.project.build_dir), core_cmake.raw_dir(directory)
     )
     return manifest
 

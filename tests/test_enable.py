@@ -69,6 +69,39 @@ def test_plugin_masks_go_into_the_callback() -> None:
     assert command == 'longpole capture --store "/s" --plugins=core.*,-core.ctest'
 
 
+def test_a_list_starting_with_minus_reaches_the_callback_through_main(
+    tmp_path: Path,
+) -> None:
+    """`--plugins=-x,core.*` is accepted and written as given."""
+    build = tmp_path / "build"
+    assert main(["enable", str(build), "--store", str(tmp_path / "s"), "--plugins=-x,core.*"]) == 0
+    query = build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json"
+    assert "--plugins=-x,core.* " in json.loads(query.read_text())["callbacks"][0] + " "
+
+
+def test_masks_that_select_no_capture_plugin_are_refused_by_enable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A callback that could never capture anything is not written."""
+    build = tmp_path / "build"
+    assert main(["enable", str(build), "--store", str(tmp_path / "s"), "--plugins=-core.*"]) == 1
+    assert "selects no capture plugin" in capsys.readouterr().err
+    assert not build.exists()
+
+
+@pytest.mark.parametrize("quoted", ["--label", "--store"])
+def test_a_quote_in_a_label_or_the_store_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], quoted: str
+) -> None:
+    """A quote would end the callback's quoting early, so enable refuses before writing."""
+    build = tmp_path / "build"
+    store = str(tmp_path / "s")
+    arguments = ["--store", store, "--label", 'a"b'] if quoted == "--label" else ["--store", 'x"y']
+    assert main(["enable", str(build), *arguments]) == 1
+    assert "quote" in capsys.readouterr().err
+    assert not build.exists()
+
+
 def test_malformed_plugin_masks_are_refused_before_anything_is_written(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -280,14 +280,16 @@ def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     )
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
-    assert "WARNING: core.cmake: ctest --show-only failed" in capsys.readouterr().err
+    assert (
+        "WARNING: core.cmake: tests not listed: ctest --show-only failed" in capsys.readouterr().err
+    )
 
     store = Store(store_dir)
     (summary,) = store.summaries()
     directory = store.captures_dir / summary.capture_id
     (plugin,) = dump.read_manifest(directory).plugins
     assert plugin.status == "ok"
-    assert plugin.warnings[0].startswith("ctest --show-only failed")
+    assert plugin.warnings[0].startswith("tests not listed: ctest --show-only failed")
     assert not (directory / "raw" / "core.cmake" / "ctest.json").exists()
 
 
@@ -323,14 +325,14 @@ def test_masks_that_select_no_plugin_store_nothing_and_fail(
     assert not store_dir.exists()
 
 
-def test_a_mask_for_an_unknown_plugin_is_a_warning(
+def test_a_mask_for_an_unknown_plugin_is_not_a_warning(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A callback written for a later longpole still records with the plugins this one has."""
     index = _stored_index(tmp_path)
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,clang"]) == 0
-    assert "WARNING: --plugins clang: no capture plugin matches it" in capsys.readouterr().err
+    assert "matches no capture plugin" not in capsys.readouterr().err
     (summary,) = Store(store_dir).summaries()
     manifest = dump.read_manifest(Store(store_dir).captures_dir / summary.capture_id)
     assert [plugin.id for plugin in manifest.plugins] == ["core.cmake"]

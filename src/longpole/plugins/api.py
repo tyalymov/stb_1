@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -25,3 +26,19 @@ class CaptureContext:
     data_dir: Path
     snippets: tuple[str, ...]
     raw_dir: Path
+
+
+class CapturePlugin(Protocol):
+    """A part of longpole that stores files for one index at capture time.
+
+    ``id`` names the plugin and the directory it writes under ``raw/``.
+    ``capture`` writes into ``ctx.raw_dir`` and returns warnings; raising
+    means the plugin failed.
+    """
+
+    id: str
+    version: str
+
+    def capture(self, ctx: CaptureContext) -> tuple[str, ...]:
+        """Store this plugin's files for the index in ``ctx``."""
+        ...

@@ -50,11 +50,11 @@ def ctest_path(raw: Path) -> Path:
 
 
 def copy_index(
-    index: Path, source_data: Path, raw: Path, *, source_reply: Path | None
+    index: Path, source_data: Path, raw: Path, *, snippets: tuple[str, ...]
 ) -> tuple[str, ...]:
-    """Copy an index, what it lists and, if given, the File API reply into ``raw``.
+    """Copy an index and what it lists into ``raw``.
 
-    What it lists is every snippet, then each file the snippets or the index
+    What it lists is the ``snippets`` named, then each file the snippets or the index
     point at: ``cmakeContent`` and ``traceFile`` of a snippet, ``trace`` of
     the index. They are copied once each, to the same relative path under
     ``data/``. ``source_data`` is CMake's data directory, the place all those
@@ -64,20 +64,18 @@ def copy_index(
     outside the data directory; the capture is usable without it.
 
     Raises:
-        FileNotFoundError: The index or a snippet it lists is missing.
-        FieldError: The index has no list of snippets.
+        FileNotFoundError: The index or a snippet is missing.
+        FieldError: The index is not a JSON object or its ``trace`` is not a string.
         ValueError: A snippet name is absolute or climbs out with ``..``.
         OSError: A file cannot be copied.
     """
-    document = Fields(load_object(index))
-    names = document.strings("snippets")
+    trace = Fields(load_object(index)).optional_string("trace")
     target = data_dir(raw)
     target.mkdir(parents=True, exist_ok=True)
     shutil.copy2(index, index_path(raw))
     warnings: list[str] = []
     referenced: dict[str, None] = {}  # ordered set: one copy per file, warnings stay in order
-    trace = document.optional_string("trace")
-    for name in names:
+    for name in snippets:
         if not _inside_data_dir(name):
             raise ValueError(f"snippet {name!r} is not inside the data directory")
         destination = target / name
@@ -97,9 +95,16 @@ def copy_index(
         warning = _copy_referenced(source_data, target, path)
         if warning is not None:
             warnings.append(warning)
-    if source_reply is not None:
-        shutil.copytree(source_reply, reply_dir(raw), dirs_exist_ok=True)
     return tuple(warnings)
+
+
+def copy_reply(source_reply: Path, raw: Path) -> None:
+    """Copy a File API reply directory into ``raw``.
+
+    Raises:
+        OSError: A file cannot be copied.
+    """
+    shutil.copytree(source_reply, reply_dir(raw), dirs_exist_ok=True)
 
 
 def _inside_data_dir(path: str) -> bool:
@@ -152,12 +157,9 @@ class CMakeCapture:
         # The reply is rewritten by every generate, so the copy taken right after
         # one describes the tree every build until the next configure runs on.
         reply = fileapi.reply_dir(ctx.build_dir)
-        warnings = copy_index(
-            ctx.index,
-            ctx.data_dir,
-            ctx.raw_dir,
-            source_reply=reply if ctx.hook == "postGenerate" and reply.is_dir() else None,
-        )
+        warnings = copy_index(ctx.index, ctx.data_dir, ctx.raw_dir, snippets=ctx.snippets)
+        if ctx.hook == "postGenerate" and reply.is_dir():
+            copy_reply(reply, ctx.raw_dir)
         if ctx.hook in _LISTING_HOOKS:
             warnings += _list_tests(ctx)
         return warnings
@@ -171,11 +173,11 @@ def _list_tests(ctx: CaptureContext) -> tuple[str, ...]:
     """
     ctest = tooling.read_cache(ctx.build_dir).ctest_command
     if ctest is None:
-        return ("ctest --show-only failed: the build cache names no ctest",)
+        return ("tests not listed: the build cache names no ctest",)
     try:
         listing = tooling.ctest_show_only(ctest, ctx.build_dir)
     except CMakeToolError as exc:
-        return (f"ctest --show-only failed: {exc}",)
+        return (f"tests not listed: ctest --show-only failed: {exc}",)
     ctest_path(ctx.raw_dir).write_text(listing, encoding="utf-8")
     return ()
 

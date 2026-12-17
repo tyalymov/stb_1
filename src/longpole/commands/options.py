@@ -33,7 +33,10 @@ PluginMasks = Annotated[
     str,
     Parameter(
         name="--plugins",
-        help="capture plugins, comma-separated glob masks; -mask excludes (default: core.*)",
+        help=(
+            "capture plugins, comma-separated glob masks; -mask excludes (default: core.*); "
+            "write --plugins=MASKS when the list starts with -"
+        ),
     ),
 ]
 """``--plugins MASKS``; see :mod:`longpole.plugins.masks` for how the masks are read."""

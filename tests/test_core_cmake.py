@@ -41,7 +41,8 @@ def test_every_referenced_file_is_mirrored_once_and_the_odd_ones_warn(tmp_path: 
     _write(tmp_path / "outside.json")
 
     raw = tmp_path / "raw"
-    warnings = core_cmake.copy_index(data / "index-1.json", data, raw, source_reply=None)
+    names = tuple(json.loads((data / "index-1.json").read_text())["snippets"])
+    warnings = core_cmake.copy_index(data / "index-1.json", data, raw, snippets=names)
 
     mirrored = sorted(
         str(path.relative_to(core_cmake.data_dir(raw)))
@@ -74,5 +75,5 @@ def test_a_snippet_name_outside_the_data_directory_fails_the_plugin(tmp_path: Pa
     for name in ("../outside.json", str(tmp_path / "outside.json")):
         _write(data / "index-1.json", {"snippets": [name]})
         with pytest.raises(ValueError, match="not inside the data directory"):
-            core_cmake.copy_index(data / "index-1.json", data, tmp_path / "raw", source_reply=None)
+            core_cmake.copy_index(data / "index-1.json", data, tmp_path / "raw", snippets=(name,))
     assert not (tmp_path / "raw" / "outside.json").exists()

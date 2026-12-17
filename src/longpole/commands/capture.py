@@ -27,13 +27,11 @@ from cyclopts import Parameter
 
 from longpole import __version__, env, output
 from longpole.commands.options import DEFAULT_PLUGINS, PluginMasks
-from longpole.errors import IndexFormatError, UsageError
+from longpole.errors import IndexFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import Manifest, PluginState, PluginStatus, new_capture_id
-from longpole.plugins import core_cmake
-from longpole.plugins.api import CaptureContext
-from longpole.plugins.core_cmake import CMakeCapture
-from longpole.plugins.masks import parse_masks, select
+from longpole.plugins.api import CaptureContext, CapturePlugin
+from longpole.plugins.registry import select_capture_plugins
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -68,7 +66,7 @@ def capture(
         IndexFormatError: The index does not say which files to copy.
         OSError: The store cannot be written.
     """
-    chosen = _select_capture_plugins(plugins)
+    chosen = select_capture_plugins(plugins)
     try:
         document = load_object(index)
         fields = Fields(document)
@@ -87,17 +85,18 @@ def capture(
     statuses: list[PluginStatus] = []
 
     def fill(directory: Path) -> Manifest:
-        raw = core_cmake.raw_dir(directory)
-        raw.mkdir(parents=True)
-        ctx = CaptureContext(
-            index=index,
-            hook=hook,
-            build_dir=build_dir,
-            data_dir=data_dir,
-            snippets=snippet_names,
-            raw_dir=raw,
-        )
-        statuses.extend(_run_plugin(plugin, ctx) for plugin in chosen)
+        for plugin in chosen:
+            raw = directory / "raw" / plugin.id
+            raw.mkdir(parents=True)
+            ctx = CaptureContext(
+                index=index,
+                hook=hook,
+                build_dir=build_dir,
+                data_dir=data_dir,
+                snippets=snippet_names,
+                raw_dir=raw,
+            )
+            statuses.append(_run_plugin(plugin, ctx))
         return Manifest(
             tool_version=__version__,
             hook=hook,
@@ -126,29 +125,7 @@ def capture(
     return 0
 
 
-def _select_capture_plugins(masks: str) -> list[CMakeCapture]:
-    """The capture plugins the masks choose; today the only one there is is ``core.cmake``.
-
-    A plain mask that matches nothing, such as a plugin of a later longpole,
-    is a warning: the callback is written once and may outlive this version.
-
-    Raises:
-        UsageError: A mask is malformed, or no capture plugin is chosen.
-    """
-    parsed = parse_masks(masks)
-    available = {core_cmake.PLUGIN.id: core_cmake.PLUGIN}
-    for mask in parsed:
-        if not mask.startswith("-") and not select([mask], available):
-            log.warning("--plugins %s: no capture plugin matches it", mask)
-    chosen = select(parsed, available)
-    if not chosen:
-        raise UsageError(
-            f"--plugins {masks!r} selects no capture plugin; this longpole has only core.cmake"
-        )
-    return [available[plugin_id] for plugin_id in chosen]
-
-
-def _run_plugin(plugin: CMakeCapture, ctx: CaptureContext) -> PluginStatus:
+def _run_plugin(plugin: CapturePlugin, ctx: CaptureContext) -> PluginStatus:
     """Run one capture plugin and record how it went.
 
     Any exception is the plugin failing, not the callback: the capture is

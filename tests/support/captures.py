@@ -100,12 +100,15 @@ def _fill(directory: Path, run: Capture) -> Manifest:
     """Copy a run's synthesised raw files into a dump directory and return its manifest."""
     with tempfile.TemporaryDirectory() as scratch:
         files = raw_files(run, Path(scratch))
+        raw = core_cmake.raw_dir(directory)
         core_cmake.copy_index(
             files.index,
             files.data_dir,
-            core_cmake.raw_dir(directory),
-            source_reply=files.reply_dir,
+            raw,
+            snippets=tuple(path.name for path in files.snippets),
         )
+        if files.reply_dir is not None:
+            core_cmake.copy_reply(files.reply_dir, raw)
     return run.manifest
 
 
@@ -357,7 +360,7 @@ def sample_capture(
                 version="0.0.1.dev0",
                 status="ok",
                 elapsed_ms=37,
-                warnings=("ctest --show-only failed: no ctest",),
+                warnings=("tests not listed: no ctest",),
             ),
         ),
     )
