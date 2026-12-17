@@ -12,6 +12,7 @@ from longpole.model import PluginStatus
 from longpole.paths import RootedPath
 from longpole.run import (
     Command,
+    Frame,
     Output,
     Run,
     RunHeader,
@@ -116,15 +117,19 @@ def links(dependent: str, dependency: str) -> TargetEdge:
     )
 
 
-def listed_test(name: str, program: str | None = None) -> TestDefinition:
-    """A test of the listing; ``program`` is a build-relative path."""
+def listed_test(
+    name: str, program: str | None = None, *, line: int | None = None
+) -> TestDefinition:
+    """A test of the listing; ``program`` is a build-relative path, ``line`` its ``add_test``."""
     return TestDefinition(
         name=name,
         config=None,
         argv=None,
         program=None if program is None else build_file(program),
         working_dir=None,
-        defined_at=(),
+        defined_at=()
+        if line is None
+        else (Frame(file=source_file("CMakeLists.txt"), line=line, command="add_test"),),
         properties={},
     )
 

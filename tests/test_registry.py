@@ -44,6 +44,7 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
         "core.files",
         "core.custom",
         "core.link_inputs",
+        "core.tests",
     ]
     assert module not in sys.modules
 
@@ -60,6 +61,7 @@ def test_a_selected_plugin_loads_and_runs_in_id_order(
         "core.files",
         "core.custom",
         "core.link_inputs",
+        "core.tests",
     ]
     assert _ids("acme.probe,nothing.like.this") == ["acme.probe"]
 
@@ -112,6 +114,7 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
         "core.files",
         "core.custom",
         "core.link_inputs",
+        "core.tests",
     ]
     with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
         _ids("acme.probe")
@@ -228,6 +231,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
             "core.files",
             "core.custom",
             "core.link_inputs",
+            "core.tests",
         ]
     assert "--plugins clang matches no known plugin" in caplog.text
 

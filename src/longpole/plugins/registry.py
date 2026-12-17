@@ -36,6 +36,9 @@ BUILTIN = (
         value="longpole.plugins.core_link_inputs:PLUGIN",
         group=ENTRY_POINT_GROUP,
     ),
+    EntryPoint(
+        name="core.tests", value="longpole.plugins.core_tests:PLUGIN", group=ENTRY_POINT_GROUP
+    ),
 )
 """Built-in plugins, loaded the same way and with the same checks as external ones.
 
