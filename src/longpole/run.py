@@ -457,30 +457,40 @@ def read_run(directory: Path) -> Run:
     """
     path = directory / RUN_FILE
     try:
-        document = load_object(path)
-        fields = Fields(document)
+        fields = Fields(load_object(path))
         version = fields.integer("format_version")
         if version != RUN_FORMAT_VERSION:
             raise RunFormatError(
                 f"{path}: format version {version}, this longpole reads {RUN_FORMAT_VERSION}"
             )
-        return Run(
-            format_version=version,
-            run=_header(fields.object("run")),
-            sessions=tuple(_session(item) for item in fields.objects("sessions")),
-            targets=_graph(fields.object("targets")),
-            commands=tuple(_command(item) for item in fields.objects("commands")),
-            tests=tuple(_test(item) for item in fields.objects("tests")),
-            attachments=tuple(_attachment(item) for item in fields.objects("attachments")),
-            ext=fields.optional_object("ext") or {},
-            plugins=tuple(_plugin(item) for item in fields.objects("plugins")),
-            warnings=fields.strings("warnings"),
-        )
+        return parse_run(fields)
     except FieldError as exc:
         raise RunFormatError(f"{path}: {exc}") from exc
 
 
-def _rooted(fields: Fields) -> RootedPath:
+def parse_run(fields: Fields) -> Run:
+    """The run a document holds, ignoring keys it does not know.
+
+    ``enriched.json`` carries a run's parts under the same keys and adds its
+    own, so this reads both. It does not check the format version.
+
+    Raises:
+        FieldError: A field is missing or has the wrong type.
+    """
+    return Run(
+        run=parse_header(fields.object("run")),
+        sessions=tuple(_session(item) for item in fields.objects("sessions")),
+        targets=_graph(fields.object("targets")),
+        commands=tuple(_command(item) for item in fields.objects("commands")),
+        tests=tuple(_test(item) for item in fields.objects("tests")),
+        attachments=tuple(_attachment(item) for item in fields.objects("attachments")),
+        ext=fields.optional_object("ext") or {},
+        plugins=tuple(parse_plugin(item) for item in fields.objects("plugins")),
+        warnings=fields.strings("warnings"),
+    )
+
+
+def parse_rooted(fields: Fields) -> RootedPath:
     """A rooted path from its ``root`` and ``path`` fields.
 
     Raises:
@@ -492,17 +502,17 @@ def _rooted(fields: Fields) -> RootedPath:
     return RootedPath(root=cast(Root, root), path=fields.string("path"))
 
 
-def _optional_rooted(fields: Fields, key: str) -> RootedPath | None:
+def parse_optional_rooted(fields: Fields, key: str) -> RootedPath | None:
     """A rooted path stored under ``key``, or ``None`` when the key is absent or null.
 
     Raises:
         FieldError: The object under ``key`` is not a rooted path.
     """
     nested = fields.optional_object(key)
-    return None if nested is None else _rooted(Fields(nested))
+    return None if nested is None else parse_rooted(Fields(nested))
 
 
-def _backtrace(fields: Fields, key: str) -> Backtrace:
+def parse_backtrace(fields: Fields, key: str) -> Backtrace:
     """The frames stored under ``key``, innermost call first; an absent key is no frames.
 
     Raises:
@@ -510,7 +520,7 @@ def _backtrace(fields: Fields, key: str) -> Backtrace:
     """
     return tuple(
         Frame(
-            file=_rooted(item.object("file")),
+            file=parse_rooted(item.object("file")),
             line=item.optional_int("line"),
             command=item.optional_string("command"),
         )
@@ -518,7 +528,7 @@ def _backtrace(fields: Fields, key: str) -> Backtrace:
     )
 
 
-def _header(fields: Fields) -> RunHeader:
+def parse_header(fields: Fields) -> RunHeader:
     """The ``run`` object: identity, labels and the three directories.
 
     Raises:
@@ -534,7 +544,7 @@ def _header(fields: Fields) -> RunHeader:
     )
 
 
-def _kind(fields: Fields, key: str) -> SessionKind:
+def parse_session_kind(fields: Fields, key: str) -> SessionKind:
     """A session kind stored under ``key``.
 
     Raises:
@@ -588,7 +598,7 @@ def _session(fields: Fields) -> Session:
     version = fields.object("data_version")
     host = fields.optional_object("host")
     return Session(
-        kind=_kind(fields, "kind"),
+        kind=parse_session_kind(fields, "kind"),
         capture=fields.string("capture"),
         hook=fields.string("hook"),
         data_version=DataVersion(major=version.integer("major"), minor=version.integer("minor")),
@@ -612,11 +622,11 @@ def _graph(fields: Fields) -> TargetGraph:
             type=item.string("type"),
             imported=item.optional_bool("imported") or False,
             labels=item.strings("labels"),
-            defined_at=_backtrace(item, "defined_at"),
-            artifacts=tuple(_rooted(path) for path in item.objects("artifacts")),
+            defined_at=parse_backtrace(item, "defined_at"),
+            artifacts=tuple(parse_rooted(path) for path in item.objects("artifacts")),
             sources=tuple(
                 Source(
-                    path=_rooted(source.object("path")),
+                    path=parse_rooted(source.object("path")),
                     generated=source.optional_bool("generated") or False,
                     language=source.optional_string("language"),
                 )
@@ -643,7 +653,7 @@ def _edge(fields: Fields) -> TargetEdge:
         target=fields.string("target"),
         dependency=fields.optional_string("dependency"),
         fragment=fields.optional_string("fragment"),
-        backtrace=_backtrace(fields, "backtrace"),
+        backtrace=parse_backtrace(fields, "backtrace"),
     )
 
 
@@ -658,20 +668,20 @@ def _command(fields: Fields) -> Command:
     load = fields.optional_object("host_load")
     return Command(
         id=fields.string("id"),
-        session=_kind(fields, "session"),
+        session=parse_session_kind(fields, "session"),
         role=fields.string("role"),
         command_line=fields.optional_string("command_line"),
         argv=None if argv is None else fields.strings("argv"),
-        working_dir=_rooted(fields.object("working_dir")),
+        working_dir=parse_rooted(fields.object("working_dir")),
         result=fields.optional_int("result"),
         start_ms=fields.integer("start_ms"),
         duration_ms=fields.integer("duration_ms"),
         outputs=tuple(
-            Output(path=_rooted(item.object("path")), size=item.integer("size"))
+            Output(path=parse_rooted(item.object("path")), size=item.integer("size"))
             for item in fields.objects("outputs")
         ),
         target=fields.optional_string("target"),
-        source=_optional_rooted(fields, "source"),
+        source=parse_optional_rooted(fields, "source"),
         language=fields.optional_string("language"),
         config=fields.optional_string("config"),
         test_name=fields.optional_string("test_name"),
@@ -719,9 +729,9 @@ def _test(fields: Fields) -> TestDefinition:
         name=fields.string("name"),
         config=fields.optional_string("config"),
         argv=None if argv is None else fields.strings("argv"),
-        program=_optional_rooted(fields, "program"),
-        working_dir=_optional_rooted(fields, "working_dir"),
-        defined_at=_backtrace(fields, "defined_at"),
+        program=parse_optional_rooted(fields, "program"),
+        working_dir=parse_optional_rooted(fields, "working_dir"),
+        defined_at=parse_backtrace(fields, "defined_at"),
         properties=fields.optional_object("properties") or {},
     )
 
@@ -741,7 +751,7 @@ def _attachment(fields: Fields) -> Attachment:
     )
 
 
-def _plugin(fields: Fields) -> PluginStatus:
+def parse_plugin(fields: Fields) -> PluginStatus:
     """One entry of ``plugins``.
 
     Raises:

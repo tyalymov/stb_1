@@ -8,48 +8,7 @@
       "const": 1
     },
     "run": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "labels": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "tool_version": {
-          "type": "string"
-        },
-        "build_dir": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "source_dir": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "source_root": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "id",
-        "labels",
-        "tool_version",
-        "build_dir",
-        "source_dir",
-        "source_root"
-      ],
-      "additionalProperties": false
+      "$ref": "#/$defs/header"
     },
     "sessions": {
       "type": "array",
@@ -777,6 +736,50 @@
         "elapsed_ms",
         "message",
         "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "header": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "build_dir": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_dir": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_root": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "labels",
+        "tool_version",
+        "build_dir",
+        "source_dir",
+        "source_root"
       ],
       "additionalProperties": false
     }

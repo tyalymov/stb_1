@@ -1,0 +1,414 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://longpole.invalid/enriched.schema.json",
+  "title": "longpole enriched.json, format version 1",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "run": {
+      "$ref": "run.schema.json#/$defs/header"
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "$ref": "run.schema.json#/$defs/session"
+      }
+    },
+    "targets": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "run.schema.json#/$defs/target"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "run.schema.json#/$defs/edge"
+          }
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "additionalProperties": false
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "$ref": "run.schema.json#/$defs/test"
+      }
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "$ref": "run.schema.json#/$defs/command"
+      }
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "$ref": "run.schema.json#/$defs/attachment"
+      }
+    },
+    "ext": {
+      "type": "object"
+    },
+    "assemble": {
+      "$ref": "#/$defs/stage"
+    },
+    "graph": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graph_node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graph_edge"
+          }
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "additionalProperties": false
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "$ref": "run.schema.json#/$defs/plugin"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "run",
+    "sessions",
+    "targets",
+    "tests",
+    "commands",
+    "attachments",
+    "ext",
+    "assemble",
+    "graph",
+    "plugins",
+    "warnings"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "stage": {
+      "type": "object",
+      "properties": {
+        "plugins": {
+          "type": "array",
+          "items": {
+            "$ref": "run.schema.json#/$defs/plugin"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "plugins",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "reason": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "at": {
+          "$ref": "run.schema.json#/$defs/backtrace"
+        }
+      },
+      "required": [
+        "text",
+        "facts",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "graph_node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "const": "target"
+            },
+            "target": {
+              "type": "string"
+            },
+            "by": {
+              "type": "string"
+            },
+            "ext": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "target",
+            "by",
+            "ext"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "const": "action"
+            },
+            "kind": {
+              "enum": [
+                "compile",
+                "link",
+                "custom",
+                "test",
+                "install"
+              ]
+            },
+            "session": {
+              "enum": [
+                "configure",
+                "build",
+                "test",
+                "install"
+              ]
+            },
+            "commands": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "source": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "run.schema.json#/$defs/rooted"
+                }
+              ]
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "outputs": {
+              "type": "array",
+              "items": {
+                "$ref": "run.schema.json#/$defs/rooted"
+              }
+            },
+            "test": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "config": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "passed": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "by": {
+              "type": "string"
+            },
+            "ext": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "kind",
+            "session",
+            "commands",
+            "source",
+            "language",
+            "outputs",
+            "test",
+            "config",
+            "passed",
+            "by",
+            "ext"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "const": "file"
+            },
+            "path": {
+              "$ref": "run.schema.json#/$defs/rooted"
+            },
+            "size": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "generated": {
+              "type": "boolean"
+            },
+            "by": {
+              "type": "string"
+            },
+            "ext": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "path",
+            "size",
+            "generated",
+            "by",
+            "ext"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "pattern": "\\."
+            },
+            "attrs": {
+              "type": "object"
+            },
+            "by": {
+              "type": "string"
+            },
+            "ext": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "attrs",
+            "by",
+            "ext"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "graph_edge": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "belongs_to",
+                "writes",
+                "reads",
+                "artifact_of",
+                "defined_in",
+                "waited_for"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "\\."
+            }
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "measured",
+            "matched",
+            "modeled"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        },
+        "by": {
+          "type": "string"
+        },
+        "ext": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "source",
+        "target",
+        "origin",
+        "reason",
+        "by",
+        "ext"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

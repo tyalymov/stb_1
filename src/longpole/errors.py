@@ -90,3 +90,11 @@ class RunFormatError(LongpoleError):
     Raised for a file that is not JSON, has another ``format_version``, or
     has a field of the wrong type or a missing one.
     """
+
+
+class EnrichedFormatError(LongpoleError):
+    """An ``enriched.json`` does not have the layout ``docs/enriched-format.md`` describes.
+
+    Raised for a file that is not JSON, has another ``format_version``, or
+    has a field of the wrong type or a missing one.
+    """
