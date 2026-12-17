@@ -10,7 +10,7 @@ import pytest
 from longpole.analyzers.report import build_report
 from longpole.exporters import perfetto
 from longpole.model import Capture, Step
-from tests.support.captures import sample_capture
+from tests.support.legacy import sample_capture
 
 
 def _events(run: Capture) -> list[dict[str, object]]:

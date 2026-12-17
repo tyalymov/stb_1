@@ -8,7 +8,7 @@ import pytest
 
 from longpole.analyzers import summary
 from longpole.model import Capture
-from tests.support.captures import sample_capture
+from tests.support.legacy import sample_capture
 
 
 def test_totals_separate_span_from_busy_time() -> None:

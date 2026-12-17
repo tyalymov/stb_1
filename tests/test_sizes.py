@@ -8,7 +8,7 @@ import pytest
 
 from longpole.analyzers.sizes import EXECUTABLE, GENERATED, LIBRARY, OBJECT, artifact_sizes
 from longpole.model import Capture, Step
-from tests.support.captures import sample_capture
+from tests.support.legacy import sample_capture
 
 
 def _link(outputs: tuple[str, ...], sizes: tuple[int, ...], *, tool: str, target: str) -> Step:

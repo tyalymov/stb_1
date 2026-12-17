@@ -14,13 +14,13 @@ import pytest
 from longpole.cmake import fileapi, snippets
 from longpole.env import collect
 from longpole.model import Capture, Manifest, new_capture_id
-from tests.support.captures import capture_from_stub
 from tests.support.cmake import (
     CapturedIndex,
     CMakeProject,
     InstrumentationQuery,
     instrumentation_options,
 )
+from tests.support.legacy import capture_from_stub
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MINIMUM_VERSION = (4, 3)

@@ -12,6 +12,7 @@ import pytest
 from longpole import dump
 from longpole.cli import main
 from longpole.cmake import fileapi
+from longpole.jsonfields import Fields
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, InstrumentationQuery, instrumentation_options
@@ -64,7 +65,8 @@ def _target_names(store: Store, directory: Path) -> list[str] | None:
         return None
     reply = fileapi.read_reply(reply_dir)
     assert reply is not None
-    return sorted(target.name for target in fileapi.graph_from_reply(reply).targets)
+    (configuration,) = Fields(reply.codemodel).objects("configurations")
+    return sorted(target.string("name") for target in configuration.objects("targets"))
 
 
 @pytest.mark.cmake

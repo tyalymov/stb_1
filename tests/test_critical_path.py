@@ -16,7 +16,7 @@ from longpole.analyzers.critical_path import (
 )
 from longpole.analyzers.summary import WRAPPER_ROLES
 from longpole.model import Capture, Graph, Step, TargetNode
-from tests.support.captures import sample_capture
+from tests.support.legacy import sample_capture
 
 Shape = tuple[str, str, int, int]
 """Target, kind, duration and start of a segment: what the tests compare."""

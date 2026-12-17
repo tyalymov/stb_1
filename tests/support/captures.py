@@ -1,40 +1,106 @@
-"""Ready-made runs for tests, and the raw files a store needs to hold one.
+"""Ready-made captures for tests, and the raw files a store needs to hold one.
 
 A dump keeps what CMake wrote and is parsed when read, so a test that wants
-a run with known numbers in a store has to produce CMake-shaped files for
-it. :func:`raw_files` is the inverse of the readers in ``longpole.cmake``:
-an index, one snippet per step and a File API reply for the graph.
+a capture with known numbers in a store has to produce CMake-shaped files for
+it. The specs below say what to write; :func:`raw_files` turns one into an
+index, one snippet per step and a File API reply for the target graph.
 """
 
 from __future__ import annotations
 
 import json
 import tempfile
-from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from longpole import dump
-from longpole.cmake import fileapi, snippets
-from longpole.env import collect
+from longpole.cmake import fileapi
 from longpole.jsonfields import Json
 from longpole.model import (
-    Capture,
     DataVersion,
     Environment,
-    Graph,
     HostLoad,
     Manifest,
     PluginStatus,
     ProcessMetrics,
-    Step,
-    TargetNode,
-    Toolchain,
-    new_capture_id,
 )
 from longpole.plugins import core_cmake
 from longpole.store import Store
-from tests.support.cmake import CapturedIndex
+
+
+@dataclass(frozen=True, kw_only=True)
+class StepSpec:
+    """One snippet to write: the fields the writer uses, named as the snippet spells them."""
+
+    role: str
+    command: str | None
+    working_dir: str
+    result: int | None
+    time_start_ms: int
+    duration_ms: int
+    target: str | None = None
+    target_labels: tuple[str, ...] = ()
+    outputs: tuple[str, ...] = ()
+    output_sizes: tuple[int, ...] = ()
+    source: str | None = None
+    language: str | None = None
+    config: str | None = None
+    test_name: str | None = None
+    show_only: bool | None = None
+    cmake_content: str | None = None
+    trace_file: str | None = None
+    stdout: str | None = None
+    stderr: str | None = None
+    interrupt_signal: int | None = None
+    process_metrics: ProcessMetrics | None = None
+    host_load: HostLoad | None = None
+    extra: dict[str, object] = field(default_factory=dict[str, object])
+
+
+@dataclass(frozen=True, kw_only=True)
+class TargetSpec:
+    """One target of the File API reply to write."""
+
+    id: str
+    name: str
+    type: str
+    artifacts: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class ToolchainSpec:
+    """One toolchain of the File API reply to write."""
+
+    language: str
+    compiler_id: str | None
+    compiler_path: str | None
+    compiler_version: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class CaptureSpec:
+    """A capture to put in a store.
+
+    Attributes:
+        capture_id: Name of the dump directory.
+        manifest: What goes in ``manifest.json``.
+        data_version: Version the index and snippets claim.
+        steps: One snippet each, in index order.
+        targets: Targets of the reply, or ``None`` for a capture without one.
+        edges: ``(dependent_id, dependency_id)`` pairs over the target ids.
+        toolchains: Compilers of the reply.
+        system: The index's ``staticSystemInformation``, or ``None``.
+    """
+
+    capture_id: str
+    manifest: Manifest
+    data_version: DataVersion
+    steps: tuple[StepSpec, ...]
+    targets: tuple[TargetSpec, ...] | None = None
+    edges: tuple[tuple[str, str], ...] = ()
+    toolchains: tuple[ToolchainSpec, ...] = ()
+    system: dict[str, object] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -45,7 +111,7 @@ class RawFiles:
         index: The index file.
         data_dir: Directory the index's snippet names are relative to.
         snippets: The snippet files, in index order.
-        reply_dir: A File API reply directory, or ``None`` for a run without a graph.
+        reply_dir: A File API reply directory, or ``None`` for a capture without one.
     """
 
     index: Path
@@ -54,7 +120,7 @@ class RawFiles:
     reply_dir: Path | None
 
 
-def raw_files(run: Capture, directory: Path) -> RawFiles:
+def raw_files(run: CaptureSpec, directory: Path) -> RawFiles:
     """Write a run back out as the files CMake would have produced for it."""
     snippet_dir = directory / "snippets"
     snippet_dir.mkdir(parents=True, exist_ok=True)
@@ -72,31 +138,31 @@ def raw_files(run: Capture, directory: Path) -> RawFiles:
         "snippets": [path.name for path in paths],
     }
     if run.system is not None:
-        index["staticSystemInformation"] = dict(run.system.raw)
+        index["staticSystemInformation"] = dict(run.system)
     index_path = directory / "index.json"
     index_path.write_text(json.dumps(index), encoding="utf-8")
     reply_dir = None
-    if run.graph is not None:
+    if run.targets is not None:
         reply_dir = directory / "reply"
-        _write_reply(reply_dir, run.graph, run.toolchains, run.manifest.build_dir)
+        _write_reply(reply_dir, run, run.manifest.build_dir)
     return RawFiles(
         index=index_path, data_dir=snippet_dir, snippets=tuple(paths), reply_dir=reply_dir
     )
 
 
-def write_capture(store: Store, run: Capture) -> Path:
+def write_capture(store: Store, run: CaptureSpec) -> Path:
     """Put a run into a store the way the callback would, from synthesised raw files."""
     return store.write(run.capture_id, lambda directory: _fill(directory, run))
 
 
-def write_dump(directory: Path, run: Capture) -> Path:
+def write_dump(directory: Path, run: CaptureSpec) -> Path:
     """Write a run's dump straight to ``directory``, outside any store."""
     directory.mkdir(parents=True)
     dump.write_manifest(directory, _fill(directory, run))
     return directory
 
 
-def _fill(directory: Path, run: Capture) -> Manifest:
+def _fill(directory: Path, run: CaptureSpec) -> Manifest:
     """Copy a run's synthesised raw files into a dump directory and return its manifest."""
     with tempfile.TemporaryDirectory() as scratch:
         files = raw_files(run, Path(scratch))
@@ -112,7 +178,7 @@ def _fill(directory: Path, run: Capture) -> Manifest:
     return run.manifest
 
 
-def _snippet(step: Step, version: DataVersion) -> Json:
+def _snippet(step: StepSpec, version: DataVersion) -> Json:
     """One snippet as CMake writes it, the inverse of ``snippets.step_from_snippet``."""
     document: Json = {
         "version": {"major": version.major, "minor": version.minor},
@@ -160,13 +226,11 @@ def _snippet(step: Step, version: DataVersion) -> Json:
     return document
 
 
-def _write_reply(
-    reply_dir: Path, graph: Graph, toolchains: tuple[Toolchain, ...], build_dir: str
-) -> None:
+def _write_reply(reply_dir: Path, run: CaptureSpec, build_dir: str) -> None:
     """A File API reply directory answering our client with the given graph."""
     reply_dir.mkdir(parents=True, exist_ok=True)
     entries: list[Json] = []
-    for position, target in enumerate(graph.targets):
+    for position, target in enumerate(run.targets or ()):
         name = f"target-{position}.json"
         entries.append({"id": target.id, "name": target.name, "jsonFile": name})
         (reply_dir / name).write_text(
@@ -179,7 +243,7 @@ def _write_reply(
                     "sources": [{"path": path} for path in target.sources],
                     "dependencies": [
                         {"id": dependency}
-                        for dependent, dependency in graph.edges
+                        for dependent, dependency in run.edges
                         if dependent == target.id
                     ],
                 }
@@ -193,7 +257,7 @@ def _write_reply(
         "configurations": [{"name": "", "targets": entries}],
     }
     listed: list[Json] = []
-    for toolchain in toolchains:
+    for toolchain in run.toolchains:
         compiler = {
             "id": toolchain.compiler_id,
             "path": toolchain.compiler_path,
@@ -225,28 +289,6 @@ def _write_reply(
         (reply_dir / name).write_text(json.dumps(document), encoding="utf-8")
 
 
-def capture_from_stub(capture: CapturedIndex, build_dir: Path) -> Capture:
-    """Assemble a run from an index the callback stub saved, the way a store read would."""
-    index = snippets.read_index(
-        capture.directory / "index.json", data_dir=capture.directory / "snippets"
-    )
-    reply = fileapi.read_reply(fileapi.reply_dir(build_dir))
-    return Capture(
-        capture_id=new_capture_id(datetime.now(UTC)),
-        manifest=Manifest(
-            tool_version="test",
-            hook=index.hook,
-            build_dir=str(index.build_dir),
-            environment=collect(build_dir),
-        ),
-        data_version=index.version,
-        steps=snippets.read_steps(index),
-        graph=fileapi.graph_from_reply(reply) if reply is not None else None,
-        toolchains=fileapi.toolchains_from_reply(reply) if reply is not None else (),
-        system=index.system,
-    )
-
-
 def sample_capture(
     *,
     capture_id: str = "20261031T120000.000Z-abc123",
@@ -254,8 +296,8 @@ def sample_capture(
     build_dir: str = "/work/project/build",
     with_graph: bool = True,
     with_system: bool = True,
-) -> Capture:
-    """A run resembling a small chain build: configure, three compiles, three links.
+) -> CaptureSpec:
+    """A capture resembling a small chain build: configure, three compiles, three links.
 
     Every optional field of the model is exercised somewhere in the run so a
     round trip through raw files and the store covers them all.
@@ -268,7 +310,7 @@ def sample_capture(
         load_average_after=3.6,
     )
     steps = [
-        Step(
+        StepSpec(
             role="configure",
             command="cmake -S . -B build -G Ninja",
             working_dir="/work/project",
@@ -282,7 +324,7 @@ def sample_capture(
     for offset, name in enumerate(("a", "b", "c")):
         start = 1_700_000_001_000 + offset * 400
         steps.append(
-            Step(
+            StepSpec(
                 role="compile",
                 command=f"cc -c gen_{name}.c -o {name}.o",
                 working_dir=build_dir,
@@ -302,7 +344,7 @@ def sample_capture(
             )
         )
         steps.append(
-            Step(
+            StepSpec(
                 role="link",
                 command=f"cc -o lib{name}.dylib {name}.o",
                 working_dir=build_dir,
@@ -318,7 +360,7 @@ def sample_capture(
             )
         )
     steps.append(
-        Step(
+        StepSpec(
             role="build",
             command=None,
             working_dir="/work/project",
@@ -327,26 +369,21 @@ def sample_capture(
             duration_ms=1506,
         )
     )
-    graph = Graph(
-        source="file-api",
-        targets=(
-            TargetNode(id="a::@1", name="a", type="SHARED_LIBRARY", artifacts=("liba.dylib",)),
-            TargetNode(id="b::@1", name="b", type="SHARED_LIBRARY", artifacts=("libb.dylib",)),
-            TargetNode(id="c::@1", name="c", type="EXECUTABLE", artifacts=("c",)),
-        ),
-        edges=(("b::@1", "a::@1"), ("c::@1", "b::@1"), ("c::@1", "a::@1")),
+    targets = (
+        TargetSpec(id="a::@1", name="a", type="SHARED_LIBRARY", artifacts=("liba.dylib",)),
+        TargetSpec(id="b::@1", name="b", type="SHARED_LIBRARY", artifacts=("libb.dylib",)),
+        TargetSpec(id="c::@1", name="c", type="EXECUTABLE", artifacts=("c",)),
     )
-    system = snippets.system_info_from_static(
-        {
-            "OSName": "macOS",
-            "OSVersion": "25.6.0",
-            "hostname": "box",
-            "processorName": "Apple M3",
-            "numberOfLogicalCPU": 12,
-            "numberOfPhysicalCPU": 12,
-            "totalPhysicalMemory": 36864,
-        }
-    )
+    edges = (("b::@1", "a::@1"), ("c::@1", "b::@1"), ("c::@1", "a::@1"))
+    system: dict[str, object] = {
+        "OSName": "macOS",
+        "OSVersion": "25.6.0",
+        "hostname": "box",
+        "processorName": "Apple M3",
+        "numberOfLogicalCPU": 12,
+        "numberOfPhysicalCPU": 12,
+        "totalPhysicalMemory": 36864,
+    }
     manifest = Manifest(
         tool_version="0.0.1.dev0",
         hook="postCMakeBuild",
@@ -368,14 +405,15 @@ def sample_capture(
             ),
         ),
     )
-    return Capture(
+    return CaptureSpec(
         capture_id=capture_id,
         manifest=manifest,
         data_version=DataVersion(major=1, minor=2),
         steps=tuple(steps),
-        graph=graph if with_graph else None,
+        targets=targets if with_graph else None,
+        edges=edges if with_graph else (),
         toolchains=(
-            Toolchain(
+            ToolchainSpec(
                 language="C",
                 compiler_id="AppleClang",
                 compiler_path="/usr/bin/cc",

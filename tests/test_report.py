@@ -12,7 +12,7 @@ from longpole.analyzers.critical_path import CriticalPath, Unavailable
 from longpole.analyzers.report import build_report, to_json
 from longpole.exporters import terminal
 from longpole.model import Capture
-from tests.support.captures import sample_capture
+from tests.support.legacy import sample_capture
 
 
 def test_report_holds_all_four_analyses() -> None:

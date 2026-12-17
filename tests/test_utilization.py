@@ -8,7 +8,7 @@ import pytest
 
 from longpole.analyzers.utilization import utilization
 from longpole.model import Capture, Step
-from tests.support.captures import sample_capture
+from tests.support.legacy import sample_capture
 
 
 def _step(start_ms: int, duration_ms: int, role: str = "compile") -> Step:

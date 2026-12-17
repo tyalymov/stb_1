@@ -18,15 +18,22 @@ from longpole.errors import (
     SnippetFormatError,
     UnknownReferenceError,
 )
-from longpole.model import Capture, DataVersion, Manifest, new_capture_id
+from longpole.model import DataVersion, Manifest, new_capture_id
 from longpole.plugins import core_cmake
 from longpole.run import Run, RunHeader, TargetGraph
 from longpole.store import CaptureSummary, Store
 from tests.conftest import BuiltChain
-from tests.support.captures import raw_files, sample_capture, write_capture, write_dump
+from tests.support.captures import (
+    CaptureSpec,
+    raw_files,
+    sample_capture,
+    write_capture,
+    write_dump,
+)
+from tests.support.legacy import capture_of
 
 
-def _dump(run: Capture, tmp_path: Path) -> Path:
+def _dump(run: CaptureSpec, tmp_path: Path) -> Path:
     """Write a capture's dump under ``tmp_path/<capture_id>`` from synthesised raw files."""
     return write_dump(tmp_path / run.capture_id, run)
 
@@ -34,7 +41,7 @@ def _dump(run: Capture, tmp_path: Path) -> Path:
 def test_dump_round_trip_preserves_every_field(tmp_path: Path) -> None:
     """Raw files written for a run read back as an equal run, optional parts included."""
     run = sample_capture()
-    assert dump.read_capture(_dump(run, tmp_path)) == run
+    assert dump.read_capture(_dump(run, tmp_path)) == capture_of(run)
 
 
 def test_dump_layout_matches_the_documented_format(tmp_path: Path) -> None:
@@ -58,13 +65,13 @@ def test_a_run_without_a_reply_has_no_graph_unless_lent_one(tmp_path: Path) -> N
     run = sample_capture(with_graph=False, with_system=False)
     directory = _dump(run, tmp_path)
     assert not (directory / "raw" / "core.cmake" / "fileapi").exists()
-    assert dump.read_capture(directory) == run
+    assert dump.read_capture(directory) == capture_of(run)
 
     lender = raw_files(sample_capture(), tmp_path / "lender")
     assert lender.reply_dir is not None
     borrowed = dump.read_capture(directory, reply_from=lender.reply_dir)
-    assert borrowed.graph == sample_capture().graph
-    assert borrowed.toolchains == sample_capture().toolchains
+    assert borrowed.graph == capture_of(sample_capture()).graph
+    assert borrowed.toolchains == capture_of(sample_capture()).toolchains
 
 
 def test_unknown_snippet_fields_survive_a_read(tmp_path: Path) -> None:
@@ -101,7 +108,7 @@ def test_plugin_statuses_survive_the_manifest(tmp_path: Path) -> None:
     assert manifest.plugins[0].warnings == ("tests not listed: no ctest",)
 
 
-def _failed_core_cmake(run: Capture) -> Capture:
+def _failed_core_cmake(run: CaptureSpec) -> CaptureSpec:
     """The same run with core.cmake marked failed, as a callback that crashed leaves it."""
     failed = replace(
         run.manifest.plugins[0], status="failed", message="FileNotFoundError: ghost-1.json"
@@ -167,7 +174,7 @@ def test_run_ids_sort_by_time() -> None:
     assert earlier < later, "milliseconds order two runs of the same second"
 
 
-def _three_captures(store: Store) -> list[Capture]:
+def _three_captures(store: Store) -> list[CaptureSpec]:
     """Store three runs with distinct ids, commits and labels."""
     runs = [
         sample_capture(
@@ -197,7 +204,7 @@ def test_store_lists_oldest_first_and_the_last_name_is_the_latest(tmp_path: Path
     first = CaptureSummary.read(store.captures_dir / runs[0].capture_id)
     assert store.summaries()[0] == first
     assert first.step_count == len(runs[0].steps)
-    assert store.latest() == runs[2]
+    assert store.latest() == capture_of(runs[2])
     assert [path.name for path in (tmp_path / "store").iterdir()] == ["captures"]
 
 
@@ -205,12 +212,12 @@ def test_references_resolve_to_the_right_run(tmp_path: Path) -> None:
     """latest, latest~N, id prefixes and label: all find their run; a path is itself."""
     store = Store(tmp_path / "store")
     first, second, third = _three_captures(store)
-    assert store.read("latest") == third
-    assert store.read("latest~1") == second
-    assert store.read("latest~2") == first
-    assert store.read("20261031T120000") == first
-    assert store.read("label:ci:7") == second
-    assert store.read(str(store.captures_dir / second.capture_id)) == second
+    assert store.read("latest") == capture_of(third)
+    assert store.read("latest~1") == capture_of(second)
+    assert store.read("latest~2") == capture_of(first)
+    assert store.read("20261031T120000") == capture_of(first)
+    assert store.read("label:ci:7") == capture_of(second)
+    assert store.read(str(store.captures_dir / second.capture_id)) == capture_of(second)
 
 
 def test_unresolvable_references_say_why(tmp_path: Path) -> None:
@@ -268,7 +275,7 @@ def test_prune_keeps_the_newest_and_fixes_latest(tmp_path: Path) -> None:
     assert removed == [first.capture_id, second.capture_id]
     assert [s.capture_id for s in store.summaries()] == [third.capture_id]
     assert not (store.captures_dir / first.capture_id).exists()
-    assert store.read("latest") == third
+    assert store.read("latest") == capture_of(third)
 
 
 def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
@@ -279,7 +286,7 @@ def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
     write_capture(store, old)
     write_capture(store, recent)
     assert store.prune(older_than=timedelta(days=30)) == [old.capture_id]
-    assert store.read("latest") == recent
+    assert store.read("latest") == capture_of(recent)
 
     assert store.prune(older_than=timedelta(seconds=-60)) == [recent.capture_id]
     assert store.latest() is None
@@ -362,8 +369,8 @@ def test_a_build_borrows_the_graph_from_the_configure_before_it(tmp_path: Path) 
     for run in (earlier_build, configure, build, elsewhere):
         write_capture(store, run)
 
-    assert store.read(build.capture_id).graph == configure.graph
-    assert store.read(build.capture_id).toolchains == configure.toolchains
+    assert store.read(build.capture_id).graph == capture_of(configure).graph
+    assert store.read(build.capture_id).toolchains == capture_of(configure).toolchains
     assert store.read(elsewhere.capture_id).graph is None, "another tree"
     assert store.read(earlier_build.capture_id).graph is None, "before any configure"
 

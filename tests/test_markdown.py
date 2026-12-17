@@ -9,7 +9,7 @@ import pytest
 from longpole.analyzers.report import build_report
 from longpole.exporters import markdown
 from longpole.model import Capture, Step
-from tests.support.captures import sample_capture
+from tests.support.legacy import sample_capture
 
 
 def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
