@@ -206,3 +206,6 @@ node type, an edge without facts, a fact that does not resolve), is `failed`.
 Everything it added and every `ext` entry it wrote is removed, the other
 plugins keep their parts, the file is still written and the exit code is 1. A
 plugin whose requirement failed in this stage, or in assemble, is `skipped`.
+
+Node and edge types of non-core plugins are documented by the plugin; see
+[plugins.md](plugins.md) and [plugins/clang.md](plugins/clang.md).

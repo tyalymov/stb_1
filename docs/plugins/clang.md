@@ -1,5 +1,7 @@
 # The clang plugin
 
+How plugins work in general: [../plugins.md](../plugins.md).
+
 `clang` shows where Clang spends its compile time and which headers cost the
 most. It reads the `-ftime-trace` file of each compile. It is installed with
 longpole but not built in, so you select it.

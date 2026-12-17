@@ -193,3 +193,6 @@ A session has `kind`, `start_ms`, `cmake_version`, `generator` and three lists:
   earlier one.
 
 The report is large for a big build: it carries `argv` of every command.
+
+Sections of non-core plugins are documented by the plugin; see
+[plugins.md](plugins.md) and [plugins/clang.md](plugins/clang.md).
