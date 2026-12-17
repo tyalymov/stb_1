@@ -11,8 +11,9 @@ from rich.console import RenderableType
 from rich.text import Text
 
 from longpole import units
+from longpole.markdown import folded
+from longpole.markdown import table as markdown_table
 from longpole.paths import RootedPath
-from longpole.plugins import core_markdown
 from longpole.plugins.clang import ClangSection
 from longpole.run import RunHeader
 from longpole.tables import render, strip_common_dir, table
@@ -91,7 +92,7 @@ def markdown(run: RunHeader, data: ClangSection, rows: int | None) -> str:
     lines = ["### Clang compile traces", "", _summary(data), ""]
     if data.headers and rows != 0:
         lines.extend(
-            core_markdown.table(
+            markdown_table(
                 ("header", "total", "self", "compiles", "max"),
                 [
                     (
@@ -109,9 +110,9 @@ def markdown(run: RunHeader, data: ClangSection, rows: int | None) -> str:
     if rows != 0:
         if data.compiles:
             lines.extend(
-                core_markdown.folded(
+                folded(
                     "Slowest compiles",
-                    core_markdown.table(
+                    markdown_table(
                         ("compile", "total", "frontend", "backend", "includes"),
                         [
                             (
@@ -128,9 +129,9 @@ def markdown(run: RunHeader, data: ClangSection, rows: int | None) -> str:
             )
         if data.phases:
             lines.extend(
-                core_markdown.folded(
+                folded(
                     "Phases",
-                    core_markdown.table(
+                    markdown_table(
                         ("phase", "total", "count"),
                         [(f"`{p.name}`", _time(p.us), str(p.count)) for p in data.phases[:rows]],
                     ),

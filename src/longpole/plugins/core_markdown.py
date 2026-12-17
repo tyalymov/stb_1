@@ -17,11 +17,12 @@ rest still draws.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from typing import TypeVar
 
 from longpole import __version__, units
 from longpole.jsonfields import FieldError, load_dataclass
+from longpole.markdown import folded, table
 from longpole.paths import RootedPath
 from longpole.plugins import (
     core_critical_path,
@@ -425,42 +426,6 @@ def _timeline(data: core_timeline.TimelineData) -> str:
         f"_Timeline: {commands} commands, {actions} actions, {waits} waits; "
         "`longpole export --perfetto PATH` shows them._\n"
     )
-
-
-def folded(title: str, body: list[str]) -> list[str]:
-    """A table inside a collapsible block."""
-    return [f"<details><summary>{title}</summary>", "", *body, "", "</details>", ""]
-
-
-_CELL_LIMIT = 200
-"""Longest cell, in characters, before it is cut with an ellipsis."""
-
-
-def table(columns: Sequence[str], rows: Iterable[Sequence[str]]) -> list[str]:
-    """A GitHub-flavoured Markdown table.
-
-    A cell stays on one line, so a command line with newlines cannot end the row.
-    """
-    lines = ["| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
-    for row in rows:
-        lines.append("| " + " | ".join(_cell(cell) for cell in row) + " |")
-    return lines
-
-
-def _cell(text: str) -> str:
-    """One cell: whitespace collapsed to single spaces, cut when long, pipes and backticks safe.
-
-    A cell that is a code span (starts and ends with a backtick) keeps its two
-    backticks; the ones inside become apostrophes, as a span cannot hold them.
-    """
-    text = " ".join(text.split())
-    code = len(text) > 1 and text.startswith("`") and text.endswith("`")
-    body = text[1:-1] if code else text
-    if len(body) > _CELL_LIMIT:
-        body = body[: _CELL_LIMIT - 1] + "\u2026"
-    body = body.replace("|", "\\|")
-    body = body.replace("`", "'") if code else body.replace("`", "\\`")
-    return f"`{body}`" if code else body
 
 
 PLUGIN = CoreMarkdown()

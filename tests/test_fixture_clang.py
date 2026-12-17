@@ -46,12 +46,22 @@ class Built:
         return entry
 
 
-@pytest.fixture
-def built(tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]) -> Built:
+def _build(
+    tmp_path: Path,
+    cmake_binary: Path,
+    capsys: pytest.CaptureFixture[str],
+    *,
+    default_granularity: bool = False,
+) -> Built:
     """Capture a build with ``-ftime-trace``, then enrich and analyze it with ``clang``."""
     if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
     project: CMakeProject = make_project("clang_headers", tmp_path, cmake_binary)
+    if default_granularity:
+        lists = project.source_dir / "CMakeLists.txt"
+        lists.write_text(
+            lists.read_text("utf-8").replace(" -ftime-trace-granularity=0", ""), encoding="utf-8"
+        )
     store = tmp_path / "store"
     assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
     configured = project.configure()
@@ -68,6 +78,29 @@ def built(tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]
     report = json.loads(capsys.readouterr().out)
     validate_report(directory)
     return Built(store=store, run_id=run_id, enriched=read_enriched(directory), report=report)
+
+
+@pytest.fixture
+def built(tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]) -> Built:
+    """The fixture at granularity 0, as the project sets it."""
+    return _build(tmp_path, cmake_binary, capsys)
+
+
+def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
+    built: Built, tmp_path_factory: pytest.TempPathFactory, cmake_binary: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    """Short includes are dropped at 500 us, but heavy.hpp stays and the section is drawn."""
+    coarse = _build(
+        tmp_path_factory.mktemp("coarse"), cmake_binary, capsys, default_granularity=True
+    )
+
+    def edges(run: Built) -> int:
+        return sum(1 for e in run.enriched.graph.edges if e.edge.type == "clang.includes")
+
+    assert edges(coarse) < edges(built)
+    assert coarse.header("include/heavy.hpp")["tus"] == 2
+    assert coarse.clang["traced"] == 3
 
 
 def test_every_compile_has_its_phases(built: Built) -> None:

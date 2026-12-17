@@ -33,10 +33,22 @@ analyzers depended on; it was left out as not small.
 
 Clang writes an include only when it took longer than
 `-ftime-trace-granularity`, 500 microseconds by default. With the default, a
-small project often has no include events and the section shows the hint
-"the traces hold no include events". Lower the value to see more headers;
-`-ftime-trace-granularity=0` keeps every include, and with a large C++ library
-that is about a thousand headers per compile, so `enriched.json` grows.
+small project often has no include events, and the section then shows the hint
+"the traces report include time but hold no include events". Lower the value
+to see more headers.
+
+`-ftime-trace-granularity=0` keeps every include, and the cost is large.
+Measured on 200 translation units that include standard library headers:
+
+| | Granularity 0 |
+|---|---|
+| enrich | 18 s, 1.4 GB peak memory |
+| `enriched.json` | 147 MB, about 198,000 include edges |
+| analyze | 10 s, 0.9 GB peak memory |
+
+The default granularity keeps about a fifth of the include pairs. For a large
+build use the default or a value of 100 to 500 microseconds; keep 0 for a
+small project or a single target.
 
 ## What enrich writes
 
@@ -61,7 +73,7 @@ microseconds.
 | Key | Meaning |
 |-----|---------|
 | `traced`, `untraced` | Compile actions with and without a trace. |
-| `headers` | Headers by total inclusive time, at most `--top`: `path`, `total_us`, `self_us`, `tus` (compiles that included it), `max_us`, `worst` (action id of that compile). |
+| `headers` | Headers by total inclusive time, at most `--top`: `path`, `total_us`, `self_us`, `tus` (compiles in which the include survived the granularity), `max_us`, `worst` (action id of that compile). |
 | `compiles` | Compiles by compiler time: `action`, `source`, `compiler_us`, `frontend_us`, `backend_us`, `headers_us`. |
 | `phases` | Phases added up over all compiles: `name`, `us`, `count`. |
 | `hints` | What to change when the section is empty or thin. |
