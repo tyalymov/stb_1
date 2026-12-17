@@ -14,7 +14,7 @@ page, and the tests check the writer against it.
 | `run` | The identity of the run: `id`, `labels`, `tool_version`, `build_dir`, `source_dir`, `source_root`. Carried from `run.json`, so an exporter can name the run and resolve paths even when the summary section is missing. |
 | `sections` | One entry per analyzer that succeeded, keyed by plugin id. |
 | `plugins` | What each analyze plugin did: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
-| `warnings` | What analyze noticed, for an export to show. |
+| `warnings` | What analyze noticed; the terminal and Markdown exports show one line for each. |
 
 The envelope is closed: the schema rejects unknown keys. The `plugins` and
 `warnings` here belong to the analyze stage. The statuses of the earlier stages
@@ -46,6 +46,10 @@ misread. A new key is such a change, because the envelope is closed. A section's
 A reader of this version refuses a file with another `format_version` and says
 which number it found.
 
+`report.schema.json` describes the section versions the core plugins write now
+(each core section is pinned at 1). When a core section's version changes, the
+schema changes with it.
+
 ## `core.summary`
 
 Version 1. The numbers to read first, and what to fix when the run is incomplete.
@@ -55,7 +59,7 @@ Version 1. The numbers to read first, and what to fix when the run is incomplete
 | `sessions` | One entry per session, in pipeline order: `kind`, `capture`, `started_at` (UTC, ISO 8601), `span_ms` (first start to last end, wrapper commands included), `busy_ms` (leaf commands added up), `command_count`, `failed_count` (leaf commands only), `cmake_version`, `generator`. |
 | `phases` | Leaf commands of every session by role: `role`, `count`, `total_ms`. Wrapper roles (`build`, `cmakeBuild`, `cmakeInstall`, `ctest`) are left out, since they enclose the other commands. |
 | `slowest_sources` | Translation units by compile time, longest first. Each entry has `name`, `path` (a rooted path), `total_ms`, `count` (commands), `detail` (languages). |
-| `slowest_targets` | Targets by the commands of their compile and link actions, with `detail` such as `1 compile, 1 link`. `path` is `null`. Tests are not counted; `core.tests` has them. |
+| `slowest_targets` | Targets by the commands of all their build actions, custom commands included, with `detail` such as `1 custom, 1 compile, 1 link`. `path` is `null`. Tests are not counted; `core.tests` has them. |
 | `slowest_custom` | Custom commands, named by their outputs, with `detail` `passed` or `failed (exit N)`. |
 | `hints` | Sentences about what is missing: no captures at all, or a run recorded without its configure. |
 | `ext` | The `ext` of the run, as assemble plugins wrote it. |

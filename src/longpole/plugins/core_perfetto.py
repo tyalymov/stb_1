@@ -59,13 +59,15 @@ class _Placed:
         command: The command.
         action: The action it belongs to, or ``None`` for a wrapper.
         pid: Its process.
-        tid: Its thread (lane).
+        tid: Its thread, one per role and lane of its process.
+        lane: Its lane among those of its role.
     """
 
     command: core_timeline.TimedCommand
     action: core_timeline.TimedAction | None
     pid: int
     tid: int
+    lane: int
 
 
 class CorePerfetto:
@@ -212,7 +214,7 @@ def _place(timeline: core_timeline.TimelineData, pids: Mapping[str, int]) -> lis
     ]
     entries.sort(key=lambda e: (e[0].start_ms, -e[0].duration_ms, e[0].id))
     lane_ends: dict[tuple[int, str], list[int]] = {}
-    placed: list[_Placed] = []
+    found: list[tuple[core_timeline.TimedCommand, core_timeline.TimedAction | None, int, int]] = []
     for command, action in entries:
         pid = _pid_of(command, action, pids)
         lanes = lane_ends.setdefault((pid, command.role), [])
@@ -224,15 +226,37 @@ def _place(timeline: core_timeline.TimelineData, pids: Mapping[str, int]) -> lis
         else:
             lane = len(lanes)
             lanes.append(end)
-        tid = _tid(command.role, lane)
-        placed.append(_Placed(command=command, action=action, pid=pid, tid=tid))
-    return placed
+        found.append((command, action, pid, lane))
+    tids = _tids({(pid, command.role, lane) for command, _, pid, lane in found})
+    return [
+        _Placed(
+            command=command, action=action, pid=pid, tid=tids[(pid, command.role, lane)], lane=lane
+        )
+        for command, action, pid, lane in found
+    ]
 
 
-def _tid(role: str, lane: int) -> int:
-    """Number a lane so that lanes of one role sit together in the UI."""
-    base = _ROLE_ORDER.index(role) if role in _ROLE_ORDER else len(_ROLE_ORDER)
-    return base * 100 + lane + 1
+def _tids(lanes: set[tuple[int, str, int]]) -> dict[tuple[int, str, int], int]:
+    """Number the threads of each process from 1, lanes of one role together.
+
+    A counter per process, not arithmetic on the role, so two lanes never share a number.
+    """
+
+    def order(key: tuple[int, str, int]) -> tuple[int, int, int, str]:
+        pid, role, lane = key
+        return (
+            pid,
+            _ROLE_ORDER.index(role) if role in _ROLE_ORDER else len(_ROLE_ORDER),
+            lane,
+            role,
+        )
+
+    tids: dict[tuple[int, str, int], int] = {}
+    next_tid: dict[int, int] = {}
+    for key in sorted(lanes, key=order):
+        next_tid[key[0]] = next_tid.get(key[0], 0) + 1
+        tids[key] = next_tid[key[0]]
+    return tids
 
 
 def _process_metadata(pids: Mapping[str, int]) -> Iterable[Event]:
@@ -264,9 +288,8 @@ def _thread_metadata(placed: list[_Placed]) -> Iterable[Event]:
         if key in seen:
             continue
         seen.add(key)
-        lane = (item.tid - 1) % 100
         role = item.command.role
-        name = role if lane == 0 else f"{role} #{lane + 1}"
+        name = role if item.lane == 0 else f"{role} #{item.lane + 1}"
         yield _metadata("thread_name", item.pid, item.tid, {"name": name})
 
 
@@ -358,7 +381,7 @@ def _flow_events(
             yield {
                 **common,
                 "ph": "s",
-                "ts": (last.command.start_ms + last.command.duration_ms - origin_ms) * 1000,
+                "ts": _flow_start(last.command, origin_ms),
                 "pid": last.pid,
                 "tid": last.tid,
             }
@@ -370,6 +393,12 @@ def _flow_events(
                 "pid": first.pid,
                 "tid": first.tid,
             }
+
+
+def _flow_start(command: core_timeline.TimedCommand, origin_ms: int) -> int:
+    """Start of a flow in microseconds, 1 before the slice ends: at the end it binds to nothing."""
+    start = (command.start_ms - origin_ms) * 1000
+    return max(start, start + command.duration_ms * 1000 - 1)
 
 
 def _critical_path_events(

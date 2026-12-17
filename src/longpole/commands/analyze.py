@@ -64,9 +64,7 @@ def analyze(
         raise UsageError("--top must be at least 1")
     where = Store(store)
     chosen = engine.select(plugins, ANALYZE)
-    directory = where.resolve_run(run)
-    if directory.resolve().parent != where.runs_dir.resolve():
-        raise UsageError(f"run {run}: a run must be in the store {where.root}")
+    directory = where.resolve_stored_run(run)
     enriched = where.read_enriched(directory.name)
     # The graph library is heavy and capture runs on every build; only this command pays for it.
     from longpole.analyze import analyze_run

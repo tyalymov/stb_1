@@ -1,10 +1,12 @@
 """The ``core.markdown`` plugin: the core report sections as a Markdown snapshot.
 
 GitHub renders a job summary and a check run's text as Markdown with tables,
-collapsible ``<details>`` blocks and Mermaid diagrams, and caps each at about
-a megabyte. The snapshot leads with the numbers that decide whether to look
-further, draws each critical path as a Gantt chart, and folds the long tables
-away. ``ctx.rows`` limits the rows of every table; when it is 0 the folded
+collapsible ``<details>`` blocks and Mermaid diagrams. A job summary is capped
+at about a megabyte, which the export stage's default budget fits; a check
+run's text is capped at 65,535 characters and needs a smaller budget. The
+snapshot leads with the numbers that decide whether to look further, draws each
+critical path as a Gantt chart, and folds the long tables away. ``ctx.rows``
+limits the rows of every table; when it is 0 the folded
 blocks are left out. The export stage lowers it until the whole document fits.
 
 A section this plugin does not know the version of, or whose data does not fit
@@ -430,15 +432,35 @@ def _folded(title: str, body: list[str]) -> list[str]:
     return [f"<details><summary>{title}</summary>", "", *body, "", "</details>", ""]
 
 
+_CELL_LIMIT = 200
+"""Longest cell, in characters, before it is cut with an ellipsis."""
+
+
 def _table(columns: Sequence[str], rows: Iterable[Sequence[str]]) -> list[str]:
     """A GitHub-flavoured Markdown table.
 
-    Pipes inside cells are escaped so a path with one cannot break the row.
+    A cell stays on one line, so a command line with newlines cannot end the row.
     """
     lines = ["| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
     for row in rows:
-        lines.append("| " + " | ".join(cell.replace("|", "\\|") for cell in row) + " |")
+        lines.append("| " + " | ".join(_cell(cell) for cell in row) + " |")
     return lines
+
+
+def _cell(text: str) -> str:
+    """One cell: whitespace collapsed to single spaces, cut when long, pipes and backticks safe.
+
+    A cell that is a code span (starts and ends with a backtick) keeps its two
+    backticks; the ones inside become apostrophes, as a span cannot hold them.
+    """
+    text = " ".join(text.split())
+    code = len(text) > 1 and text.startswith("`") and text.endswith("`")
+    body = text[1:-1] if code else text
+    if len(body) > _CELL_LIMIT:
+        body = body[: _CELL_LIMIT - 1] + "\u2026"
+    body = body.replace("|", "\\|")
+    body = body.replace("`", "'") if code else body.replace("`", "\\`")
+    return f"`{body}`" if code else body
 
 
 PLUGIN = CoreMarkdown()

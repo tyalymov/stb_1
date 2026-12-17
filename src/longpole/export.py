@@ -37,7 +37,10 @@ This is presentation only: the built-ins come first because they answer the
 first questions about a run, not because they are privileged."""
 
 DEFAULT_LIMIT: Final = 900_000
-"""Bytes a Markdown document stays under, leaving room for what surrounds it in a job summary."""
+"""Bytes a Markdown document stays under, leaving room for what surrounds it in a job summary.
+
+This fits a job summary (1 MiB). A check run's text is capped at 65,535 characters, so
+the default does not fit one."""
 
 ROW_BUDGETS: Final[tuple[int | None, ...]] = (None, 10, 5, 3, 1, 0)
 """Rows per table to try until the text fits the limit: all of them first, then fewer."""
@@ -171,7 +174,7 @@ def _draws(plugin: ExportHook, format: str) -> bool:
 def _assemble(
     report: Report, format: str, draft: ExportDraft, *, rows: int | None, truncated: bool
 ) -> str:
-    """Put the sections in display order, then one line for each analyzer that is not ok."""
+    """Put the sections in display order, then a line per analyzer not ok and per warning."""
     parts: list[str] = []
     for section_id in display_order(report.sections):
         text = draft.drawn(section_id)
@@ -186,6 +189,7 @@ def _assemble(
         for status in report.plugins
         if status.status != "ok"
     ]
+    notes.extend(f"warning: {warning}" for warning in report.warnings)
     if notes:
         parts.append(
             "\n".join(f"- {note}" for note in notes) if format == "markdown" else "\n".join(notes)

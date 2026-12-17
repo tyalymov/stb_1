@@ -124,6 +124,20 @@ def test_pipes_in_names_do_not_break_tables() -> None:
     assert "a\\|b.c" in text
 
 
+def test_a_multi_line_cell_stays_one_row_and_a_long_one_is_cut() -> None:
+    """Newlines collapse, backticks cannot close a code span, a long cell ends in an ellipsis."""
+
+    def odd(data: dict[str, Any]) -> None:
+        data["slowest_sources"][0]["path"]["path"] = "cc -c \\\n   `x` -o a.o\n" + "y" * 300
+
+    text, _ = _markdown(_edited(analyzed(sample_run(), *ANALYZERS), "core.summary", odd))
+    row = next(line for line in text.splitlines() if "cc -c" in line)
+    assert row.startswith("| `/s/cc -c \\ 'x' -o a.o yyy")
+    assert "\u2026`" in row
+    assert len(row) < 400
+    assert "a.o\n" not in text
+
+
 def test_the_snapshot_shrinks_to_fit_the_limit() -> None:
     """A long table under a small limit loses rows and says so."""
 

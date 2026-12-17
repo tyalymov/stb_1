@@ -14,7 +14,6 @@ from longpole.cmake import fileapi, snippets
 from longpole.env import collect
 from longpole.errors import (
     DumpFormatError,
-    RunFormatError,
     UnknownReferenceError,
 )
 from longpole.model import DataVersion, Manifest, new_capture_id
@@ -434,24 +433,27 @@ def test_a_failed_run_write_leaves_nothing_and_a_repeat_is_refused(tmp_path: Pat
         store.write_run(good)
 
 
-def test_a_broken_run_file_is_a_run_format_error(tmp_path: Path) -> None:
-    """Listing names the file instead of skipping it."""
+def test_a_broken_run_file_is_summarised_with_a_problem(tmp_path: Path) -> None:
+    """Listing marks the broken run and still reads the others."""
     store = Store(tmp_path / "store")
     _three_runs(store)
-    (store.runs_dir / "20261031T120100.000Z-000002" / "run.json").write_text("{", encoding="utf-8")
-    with pytest.raises(RunFormatError, match="not JSON"):
-        store.run_summaries()
+    broken = "20261031T120100.000Z-000002"
+    (store.runs_dir / broken / "run.json").write_text("{", encoding="utf-8")
+    summaries = store.run_summaries()
+    assert [s.problem is None for s in summaries] == [True, False, True]
+    assert "not JSON" in (summaries[1].problem or "")
+    assert summaries[1].run_id == broken
 
 
 def test_id_prefix_and_latest_references_do_not_read_run_files(tmp_path: Path) -> None:
-    """Only label: needs the headers, so a broken run elsewhere does not block the rest."""
+    """A broken run elsewhere blocks no reference; label: just does not find it."""
     store = Store(tmp_path / "store")
     runs = _three_runs(store)
     (store.runs_dir / runs[0].run.id / "run.json").write_text("{", encoding="utf-8")
     assert store.resolve_run("latest").name == runs[2].run.id
     assert store.resolve_run("latest~1").name == runs[1].run.id
     assert store.resolve_run(runs[1].run.id[:20]).name == runs[1].run.id
-    with pytest.raises(RunFormatError):
+    with pytest.raises(UnknownReferenceError, match="no run labelled"):
         store.resolve_run("label:anything")
 
 

@@ -52,7 +52,7 @@ class Report:
             paths even when the summary section is missing.
         sections: Analyzer id to its section; a failed analyzer has none.
         plugins: How each analyze plugin ended.
-        warnings: What analyze noticed and an export should show.
+        warnings: What analyze noticed; every text export shows one line for each.
     """
 
     format_version: int = REPORT_FORMAT_VERSION

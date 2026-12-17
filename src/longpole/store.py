@@ -35,6 +35,7 @@ from longpole.cmake import snippets
 from longpole.enriched import Enriched
 from longpole.errors import (
     IndexFormatError,
+    RunFormatError,
     SnippetFormatError,
     UnknownReferenceError,
     UsageError,
@@ -210,12 +211,15 @@ class RunSummary:
         labels: The run's labels.
         build_dir: Build tree of the run, or ``None`` for a run without captures.
         stages: The stages that have written their file: ``assemble``, ``enrich``, ``analyze``.
+        problem: Why the ``run.json`` cannot be read, or ``None`` when it was fine; the
+            labels and the build tree are then empty.
     """
 
     run_id: str
     labels: tuple[str, ...]
     build_dir: str | None
     stages: tuple[str, ...]
+    problem: str | None = None
 
     @property
     def created_at(self) -> datetime:
@@ -358,26 +362,54 @@ class Store:
     def run_summaries(self) -> list[RunSummary]:
         """Every stored run, oldest first, by directory name.
 
-        Raises:
-            RunFormatError: A stored ``run.json`` cannot be read.
+        A run whose ``run.json`` cannot be read is summarised with a ``problem``,
+        so one broken run does not hide the others.
         """
         summaries: list[RunSummary] = []
         for path in self._run_dirs():
-            header = runfile.read_run(path).run
-            stages = ["assemble"]
-            if (path / enrichedfile.ENRICHED_FILE).is_file():
-                stages.append("enrich")
-            if (path / reportfile.REPORT_FILE).is_file():
-                stages.append("analyze")
+            try:
+                header = runfile.read_run(path).run
+            except RunFormatError as exc:
+                summaries.append(
+                    RunSummary(
+                        run_id=path.name,
+                        labels=(),
+                        build_dir=None,
+                        stages=self.run_stages(path),
+                        problem=str(exc),
+                    )
+                )
+                continue
             summaries.append(
                 RunSummary(
                     run_id=path.name,
                     labels=header.labels,
                     build_dir=header.build_dir,
-                    stages=tuple(stages),
+                    stages=self.run_stages(path),
                 )
             )
         return summaries
+
+    def run_stages(self, directory: Path) -> tuple[str, ...]:
+        """The stages that have written their file into a run directory, in pipeline order."""
+        stages = ["assemble"]
+        if (directory / enrichedfile.ENRICHED_FILE).is_file():
+            stages.append("enrich")
+        if (directory / reportfile.REPORT_FILE).is_file():
+            stages.append("analyze")
+        return tuple(stages)
+
+    def resolve_stored_run(self, ref: str) -> Path:
+        """Like :meth:`resolve_run`, but a directory must be one of this store's runs.
+
+        Raises:
+            UnknownReferenceError: Nothing matches, or an id prefix matches more than one run.
+            UsageError: ``ref`` is a directory outside the store.
+        """
+        directory = self.resolve_run(ref)
+        if directory.resolve().parent != self.runs_dir.resolve():
+            raise UsageError(f"run {ref}: a run must be in the store {self.root}")
+        return directory
 
     def resolve_run(self, ref: str) -> Path:
         """Turn a run reference into the run directory it names.
@@ -387,7 +419,6 @@ class Store:
 
         Raises:
             UnknownReferenceError: Nothing matches, or an id prefix matches more than one run.
-            RunFormatError: ``label:`` is used and a stored ``run.json`` cannot be read.
         """
         # Only a label lives inside run.json; every other form is settled by the
         # directory names, so a store of many runs is not parsed to find the latest.

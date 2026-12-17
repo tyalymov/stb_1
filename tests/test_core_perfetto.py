@@ -154,6 +154,29 @@ def _with_overlap(report: Report) -> Report:
     return replace(report, sections=sections)
 
 
+def test_every_flow_start_falls_inside_a_slice_of_its_thread() -> None:
+    """A flow start at the very end of a slice binds to nothing in Perfetto."""
+    events = _events(_sample())
+    slices = _slices(events)
+    starts = [e for e in events if e["ph"] == "s"]
+    assert starts
+    for start in starts:
+        assert any(
+            s["pid"] == start["pid"]
+            and s["tid"] == start["tid"]
+            and s["ts"] <= start["ts"] < s["ts"] + max(s["dur"], 1)
+            for s in slices
+        ), start
+
+
+def test_threads_of_a_process_never_share_a_number_however_many_lanes() -> None:
+    """Numbers come from a counter, so 150 lanes of one role and one more of the next differ."""
+    lanes = {(7, "compile", lane) for lane in range(150)} | {(7, "link", 0), (8, "link", 0)}
+    tids = core_perfetto._tids(lanes)  # pyright: ignore[reportPrivateUsage]
+    assert len({tid for (pid, _, _), tid in tids.items() if pid == 7}) == 151
+    assert tids[(8, "link", 0)] == 1
+
+
 def test_overlapping_commands_of_one_role_take_separate_lanes() -> None:
     """Two commands that overlap land on different threads; a free lane is reused."""
     slices = _slices(_events(_with_overlap(_sample())))

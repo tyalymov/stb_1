@@ -113,6 +113,44 @@ def test_show_of_nothing_fails(tmp_path: Path) -> None:
     assert main(["runs", "show", "nope", "--store", str(_store(tmp_path))]) == 1
 
 
+def test_show_reads_only_the_run_it_shows(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A malformed run elsewhere in the store does not break show."""
+    store = _store(tmp_path)
+    (store / "runs" / OLD / "run.json").write_text("{", encoding="utf-8")
+    assert main(["runs", "show", NEW, "--store", str(store)]) == 0
+    assert NEW in capsys.readouterr().out
+    assert main(["runs", "show", OLD, "--store", str(store)]) == 1
+    assert "not JSON" in capsys.readouterr().err
+
+
+def test_listing_marks_a_broken_run_and_goes_on(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A malformed run.json shows up with a problem, as a broken capture does."""
+    store = _store(tmp_path)
+    (store / "runs" / OLD / "run.json").write_text("{", encoding="utf-8")
+    assert main(["runs", "--store", str(store)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert any(line.startswith(OLD) and "(problem: " in line for line in lines)
+    assert any(line.startswith(NEW) and "problem" not in line for line in lines)
+    assert main(["runs", "--store", str(store), "--output-format", "json"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert [entry["problem"] is None for entry in listed] == [False, True]
+
+
+def test_show_refuses_a_run_directory_outside_the_store(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """As analyze and enrich do: a directory must be one of the store's runs."""
+    store = _store(tmp_path)
+    other = Store(tmp_path / "other")
+    other.write_run(run_of(run_id=NEW))
+    assert main(["runs", "show", str(other.runs_dir / NEW), "--store", str(store)]) == 1
+    assert "must be in the store" in capsys.readouterr().err
+
+
 def test_prune_deletes_old_runs_and_needs_a_limit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

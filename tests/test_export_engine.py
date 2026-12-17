@@ -154,6 +154,17 @@ def test_a_failed_analyzer_gets_one_line() -> None:
     assert markdown is not None and markdown.endswith("\n\n- acme.b failed: KeyError: 'x'\n")
 
 
+def test_report_warnings_get_one_line_each() -> None:
+    """What analyze noticed is shown after the sections, next to the not-ok lines."""
+    report = replace(_report(**{"acme.a": {"n": 1}}), warnings=("one thing", "another"))
+    text, _ = _export(report, "terminal")
+    assert text == "acme.a\n  n: 1\n\nwarning: one thing\nwarning: another\n"
+    markdown, _ = _export(report, "markdown")
+    assert markdown is not None and markdown.endswith(
+        "\n\n- warning: one thing\n- warning: another\n"
+    )
+
+
 def test_a_plugin_that_does_not_know_the_version_leaves_the_tree() -> None:
     """The version rule is the plugin's: it declines, and the section is shown as data."""
     report = replace(_report(), sections={"acme.a": Section(version=9, data={"n": 1})})

@@ -11,7 +11,6 @@ from __future__ import annotations
 from longpole import output
 from longpole.commands.options import DEFAULT_PLUGINS, DEFAULT_STORE, PluginMasks, StorePath
 from longpole.enriched import ActionNode, Enriched, FileNode
-from longpole.errors import UsageError
 from longpole.plugins import engine
 from longpole.plugins.api import ENRICH
 from longpole.store import Store
@@ -46,9 +45,7 @@ def enrich(
     """
     where = Store(store)
     chosen = engine.select(plugins, ENRICH)
-    directory = where.resolve_run(run)
-    if directory.resolve().parent != where.runs_dir.resolve():
-        raise UsageError(f"run {run}: a run must be in the store {where.root}")
+    directory = where.resolve_stored_run(run)
     # The graph library is heavy and capture runs on every build; only this command pays for it.
     from longpole.enrich import enrich_run
 

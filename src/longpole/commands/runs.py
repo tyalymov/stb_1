@@ -18,7 +18,7 @@ from longpole.commands.options import DEFAULT_STORE, Age, Output, StorePath
 from longpole.enriched import read_enriched
 from longpole.errors import UsageError
 from longpole.output import OutputFormat
-from longpole.run import Run
+from longpole.run import Run, read_run
 from longpole.store import RunSummary, Store
 from longpole.tables import render, table
 
@@ -45,9 +45,6 @@ def list_runs(
         since: Only runs assembled within AGE, e.g. 90m, 12h or 7d.
         label: Only runs carrying this label.
         output_format: text, or json for a program.
-
-    Raises:
-        RunFormatError: A stored run is malformed.
     """
     return _list(Store(store), since=since, label=label, output_format=output_format)
 
@@ -59,12 +56,13 @@ def show(
     """Print one run's header, counts, stages and warnings.
 
     Args:
-        run: Run id or prefix, latest, latest~N, label:<name>, or a run directory.
+        run: Run id or prefix, latest, latest~N, label:<name>, or a run directory in the store.
         store: Store to read.
         output_format: text, or json for a program.
 
     Raises:
         UnknownReferenceError: The reference names no run.
+        UsageError: The run is a directory outside the store.
         RunFormatError: The run on disk is malformed.
         EnrichedFormatError: The run's enriched.json is malformed.
     """
@@ -133,6 +131,8 @@ def _catalogue(summaries: list[RunSummary], one_tree: bool) -> str:
         ]
         if summary.labels:
             fields.append(", ".join(summary.labels))
+        if summary.problem:
+            fields.append(f"(problem: {summary.problem})")
         lines.append("  ".join(fields))
         if not one_tree:
             lines.append(f"    {summary.build_dir or '(no build tree)'}")
@@ -144,12 +144,18 @@ def _show(store: Store, ref: str, *, output_format: OutputFormat) -> int:
 
     Raises:
         UnknownReferenceError: The reference names no run.
+        UsageError: The run is a directory outside the store.
         RunFormatError: The run on disk is malformed.
         EnrichedFormatError: The run's enriched.json is malformed.
     """
-    directory = store.resolve_run(ref)
-    loaded = store.read_run(directory.name)
-    summary = next(s for s in store.run_summaries() if s.run_id == directory.name)
+    directory = store.resolve_stored_run(ref)
+    loaded = read_run(directory)
+    summary = RunSummary(
+        run_id=directory.name,
+        labels=loaded.run.labels,
+        build_dir=loaded.run.build_dir,
+        stages=store.run_stages(directory),
+    )
     warnings = _warnings(directory.name, loaded, store, summary.stages)
     output.result(
         (loaded, summary, warnings),
