@@ -404,6 +404,38 @@ def test_module_steps_aside_when_enable_records_the_tree(
     assert not (module_project.instrumentation_dir / "query" / "generated").exists()
 
 
+# The module's CMAKE_VERSION < 4.3 branch cannot run here: the suite skips every session
+# below 4.3. It was checked by hand with CMake 3.31.6 and 4.2.3: one warning, nothing registered.
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_module_records_a_ninja_multi_config_build(
+    tmp_path: Path,
+    cmake_binary: Path,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Two configurations still make one run; the core.cmake plugin warns it read the first."""
+    if shutil.which("ninja") is None:
+        pytest.skip("ninja not on PATH")
+    project = make_project("module", tmp_path, cmake_binary, "Ninja Multi-Config")
+    cmake_dir = project.source_dir / "cmake"
+    cmake_dir.mkdir()
+    (cmake_dir / "longpole.cmake").write_text(module_text(), encoding="utf-8")
+
+    _configure(project, "-DCMAKE_CONFIGURATION_TYPES=Debug;Release")
+    project.build("--config", "Debug")
+
+    store = project.build_dir / ".longpole"
+    assert main(["assemble", "--store", str(store)]) == 0
+    capsys.readouterr()
+    assert main(["enrich", "--store", str(store)]) == 0
+    captured = capsys.readouterr()
+    assert "2 configurations in the codemodel; read the first" in caplog.text
+    assert (store / "runs" / captured.out.strip() / "enriched.json").is_file()
+
+
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_enable_and_disable_see_the_tree_the_module_records(
