@@ -1,0 +1,184 @@
+"""The ``-ftime-trace`` summary: includes, self time and totals, on hand-written documents."""
+
+from __future__ import annotations
+
+import pytest
+
+from longpole.plugins.clang.trace import MAX_PHASES, Include, Phase, summarize
+
+
+def pair(
+    path: str, start: int, end: int, *, tid: int = 1, ident: int = 0
+) -> list[dict[str, object]]:
+    """A ``Source`` async pair, the two events next to each other as Clang 21 writes them."""
+    common: dict[str, object] = {
+        "pid": 7,
+        "tid": tid,
+        "cat": "Source",
+        "id": ident,
+        "name": "Source",
+    }
+    return [
+        {**common, "ph": "b", "ts": start, "args": {"detail": path}},
+        {**common, "ph": "e", "ts": end},
+    ]
+
+
+def total(name: str, us: int, count: int = 1) -> dict[str, object]:
+    """A ``Total <name>`` event."""
+    return {
+        "pid": 7, "tid": 9, "ph": "X", "ts": 0, "dur": us, "name": f"Total {name}",
+        "args": {"count": count, "avg ms": us // count // 1000},
+    }  # fmt: skip
+
+
+def doc(*events: object) -> dict[str, object]:
+    """A trace document with these events."""
+    return {"traceEvents": list(events), "beginningOfTime": 1}
+
+
+def test_nested_pairs_in_completion_order_give_inclusive_and_self_time() -> None:
+    """The inner header is written before the outer one; the outer one holds it."""
+    events = [*pair("/inc/inner.h", 20, 50), *pair("/inc/outer.h", 10, 100)]
+    summary = summarize(doc(*events))
+    assert summary.includes == (
+        Include(path="/inc/outer.h", us=90, self_us=60, count=1),
+        Include(path="/inc/inner.h", us=30, self_us=30, count=1),
+    )
+
+
+def test_self_time_takes_only_direct_children_off() -> None:
+    """A grandchild is inside the child, so it is taken off once, with the child."""
+    events = [*pair("c.h", 30, 40), *pair("b.h", 20, 60), *pair("a.h", 10, 100)]
+    by_path = {i.path: i for i in summarize(doc(*events)).includes}
+    assert (by_path["a.h"].us, by_path["a.h"].self_us) == (90, 50)
+    assert (by_path["b.h"].us, by_path["b.h"].self_us) == (40, 30)
+    assert (by_path["c.h"].us, by_path["c.h"].self_us) == (10, 10)
+
+
+def test_nested_order_of_begin_and_end_events_matches_through_the_stack() -> None:
+    """``b b e e`` works as well as ``b e b e``."""
+    common: dict[str, object] = {"pid": 7, "tid": 1, "cat": "Source", "id": 0, "name": "Source"}
+    events = [
+        {**common, "ph": "b", "ts": 0, "args": {"detail": "outer.h"}},
+        {**common, "ph": "b", "ts": 10, "args": {"detail": "inner.h"}},
+        {**common, "ph": "e", "ts": 30},
+        {**common, "ph": "e", "ts": 100},
+    ]
+    by_path = {i.path: i for i in summarize(doc(*events)).includes}
+    assert (by_path["outer.h"].us, by_path["outer.h"].self_us) == (100, 80)
+    assert (by_path["inner.h"].us, by_path["inner.h"].self_us) == (20, 20)
+
+
+def test_pairs_of_different_threads_do_not_mix() -> None:
+    """Two threads that use the same ``id`` are two tracks."""
+    first, second = pair("a.h", 0, 10, tid=1), pair("b.h", 5, 25, tid=2)
+    events = [first[0], second[0], first[1], second[1]]
+    by_path = {i.path: i.us for i in summarize(doc(*events)).includes}
+    assert by_path == {"a.h": 10, "b.h": 20}
+
+
+def test_x_events_are_read_as_the_older_form() -> None:
+    """Older Clang versions wrote ``Source`` as complete events."""
+
+    def complete(path: str, start: int, dur: int) -> dict[str, object]:
+        return {
+            "pid": 7, "tid": 1, "ph": "X", "ts": start, "dur": dur, "name": "Source",
+            "args": {"detail": path},
+        }  # fmt: skip
+
+    events = [complete("o.h", 10, 90), complete("i.h", 20, 30)]
+    assert summarize(doc(*events)).includes == (
+        Include(path="o.h", us=90, self_us=60, count=1),
+        Include(path="i.h", us=30, self_us=30, count=1),
+    )
+
+
+def test_details_in_angle_brackets_are_not_headers() -> None:
+    """``<command line>`` and ``<built-in>`` have no file; skipping them leaves the others alone."""
+    events = [
+        *pair("<command line>", 0, 2),
+        *pair("<built-in>", 3, 8),
+        *pair("real.h", 10, 20),
+    ]
+    assert [i.path for i in summarize(doc(*events)).includes] == ["real.h"]
+
+
+def test_a_header_entered_twice_is_summed() -> None:
+    """Two entries of one header add up, with the count."""
+    events = [*pair("h.h", 0, 10), *pair("h.h", 20, 50)]
+    assert summarize(doc(*events)).includes == (Include(path="h.h", us=40, self_us=40, count=2),)
+
+
+def test_paths_are_normalized() -> None:
+    """Two spellings of one header are one header."""
+    events = [*pair("/a/b/../h.h", 0, 10), *pair("/a/./h.h", 20, 30)]
+    assert summarize(doc(*events)).includes == (Include(path="/a/h.h", us=20, self_us=20, count=2),)
+
+
+def test_an_unmatched_begin_or_end_is_ignored() -> None:
+    """A trace cut short leaves a ``b`` without an ``e``; the other headers are still read."""
+    common: dict[str, object] = {"pid": 7, "tid": 1, "cat": "Source", "id": 0, "name": "Source"}
+    events = [
+        {**common, "ph": "e", "ts": 1},
+        *pair("ok.h", 10, 20),
+        {**common, "ph": "b", "ts": 30, "args": {"detail": "cut.h"}},
+    ]
+    assert [i.path for i in summarize(doc(*events)).includes] == ["ok.h"]
+
+
+def test_totals_fill_the_named_fields_and_the_rest_are_phases() -> None:
+    """The four named totals are fields, the others are phases, longest first."""
+    summary = summarize(
+        doc(
+            total("ExecuteCompiler", 1000),
+            total("Frontend", 700, 2),
+            total("Backend", 200),
+            total("Source", 300, 5),
+            total("ParseClass", 50, 4),
+            total("InstantiateFunction", 90, 9),
+        )
+    )
+    assert (summary.compiler_us, summary.frontend_us, summary.backend_us, summary.headers_us) == (
+        1000, 700, 200, 300,
+    )  # fmt: skip
+    assert summary.phases == (
+        Phase(name="InstantiateFunction", us=90, count=9),
+        Phase(name="ParseClass", us=50, count=4),
+    )
+
+
+def test_phases_are_capped_at_the_longest() -> None:
+    """Only ``MAX_PHASES`` phases stay, and the shortest go."""
+    events = [total(f"P{n:02d}", n + 1) for n in range(MAX_PHASES + 3)]
+    phases = summarize(doc(*events)).phases
+    assert len(phases) == MAX_PHASES
+    assert phases[0].name == f"P{MAX_PHASES + 2:02d}"
+    assert min(phase.us for phase in phases) == 4
+
+
+def test_a_missing_total_is_none() -> None:
+    """No ``Total`` event, no number; zero would be a claim."""
+    summary = summarize(doc(total("Frontend", 5)))
+    assert (summary.compiler_us, summary.backend_us, summary.headers_us) == (None, None, None)
+    assert summary.frontend_us == 5
+
+
+def test_a_trace_without_includes_has_none() -> None:
+    """Short includes are dropped by the granularity; an empty list is a valid answer."""
+    assert summarize(doc()).includes == ()
+
+
+def test_malformed_events_are_skipped() -> None:
+    """Items of the wrong shape do not stop the others from being read."""
+    events = ["text", {"name": 3}, {"name": "Source", "ph": "X", "ts": "x"}, total("Backend", 4)]
+    assert summarize(doc(*events)).backend_us == 4
+
+
+@pytest.mark.parametrize(
+    "document", [[], "text", None, {}, {"traceEvents": {}}, {"traceEvents": 1}]
+)
+def test_a_document_that_is_not_a_time_trace_is_refused(document: object) -> None:
+    """Another compiler's JSON, or no JSON object at all, raises ``ValueError``."""
+    with pytest.raises(ValueError, match="traceEvents"):
+        summarize(document)
