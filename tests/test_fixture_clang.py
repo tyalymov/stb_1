@@ -1,0 +1,145 @@
+"""The clang_headers fixture, built by Clang, goes through every stage with the clang plugin."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from longpole.cli import main
+from longpole.enriched import ActionNode, Enriched, read_enriched
+from tests.conftest import cmake_version_of, make_project
+from tests.support.cmake import CMakeProject
+from tests.support.reports import validate_report
+from tests.support.runs import validate_enriched
+
+pytestmark = [pytest.mark.cmake, pytest.mark.slow]
+
+PLUGINS = "--plugins=core.*,clang"
+
+
+def _is_compile(node: object) -> bool:
+    return isinstance(node, ActionNode) and node.kind == "compile"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Built:
+    """One run of the fixture, enriched and analyzed with ``clang``."""
+
+    store: Path
+    run_id: str
+    enriched: Enriched
+    report: dict[str, Any]
+
+    @property
+    def clang(self) -> dict[str, Any]:
+        """The data of the ``clang`` section."""
+        data: dict[str, Any] = self.report["sections"]["clang"]["data"]
+        return data
+
+    def header(self, name: str) -> dict[str, Any]:
+        """The ranked entry of the header called ``name``."""
+        (entry,) = (h for h in self.clang["headers"] if h["path"]["path"].endswith(name))
+        return entry
+
+
+@pytest.fixture
+def built(tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]) -> Built:
+    """Capture a build with ``-ftime-trace``, then enrich and analyze it with ``clang``."""
+    if cmake_version_of(cmake_binary)[:2] < (4, 4):
+        pytest.skip("compileTrace needs CMake 4.4")
+    project: CMakeProject = make_project("clang_headers", tmp_path, cmake_binary)
+    store = tmp_path / "store"
+    assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
+    configured = project.configure()
+    if "Clang" not in configured.stdout:  # matches AppleClang too
+        pytest.skip("-ftime-trace is a Clang flag")
+    project.build()
+    assert main(["assemble", "--store", str(store)]) == 0
+    capsys.readouterr()
+    assert main(["enrich", "--store", str(store), PLUGINS]) == 0
+    run_id = capsys.readouterr().out.strip()
+    directory = store / "runs" / run_id
+    validate_enriched(directory)
+    assert main(["analyze", "--store", str(store), PLUGINS, "--output-format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    validate_report(directory)
+    return Built(store=store, run_id=run_id, enriched=read_enriched(directory), report=report)
+
+
+def test_every_compile_has_its_phases(built: Built) -> None:
+    """Each of the three compiles carries the compiler time its trace holds."""
+    compiles = [e for e in built.enriched.graph.nodes if _is_compile(e.node)]
+    assert len(compiles) == 3
+    for entry in compiles:
+        assert entry.ext["clang"]["compiler_us"] > 0  # type: ignore[index]
+    assert built.clang["traced"] == 3
+    assert built.clang["untraced"] == 0
+    assert built.clang["hints"] == []
+
+
+def test_the_heavy_header_ranks_first_and_both_are_in_two_compiles(built: Built) -> None:
+    """heavy.hpp is the expensive one; a.cpp and b.cpp include it, a.cpp and c.cpp the light one."""
+    heavy, light = built.header("include/heavy.hpp"), built.header("include/light.hpp")
+    assert heavy["tus"] == 2
+    assert light["tus"] == 2
+    assert heavy["total_us"] > light["total_us"]
+    assert built.clang["headers"][0] == heavy
+    assert heavy["worst"] != light["worst"] or heavy["max_us"] > light["max_us"]
+
+
+def test_a_compile_has_an_edge_only_to_the_headers_it_included(built: Built) -> None:
+    """c.cpp includes light.hpp alone, so no edge leads from it to heavy.hpp."""
+    edges = {
+        (e.edge.source, e.edge.target)
+        for e in built.enriched.graph.edges
+        if e.edge.type == "clang.includes"
+    }
+    heavy = "clang.header:source:include/heavy.hpp"
+    light = "clang.header:source:include/light.hpp"
+    by_source = {
+        e.node.source.path: e.node.id
+        for e in built.enriched.graph.nodes
+        if isinstance(e.node, ActionNode) and e.node.kind == "compile" and e.node.source
+    }
+    assert by_source.keys() == {"a.cpp", "b.cpp", "c.cpp"}
+    assert edges == {
+        (by_source["a.cpp"], heavy),
+        (by_source["a.cpp"], light),
+        (by_source["b.cpp"], heavy),
+        (by_source["c.cpp"], light),
+    }
+
+
+def test_the_attachments_are_compile_traces(built: Built) -> None:
+    """core.cmake files each trace under the kind the clang plugin reads."""
+    run = json.loads((built.store / "runs" / built.run_id / "run.json").read_text("utf-8"))
+    kinds = [a["kind"] for a in run["attachments"]]
+    assert kinds.count("cmake-compile-trace") == 3
+
+
+def test_export_draws_the_table_with_the_whole_selection(
+    built: Built, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With ``core.*,clang`` the section is drawn as a table, in both formats."""
+    for extra in ([], ["--markdown=-"]):
+        capsys.readouterr()
+        assert main(["export", "--store", str(built.store), PLUGINS, *extra]) == 0
+        assert "heavy.hpp" in capsys.readouterr().out
+
+
+def test_export_with_clang_alone_is_refused_and_says_why(
+    built: Built, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``core.actions`` has no record in the report, so ``--plugins=clang`` alone cannot export.
+
+    The section is then left to the generic tree. The selection must include ``core.*``.
+    """
+    capsys.readouterr()
+    assert main(["export", "--store", str(built.store), "--plugins=clang"]) == 1
+    assert "clang skipped in export: needs core.actions, which has no record" in (
+        capsys.readouterr().err
+    )
