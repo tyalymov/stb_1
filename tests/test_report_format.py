@@ -39,7 +39,18 @@ def sample() -> Report:
             source_root=None,
         ),
         sections={
-            "core.summary": Section(version=1, data={"sessions": [], "ext": {"acme.x": [1, None]}}),
+            "core.summary": Section(
+                version=1,
+                data={
+                    "sessions": [],
+                    "phases": [],
+                    "slowest_sources": [],
+                    "slowest_targets": [],
+                    "slowest_custom": [],
+                    "hints": [],
+                    "ext": {"acme.x": [1, None]},
+                },
+            ),
             "acme.probe": Section(version=3, data="anything"),
         },
         plugins=(

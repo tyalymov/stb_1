@@ -37,6 +37,13 @@ RUN_FORMAT_VERSION: Final = 1
 RUN_FILE: Final = "run.json"
 """Name of the file inside ``runs/<id>/``."""
 
+WRAPPER_ROLES: Final = frozenset({"build", "cmakeBuild", "cmakeInstall", "ctest"})
+"""Roles of commands that time a whole invocation and enclose the other commands.
+
+They count as commands but are left out of phase totals and busy time, since
+adding them to the commands they contain would count that time twice.
+"""
+
 SessionKind = Literal["configure", "build", "test", "install"]
 EdgeKind = Literal["links", "orders", "compiles_with", "depends"]
 

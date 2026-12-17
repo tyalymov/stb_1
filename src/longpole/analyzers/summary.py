@@ -15,13 +15,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from longpole.model import Capture, Step
-
-WRAPPER_ROLES = frozenset({"build", "cmakeBuild", "cmakeInstall", "ctest"})
-"""Roles that time a whole invocation and enclose the other steps.
-
-They are counted as steps but left out of phase totals and busy time, since
-adding them to the steps they contain would count that time twice.
-"""
+from longpole.run import WRAPPER_ROLES
 
 PHASE_ORDER: tuple[str, ...] = (
     "configure",

@@ -45,3 +45,19 @@ misread. A new key is such a change, because the envelope is closed. A section's
 `version` changes on its own, so one analyzer can move on without the others.
 A reader of this version refuses a file with another `format_version` and says
 which number it found.
+
+## `core.summary`
+
+Version 1. The numbers to read first, and what to fix when the run is incomplete.
+
+| Key | Meaning |
+|-----|---------|
+| `sessions` | One entry per session, in pipeline order: `kind`, `capture`, `started_at` (UTC, ISO 8601), `span_ms` (first start to last end, wrapper commands included), `busy_ms` (leaf commands added up), `command_count`, `failed_count`, `cmake_version`, `generator`. |
+| `phases` | Leaf commands of every session by role: `role`, `count`, `total_ms`. Wrapper roles (`build`, `cmakeBuild`, `cmakeInstall`, `ctest`) are left out, since they enclose the other commands. |
+| `slowest_sources` | Translation units by compile time, longest first. Each entry has `name`, `path` (a rooted path), `total_ms`, `count` (commands), `detail` (languages). |
+| `slowest_targets` | Targets by the commands of their compile and link actions, with `detail` such as `1 compile, 1 link`. `path` is `null`. Tests are not counted; `core.tests` has them. |
+| `slowest_custom` | Custom commands, named by their outputs, with `detail` `passed` or `failed (exit N)`. |
+| `hints` | Sentences about what is missing: no captures at all, or a build recorded without its configure. |
+| `ext` | The `ext` of the run, as assemble plugins wrote it. |
+
+Each table holds at most `--top` rows.
