@@ -30,6 +30,9 @@ dependencies = [
 [project.scripts]
 longpole = "longpole.cli:main"
 
+[project.entry-points."longpole.plugins"]
+clang = "longpole.plugins.clang:PLUGIN"
+
 [project.urls]
 Homepage = "https://github.com/tyalymov/longpole"
 Issues = "https://github.com/tyalymov/longpole/issues"

@@ -360,7 +360,9 @@ def test_a_mask_for_an_unknown_plugin_is_not_a_warning(
     """A callback written for a later longpole still records with the plugins this one has."""
     index = _stored_index(tmp_path)
     store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,clang"]) == 0
+    assert (
+        main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.later"]) == 0
+    )
     assert "matches no capture plugin" not in capsys.readouterr().err
     (summary,) = Store(store_dir).summaries()
     manifest = dump.read_manifest(Store(store_dir).captures_dir / summary.capture_id)

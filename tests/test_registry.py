@@ -262,7 +262,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
 ) -> None:
     """Not an error, since the masks are shared by stages and longpole versions; but visible."""
     with caplog.at_level(logging.DEBUG, logger="longpole"):
-        assert _ids("core.*,clang") == [
+        assert _ids("core.*,acme.later") == [
             "core.cmake",
             "core.actions",
             "core.files",
@@ -279,7 +279,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
             "core.perfetto",
             "core.utilization",
         ]
-    assert "--plugins clang matches no known plugin" in caplog.text
+    assert "--plugins acme.later matches no known plugin" in caplog.text
 
 
 @pytest.mark.parametrize(
