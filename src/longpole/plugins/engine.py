@@ -13,11 +13,14 @@ import logging
 import time
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
-from typing import Generic, TypeVar, cast
+from typing import Any, Generic, TypeVar, cast
 
-from longpole.errors import PluginError
+from longpole.errors import PluginError, UsageError
 from longpole.model import PluginState, PluginStatus
+from longpole.plugins import registry
 from longpole.plugins.api import CaptureHook, Plugin, Stage
+from longpole.plugins.masks import parse_masks
+from longpole.plugins.masks import select as select_ids
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +41,35 @@ class StageSpec(Generic[H]):
 
 
 CAPTURE = StageSpec(name="capture", hook=CaptureHook)
+
+
+def select(masks: str, stage: StageSpec[Any]) -> tuple[Plugin, ...]:
+    """Load the plugins a ``--plugins`` value chooses and put them in run order.
+
+    The same masks go to every stage of longpole, so a plain mask that
+    matches no known plugin (one for a later longpole) is not an error and
+    only gets a debug line. The result is the whole selection, including
+    plugins without ``stage``'s hook, since those still satisfy ``requires``.
+    Only the chosen plugins are imported.
+
+    Raises:
+        UsageError: A mask is malformed, or no chosen plugin has the stage's hook.
+        PluginError: A chosen plugin cannot be loaded, or the requirements
+            cannot be met (see :func:`order` and :func:`longpole.plugins.registry.load`).
+    """
+    parsed = parse_masks(masks)
+    known = registry.available()
+    for mask in parsed:
+        if not mask.startswith("-") and not select_ids([mask], known):
+            log.debug("--plugins %s matches no known plugin", mask)
+    chosen = select_ids(parsed, known)
+    plugins = tuple(registry.load(known[plugin_id]) for plugin_id in chosen)
+    ordered = order(plugins, installed=known)
+    if not any(isinstance(plugin, stage.hook) for plugin in ordered):
+        raise UsageError(
+            f"--plugins {masks!r} selects no {stage.name} plugin; known plugins: {', '.join(known)}"
+        )
+    return ordered
 
 
 def order(plugins: Sequence[Plugin], *, installed: Collection[str] = ()) -> tuple[Plugin, ...]:

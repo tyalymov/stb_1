@@ -1,0 +1,146 @@
+"""Plugins come from built-ins and installed packages, and only the chosen ones are imported."""
+
+from __future__ import annotations
+
+import logging
+import sys
+from pathlib import Path
+
+import pytest
+
+from longpole.errors import PluginError, UsageError
+from longpole.plugins import engine, registry
+from tests.support.plugins import install_plugin, plugin_source
+
+
+def _install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plugin_id: str, source: str | None = None
+) -> str:
+    """Install one plugin in its own package and return its module name."""
+    return install_plugin(
+        tmp_path,
+        monkeypatch,
+        plugin_id=plugin_id,
+        source=plugin_source(plugin_id) if source is None else source,
+        dist=f"dist_{plugin_id.replace('.', '_')}",
+    )
+
+
+def _ids(masks: str) -> list[str]:
+    return [plugin.id for plugin in engine.select(masks, engine.CAPTURE)]
+
+
+def test_an_installed_plugin_that_is_not_selected_is_never_imported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A broken package cannot hurt a run that does not select it."""
+    module = _install(tmp_path, monkeypatch, "acme.probe", "raise RuntimeError('imported')\n")
+    assert "acme.probe" in registry.available()
+    assert _ids("core.*") == ["core.cmake"]
+    assert module not in sys.modules
+
+
+def test_a_selected_plugin_loads_and_runs_in_id_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The default-style mask and an explicit id together give both, ordered by id."""
+    _install(tmp_path, monkeypatch, "acme.probe")
+    assert _ids("core.*,acme.probe") == ["acme.probe", "core.cmake"]
+    assert _ids("acme.*,nothing.like.this") == ["acme.probe"]
+
+
+def test_an_id_that_differs_from_the_entry_point_name_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The name the user selects by must be the name the plugin writes under."""
+    _install(tmp_path, monkeypatch, "acme.one", plugin_source("acme.other"))
+    with pytest.raises(PluginError, match=r"acme\.one.*acme\.other"):
+        _ids("acme.one")
+
+
+def test_core_names_and_invalid_names_are_ignored_with_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A package cannot take a core.* id, or get switched on by core.*."""
+    _install(tmp_path, monkeypatch, "core.evil")
+    _install(tmp_path, monkeypatch, "Not-Valid")
+    with caplog.at_level(logging.WARNING):
+        known = registry.available()
+    assert list(known) == ["core.cmake"]
+    assert "core.evil" in caplog.text
+    assert "Not-Valid" in caplog.text
+
+
+def test_a_duplicate_id_is_refused_only_when_it_is_selected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two packages claiming one id do not break runs that leave it out."""
+    install_plugin(
+        tmp_path / "a",
+        monkeypatch,
+        plugin_id="acme.probe",
+        source=plugin_source("acme.probe"),
+        dist="one",
+    )
+    install_plugin(
+        tmp_path / "b",
+        monkeypatch,
+        plugin_id="acme.probe",
+        source=plugin_source("acme.probe"),
+        dist="two",
+    )
+    assert _ids("core.*") == ["core.cmake"]
+    with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
+        _ids("acme.probe")
+
+
+def test_a_plugin_for_another_api_version_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The message says which API the plugin wants and which one this longpole has."""
+    _install(tmp_path, monkeypatch, "acme.probe", plugin_source("acme.probe", api_version=2))
+    with pytest.raises(
+        PluginError,
+        match=r"plugin acme\.probe was written for plugin API 2; this longpole provides API 1",
+    ):
+        _ids("acme.probe")
+
+
+def test_a_plugin_that_cannot_be_imported_or_lacks_attributes_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Foreign code failing at load is a refusal that names the plugin."""
+    _install(tmp_path, monkeypatch, "acme.broken", "raise RuntimeError('boom')\n")
+    _install(tmp_path, monkeypatch, "acme.bare", "class P:\n    id = 'acme.bare'\nPLUGIN = P()\n")
+    with pytest.raises(PluginError, match=r"acme\.broken.*cannot be imported.*boom"):
+        _ids("acme.broken")
+    with pytest.raises(PluginError, match=r"acme\.bare has no integer api_version"):
+        _ids("acme.bare")
+
+
+def test_requirements_are_checked_over_the_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A requirement that is installed but not selected says so; once selected it orders."""
+    _install(
+        tmp_path, monkeypatch, "acme.probe", plugin_source("acme.probe", requires=("core.cmake",))
+    )
+    with pytest.raises(
+        PluginError, match=r"acme\.probe requires core\.cmake.*installed but not selected"
+    ):
+        _ids("acme.probe")
+    assert _ids("core.cmake,acme.probe") == ["core.cmake", "acme.probe"]
+
+
+def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Selecting only plugins for other stages (or none) cannot run capture."""
+    _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
+    with pytest.raises(
+        UsageError, match=r"selects no capture plugin; known plugins: acme\.later, core\.cmake"
+    ):
+        _ids("acme.later")
+    with pytest.raises(UsageError, match="selects no capture plugin"):
+        _ids("core.*,-core.cmake")
+    assert _ids("acme.later,core.cmake") == ["acme.later", "core.cmake"]
