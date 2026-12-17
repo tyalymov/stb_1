@@ -10,23 +10,38 @@ the module asks for it at every configure and passes it to ``capture``.
 
 from __future__ import annotations
 
+from importlib import resources
+
 from longpole import output
-from longpole.errors import UsageError
 
 MODULE_PROTOCOL = 1
 """Version of the callback line the module writes; raise it when that line changes incompatibly."""
 
 
+def module_text() -> str:
+    """The CMake module that ships with this longpole, as one string."""
+    return resources.files("longpole.cmake").joinpath("longpole.cmake").read_text("utf-8")
+
+
 def cmake_module(*, protocol: bool = False) -> int:
-    """Print what the CMake module of longpole needs to know.
+    """Print the CMake module that records a build tree through include(longpole).
+
+    Save the output into the project and include it after project(), and every
+    configure, build, install and test run of the tree is recorded with no
+    'longpole enable' step. Keep the copy in the repository and write it again
+    after upgrading longpole; a capture refuses a module of another protocol.
+
+        longpole cmake-module > cmake/longpole.cmake
+
+    In the top-level CMakeLists.txt, after project():
+
+        list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+        include(longpole OPTIONAL)
+
+    The module header lists its cache variables.
 
     Args:
         protocol: Print the module protocol this longpole speaks, a whole number, and nothing else.
-
-    Raises:
-        UsageError: ``--protocol`` is not given; it is the only thing to print so far.
     """
-    if not protocol:
-        raise UsageError("nothing to print without --protocol")
-    output.stdout(str(MODULE_PROTOCOL))
+    output.stdout(str(MODULE_PROTOCOL) if protocol else module_text())
     return 0

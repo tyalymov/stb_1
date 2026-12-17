@@ -10,7 +10,7 @@ hook delivers, and shows what actually gated it.
 │ capture       Store the capture an instrumentation index describes; CMake runs this at each      │
 │               hook.                                                                              │
 │ captures      List captures; 'captures show' prints one, 'captures prune' deletes old ones.      │
-│ cmake-module  Print what the CMake module of longpole needs to know.                             │
+│ cmake-module  Print the CMake module that records a build tree through include(longpole).        │
 │ disable       Switch CMake instrumentation off for a build tree.                                 │
 │ enable        Switch CMake instrumentation on for a build tree.                                  │
 │ enrich        Enrich a run: group its commands into actions and link them into a graph.          │

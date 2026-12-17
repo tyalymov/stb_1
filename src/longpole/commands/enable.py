@@ -38,6 +38,13 @@ from longpole.plugins.api import CAPTURE
 
 log = logging.getLogger(__name__)
 
+HOOKS = ("postGenerate", "postCMakeBuild", "postCMakeInstall", "postCMakeWorkflow", "postCTest")
+"""Every hook for work done through cmake and ctest themselves.
+
+preBuild and postBuild fire when ninja or make is run directly; the generator is
+CMake's implementation detail here, so they are left out. The CMake module
+registers the same list."""
+
 
 @dataclass(frozen=True, kw_only=True)
 class EnableResult:
@@ -175,16 +182,7 @@ def query_document(data_version: DataVersion, callback: str) -> dict[str, object
     options = query_options(data_version)
     return {
         "version": {"major": data_version.major, "minor": data_version.minor},
-        # Every hook for work done through cmake and ctest themselves. preBuild and
-        # postBuild fire when ninja or make is run directly; the generator is CMake's
-        # implementation detail here, so they are left out.
-        "hooks": [
-            "postGenerate",
-            "postCMakeBuild",
-            "postCMakeInstall",
-            "postCMakeWorkflow",
-            "postCTest",
-        ],
+        "hooks": list(HOOKS),
         "callbacks": [callback],
         "options": options,
     }
