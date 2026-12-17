@@ -20,19 +20,27 @@ type of their own so that no core stage takes them for a dependency.
 
 A trace that cannot be used is a warning, not a failure: the plugin fails
 only on its own bugs.
+
+Analyze writes the ``clang`` section: headers ranked by their inclusive time
+added up over all compiles, the most expensive compiles, and the phases added
+up. The inclusive times of different headers overlap, because a header that
+includes another holds its time, so the column must not be summed; the self
+time is the one that adds up.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 from pathlib import PurePosixPath
 
 from longpole import __version__
 from longpole.enriched import ActionNode, PluginNode, Reason
+from longpole.jsonfields import load_dataclass
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
-from longpole.plugins.clang.trace import Include, summarize
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext, EnrichContext
+from longpole.plugins.clang.trace import Include, Phase, summarize
 from longpole.run import Attachment, Command
 
 ID = "clang"
@@ -40,8 +48,97 @@ ID = "clang"
 TRACE_KIND = "cmake-compile-trace"
 """Attachment kind ``core.cmake`` gives to a compile trace; it says where the file is from."""
 
+SECTION_VERSION = 1
+"""Format version of the section data."""
+
+NO_TRACES_HINT = (
+    "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) "
+    "with CMake 4.4 or newer; `longpole enable` already asks for compileTrace"
+)
+NO_HEADERS_HINT = (
+    "the traces hold no include events: lower -ftime-trace-granularity (the default is 500 us)"
+)
+
 HEADER_TYPE = f"{ID}.header"
 INCLUDES_EDGE = f"{ID}.includes"
+
+
+@dataclass(frozen=True, kw_only=True)
+class HeaderCost:
+    """One header over all traced compiles.
+
+    Attributes:
+        path: The header.
+        total_us: Inclusive time added up over compiles. It overlaps with the
+            time of the headers that include this one or that it includes.
+        self_us: ``total_us`` without the time of headers it includes directly;
+            the one that can be added up.
+        tus: In how many compiles the header was included.
+        max_us: Inclusive time in the compile that spent most in it.
+        worst: Action id of that compile.
+    """
+
+    path: RootedPath
+    total_us: int
+    self_us: int
+    tus: int
+    max_us: int
+    worst: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class CompileCost:
+    """The totals of one traced compile; a time is ``None`` when the trace has none."""
+
+    action: str
+    source: RootedPath | None
+    compiler_us: int | None
+    frontend_us: int | None
+    backend_us: int | None
+    headers_us: int | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ClangSection:
+    """The data of the ``clang`` section; all times are microseconds.
+
+    Attributes:
+        traced: Compile actions that have a trace.
+        untraced: Compile actions that have none.
+        headers: Headers by total inclusive time, at most ``--top``.
+        compiles: Compiles by compiler time, longest first, at most ``--top``.
+        phases: Phases added up over all compiles, longest first, at most ``--top``.
+        hints: What to change when the section is empty or thin.
+    """
+
+    traced: int
+    untraced: int
+    headers: tuple[HeaderCost, ...]
+    compiles: tuple[CompileCost, ...]
+    phases: tuple[Phase, ...]
+    hints: tuple[str, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class _ActionExt:
+    """What enrich wrote in ``ext["clang"]`` of a compile action."""
+
+    attachment: str
+    compiler_us: int | None
+    frontend_us: int | None
+    backend_us: int | None
+    headers_us: int | None
+    headers: int
+    phases: tuple[Phase, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class _EdgeExt:
+    """What enrich wrote in ``ext["clang"]`` of an include edge."""
+
+    us: int
+    self_us: int
+    count: int
 
 
 class Clang:
@@ -83,6 +180,71 @@ class Clang:
             ):
                 traced.add(action.id)
         return tuple(warnings)
+
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+        """Rank the headers and compiles by the time the traces measured."""
+        traced: dict[str, _ActionExt] = {}
+        sources: dict[str, RootedPath | None] = {}
+        untraced = 0
+        for node in ctx.nodes("action"):
+            if not isinstance(node, ActionNode) or node.kind != "compile":
+                continue
+            data = ctx.ext(node.id).get(ID)
+            if data is None:
+                untraced += 1
+                continue
+            traced[node.id] = load_dataclass(_ActionExt, data)
+            sources[node.id] = node.source
+        # Per header: (total, self, compiles, max, action of max).
+        sums: dict[str, tuple[int, int, int, int, str]] = {}
+        for edge in ctx.edges(INCLUDES_EDGE):
+            cost = load_dataclass(_EdgeExt, ctx.ext(edge)[ID])
+            us, self_us = cost.us, cost.self_us
+            total, own, tus, top, worst = sums.get(edge.target, (0, 0, 0, -1, ""))
+            if us > top or (us == top and edge.source < worst):
+                top, worst = us, edge.source
+            sums[edge.target] = (total + us, own + self_us, tus + 1, top, worst)
+        headers = [
+            HeaderCost(
+                path=_header_path(ctx, header),
+                total_us=total,
+                self_us=own,
+                tus=tus,
+                max_us=top,
+                worst=worst,
+            )
+            for header, (total, own, tus, top, worst) in sums.items()
+        ]
+        headers.sort(key=lambda h: (-h.total_us, h.path.root, h.path.path))
+        compiles = [
+            CompileCost(
+                action=action,
+                source=sources[action],
+                compiler_us=data.compiler_us,
+                frontend_us=data.frontend_us,
+                backend_us=data.backend_us,
+                headers_us=data.headers_us,
+            )
+            for action, data in traced.items()
+        ]
+        compiles.sort(key=lambda c: (-(c.compiler_us or 0), c.action))
+        hints: list[str] = []
+        if not traced:
+            hints.append(NO_TRACES_HINT)
+        elif not headers:
+            hints.append(NO_HEADERS_HINT)
+        ctx.set_section(
+            ClangSection(
+                traced=len(traced),
+                untraced=untraced,
+                headers=tuple(headers[: ctx.top]),
+                compiles=tuple(compiles[: ctx.top]),
+                phases=_sum_phases(traced.values())[: ctx.top],
+                hints=tuple(hints),
+            ),
+            version=SECTION_VERSION,
+        )
+        return ()
 
     def _enrich_one(
         self,
@@ -155,6 +317,23 @@ class Clang:
                 edge, {"us": include.us, "self_us": include.self_us, "count": include.count}
             )
         return True
+
+
+def _header_path(ctx: AnalyzeContext, header: str) -> RootedPath:
+    node = ctx.node(header)
+    assert isinstance(node, PluginNode)
+    return load_dataclass(RootedPath, node.attrs["path"])
+
+
+def _sum_phases(actions: Iterable[_ActionExt]) -> tuple[Phase, ...]:
+    sums: dict[str, tuple[int, int]] = {}
+    for data in actions:
+        for phase in data.phases:
+            us, count = sums.get(phase.name, (0, 0))
+            sums[phase.name] = (us + phase.us, count + phase.count)
+    phases = [Phase(name=name, us=us, count=count) for name, (us, count) in sums.items()]
+    phases.sort(key=lambda phase: (-phase.us, phase.name))
+    return tuple(phases)
 
 
 PLUGIN = Clang()
