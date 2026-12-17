@@ -2,8 +2,8 @@
 
 A plugin module is imported whenever the plugin is selected, and capture runs
 on every build, so keep the import cheap: no ``networkx`` or other heavy
-imports at module level. The enrich context reaches the graph, which uses
-``networkx``, only through its type, imported for the type checker alone.
+imports at module level. The enrich and analyze contexts reach the graph, which
+uses ``networkx``, only through its type, imported for the type checker alone.
 """
 
 from __future__ import annotations
@@ -14,10 +14,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
 
-from longpole.enriched import ActionNode, Edge, Node, Origin, PluginNode, Reason
+from longpole.enriched import ActionNode, Edge, Enriched, Node, Origin, PluginNode, Reason
+from longpole.errors import PluginError
 from longpole.model import Manifest
 from longpole.paths import PathRoots, RootedPath
-from longpole.run import Attachment, Run, RunDraft, RunRecords, SessionKind
+from longpole.report import ReportDraft, Section, section_json
+from longpole.run import Attachment, Command, Run, RunDraft, RunRecords, SessionKind
 
 if TYPE_CHECKING:
     from longpole.graph import ExecutionGraph
@@ -250,6 +252,76 @@ class EnrichContext:
         return path
 
 
+@dataclass(frozen=True, kw_only=True)
+class AnalyzeContext:
+    """What an analyze plugin gets: the enriched run, read-only, and one section to write.
+
+    Plugins run one after another; the section of an earlier one can be read,
+    and a plugin that needs it requires that plugin. If a plugin fails, its
+    section is removed.
+
+    Attributes:
+        plugin_id: The plugin this context was made for.
+        enriched: The enriched run being analyzed.
+        top: How many entries a "slowest ..." list should hold.
+    """
+
+    plugin_id: str
+    enriched: Enriched
+    top: int
+    _graph: ExecutionGraph
+    _draft: ReportDraft
+
+    def node(self, id: str) -> Node | None:
+        """The node with this id, or ``None``."""
+        return self._graph.node(id)
+
+    def nodes(self, type: str | None = None) -> tuple[Node, ...]:
+        """Every node, or those of one type, in the order they were added."""
+        return self._graph.nodes(type)
+
+    def edges(
+        self, type: str | None = None, *, source: str | None = None, target: str | None = None
+    ) -> tuple[Edge, ...]:
+        """Every edge matching the filters, in the order they were added."""
+        return self._graph.edges(type, source=source, target=target)
+
+    def ext(self, element: str | Edge) -> Mapping[str, object]:
+        """The ``ext`` of a node or edge, every plugin's entry.
+
+        Raises:
+            KeyError: The node or edge does not exist.
+        """
+        return self._graph.ext(element)
+
+    def command(self, id: str) -> Command:
+        """The command with this id.
+
+        Raises:
+            KeyError: The run has no such command.
+        """
+        return self._graph.command(id)
+
+    def section(self, plugin_id: str) -> Section | None:
+        """The section an earlier analyzer wrote, or ``None``; require the plugin to rely on it."""
+        return self._draft.section(plugin_id)
+
+    def set_section(self, data: object, *, version: int) -> None:
+        """Write this plugin's section: a dataclass or a plain JSON value, and its data version.
+
+        Raises:
+            PluginError: The plugin already wrote its section, ``version`` is
+                below 1, or the data cannot be written as JSON.
+        """
+        if version < 1:
+            raise PluginError(f"plugin {self.plugin_id}: section version {version} is below 1")
+        try:
+            plain = section_json(data)
+        except (TypeError, ValueError) as exc:
+            raise PluginError(f"plugin {self.plugin_id}: section data is not JSON: {exc}") from exc
+        self._draft.set_section(self.plugin_id, Section(version=version, data=plain))
+
+
 class Plugin(Protocol):
     """A part of longpole that takes part in one or more stages.
 
@@ -305,6 +377,19 @@ class EnrichHook(Plugin, Protocol):
         ...
 
 
+@runtime_checkable
+class AnalyzeHook(Plugin, Protocol):
+    """A plugin with the analyze hook: write one section of the report.
+
+    ``analyze`` writes through ``ctx`` and returns warnings; raising means the
+    plugin failed and its section is not kept.
+    """
+
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+        """Write this plugin's section for the run in ``ctx``."""
+        ...
+
+
 H = TypeVar("H")
 
 
@@ -331,3 +416,7 @@ ASSEMBLE = StageSpec(name="assemble", hook=AssembleHook)
 
 ENRICH = StageSpec(name="enrich", hook=EnrichHook)
 """The enrich stage."""
+
+
+ANALYZE = StageSpec(name="analyze", hook=AnalyzeHook)
+"""The analyze stage."""

@@ -169,6 +169,34 @@ def run_stage(
     return tuple(statuses)
 
 
+def prior_states(
+    stages: Sequence[tuple[StageSpec[Any], Sequence[PluginStatus]]], plugins: Sequence[Plugin]
+) -> dict[str, PluginState]:
+    """How each selected plugin ended in the earlier stages, for ``run_stage(prior=...)``.
+
+    ``stages`` pairs each earlier stage with the statuses its file recorded.
+    A plugin with that stage's hook and no status there did not run in it, for
+    instance because ``--plugins`` left it out, and counts as skipped. A plugin
+    that ended differently in two stages gets the worse outcome: failed, then
+    skipped, then ok.
+    """
+    worse: dict[PluginState, int] = {"ok": 0, "skipped": 1, "failed": 2}
+    states: dict[str, PluginState] = {}
+
+    def note(plugin_id: str, state: PluginState) -> None:
+        if worse[state] > worse[states.get(plugin_id, "ok")]:
+            states[plugin_id] = state
+
+    for stage, statuses in stages:
+        recorded: dict[str, PluginState] = {s.id: s.status for s in statuses}
+        for plugin_id, state in recorded.items():
+            note(plugin_id, state)
+        for plugin in plugins:
+            if isinstance(plugin, stage.hook) and plugin.id not in recorded:
+                note(plugin.id, "skipped")
+    return states
+
+
 def _blocker(
     plugin: Plugin, by_id: dict[str, Plugin], outcome: dict[str, PluginState]
 ) -> str | None:

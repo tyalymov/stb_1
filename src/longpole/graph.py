@@ -5,8 +5,11 @@ enforces the rules of ``docs/enriched-format.md`` as plugins add to it: ids and
 types are the plugin's own, every edge has an origin and a reason that leads to
 a fact in the run, and each element remembers its author and the ``ext`` of
 every plugin. Plugins do not touch it directly; they get an
-:class:`~longpole.plugins.api.EnrichContext`. Only ``longpole.enrich`` imports
-this module, so ``networkx`` stays out of every build's import path.
+:class:`~longpole.plugins.api.EnrichContext`, or, once the graph is built and
+loaded back from ``enriched.json``, a read-only
+:class:`~longpole.plugins.api.AnalyzeContext`. Only ``longpole.enrich`` and
+``longpole.analyze`` import this module, so ``networkx`` stays out of every
+build's import path.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from longpole.enriched import (
     ActionNode,
     Edge,
     EdgeEntry,
+    Enriched,
     FileNode,
     Graph,
     Node,
@@ -34,7 +38,7 @@ from longpole.enriched import (
 )
 from longpole.errors import PluginError
 from longpole.paths import RootedPath
-from longpole.run import Run
+from longpole.run import Command, Run
 
 _EdgeKey = tuple[str, str, str]
 
@@ -53,7 +57,7 @@ class ExecutionGraph:
         self._graph: nx.MultiDiGraph[str] = nx.MultiDiGraph()
         self._edge_ext: dict[_EdgeKey, dict[str, object]] = {}
         self._added = 0
-        self._commands = {command.id for command in run.commands}
+        self._commands = {command.id: command for command in run.commands}
         self._targets = {target.id for target in run.targets.nodes}
         self._tests = {test.name for test in run.tests}
         self._sessions = {session.kind for session in run.sessions}
@@ -71,6 +75,39 @@ class ExecutionGraph:
                     self._sizes[output.path] = output.size
         for target in run.targets.nodes:
             self._generated.update(source.path for source in target.sources if source.generated)
+
+    @classmethod
+    def load(cls, enriched: Enriched) -> ExecutionGraph:
+        """The graph an enrich pass left, read back from its file for analysis.
+
+        Nodes and edges keep their author, ``ext`` and order. They were checked
+        when they were added, so they are not checked again; analyze only reads.
+        """
+        run = Run(
+            run=enriched.run,
+            sessions=enriched.sessions,
+            targets=enriched.targets,
+            tests=enriched.tests,
+            commands=enriched.commands,
+            attachments=enriched.attachments,
+            ext=enriched.ext,
+            plugins=enriched.assemble.plugins,
+            warnings=enriched.assemble.warnings,
+        )
+        graph = cls(run)
+        for node_entry in enriched.graph.nodes:
+            graph._put(node_entry.node, node_entry.by, dict(node_entry.ext))
+        for edge_entry in enriched.graph.edges:
+            graph._put_edge(edge_entry.edge, edge_entry.by, dict(edge_entry.ext))
+        return graph
+
+    def command(self, command_id: str) -> Command:
+        """The command with this id.
+
+        Raises:
+            KeyError: The run has no such command.
+        """
+        return self._commands[command_id]
 
     def add_node(self, plugin_id: str, node: ActionNode | PluginNode) -> None:
         """Add an action, or a node of the plugin's own type.
@@ -163,9 +200,7 @@ class ExecutionGraph:
         if self._graph.has_edge(source, target, key=type_):
             raise PluginError(f"plugin {plugin_id} added edge {type_} {source} -> {target} twice")
         edge = Edge(type=type_, source=source, target=target, origin=origin, reason=reason)
-        self._added += 1
-        self._graph.add_edge(source, target, key=type_, edge=edge, by=plugin_id, seq=self._added)
-        self._edge_ext[(type_, source, target)] = {}
+        self._put_edge(edge, plugin_id, {})
         return edge
 
     def set_ext(self, plugin_id: str, element: str | Edge, data: dict[str, object]) -> None:
@@ -272,8 +307,15 @@ class ExecutionGraph:
         """Edges with their keys and attributes."""
         return list(cast("Any", self._graph.edges(keys=True, data=True)))
 
-    def _put(self, node: Node, plugin_id: str) -> None:
-        self._graph.add_node(node.id, node=node, by=plugin_id, ext={})
+    def _put(self, node: Node, plugin_id: str, ext: dict[str, object] | None = None) -> None:
+        self._graph.add_node(node.id, node=node, by=plugin_id, ext={} if ext is None else ext)
+
+    def _put_edge(self, edge: Edge, plugin_id: str, ext: dict[str, object]) -> None:
+        self._added += 1
+        self._graph.add_edge(
+            edge.source, edge.target, key=edge.type, edge=edge, by=plugin_id, seq=self._added
+        )
+        self._edge_ext[(edge.type, edge.source, edge.target)] = ext
 
     def _ext_of(self, element: str | Edge) -> dict[str, object]:
         if isinstance(element, Edge):

@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
 from typing import Final
 
-from longpole.errors import ReportFormatError
+from longpole.errors import PluginError, ReportFormatError
 from longpole.jsonfields import FieldError, Fields, load_dataclass, load_object
 from longpole.model import PluginStatus
 from longpole.run import RunHeader
@@ -60,6 +60,41 @@ class Report:
     sections: dict[str, Section]
     plugins: tuple[PluginStatus, ...]
     warnings: tuple[str, ...]
+
+
+class ReportDraft:
+    """The sections the analyzers have written so far.
+
+    Each analyzer reaches it through its context, which fixes whose section it
+    writes. A section is kept under its writer's id, so a plugin that failed
+    can be dropped whole: a report never holds half of an analyzer's output.
+    """
+
+    def __init__(self) -> None:
+        """Start with no sections."""
+        self._sections: dict[str, Section] = {}
+
+    def section(self, plugin_id: str) -> Section | None:
+        """The section a plugin wrote, or ``None``."""
+        return self._sections.get(plugin_id)
+
+    def sections(self) -> dict[str, Section]:
+        """A copy of every section written."""
+        return dict(self._sections)
+
+    def set_section(self, plugin_id: str, section: Section) -> None:
+        """Take the plugin's section; a plugin has one.
+
+        Raises:
+            PluginError: The plugin already wrote its section.
+        """
+        if plugin_id in self._sections:
+            raise PluginError(f"plugin {plugin_id} wrote its report section twice")
+        self._sections[plugin_id] = section
+
+    def discard(self, plugin_id: str) -> None:
+        """Drop the plugin's section, if it wrote one."""
+        self._sections.pop(plugin_id, None)
 
 
 def section_json(data: object) -> object:
