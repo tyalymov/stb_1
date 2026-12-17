@@ -454,14 +454,18 @@ def test_a_plugin_whose_requirement_failed_in_assemble_is_skipped() -> None:
     assert _status(result, "acme.b").status == "ok"
 
 
-def test_a_requirement_absent_from_assemble_does_not_block() -> None:
-    """Only a plugin that ran and did not end ok blocks."""
+def test_a_requirement_absent_from_assemble_blocks_even_when_selected() -> None:
+    """A plugin without the enrich hook wrote nothing here; only run.json's record counts."""
     result = _enrich(
         Passive("core.cmake"),
         Probe("acme.a", _nothing, requires=("core.cmake",)),
         run=replace(_run(), plugins=()),
     )
-    assert _status(result, "acme.a").status == "ok"
+    status = _status(result, "acme.a")
+    assert (status.status, status.message) == (
+        "skipped",
+        "needs core.cmake, which has no record in an earlier stage",
+    )
 
 
 def test_a_run_without_targets_but_with_commands_says_so() -> None:

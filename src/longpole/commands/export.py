@@ -67,7 +67,7 @@ def export(
     ] or [("terminal", STDOUT)]
     if [destination for _, destination in wanted].count(STDOUT) > 1:
         raise UsageError("only one format can go to standard output ('-')")
-    chosen = engine.select(plugins, EXPORT, closed=False)
+    chosen = engine.select(plugins, EXPORT)
     report = Store(store).read_report(run)
     failed = False
     for name, destination in wanted:

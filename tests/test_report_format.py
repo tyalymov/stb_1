@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from longpole.enriched import StageLog
 from longpole.errors import ReportFormatError, UnknownReferenceError, UsageError
 from longpole.model import PluginStatus
 from longpole.report import (
@@ -53,6 +54,13 @@ def sample() -> Report:
             ),
             "acme.probe": Section(version=3, data="anything"),
         },
+        assemble=StageLog(
+            plugins=(PluginStatus(id="core.cmake", version="0.1.0", status="ok", elapsed_ms=3),),
+            warnings=("an assemble warning",),
+        ),
+        enrich=StageLog(
+            plugins=(PluginStatus(id="core.actions", version="0.1.0", status="ok", elapsed_ms=4),),
+        ),
         plugins=(
             PluginStatus(id="core.summary", version="0.1.0", status="ok", elapsed_ms=2),
             PluginStatus(

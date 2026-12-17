@@ -68,38 +68,41 @@ built-ins except `core.sizes`, and every `acme.` plugin.
 longpole imports only the plugins that a mask selects. A package that is
 installed and not selected costs nothing.
 
-Requirements must be selected too. If one is missing, the command stops and
-names both plugins. Remove `core.schedule` from the selection, and `analyze`
-stops:
+A requirement means one of two things, depending on the stage.
+
+If the required plugin has a hook in the same stage, the requirement is inside
+the stage: the required plugin must be selected too, and it runs first. If it
+is missing, the command stops and names both plugins. Remove `core.files` from
+the selection, and `enrich` stops:
 
 ```console
-$ longpole analyze --plugins "core.*,-core.schedule"
-ERROR: plugin core.critical_path requires core.schedule, which is installed but not selected; select it in --plugins
+$ longpole enrich --plugins "core.*,-core.files"
+ERROR: plugin core.custom requires core.files, which is installed but not selected; select it in --plugins
 ```
+
+If the required plugin has no hook in the stage, the requirement is on the
+stage's input: the required plugin must have written to it in an earlier
+stage, so the input must record it as `ok`. Whether it is selected now makes
+no difference, since it does nothing here. Every stage file carries the
+plugin statuses of the stages before it, so `export` sees what `enrich` did.
+Enrich without `core.schedule`, and `analyze` skips the critical path:
+
+```console
+$ longpole enrich --plugins "core.*,-core.schedule"
+$ longpole analyze
+ERROR: core.critical_path skipped in analyze: needs core.schedule, which has no record in an earlier stage
+```
+
+A skipped plugin makes the command exit with 1; the other plugins still run.
 
 Plugins run in dependency order. A plugin that requires another one runs after
 it. When two plugins are free to run, the one with the smaller id goes first.
 A cycle in `requires` is a refusal.
 
-Each command has its own `--plugins`, so give every stage the same list. That
-list must include the plugins you require. For a plugin that requires
-`core.actions`, write `--plugins "core.*,acme.slow"` for `enrich`, `analyze`
-and `export` alike.
-
-The export stage has one trap. It reads `report.json` and nothing else, and
-the report holds a record only for plugins that have an analyze hook. Say that
-`acme.slow` requires `core.actions`, which only enriches. With
-`export --plugins acme.slow` alone, `core.actions` is outside the selection
-and has no record, so export skips `acme.slow`:
-
-```console
-$ longpole export --plugins acme.slow
-ERROR: acme.slow skipped in export: needs core.actions, which has no record
-```
-
-It also exits with 1 and shows the section as the generic tree. Select
-`core.*` in the same list and the problem is gone. The same note is in
-[plugins/clang.md](plugins/clang.md).
+Each command has its own `--plugins`, and a plugin runs only in the stages
+where it is selected. Select a plugin with enrich and analyze hooks in both,
+for example `--plugins "core.*,acme.slow"`. In `export` it can be selected
+alone: `--plugins acme.slow` draws only its section.
 
 ## The stages and their contexts
 

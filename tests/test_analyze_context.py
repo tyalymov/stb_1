@@ -14,7 +14,7 @@ from longpole.enrich import enrich_run
 from longpole.enriched import ActionNode, Enriched
 from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE, ENRICH, AnalyzeContext, EnrichContext, Plugin
+from longpole.plugins.api import ENRICH, AnalyzeContext, EnrichContext, Plugin
 from longpole.report import Report
 from tests.support.runs import command, run_of, target
 
@@ -52,11 +52,6 @@ def _enriched(*plugins: Plugin) -> Enriched:
         targets=[target("a::@1", "a")],
     )
     return enrich_run(run, plugins, store_root=Path("/nowhere"))
-
-
-def _noop(ctx: EnrichContext) -> None:
-    """An enrich hook that adds nothing."""
-    assert ctx.plugin_id
 
 
 def _analyze(enriched: Enriched, *plugins: Plugin) -> Report:
@@ -234,7 +229,7 @@ def test_a_plugin_that_enrich_did_not_run_skips_its_dependent() -> None:
     status = _status(report, "acme.use")
     assert (status.status, status.message) == (
         "skipped",
-        "needs acme.graph, which skipped in an earlier stage",
+        "needs acme.graph, which has no record in an earlier stage",
     )
 
 
@@ -253,15 +248,10 @@ def test_a_plugins_own_enrich_failure_does_not_stop_its_analyze_hook() -> None:
     assert "acme.both" in report.sections
 
 
-def test_prior_states_take_the_worst_outcome_and_count_a_missing_status_as_skipped() -> None:
-    """Failed beats skipped beats ok, across stages; no status for a hooked plugin is a skip."""
+def test_prior_states_take_the_worst_outcome_and_know_only_what_was_recorded() -> None:
+    """Failed beats skipped beats ok, across stages; a plugin in no table is not there."""
     ok = PluginStatus(id="a", version="1", status="ok", elapsed_ms=0)
     failed = PluginStatus(id="b", version="1", status="failed", elapsed_ms=0)
     skipped = PluginStatus(id="b", version="1", status="skipped", elapsed_ms=0)
-    plugins: list[Plugin] = [
-        Probe("a", on_enrich=_noop),
-        Probe("b"),
-        Probe("c", on_enrich=_noop),
-    ]
-    states = engine.prior_states([(ENRICH, [ok, failed]), (ANALYZE, [skipped])], plugins)
-    assert states == {"a": "ok", "b": "failed", "c": "skipped"}
+    states = engine.prior_states([ok, failed], [skipped])
+    assert states == {"a": "ok", "b": "failed"}

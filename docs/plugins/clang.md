@@ -24,12 +24,9 @@ longpole but not built in, so you select it.
 
 `assemble` and `enable` need no mask, since `clang` has no capture hook.
 
-The selection must include `core.*` at export too. `clang` requires
-`core.actions`, an enrich plugin that has no analyze hook and so no record in
-`report.json`. With `--plugins=clang` alone, export skips `clang` with
-"needs core.actions, which has no record", exits with 1, and shows the section
-as the generic tree. A fix needs the engine to know which plugins the report's
-analyzers depended on; it was left out as not small.
+In `export`, `--plugins=clang` alone draws only the `clang` section. Its
+requirement on `core.actions` is checked against what `enrich` recorded, which
+`report.json` carries.
 
 ## Granularity
 

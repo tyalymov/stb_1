@@ -164,15 +164,12 @@ def test_export_draws_the_table_with_the_whole_selection(
         assert "heavy.hpp" in capsys.readouterr().out
 
 
-def test_export_with_clang_alone_is_refused_and_says_why(
+def test_export_with_clang_alone_draws_only_its_section(
     built: Built, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """``core.actions`` has no record in the report, so ``--plugins=clang`` alone cannot export.
-
-    The section is then left to the generic tree. The selection must include ``core.*``.
-    """
+    """The report carries enrich's record of ``core.actions``, so ``clang`` alone is enough."""
     capsys.readouterr()
-    assert main(["export", "--store", str(built.store), "--plugins=clang"]) == 1
-    assert "clang skipped in export: needs core.actions, which has no record" in (
-        capsys.readouterr().err
-    )
+    assert main(["export", "--store", str(built.store), "--plugins=clang"]) == 0
+    out = capsys.readouterr().out
+    assert "heavy.hpp" in out
+    assert "critical path" not in out

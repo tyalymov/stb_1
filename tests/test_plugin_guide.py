@@ -74,10 +74,10 @@ def test_the_guides_example_runs_through_enrich_analyze_and_export(
     assert "70 ms  compile:a::@1:source:b.c" in capsys.readouterr().out
 
 
-def test_export_with_only_the_plugin_skips_it_as_the_guide_says(
+def test_export_with_only_the_plugin_draws_its_section_as_the_guide_says(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The requirement has no record in the report, so the guide tells the reader to add core.*."""
+    """The report carries enrich's record of core.actions, so the plugin alone is enough."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
     store = tmp_path / "store"
     _store(store)
@@ -86,21 +86,38 @@ def test_export_with_only_the_plugin_skips_it_as_the_guide_says(
         assert main([stage, *base, SELECTION]) == 0
     capsys.readouterr()
 
-    assert main(["export", *base, "--plugins=acme.slow"]) == 1
-    assert "needs core.actions, which has no record" in capsys.readouterr().err
+    assert main(["export", *base, "--plugins=acme.slow"]) == 0
+    out = capsys.readouterr().out
+    assert "Slowest compiles (acme.slow)" in out
+    assert "critical path" not in out
 
 
-def test_a_missing_requirement_is_refused_with_the_guides_message(
+def test_a_missing_requirement_in_the_stage_is_refused_with_the_guides_message(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The message quoted in the guide is the one analyze prints."""
+    """The message quoted in the guide is the one enrich prints."""
     _store(tmp_path)
-    assert main(["enrich", "--store", str(tmp_path)]) == 0
     capsys.readouterr()
-    assert main(["analyze", "--store", str(tmp_path), "--plugins=core.*,-core.schedule"]) == 1
+    assert main(["enrich", "--store", str(tmp_path), "--plugins=core.*,-core.files"]) == 1
     quoted = (
-        "plugin core.critical_path requires core.schedule, "
+        "plugin core.custom requires core.files, "
         "which is installed but not selected; select it in --plugins"
+    )
+    assert quoted in GUIDE.read_text(encoding="utf-8")
+    assert quoted in capsys.readouterr().err
+
+
+def test_a_requirement_enrich_did_not_record_skips_with_the_guides_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Selecting core.schedule again in analyze does not help: it wrote nothing."""
+    _store(tmp_path)
+    assert main(["enrich", "--store", str(tmp_path), "--plugins=core.*,-core.schedule"]) == 0
+    capsys.readouterr()
+    assert main(["analyze", "--store", str(tmp_path)]) == 1
+    quoted = (
+        "core.critical_path skipped in analyze: "
+        "needs core.schedule, which has no record in an earlier stage"
     )
     assert quoted in GUIDE.read_text(encoding="utf-8")
     assert quoted in capsys.readouterr().err

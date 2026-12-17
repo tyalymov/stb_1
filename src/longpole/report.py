@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
 from typing import Final
 
+from longpole.enriched import StageLog
 from longpole.errors import PluginError, ReportFormatError
 from longpole.jsonfields import FieldError, Fields, load_dataclass, load_object
 from longpole.model import PluginStatus
@@ -51,6 +52,11 @@ class Report:
         run: Identity of the run, carried so an exporter can name it and resolve
             paths even when the summary section is missing.
         sections: Analyzer id to its section; a failed analyzer has none.
+        assemble: The assemble stage's plugin statuses and warnings, carried
+            from ``enriched.json``.
+        enrich: The enrich stage's plugin statuses and warnings. Export checks
+            an exporter's requirements against these and ``plugins``: the
+            report rests on what each plugin wrote in the earlier stages.
         plugins: How each analyze plugin ended.
         warnings: What analyze noticed; every text export shows one line for each.
     """
@@ -58,6 +64,8 @@ class Report:
     format_version: int = REPORT_FORMAT_VERSION
     run: RunHeader
     sections: dict[str, Section]
+    assemble: StageLog
+    enrich: StageLog
     plugins: tuple[PluginStatus, ...]
     warnings: tuple[str, ...]
 
@@ -126,6 +134,8 @@ def report_document(report: Report) -> dict[str, object]:
             name: {"version": section.version, "data": section.data}
             for name, section in report.sections.items()
         },
+        "assemble": asdict(report.assemble),
+        "enrich": asdict(report.enrich),
         "plugins": [asdict(item) for item in report.plugins],
         "warnings": report.warnings,
     }

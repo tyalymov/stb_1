@@ -12,7 +12,6 @@ from pathlib import Path
 
 from longpole.enriched import Enriched, StageLog
 from longpole.graph import ExecutionGraph
-from longpole.model import PluginState
 from longpole.plugins import engine
 from longpole.plugins.api import ENRICH, EnrichContext, EnrichHook, Plugin
 from longpole.run import Run
@@ -22,8 +21,8 @@ def enrich_run(run: Run, plugins: Sequence[Plugin], *, store_root: Path) -> Enri
     """Run the enrich plugins over a run and collect what they built.
 
     ``plugins`` must be in run order. A plugin that fails, or is skipped
-    because one it requires failed (here, or in assemble), is recorded in
-    ``plugins`` and what it added is removed; the result is still made.
+    because a requirement is not met (here, or in assemble's record), is
+    recorded in ``plugins`` and what it added is removed; the result is still made.
     """
     graph = ExecutionGraph(run)
 
@@ -31,7 +30,7 @@ def enrich_run(run: Run, plugins: Sequence[Plugin], *, store_root: Path) -> Enri
         context = EnrichContext(plugin_id=plugin.id, run=run, store_root=store_root, _graph=graph)
         return plugin.enrich(context)
 
-    prior: dict[str, PluginState] = {status.id: status.status for status in run.plugins}
+    prior = engine.prior_states(run.plugins)
     # The engine also sees a hook that returned the wrong thing, which is a failure too.
     statuses = engine.run_stage(ENRICH, plugins, invoke, prior, on_failure=graph.discard)
     warnings = ("run has no target graph",) if run.commands and not run.targets.nodes else ()

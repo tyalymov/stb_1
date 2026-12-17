@@ -2,8 +2,14 @@
 
 Every stage works the same way: the plugins a ``--plugins`` selection chose
 are put in one order, the one ``requires`` dictates, and the stage runs the
-ones that have its hook. A plugin that needs another one that failed, or was
-skipped, in the same stage does not run.
+ones that have its hook.
+
+A requirement means one of two things. If the required plugin has the
+stage's hook too, it is a dependency inside the stage: it must be selected,
+runs first and must end ``ok``. If it has not, the requirement is on data:
+the plugin must have written to the stage's input, so the input file must
+record it as ``ok``. Whether it is selected now does not matter, since a
+plugin without the hook does nothing here.
 """
 
 from __future__ import annotations
@@ -11,7 +17,9 @@ from __future__ import annotations
 import heapq
 import logging
 import time
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from importlib.metadata import EntryPoint
 from types import MappingProxyType
 from typing import Any, cast
 
@@ -25,22 +33,22 @@ from longpole.plugins.masks import select as select_ids
 log = logging.getLogger(__name__)
 
 
-def select(masks: str, stage: StageSpec[Any], *, closed: bool = True) -> tuple[Plugin, ...]:
+def select(masks: str, stage: StageSpec[Any]) -> tuple[Plugin, ...]:
     """Load the plugins a ``--plugins`` value chooses and put them in run order.
 
     The same masks go to every stage of longpole, so a plain mask that
     matches no known plugin (one for a later longpole) is not an error and
     only gets a debug line. The result is the whole selection, including
-    plugins without ``stage``'s hook, since those still satisfy ``requires``.
-    Only the chosen plugins are imported. With ``closed=False`` a plugin may
-    require ids outside the selection, which :func:`run_stage` then treats as
-    having not run; the export stage uses it, since its plugins require
-    analyzers whose outcome the report already records.
+    plugins without ``stage``'s hook. Only the chosen plugins are imported,
+    and the plugins they require from outside the selection, to tell a
+    requirement inside the stage from one on the stage's input.
 
     Raises:
         UsageError: A mask is malformed, or no chosen plugin has the stage's hook.
-        PluginError: A chosen plugin cannot be loaded, or the requirements
-            cannot be met (see :func:`order` and :func:`longpole.plugins.registry.load`).
+        PluginError: A chosen plugin cannot be loaded, requires a plugin that is
+            not installed or one with the stage's hook that is not selected, or
+            the requirements form a cycle (see :func:`order` and
+            :func:`longpole.plugins.registry.load`).
     """
     parsed = parse_masks(masks)
     known = registry.available()
@@ -49,7 +57,8 @@ def select(masks: str, stage: StageSpec[Any], *, closed: bool = True) -> tuple[P
             log.debug("--plugins %s matches no known plugin", mask)
     chosen = select_ids(parsed, known)
     plugins = tuple(registry.load(known[plugin_id]) for plugin_id in chosen)
-    ordered = order(plugins, installed=known, closed=closed)
+    _refuse_unselected(plugins, stage, known)
+    ordered = order(plugins)
     if not any(isinstance(plugin, stage.hook) for plugin in ordered):
         raise UsageError(
             f"--plugins {masks!r} selects no {stage.name} plugin; known plugins: {', '.join(known)}"
@@ -57,34 +66,46 @@ def select(masks: str, stage: StageSpec[Any], *, closed: bool = True) -> tuple[P
     return ordered
 
 
-def order(
-    plugins: Sequence[Plugin], *, installed: Collection[str] = (), closed: bool = True
-) -> tuple[Plugin, ...]:
-    """Put a selection in run order: required plugins first, ties by id.
+def _refuse_unselected(
+    plugins: Sequence[Plugin], stage: StageSpec[Any], known: Mapping[str, Sequence[EntryPoint]]
+) -> None:
+    """Refuse a requirement inside the stage that the selection leaves out.
 
-    With ``closed=False`` requirements outside the selection are allowed and
-    ignored for the order.
-
-    ``installed`` holds the ids of plugins that exist but are not selected,
-    only so the error can say that a missing requirement is there to select.
+    A required plugin outside the selection is loaded to see its hooks: with
+    the stage's hook it would have to run here first, so it must be selected;
+    without it, the requirement is on the input and :func:`run_stage` checks it.
 
     Raises:
-        PluginError: Two plugins share an id, a plugin requires one that is not
-            in the selection (unless ``closed`` is false), or the requirements
-            form a cycle.
+        PluginError: A plugin with the stage's hook requires one that is not
+            installed, or one with the stage's hook that is not selected.
+    """
+    selected = {plugin.id for plugin in plugins}
+    for plugin in plugins:
+        if not isinstance(plugin, stage.hook):
+            continue
+        for required in sorted(set(plugin.requires) - selected):
+            if required not in known:
+                raise PluginError(f"plugin {plugin.id} requires {required}, which is not installed")
+            if isinstance(registry.load(known[required]), stage.hook):
+                raise PluginError(
+                    f"plugin {plugin.id} requires {required}, which is installed but not "
+                    f"selected; select it in --plugins"
+                )
+
+
+def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
+    """Put a selection in run order: required plugins first, ties by id.
+
+    Requirements outside the selection play no part in the order; they are
+    requirements on the stage's input (see :func:`run_stage`).
+
+    Raises:
+        PluginError: Two plugins share an id, or the requirements form a cycle.
     """
     by_id = {plugin.id: plugin for plugin in plugins}
     if len(by_id) < len(plugins):
         twice = sorted({p.id for p in plugins if [q.id for q in plugins].count(p.id) > 1})
         raise PluginError(f"plugin id {', '.join(twice)} is given more than once")
-    for plugin in plugins:
-        for required in plugin.requires:
-            if required not in by_id and closed:
-                where = "installed but not selected" if required in installed else "not installed"
-                raise PluginError(
-                    f"plugin {plugin.id} requires {required}, which is {where}; "
-                    f"select it in --plugins"
-                )
     waiting = {plugin.id: len(set(plugin.requires) & by_id.keys()) for plugin in plugins}
     ready = [plugin_id for plugin_id, count in waiting.items() if count == 0]
     heapq.heapify(ready)
@@ -129,44 +150,44 @@ def run_stage(
     ``plugins`` must already be in run order (see :func:`order`). ``invoke``
     gets the plugin as its hook and returns warnings; raising marks the
     plugin failed, since one plugin failing must not stop the others or lose
-    what the stage already wrote. A plugin is skipped when any plugin it
-    requires, directly or not, did not end ``ok``, here or in an earlier stage
-    (``prior`` maps plugin ids to how they ended there). A hook that returns
-    anything but a tuple of strings has failed. Plugins without the hook get
-    no status. ``on_failure`` is called with the id of a plugin that failed,
-    before the next plugin runs, so a stage can undo what the plugin had
-    written and later plugins never build on it.
+    what the stage already wrote. A hook that returns anything but a tuple of
+    strings has failed. Plugins without the hook get no status.
+
+    A plugin is skipped when a requirement is not met. One with the stage's
+    hook must have ended ``ok`` here; the reason then names the failure it
+    goes back to. Any other must be recorded ``ok`` in ``prior``, which maps
+    plugin ids to how they ended in the stages that wrote the input (see
+    :func:`prior_states`). ``on_failure`` is called with the id of a plugin
+    that failed, before the next plugin runs, so a stage can undo what the
+    plugin had written and later plugins never build on it.
     """
-    by_id = {plugin.id: plugin for plugin in plugins}
-    outcome: dict[str, PluginState] = dict(prior)
-    ran: set[str] = set()
+    here = {plugin.id for plugin in plugins if isinstance(plugin, stage.hook)}
+    # For each plugin that did not end ok here: the failure it goes back to.
+    cause: dict[str, _Unmet] = {}
     statuses: list[PluginStatus] = []
     for plugin in plugins:
         if not isinstance(plugin, stage.hook):
             continue
         hook = cast("H", plugin)
-        blocker = _blocker(plugin, by_id, outcome)
+        unmet = _unmet(plugin, here, cause, prior)
         started = time.monotonic()
         warnings: tuple[str, ...] = ()
         message: str | None = None
         state: PluginState = "ok"
-        if blocker is not None:
+        if unmet is not None:
             state = "skipped"
-            if blocker in outcome:
-                where = "" if blocker in ran else " in an earlier stage"
-                message = f"needs {blocker}, which {outcome[blocker]}{where}"
-            else:
-                message = f"needs {blocker}, which has no record"
+            message = unmet.message
+            cause[plugin.id] = unmet
         else:
             try:
                 warnings = _checked(stage.name, invoke(hook))
             except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
                 state = "failed"
                 message = f"{type(exc).__name__}: {exc}"
-            if state == "failed" and on_failure is not None:
-                on_failure(plugin.id)
-        outcome[plugin.id] = state
-        ran.add(plugin.id)
+            if state == "failed":
+                cause[plugin.id] = _Unmet(plugin.id, "failed", earlier=False)
+                if on_failure is not None:
+                    on_failure(plugin.id)
         for warning in warnings:
             log.warning("%s: %s", plugin.id, warning)
         if state != "ok":
@@ -184,56 +205,69 @@ def run_stage(
     return tuple(statuses)
 
 
-def prior_states(
-    stages: Sequence[tuple[StageSpec[Any], Sequence[PluginStatus]]], plugins: Sequence[Plugin]
-) -> dict[str, PluginState]:
-    """How each selected plugin ended in the earlier stages, for ``run_stage(prior=...)``.
+def prior_states(*stages: Sequence[PluginStatus]) -> dict[str, PluginState]:
+    """How each plugin ended in the stages that wrote an input, for ``run_stage(prior=...)``.
 
-    ``stages`` pairs each earlier stage with the statuses its file recorded.
-    A plugin with that stage's hook and no status there did not run in it, for
-    instance because ``--plugins`` left it out, and counts as skipped. A plugin
-    that ended differently in two stages gets the worse outcome: failed, then
-    skipped, then ok. Plugins that ended ok are listed too, so a stage can tell
-    a requirement that ran from one that is not in any record.
+    Each argument is the status table one earlier stage recorded. A plugin
+    that ended differently in two stages gets the worse outcome, failed, then
+    skipped, then ok, since its data is only as complete as its worst stage.
+    A plugin in no table wrote nothing to the input.
     """
     worse: dict[PluginState, int] = {"ok": 0, "skipped": 1, "failed": 2}
     states: dict[str, PluginState] = {}
-
-    def note(plugin_id: str, state: PluginState) -> None:
-        states.setdefault(plugin_id, "ok")
-        if worse[state] > worse[states.get(plugin_id, "ok")]:
-            states[plugin_id] = state
-
-    for stage, statuses in stages:
-        recorded: dict[str, PluginState] = {s.id: s.status for s in statuses}
-        for plugin_id, state in recorded.items():
-            note(plugin_id, state)
-        for plugin in plugins:
-            if isinstance(plugin, stage.hook) and plugin.id not in recorded:
-                note(plugin.id, "skipped")
+    for statuses in stages:
+        for status in statuses:
+            if worse[status.status] >= worse[states.get(status.id, "ok")]:
+                states[status.id] = status.status
     return states
 
 
-def _blocker(
-    plugin: Plugin, by_id: dict[str, Plugin], outcome: dict[str, PluginState]
-) -> str | None:
-    """What ``plugin`` requires, directly or not, that did not end ok: failed ones first, by id."""
-    seen: set[str] = set()
-    pending = list(plugin.requires)
-    while pending:
-        required = pending.pop()
-        if required in seen:
-            continue
-        seen.add(required)
-        if required in by_id:
-            pending.extend(by_id[required].requires)
+@dataclass(frozen=True)
+class _Unmet:
+    """A requirement that is not met: the plugin it names and how that one ended.
 
-    def state(plugin_id: str) -> PluginState:
-        # Outside the selection it never ran here, unless an earlier stage recorded how it ended.
-        return outcome.get(plugin_id, "ok" if plugin_id in by_id else "skipped")
+    ``state`` is ``None`` when no earlier stage recorded the plugin at all.
+    """
 
-    bad = sorted((r for r in seen if state(r) != "ok"), key=lambda r: (state(r) != "failed", r))
-    return bad[0] if bad else None
+    plugin_id: str
+    state: PluginState | None
+    earlier: bool
+
+    @property
+    def message(self) -> str:
+        """The reason a skipped plugin gets."""
+        if self.state is None:
+            return f"needs {self.plugin_id}, which has no record in an earlier stage"
+        where = " in an earlier stage" if self.earlier else ""
+        return f"needs {self.plugin_id}, which {self.state}{where}"
+
+    @property
+    def rank(self) -> tuple[int, str]:
+        """Failures first, then skips, then missing records; ties by id."""
+        order = {"failed": 0, "skipped": 1, None: 2}
+        return order[self.state], self.plugin_id
+
+
+def _unmet(
+    plugin: Plugin,
+    here: set[str],
+    cause: Mapping[str, _Unmet],
+    prior: Mapping[str, PluginState],
+) -> _Unmet | None:
+    """The requirement of ``plugin`` that is not met, root cause first, or ``None``.
+
+    A requirement in this stage that did not end ok stands for the failure it
+    goes back to, kept in ``cause``. Any other requirement is met only by an
+    ``ok`` record in ``prior``.
+    """
+    found: list[_Unmet] = []
+    for required in plugin.requires:
+        if required in here:
+            if required in cause:
+                found.append(cause[required])
+        elif prior.get(required) != "ok":
+            found.append(_Unmet(required, prior.get(required), earlier=True))
+    return min(found, key=lambda unmet: unmet.rank) if found else None
 
 
 def _checked(stage: Stage, result: object) -> tuple[str, ...]:

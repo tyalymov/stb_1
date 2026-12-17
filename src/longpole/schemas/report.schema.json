@@ -120,6 +120,12 @@
         }
       }
     },
+    "assemble": {
+      "$ref": "enriched.schema.json#/$defs/stage"
+    },
+    "enrich": {
+      "$ref": "enriched.schema.json#/$defs/stage"
+    },
     "plugins": {
       "type": "array",
       "items": {
@@ -137,6 +143,8 @@
     "format_version",
     "run",
     "sections",
+    "assemble",
+    "enrich",
     "plugins",
     "warnings"
   ],

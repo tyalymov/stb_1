@@ -17,7 +17,7 @@ from typing import Final, cast
 from longpole.errors import PluginError
 from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE, EXPORT, ExportContext, ExportHook, Plugin
+from longpole.plugins.api import EXPORT, ExportContext, ExportHook, Plugin
 from longpole.report import Report
 
 SECTION_FORMATS: Final = frozenset({"terminal", "markdown"})
@@ -123,8 +123,9 @@ def export_report(
     ``plugins`` must be in run order and hold the whole selection. Only the
     export plugins that draw ``format`` run and get a status (see
     :class:`longpole.plugins.api.ExportHook`), so another format's plugin
-    cannot fail this one. A plugin that failed, or whose analyzer it requires
-    did not end ``ok`` in analyze, is skipped and recorded in the statuses.
+    cannot fail this one. A plugin is skipped, and recorded in the statuses,
+    when a plugin it requires failed here or is not recorded ``ok`` by any
+    stage the report carries: assemble, enrich or analyze.
     A section format is always produced; a one-document format gives ``None``
     when no plugin wrote the document. Markdown is run again with fewer rows per table until it fits
     ``limit_bytes``.
@@ -157,7 +158,7 @@ def _export_once(
         )
         return plugin.export(context)
 
-    prior = engine.prior_states([(ANALYZE, report.plugins)], plugins)
+    prior = engine.prior_states(report.assemble.plugins, report.enrich.plugins, report.plugins)
     drawing = [p for p in plugins if not isinstance(p, ExportHook) or _draws(p, format)]
     statuses = engine.run_stage(EXPORT, drawing, invoke, prior, on_failure=draft.discard)
     if format not in SECTION_FORMATS:

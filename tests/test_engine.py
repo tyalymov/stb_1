@@ -74,12 +74,10 @@ def test_requirements_run_first_and_ties_go_by_id() -> None:
     assert _ids(engine.order(plugins)) == ["a", "b", "c", "d", "e"]
 
 
-def test_a_requirement_outside_the_selection_is_named_with_where_it_is() -> None:
-    """The error names both plugins and says whether the missing one could be selected."""
-    with pytest.raises(PluginError, match=r"acme requires core\.x.*not installed"):
-        engine.order([Fake("acme", ("core.x",))])
-    with pytest.raises(PluginError, match=r"acme requires core\.x.*installed but not selected"):
-        engine.order([Fake("acme", ("core.x",))], installed={"core.x"})
+def test_a_requirement_outside_the_selection_plays_no_part_in_the_order() -> None:
+    """It is a requirement on the stage's input, checked when the stage runs."""
+    plugins = [Fake("b", ("a",)), Fake("c", ("b", "elsewhere"))]
+    assert _ids(engine.order(plugins)) == ["b", "c"]
 
 
 def test_a_cycle_is_named() -> None:
@@ -118,12 +116,26 @@ def test_a_failure_skips_everything_that_needs_it_and_nothing_else() -> None:
     assert statuses[3].warnings == ("warn from d",)
 
 
-def test_a_plugin_without_the_hook_has_no_status_and_does_not_break_the_chain() -> None:
-    """A hookless plugin in the middle passes a failure through without a status of its own."""
-    plugins: list[Plugin] = [Fake("a", fail=True), NoHook("b", ("a",)), Fake("c", ("b",))]
+def test_a_selected_plugin_without_the_hook_is_a_requirement_on_the_input() -> None:
+    """Being selected does nothing for it here; only an earlier stage's record counts."""
+    plugins: list[Plugin] = [NoHook("b"), Fake("c", ("b",))]
     statuses, calls = _run(plugins)
-    assert [(s.id, s.status) for s in statuses] == [("a", "failed"), ("c", "skipped")]
-    assert calls == ["a"]
+    assert [(s.id, s.status, s.message) for s in statuses] == [
+        ("c", "skipped", "needs b, which has no record in an earlier stage")
+    ]
+    assert calls == []
+    statuses, calls = _run(plugins, prior={"b": "ok"})
+    assert [s.status for s in statuses] == ["ok"] and calls == ["c"]
+
+
+def test_a_skip_names_the_earlier_failure_it_goes_back_to() -> None:
+    """A chain inside the stage carries the root cause from the input on."""
+    plugins: list[Plugin] = [Fake("b", ("a",)), Fake("c", ("b",))]
+    statuses, _ = _run(plugins, prior={"a": "failed"})
+    assert [s.message for s in statuses] == [
+        "needs a, which failed in an earlier stage",
+        "needs a, which failed in an earlier stage",
+    ]
 
 
 def test_a_failed_requirement_is_named_before_a_skipped_one() -> None:
@@ -190,18 +202,12 @@ def test_two_plugins_with_one_id_are_refused_by_name() -> None:
         engine.order([Fake("a"), Fake("b", ("a",)), Fake("a")])
 
 
-def test_an_open_selection_allows_requirements_outside_it() -> None:
-    """With ``closed=False`` the missing requirement is ignored for the order."""
-    plugins = [Fake("b", ("a",)), Fake("c", ("b", "elsewhere"))]
-    assert _ids(engine.order(plugins, closed=False)) == ["b", "c"]
-
-
 def test_a_requirement_outside_the_selection_runs_only_if_a_prior_stage_says_ok() -> None:
     """Unknown to both the selection and the earlier stages means it did not run: skipped."""
     plugins: list[Plugin] = [Fake("b", ("a",))]
     statuses, calls = _run(plugins)
     assert [(s.status, s.message) for s in statuses] == [
-        ("skipped", "needs a, which has no record")
+        ("skipped", "needs a, which has no record in an earlier stage")
     ]
     assert calls == []
     statuses, calls = _run(plugins, prior={"a": "ok"})
