@@ -1,11 +1,12 @@
-"""Read the target dependency graph and toolchains through CMake's File API.
+"""Read the target dependency graph through CMake's File API.
 
 Instrumentation snippets say how long each step took but not what depended
 on what; the File API does. A client drops a query file into
 ``<build>/.cmake/api/v1/query/<client>/`` and CMake answers at generate time
-under ``.cmake/api/v1/reply/``. longpole asks for ``codemodel`` version 2
-(targets, their dependencies, sources and artifacts) and ``toolchains``
-version 1 (which compiler serves which language).
+under ``.cmake/api/v1/reply/``. longpole reads ``codemodel`` version 2
+(targets, their dependencies, sources and artifacts). The query also asks for
+``toolchains`` version 1, so that a capture keeps which compiler serves which
+language; no stage reads it.
 
 The reply exists only for a tree generated after the query was written. A
 missing reply is a normal state, reported as ``None``, so that the caller can
@@ -33,7 +34,7 @@ QUERY: Json = {
         {"kind": "toolchains", "version": 1},
     ]
 }
-"""Shared stateful query: codemodel for the graph, toolchains for the compilers."""
+"""Shared stateful query: codemodel for the graph, toolchains for the capture's record."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -43,13 +44,10 @@ class Reply:
     Attributes:
         reply_dir: ``<build>/.cmake/api/v1/reply``; target files are relative to it.
         codemodel: The ``codemodel`` version 2 object.
-        toolchains: The ``toolchains`` version 1 object, or ``None`` when CMake
-            did not answer that request.
     """
 
     reply_dir: Path
     codemodel: Json
-    toolchains: Json | None
 
 
 def query_path(build_dir: Path) -> Path:
@@ -58,7 +56,7 @@ def query_path(build_dir: Path) -> Path:
 
 
 def write_query(build_dir: Path) -> Path:
-    """Ask CMake for the codemodel and toolchains on its next generate.
+    """Ask CMake for the codemodel (and toolchains) on its next generate.
 
     Creates the query directory if needed and writes the same content every
     time, so calling it twice is harmless. The build tree need not exist yet:
@@ -95,12 +93,7 @@ def read_reply(reply_dir: Path) -> Reply | None:
             files = _shared_files(reply)
         if "codemodel" not in files:
             return None
-        toolchains = files.get("toolchains")
-        return Reply(
-            reply_dir=reply_dir,
-            codemodel=load_object(reply_dir / files["codemodel"]),
-            toolchains=load_object(reply_dir / toolchains) if toolchains else None,
-        )
+        return Reply(reply_dir=reply_dir, codemodel=load_object(reply_dir / files["codemodel"]))
     except FieldError as exc:
         raise FileApiError(f"File API reply in {reply_dir}: {exc}") from exc
 
@@ -117,15 +110,13 @@ def _client_files(reply: Fields) -> dict[str, str]:
 def _shared_files(reply: Fields) -> dict[str, str]:
     """Reply files of the shared stateless query, as ``cmake_file_api(QUERY ...)`` asks it.
 
-    CMake lists those at the top of ``reply`` as ``codemodel-v2`` and
-    ``toolchains-v1``. An entry without ``jsonFile`` is an error report and is skipped.
+    CMake lists the codemodel at the top of ``reply`` as ``codemodel-v2``. An
+    entry without ``jsonFile`` is an error report and is skipped.
     """
-    files: dict[str, str] = {}
-    for key, kind in (("codemodel-v2", "codemodel"), ("toolchains-v1", "toolchains")):
-        entry = reply.optional_object(key)
-        if entry is not None and isinstance(entry.get("jsonFile"), str):
-            files[kind] = Fields(entry).string("jsonFile")
-    return files
+    entry = reply.optional_object("codemodel-v2")
+    if entry is not None and isinstance(entry.get("jsonFile"), str):
+        return {"codemodel": Fields(entry).string("jsonFile")}
+    return {}
 
 
 def codemodel_paths(reply: Reply) -> tuple[str, str]:

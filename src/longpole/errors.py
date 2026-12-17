@@ -53,7 +53,7 @@ class FileApiError(LongpoleError):
     """A CMake File API reply cannot be read.
 
     Raised when a reply file is not JSON, is not an object, or lacks a field
-    the codemodel or toolchains object kind promises.
+    the codemodel object kind promises.
     """
 
 

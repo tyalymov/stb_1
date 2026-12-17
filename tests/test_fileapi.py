@@ -340,11 +340,9 @@ def test_shared_query_entries_at_the_top_of_the_index_are_read(tmp_path: Path) -
     (reply_path / "codemodel-v2-1.json").write_text(
         json.dumps({"paths": {"source": "/src", "build": "/build"}, "configurations": []})
     )
-    (reply_path / "toolchains-v1-1.json").write_text(json.dumps({"toolchains": []}))
     index = {
         "reply": {
             "codemodel-v2": {"kind": "codemodel", "jsonFile": "codemodel-v2-1.json"},
-            "toolchains-v1": {"kind": "toolchains", "jsonFile": "toolchains-v1-1.json"},
             "cache-v2": {"error": "not asked for"},
         }
     }
@@ -353,7 +351,6 @@ def test_shared_query_entries_at_the_top_of_the_index_are_read(tmp_path: Path) -
     reply = read_reply(reply_path)
     assert reply is not None
     assert codemodel_paths(reply) == ("/src", "/build")
-    assert reply.toolchains == {"toolchains": []}
 
     index["reply"]["codemodel-v2"] = {"error": "no codemodel"}
     (reply_path / "index-2.json").write_text(json.dumps(index))
