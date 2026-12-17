@@ -15,12 +15,15 @@ plant the query for the next configure and carry on without a graph.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import Graph, TargetNode, Toolchain
+from longpole.paths import PathRoots
+from longpole.run import Backtrace, EdgeKind, Frame, Source, Target, TargetEdge, TargetGraph
 
 CLIENT = "client-longpole"
 """Our client directory name under ``.cmake/api/v1/query/``."""
@@ -138,6 +141,191 @@ def graph_from_reply(reply: Reply, *, configuration: str | None = None) -> Graph
     except FieldError as exc:
         raise FileApiError(f"File API codemodel in {reply.reply_dir}: {exc}") from exc
     return Graph(source="file-api", targets=tuple(targets), edges=tuple(edges))
+
+
+def codemodel_paths(reply: Reply) -> tuple[str, str]:
+    """The top source directory and the build directory the codemodel was made for.
+
+    Both are absolute, spelled as CMake was given them.
+
+    Raises:
+        FileApiError: The codemodel has no ``paths`` object with both.
+    """
+    try:
+        paths = Fields(reply.codemodel).object("paths")
+        return paths.string("source"), paths.string("build")
+    except FieldError as exc:
+        raise FileApiError(f"File API codemodel in {reply.reply_dir}: {exc}") from exc
+
+
+_EDGES: tuple[tuple[EdgeKind, str], ...] = (
+    ("links", "linkLibraries"),
+    ("orders", "orderDependencies"),
+    ("compiles_with", "compileDependencies"),
+)
+"""Edge kind and the target-file array it comes from.
+
+``dependencies`` is not read: it is the transitive closure the generator
+builds from these three, without the call that made each link, and
+``objectDependencies`` (``$<TARGET_OBJECTS>``) is covered by ``orderDependencies``.
+"""
+
+
+def target_graph(
+    reply: Reply,
+    roots: PathRoots,
+    *,
+    source_dir: str,
+    build_dir: str,
+    labels: Mapping[str, tuple[str, ...]],
+) -> tuple[TargetGraph, tuple[str, ...]]:
+    """Build the run's target graph from a codemodel reply.
+
+    Nodes carry where the target was defined, its artifacts and sources, and
+    the ``LABELS`` the caller found by target name. Edges come from the three
+    kinds of dependency CMake records with their call: ``target_link_libraries``,
+    ``add_dependencies`` and compile-time use. A link item that is not a
+    target (``-lm``) is an edge with a ``fragment`` and no dependency.
+
+    Paths in a target file are relative to ``source_dir``, artifacts to
+    ``build_dir``. A multi-configuration generator describes every target once
+    per configuration; the first configuration is used, and the warning says so.
+
+    Returns:
+        The graph and the warnings raised while reading it.
+
+    Raises:
+        FileApiError: The codemodel or a target file lacks a promised field.
+    """
+    warnings: list[str] = []
+    nodes: list[Target] = []
+    edges: list[TargetEdge] = []
+    try:
+        configurations = Fields(reply.codemodel).objects("configurations")
+        chosen = _configuration(configurations, None)
+        if len(configurations) > 1:
+            warnings.append(
+                f"{len(configurations)} configurations in the codemodel; "
+                f"read the first, {chosen.optional_string('name')!r}"
+            )
+        for entry in chosen.objects("targets"):
+            target = Fields(load_object(reply.reply_dir / entry.string("jsonFile")))
+            node, target_edges = _target(
+                target, roots, source_dir=source_dir, build_dir=build_dir, labels=labels
+            )
+            nodes.append(node)
+            edges.extend(target_edges)
+    except FieldError as exc:
+        raise FileApiError(f"File API codemodel in {reply.reply_dir}: {exc}") from exc
+    return TargetGraph(nodes=tuple(nodes), edges=tuple(edges)), tuple(warnings)
+
+
+def _target(
+    target: Fields,
+    roots: PathRoots,
+    *,
+    source_dir: str,
+    build_dir: str,
+    labels: Mapping[str, tuple[str, ...]],
+) -> tuple[Target, tuple[TargetEdge, ...]]:
+    """One target file as a node and the edges that leave it.
+
+    Raises:
+        FieldError: A field is missing or has the wrong type.
+    """
+    target_id = target.string("id")
+    name = target.string("name")
+    trace = target.optional_object("backtraceGraph")
+    graph = Fields(trace) if trace is not None else None
+
+    def trace_of(owner: Fields) -> Backtrace:
+        index = owner.optional_int("backtrace")
+        if index is None:
+            return ()
+        if graph is None:
+            raise FieldError(f"target {name!r} has a backtrace but no backtraceGraph")
+        return backtrace(graph, index, roots, base=source_dir)
+
+    groups = target.objects("compileGroups")
+    sources: list[Source] = []
+    for item in target.objects("sources"):
+        group = item.optional_int("compileGroupIndex")
+        if group is not None and not 0 <= group < len(groups):
+            raise FieldError(f"source {item.string('path')!r} names compile group {group}")
+        sources.append(
+            Source(
+                path=roots.rooted(item.string("path"), base=source_dir),
+                generated=item.optional_bool("isGenerated") or False,
+                language=groups[group].optional_string("language") if group is not None else None,
+            )
+        )
+
+    node = Target(
+        id=target_id,
+        name=name,
+        type=target.string("type"),
+        labels=labels.get(name, ()),
+        defined_at=trace_of(target),
+        artifacts=tuple(
+            roots.rooted(item.string("path"), base=build_dir)
+            for item in target.objects("artifacts")
+        ),
+        sources=tuple(sources),
+    )
+    edges: list[TargetEdge] = []
+    for kind, key in _EDGES:
+        for item in target.objects(key):
+            dependency = item.optional_string("id")
+            fragment = item.optional_string("fragment")
+            if dependency is None and fragment is None:
+                raise FieldError(f"an entry of {key!r} in {name!r} has neither id nor fragment")
+            edges.append(
+                TargetEdge(
+                    kind=kind,
+                    target=target_id,
+                    dependency=dependency,
+                    fragment=fragment,
+                    backtrace=trace_of(item),
+                )
+            )
+    return node, tuple(edges)
+
+
+def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -> Backtrace:
+    """Walk a File API ``backtraceGraph`` from one node to the top, innermost call first.
+
+    ``graph`` is the ``backtraceGraph`` object of a target file or of the
+    ``ctest`` listing. The last frame is the top-level file, which CMake
+    records as a node with neither ``command`` nor ``line``. File paths
+    relative to ``base`` (the top source dir) are rooted against it.
+
+    Raises:
+        FieldError: The graph lacks a field or an index points outside it.
+    """
+    if node is None:
+        return ()
+    nodes = graph.objects("nodes")
+    files = graph.strings("files")
+    commands = graph.strings("commands")
+    frames: list[Frame] = []
+    current: int | None = node
+    while current is not None:
+        if not 0 <= current < len(nodes) or len(frames) >= len(nodes):
+            raise FieldError(f"backtrace node {current} is outside the graph or loops")
+        entry = nodes[current]
+        file = entry.integer("file")
+        command = entry.optional_int("command")
+        if not 0 <= file < len(files) or (command is not None and not 0 <= command < len(commands)):
+            raise FieldError(f"backtrace node {current} names a file or command that is not listed")
+        frames.append(
+            Frame(
+                file=roots.rooted(files[file], base=base),
+                line=entry.optional_int("line"),
+                command=commands[command] if command is not None else None,
+            )
+        )
+        current = entry.optional_int("parent")
+    return tuple(frames)
 
 
 def toolchains_from_reply(reply: Reply) -> tuple[Toolchain, ...]:

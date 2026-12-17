@@ -9,15 +9,20 @@ import pytest
 
 from longpole.cmake.fileapi import (
     CLIENT,
+    backtrace,
+    codemodel_paths,
     graph_from_reply,
     query_path,
     read_reply,
     reply_dir,
+    target_graph,
     toolchains_from_reply,
     write_query,
 )
 from longpole.errors import FileApiError
-from longpole.jsonfields import Json
+from longpole.jsonfields import FieldError, Fields, Json
+from longpole.paths import PathRoots, RootedPath
+from longpole.run import Frame
 from tests.conftest import BuiltChain
 from tests.support.cmake import CMakeProject, InstrumentationQuery
 
@@ -36,8 +41,29 @@ def test_no_reply_directory_means_no_reply(tmp_path: Path) -> None:
     assert read_reply(reply_dir(tmp_path)) is None
 
 
-def _write_reply(build_dir: Path, *, with_client: bool = True) -> Path:
-    """Write a hand-made File API reply with two targets, ``app`` depending on ``lib``."""
+BACKTRACE_GRAPH: Json = {
+    "files": ["CMakeLists.txt", "cmake/helpers.cmake"],
+    "commands": ["add_library", "make_lib", "add_executable", "target_link_libraries", "include"],
+    "nodes": [
+        {"file": 0},
+        {"file": 0, "line": 20, "command": 4, "parent": 0},
+        {"file": 1, "line": 3, "command": 1, "parent": 1},
+        {"file": 1, "line": 4, "command": 0, "parent": 2},
+        {"file": 0, "line": 30, "command": 2, "parent": 0},
+        {"file": 0, "line": 31, "command": 3, "parent": 0},
+    ],
+}
+"""``lib`` is made by ``make_lib`` (node 2) from an included file; ``app`` is plain."""
+
+
+def _write_reply(
+    build_dir: Path, *, with_client: bool = True, configurations: tuple[str, ...] = ("",)
+) -> Path:
+    """Write a hand-made File API reply with two targets, ``app`` depending on ``lib``.
+
+    ``app`` links ``lib`` and ``-lm`` (a call-site backtrace each), is ordered after
+    ``lib`` with no call recorded, and has one generated and one plain source.
+    """
     reply = build_dir / ".cmake" / "api" / "v1" / "reply"
     reply.mkdir(parents=True)
     lib: Json = {
@@ -45,7 +71,10 @@ def _write_reply(build_dir: Path, *, with_client: bool = True) -> Path:
         "name": "lib",
         "type": "STATIC_LIBRARY",
         "artifacts": [{"path": "liblib.a"}],
-        "sources": [{"path": "/src/lib.c"}],
+        "sources": [{"path": "lib.c", "compileGroupIndex": 0}],
+        "compileGroups": [{"language": "CXX"}],
+        "backtrace": 3,
+        "backtraceGraph": BACKTRACE_GRAPH,
         "dependencies": [],
     }
     app: Json = {
@@ -53,19 +82,34 @@ def _write_reply(build_dir: Path, *, with_client: bool = True) -> Path:
         "name": "app",
         "type": "EXECUTABLE",
         "artifacts": [{"path": "app"}],
-        "sources": [{"path": "/src/main.c"}],
+        "sources": [
+            {"path": "main.c"},
+            {"path": "/build/gen.c", "isGenerated": True, "compileGroupIndex": 0},
+        ],
+        "compileGroups": [{"language": "C"}],
+        "backtrace": 4,
+        "backtraceGraph": BACKTRACE_GRAPH,
         "dependencies": [{"id": "lib::@1"}],
+        "linkLibraries": [
+            {"id": "lib::@1", "backtrace": 5},
+            {"fragment": "-lm", "backtrace": 5},
+        ],
+        "orderDependencies": [{"id": "lib::@1"}],
+        "compileDependencies": [{"id": "lib::@1", "backtrace": 5}],
+        "objectDependencies": [{"id": "lib::@1", "backtrace": 5}],
     }
     codemodel: Json = {
         "kind": "codemodel",
+        "paths": {"source": "/src", "build": "/build"},
         "configurations": [
             {
-                "name": "",
+                "name": name,
                 "targets": [
                     {"id": "lib::@1", "name": "lib", "jsonFile": "target-lib.json"},
                     {"id": "app::@1", "name": "app", "jsonFile": "target-app.json"},
                 ],
             }
+            for name in configurations
         ],
     }
     toolchains: Json = {
@@ -104,7 +148,7 @@ def test_graph_and_toolchains_from_a_reply(tmp_path: Path) -> None:
     assert graph.source == "file-api"
     assert [t.name for t in graph.targets] == ["lib", "app"]
     assert graph.target("app::@1").artifacts == ("app",)
-    assert graph.target("lib::@1").sources == ("/src/lib.c",)
+    assert graph.target("lib::@1").sources == ("lib.c",)
     assert graph.edges == (("app::@1", "lib::@1"),)
     assert graph.dependencies_of("app::@1") == ("lib::@1",)
 
@@ -113,6 +157,11 @@ def test_graph_and_toolchains_from_a_reply(tmp_path: Path) -> None:
     assert toolchain.compiler_id == "GNU"
     assert toolchain.compiler_path == "/usr/bin/cc"
     assert toolchain.compiler_version == "14.2"
+
+
+def _roots() -> PathRoots:
+    """The roots of the synthetic reply."""
+    return PathRoots.of(build_dir="/build", source_root="/src")
 
 
 def test_reply_for_another_client_only_is_no_reply(tmp_path: Path) -> None:
@@ -138,6 +187,165 @@ def test_broken_reply_file_is_a_file_api_error(tmp_path: Path) -> None:
     assert loaded is not None
     with pytest.raises(FileApiError, match="codemodel"):
         graph_from_reply(loaded)
+
+
+def _src(path: str) -> RootedPath:
+    return RootedPath(root="source", path=path)
+
+
+def test_the_codemodel_names_its_source_and_build_dirs(tmp_path: Path) -> None:
+    """Both come as CMake spelled them, source first."""
+    _write_reply(tmp_path)
+    reply = read_reply(reply_dir(tmp_path))
+    assert reply is not None
+    assert codemodel_paths(reply) == ("/src", "/build")
+
+
+def test_targets_come_with_paths_languages_labels_and_where_they_were_defined(
+    tmp_path: Path,
+) -> None:
+    """Sources are rooted against the source dir and take the language of their compile group."""
+    _write_reply(tmp_path)
+    reply = read_reply(reply_dir(tmp_path))
+    assert reply is not None
+    graph, warnings = target_graph(
+        reply, _roots(), source_dir="/src", build_dir="/build", labels={"app": ("ui",)}
+    )
+    assert warnings == ()
+    lib, app = graph.nodes
+    assert (app.id, app.name, app.type, app.labels) == ("app::@1", "app", "EXECUTABLE", ("ui",))
+    assert lib.labels == ()
+    assert app.artifacts == (RootedPath(root="build", path="app"),)
+    plain, generated = app.sources
+    assert (plain.path, plain.generated, plain.language) == (_src("main.c"), False, None)
+    assert generated.path == RootedPath(root="build", path="gen.c")
+    assert (generated.generated, generated.language) == (True, "C")
+    assert lib.sources[0].language == "CXX"
+
+
+def test_a_link_fragment_becomes_an_edge_without_a_dependency(tmp_path: Path) -> None:
+    """``-lm`` is no target, so the edge carries the fragment; the three kinds are kept apart."""
+    _write_reply(tmp_path)
+    reply = read_reply(reply_dir(tmp_path))
+    assert reply is not None
+    graph, _ = target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
+    summary = [(e.kind, e.target, e.dependency, e.fragment) for e in graph.edges]
+    assert summary == [
+        ("links", "app::@1", "lib::@1", None),
+        ("links", "app::@1", None, "-lm"),
+        ("orders", "app::@1", "lib::@1", None),
+        ("compiles_with", "app::@1", "lib::@1", None),
+    ]
+    links, _, orders, _ = graph.edges
+    assert [frame.line for frame in links.backtrace] == [31, None]
+    assert orders.backtrace == ()
+
+
+def test_a_backtrace_runs_from_the_innermost_call_to_the_top_file(tmp_path: Path) -> None:
+    """``make_lib`` called from an included file: the add_library line comes first."""
+    _write_reply(tmp_path)
+    reply = read_reply(reply_dir(tmp_path))
+    assert reply is not None
+    graph, _ = target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
+    lib, app = graph.nodes
+    helpers = _src("cmake/helpers.cmake")
+    assert lib.defined_at == (
+        Frame(file=helpers, line=4, command="add_library"),
+        Frame(file=helpers, line=3, command="make_lib"),
+        Frame(file=_src("CMakeLists.txt"), line=20, command="include"),
+        Frame(file=_src("CMakeLists.txt"), line=None, command=None),
+    )
+    assert app.defined_at[0] == Frame(
+        file=_src("CMakeLists.txt"), line=30, command="add_executable"
+    )
+
+
+def test_a_multi_config_codemodel_reads_the_first_configuration_and_says_so(
+    tmp_path: Path,
+) -> None:
+    """Targets would repeat per configuration; one copy is kept."""
+    _write_reply(tmp_path, configurations=("Debug", "Release"))
+    reply = read_reply(reply_dir(tmp_path))
+    assert reply is not None
+    graph, warnings = target_graph(
+        reply, _roots(), source_dir="/src", build_dir="/build", labels={}
+    )
+    assert [node.name for node in graph.nodes] == ["lib", "app"]
+    assert len(warnings) == 1
+    assert "2 configurations" in warnings[0]
+    assert "'Debug'" in warnings[0]
+
+
+def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path: Path) -> None:
+    """The reply is malformed; the message names the target."""
+    reply_files = _write_reply(tmp_path)
+    app = json.loads((reply_files / "target-app.json").read_text(encoding="utf-8"))
+    app["linkLibraries"] = [{"backtrace": 5}]
+    (reply_files / "target-app.json").write_text(json.dumps(app), encoding="utf-8")
+    reply = read_reply(reply_dir(tmp_path))
+    assert reply is not None
+    with pytest.raises(FileApiError, match="neither id nor fragment"):
+        target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        pytest.param({"file": 0, "parent": 7}, id="parent-outside"),
+        pytest.param({"file": 3}, id="file-outside"),
+        pytest.param({"file": 0, "command": 9}, id="command-outside"),
+        pytest.param({"file": 0, "parent": 0}, id="loop"),
+    ],
+)
+def test_a_backtrace_that_does_not_fit_its_graph_is_a_field_error(node: Json) -> None:
+    """An index outside the arrays, or a parent loop, is reported instead of followed."""
+    graph = Fields({"files": ["CMakeLists.txt"], "commands": ["add_library"], "nodes": [node]})
+    with pytest.raises(FieldError):
+        backtrace(graph, 0, _roots(), base="/src")
+
+
+def test_no_backtrace_node_is_no_frames() -> None:
+    """A target without a recorded call has an empty backtrace."""
+    assert backtrace(Fields({}), None, _roots(), base="/src") == ()
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
+    built_chain: BuiltChain,
+) -> None:
+    """On a real CMake: b links a, c links b, with the CMakeLists lines of the chain fixture."""
+    reply = read_reply(reply_dir(built_chain.project.build_dir))
+    assert reply is not None
+    source_dir, build_dir = codemodel_paths(reply)
+    roots = PathRoots.of(build_dir=build_dir, source_root=source_dir)
+    graph, warnings = target_graph(
+        reply, roots, source_dir=source_dir, build_dir=build_dir, labels={}
+    )
+    assert warnings == ()
+    by_name = {node.name: node for node in graph.nodes}
+    defined = {
+        name: (node.defined_at[0].file, node.defined_at[0].line, node.defined_at[0].command)
+        for name, node in by_name.items()
+    }
+    top = _src("CMakeLists.txt")
+    assert defined["a"] == (top, 30, "add_library")
+    assert defined["b"] == (top, 39, "add_library")
+    assert defined["c"] == (top, 49, "add_executable")
+
+    (generated,) = [source for source in by_name["b"].sources if source.language]
+    assert generated.path == RootedPath(root="build", path="gen_b.c")
+    assert (generated.generated, generated.language) == (True, "C")
+
+    by_id = {node.id: node.name for node in graph.nodes}
+    links = {
+        (by_id[edge.target], by_id[edge.dependency])
+        for edge in graph.edges
+        if edge.kind == "links" and edge.dependency is not None
+    }
+    assert links == {("b", "a"), ("c", "b")}
+    link_b = next(e for e in graph.edges if e.kind == "links" and by_id[e.target] == "b")
+    assert [(f.line, f.command) for f in link_b.backtrace[:1]] == [(40, "target_link_libraries")]
 
 
 @pytest.mark.cmake
