@@ -16,20 +16,27 @@ from __future__ import annotations
 import json
 from functools import cache
 from importlib import resources
-from typing import Any, Literal, cast
-
-from jsonschema import Draft202012Validator
-from jsonschema.exceptions import ValidationError, best_match
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from longpole.errors import SchemaError
 from longpole.jsonfields import Json
+
+if TYPE_CHECKING:
+    from jsonschema import Draft202012Validator
+    from jsonschema.exceptions import ValidationError
 
 Kind = Literal["query", "index", "snippet"]
 
 
 @cache
 def _validator(kind: Kind) -> Draft202012Validator:
-    """Load one vendored schema and build a validator for it, once per process."""
+    """Load one vendored schema and build a validator for it, once per process.
+
+    ``jsonschema`` is imported here and not at module level: plugins read
+    snippets on every capture without validating, and the import is slow.
+    """
+    from jsonschema import Draft202012Validator
+
     text = resources.files("longpole.cmake.schemas").joinpath(f"{kind}-v1-schema.json")
     schema = json.loads(text.read_text(encoding="utf-8"))
     return Draft202012Validator(schema)
@@ -65,6 +72,8 @@ def _most_specific(errors: list[ValidationError], document: Json) -> ValidationE
     down, in the branch that matches the document's own ``version.minor``;
     when that minor is itself broken, any branch tells the same story.
     """
+    from jsonschema.exceptions import best_match
+
     worst: ValidationError = best_match(errors)
     if worst.validator != "oneOf" or not worst.context:
         return worst

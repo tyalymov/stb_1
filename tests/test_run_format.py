@@ -1,18 +1,13 @@
 """``run.json`` round-trips through its model and obeys its published schema."""
 
-# jsonschema ships partial type information; only the validator calls are affected.
-# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
-
 from __future__ import annotations
 
 import json
 from dataclasses import asdict, replace
-from importlib import resources
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from jsonschema import Draft202012Validator
 
 from longpole.errors import RunFormatError
 from longpole.model import DataVersion, Environment, HostLoad, PluginStatus, ProcessMetrics
@@ -36,6 +31,7 @@ from longpole.run import (
     read_run,
     write_run,
 )
+from tests.support.schemas import schema_errors
 
 SOURCE = RootedPath(root="source", path="sub/CMakeLists.txt")
 BUILD = RootedPath(root="build", path=".")
@@ -208,13 +204,6 @@ def empty_run() -> Run:
         plugins=(),
         warnings=("no captures",),
     )
-
-
-def schema_errors(document: object) -> list[str]:
-    """Violations of ``run.schema.json``, as messages."""
-    text = resources.files("longpole.schemas").joinpath("run.schema.json").read_text("utf-8")
-    validator = Draft202012Validator(json.loads(text))
-    return [error.message for error in validator.iter_errors(cast(Any, document))]
 
 
 def document_of(run: Run) -> Any:

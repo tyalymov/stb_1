@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -78,7 +78,7 @@ def raw_files(run: Capture, directory: Path) -> RawFiles:
     reply_dir = None
     if run.graph is not None:
         reply_dir = directory / "reply"
-        _write_reply(reply_dir, run.graph, run.toolchains)
+        _write_reply(reply_dir, run.graph, run.toolchains, run.manifest.build_dir)
     return RawFiles(
         index=index_path, data_dir=snippet_dir, snippets=tuple(paths), reply_dir=reply_dir
     )
@@ -160,7 +160,9 @@ def _snippet(step: Step, version: DataVersion) -> Json:
     return document
 
 
-def _write_reply(reply_dir: Path, graph: Graph, toolchains: tuple[Toolchain, ...]) -> None:
+def _write_reply(
+    reply_dir: Path, graph: Graph, toolchains: tuple[Toolchain, ...], build_dir: str
+) -> None:
     """A File API reply directory answering our client with the given graph."""
     reply_dir.mkdir(parents=True, exist_ok=True)
     entries: list[Json] = []
@@ -186,6 +188,8 @@ def _write_reply(reply_dir: Path, graph: Graph, toolchains: tuple[Toolchain, ...
         )
     codemodel: Json = {
         "kind": "codemodel",
+        # The source tree is the build tree's parent, as in the sample steps.
+        "paths": {"source": str(Path(build_dir).parent), "build": build_dir},
         "configurations": [{"name": "", "targets": entries}],
     }
     listed: list[Json] = []
@@ -382,3 +386,37 @@ def sample_capture(
         else (),
         system=system if with_system else None,
     )
+
+
+def sample_pass(
+    store: Store,
+    *,
+    build_dir: str = "/work/project/build",
+    kinds: tuple[str, ...] = ("configure", "build", "test"),
+    first_second: int = 1,
+    labels: tuple[str, ...] = (),
+) -> dict[str, str]:
+    """Store one capture per kind for a tree, captured one second apart, oldest first.
+
+    Every capture holds the steps of :func:`sample_capture`; the configure one
+    also keeps a File API reply. Returns the capture ids by kind.
+    """
+    hooks = {
+        "configure": "postGenerate",
+        "build": "postCMakeBuild",
+        "test": "postCTest",
+        "install": "postCMakeInstall",
+    }
+    ids: dict[str, str] = {}
+    for offset, kind in enumerate(kinds):
+        capture_id = f"20261201T0000{first_second + offset:02d}.000Z-{kind[:3]}001"
+        base = sample_capture(
+            capture_id=capture_id,
+            build_dir=build_dir,
+            labels=labels,
+            with_graph=kind == "configure",
+        )
+        manifest = replace(base.manifest, hook=hooks[kind])
+        write_capture(store, replace(base, manifest=manifest))
+        ids[kind] = capture_id
+    return ids

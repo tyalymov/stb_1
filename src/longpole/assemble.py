@@ -14,13 +14,22 @@ from __future__ import annotations
 
 import itertools
 import logging
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
 from typing import Final
 
+from longpole import __version__, dump
+from longpole.cmake import fileapi
 from longpole.errors import UsageError
-from longpole.run import SessionKind
-from longpole.store import CaptureSummary
+from longpole.model import PluginStatus, new_capture_id
+from longpole.paths import PathRoots
+from longpole.plugins import engine
+from longpole.plugins.api import ASSEMBLE, AssembleContext, AssembleHook, CaptureInput, Plugin
+from longpole.run import Run, RunDraft, RunHeader, SessionKind
+from longpole.store import CaptureSummary, Store
 
 _LOG = logging.getLogger(__name__)
 
@@ -70,6 +79,7 @@ def select_captures(
     refs = sorted({s.capture_id: s for s in explicit}.values(), key=lambda s: s.capture_id)
     tree = _refs_tree(refs) if refs else _only_tree(summaries)
     if tree is None:
+        _LOG.warning("no capture to assemble")
         return Selection(build_dir=None, captures=(), warnings=("no capture to assemble",))
 
     warnings: list[str] = []
@@ -100,9 +110,10 @@ def select_captures(
         warnings.append("no configure capture: the run has no targets")
     if not ordered:
         warnings.append("no capture to assemble")
-        return Selection(build_dir=None, captures=(), warnings=tuple(warnings))
     for warning in warnings:
         _LOG.warning("%s", warning)
+    if not ordered:
+        return Selection(build_dir=None, captures=(), warnings=tuple(warnings))
     return Selection(build_dir=tree, captures=ordered, warnings=tuple(warnings))
 
 
@@ -168,3 +179,111 @@ def _order_warnings(ordered: Sequence[tuple[SessionKind, CaptureSummary]]) -> li
                 f"{before_kind} capture {before.capture_id}"
             )
     return warnings
+
+
+def roots_for(
+    store: Store, selection: Selection, repo_root: Path | None
+) -> tuple[PathRoots, str | None, str | None]:
+    """Fix the path roots of a run before any plugin runs.
+
+    The build root is the tree. The source directory is the top directory the
+    selected configure capture's File API reply names; without that capture it
+    is unknown. The source root, which ``source`` paths are relative to, is
+    ``repo_root`` when given and the source directory otherwise. Both are
+    returned resolved, with the spellings CMake used kept for matching.
+
+    Returns:
+        The roots, the resolved source directory and the resolved source root.
+
+    Raises:
+        UsageError: ``repo_root`` does not contain the source directory.
+        FileApiError: The configure capture's reply cannot be read.
+    """
+    written_source: str | None = None
+    written_build: str | None = None
+    for kind, summary in selection.captures:
+        if kind == "configure":
+            reply = fileapi.read_reply(dump.reply_dir(store.captures_dir / summary.capture_id))
+            if reply is not None:
+                written_source, written_build = fileapi.codemodel_paths(reply)
+    source_dir = os.path.realpath(written_source) if written_source is not None else None
+    if repo_root is None:
+        source_root, written_root = source_dir, written_source
+    else:
+        source_root, written_root = os.path.realpath(repo_root), str(repo_root)
+        if source_dir is not None and not _contains(source_root, source_dir):
+            raise UsageError(
+                f"--repo-root {repo_root} does not contain the source directory {source_dir}"
+            )
+    roots = PathRoots.of(
+        build_dir=selection.build_dir,
+        source_root=written_root,
+        source_spellings=[written_source] if written_source is not None else (),
+        build_spellings=[written_build] if written_build is not None else (),
+    )
+    return roots, source_dir, source_root
+
+
+def _contains(root: str, path: str) -> bool:
+    """Whether ``path`` is ``root`` or lies under it."""
+    return Path(path).is_relative_to(root)
+
+
+def assemble_run(
+    store: Store,
+    selection: Selection,
+    plugins: Sequence[Plugin],
+    *,
+    repo_root: Path | None,
+    now: datetime,
+) -> Run:
+    """Run the assemble plugins over the selected captures and build the run.
+
+    A plugin that fails is recorded in ``plugins`` and what it wrote is left
+    out; the run is still made.
+
+    Raises:
+        UsageError: ``repo_root`` does not contain the source directory.
+        FileApiError: The configure capture's reply cannot be read.
+        DumpFormatError: A selected capture's manifest is malformed.
+    """
+    roots, source_dir, source_root = roots_for(store, selection, repo_root)
+    run_id = new_capture_id(now)
+    manifests = {
+        summary.capture_id: dump.read_manifest(store.captures_dir / summary.capture_id)
+        for _, summary in selection.captures
+    }
+    draft = RunDraft()
+
+    def invoke(plugin: AssembleHook) -> tuple[str, ...]:
+        captures = tuple(
+            CaptureInput(
+                kind=kind,
+                capture_id=summary.capture_id,
+                directory=store.captures_dir / summary.capture_id,
+                manifest=manifests[summary.capture_id],
+                raw_dir=store.captures_dir / summary.capture_id / "raw" / plugin.id,
+            )
+            for kind, summary in selection.captures
+        )
+        context = AssembleContext(
+            plugin_id=plugin.id,
+            run_id=run_id,
+            store_root=store.root,
+            captures=captures,
+            roots=roots,
+            draft=draft,
+        )
+        return plugin.assemble(context)
+
+    statuses: tuple[PluginStatus, ...] = engine.run_stage(ASSEMBLE, plugins, invoke)
+    labels = dict.fromkeys(label for m in manifests.values() for label in m.labels)
+    header = RunHeader(
+        id=run_id,
+        labels=tuple(labels),
+        tool_version=__version__,
+        build_dir=selection.build_dir,
+        source_dir=source_dir,
+        source_root=source_root,
+    )
+    return draft.finish(header, statuses, selection.warnings)

@@ -1,10 +1,11 @@
-"""The ``core.cmake`` plugin's share of a capture: CMake's own files, copied unchanged.
+"""The ``core.cmake`` plugin: stores CMake's own files at capture, reads them at assemble.
 
 Everything CMake wrote for one index goes under
 ``<capture>/raw/core.cmake/``: the index, every snippet it listed (mirroring
 CMake's data directory, with the content and trace files they point at) and,
 after a configure, the File API reply. The helpers here name those places,
-so the writer and the readers cannot disagree about the layout.
+so the writer and the readers cannot disagree about the layout. At assemble
+the plugin reads them back into the sessions and commands of the run.
 """
 
 from __future__ import annotations
@@ -13,15 +14,36 @@ import shutil
 from pathlib import Path, PurePosixPath
 
 from longpole import __version__
-from longpole.cmake import fileapi, tooling
+from longpole.cmake import fileapi, snippets, tooling
 from longpole.errors import CMakeToolError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.plugins.api import PLUGIN_API_VERSION, CaptureContext
+from longpole.model import capture_time
+from longpole.plugins.api import (
+    PLUGIN_API_VERSION,
+    AssembleContext,
+    CaptureContext,
+    CaptureInput,
+)
+from longpole.run import Command, Host, RunRecords, Session
 
 ID = "core.cmake"
 
 _LISTING_HOOKS = ("postGenerate", "postCMakeBuild")
 """Hooks after which the tests can be listed: once configured, and once built."""
+
+
+_HOST_FIELDS = frozenset(
+    {
+        "OSName",
+        "OSVersion",
+        "hostname",
+        "processorName",
+        "numberOfLogicalCPU",
+        "numberOfPhysicalCPU",
+        "totalPhysicalMemory",
+    }
+)
+"""Keys of ``staticSystemInformation`` that have a field of :class:`~longpole.run.Host`."""
 
 
 def raw_dir(capture: Path) -> Path:
@@ -131,7 +153,11 @@ def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
 
 
 class CMakeCapture:
-    """Capture plugin that stores CMake's own files: index, snippets and File API reply.
+    """Plugin that stores CMake's own files and turns them into the records of a run.
+
+    At capture it stores the index, the snippets and the File API reply; at
+    assemble it makes one session per selected capture and one command per
+    snippet, and hands them over as the run's records.
 
     Attributes:
         id: Plugin id, the directory name under ``raw/``.
@@ -165,6 +191,81 @@ class CMakeCapture:
         if ctx.hook in _LISTING_HOOKS:
             warnings += _list_tests(ctx)
         return warnings
+
+    def assemble(self, ctx: AssembleContext) -> tuple[str, ...]:
+        """Hand over the sessions and commands of the selected captures as the run's records.
+
+        Raises:
+            FileNotFoundError: An index or a snippet of a capture is missing.
+            IndexFormatError: An index is not v1 data.
+            SnippetFormatError: A snippet is not v1 data.
+        """
+        sessions: list[Session] = []
+        commands: list[Command] = []
+        warnings: list[str] = []
+        for capture in ctx.captures:
+            session, found, notes = _session(capture, ctx)
+            sessions.append(session)
+            commands.extend(found)
+            warnings.extend(notes)
+        ctx.set_records(RunRecords(sessions=tuple(sessions), commands=tuple(commands)))
+        return tuple(warnings)
+
+
+def _session(
+    capture: CaptureInput, ctx: AssembleContext
+) -> tuple[Session, tuple[Command, ...], tuple[str, ...]]:
+    """Read one capture into its session, its commands and their warnings.
+
+    Raises:
+        FileNotFoundError: The index or a snippet is missing.
+        IndexFormatError: The index is not v1 data.
+        SnippetFormatError: A snippet is not v1 data.
+    """
+    index = snippets.read_index(
+        index_path(capture.raw_dir), data_dir=data_dir(capture.raw_dir), validate_schema=False
+    )
+    commands: list[Command] = []
+    warnings: list[str] = []
+    for position, path in enumerate(index.snippet_paths):
+        command, found = snippets.command_from_snippet(
+            load_object(path),
+            id=f"{capture.kind}:{position}",
+            session=capture.kind,
+            roots=ctx.roots,
+        )
+        commands.append(command)
+        warnings.extend(found)
+    if commands:
+        start = min(c.start_ms for c in commands)
+        end = max(c.start_ms + c.duration_ms for c in commands)
+    else:  # an index can list nothing; the capture time is the best guess left
+        start = round(capture_time(capture.capture_id).timestamp() * 1000)
+        end = start
+    host = None
+    if index.system is not None:
+        system = index.system
+        host = Host(
+            os_name=system.os_name,
+            os_version=system.os_version,
+            hostname=system.hostname,
+            processor_name=system.processor_name,
+            logical_cpus=system.logical_cpus,
+            physical_cpus=system.physical_cpus,
+            total_memory_mib=system.total_memory_mib,
+            extra={k: v for k, v in system.raw.items() if k not in _HOST_FIELDS},
+        )
+    session = Session(
+        kind=capture.kind,
+        capture=capture.capture_id,
+        hook=capture.manifest.hook,
+        data_version=index.version,
+        start_ms=start,
+        duration_ms=end - start,
+        environment=capture.manifest.environment,
+        host=host,
+    )
+    return session, tuple(commands), tuple(warnings)
 
 
 def _list_tests(ctx: CaptureContext) -> tuple[str, ...]:

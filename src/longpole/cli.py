@@ -7,6 +7,7 @@ hook delivers, and shows what actually gated it.
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
 │ analyze      Report on a capture: totals, phases, slowest items, critical path, parallelism,     │
 │              sizes.                                                                              │
+│ assemble     Assemble the captures of one pass over a build tree into a run.                     │
 │ capture      Store the capture an instrumentation index describes; CMake runs this at each hook. │
 │ captures     List captures; 'captures show' prints one, 'captures prune' deletes old ones.       │
 │ disable      Switch CMake instrumentation off for a build tree.                                  │
@@ -31,7 +32,7 @@ from cyclopts import App, Parameter
 from rich.console import Console
 
 from longpole import __version__
-from longpole.commands import analyze, capture, captures, disable, enable, export
+from longpole.commands import analyze, assemble, capture, captures, disable, enable, export
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ app = App(
 app.command(enable.enable)
 app.command(disable.disable)
 app.command(capture.capture)
+app.command(assemble.assemble)
 app.command(analyze.analyze)
 app.command(export.export)
 app.command(captures.app)
