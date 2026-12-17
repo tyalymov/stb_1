@@ -13,7 +13,7 @@ capture comes from the configure before it: a ``postGenerate`` capture keeps a c
 of the File API reply, and :meth:`Store.read` finds the newest such copy
 for the same tree captured no later than the capture being read.
 
-Runs are addressed by references: a full or prefix id, ``latest``,
+Captures are addressed by references: a full or prefix id, ``latest``,
 ``latest~N``, ``label:<name>``, or
 a path to a dump directory.
 """

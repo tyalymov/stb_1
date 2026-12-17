@@ -234,7 +234,7 @@ build = json.load(open(sys.argv[-1]))["buildDir"]
 try:
     subprocess.run(
         [sys.argv[1], "--show-only=json-v1", "--test-dir", build],
-        capture_output=True, timeout=5, check=True,
+        capture_output=True, timeout=3, check=True,
     )
     outcome = "listed"
 except subprocess.TimeoutExpired:
@@ -243,27 +243,32 @@ open(sys.argv[2], "w").write(outcome)
 """
 
 
+@pytest.mark.parametrize(
+    ("hooks", "outcome"),
+    [(("postGenerate", "postCTest"), "hung"), (("postGenerate",), "listed")],
+)
 def test_ctest_inside_a_callback_waits_on_the_indexing_lock(
-    tmp_path: Path, cmake_binary: Path
+    tmp_path: Path, cmake_binary: Path, hooks: tuple[str, ...], outcome: str
 ) -> None:
-    """A ctest run from a callback never returns: it needs the lock the indexing holds.
+    """With a postCTest hook registered, a ctest run from a callback never returns.
 
-    The probe gives it five seconds and records whether it came back. The
-    lock is ``.cmake/instrumentation/v1/.index.lock``; with a ``postCTest``
-    hook registered ctest takes it for its own indexing, even to list.
+    The probe gives it three seconds and records whether it came back. The
+    lock is ``.cmake/instrumentation/v1/.index.lock``; ctest takes it for
+    its own indexing, even to list tests, but only when ctest has a hook to
+    index for. Without ``postCTest`` the same call returns at once.
     """
     probe = tmp_path / "probe.py"
     probe.write_text(CTEST_PROBE, encoding="utf-8")
-    outcome = tmp_path / "outcome"
+    result = tmp_path / "outcome"
     project = make_project("with_tests", tmp_path, cmake_binary)
     project.write_query(
         InstrumentationQuery(
-            hooks=("postGenerate", "postCTest"),
-            callbacks=(f"{sys.executable} {probe} {project.ctest} {outcome}",),
+            hooks=hooks,
+            callbacks=(f"{sys.executable} {probe} {project.ctest} {result}",),
         )
     )
     project.configure()
-    assert outcome.read_text(encoding="utf-8") == "hung"
+    assert result.read_text(encoding="utf-8") == outcome
 
 
 def test_a_test_has_no_command_before_its_program_is_built(

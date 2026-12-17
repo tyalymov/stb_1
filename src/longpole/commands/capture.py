@@ -2,14 +2,17 @@
 
 CMake calls it with the path of an index file and deletes that index and
 every snippet it lists as soon as all callbacks have returned. So this
-command copies: the index, the snippets and, after a configure, the File
-API reply (the ``core.cmake`` files), plus a manifest with what is only
-knowable now (labels, ccache counters). From the index it takes only what the copy
-needs: which files, which tree, which hook; the vendored schema is not
+command copies, through the capture plugins ``--plugins`` selects. The
+``core.cmake`` plugin stores the index, the snippets, the files they point
+at (CMake's content and trace files), after a configure the File API reply,
+and the test listing ``ctest`` gives after a configure and after a build.
+The command adds a manifest with what is only knowable now: labels, ccache
+counters, and how each plugin went. From the index it takes only what the
+copy needs: which files, which tree, which hook; the vendored schema is not
 consulted, since a CMake newer than it writes a data minor it forbids and
-the data must be stored all the same. It runs no ``cmake``; everything else
-is derived when a capture is read. One line on standard error says what was
-stored.
+the data must be stored all the same. It runs no ``cmake`` (the test listing
+runs ``ctest``, on a copy of the test files); everything else is derived when
+a capture is read. One line on standard error says what was stored.
 
 An index with no snippets, which the ``postCMakeWorkflow`` hook produces
 because the per-step hooks consumed everything already, records nothing.
@@ -47,11 +50,12 @@ def capture(
 ) -> int:
     """Store the capture an instrumentation index describes; CMake runs this at each hook.
 
-    Copy a CMake instrumentation index, its snippets and, after a configure,
-    the File API reply into the store before CMake deletes the data.
-    Registered as the callback by 'longpole enable', which puts the store
-    and the labels on its command line; rarely capture by hand. One status line
-    goes to standard error. When a capture plugin fails the capture is still
+    Copy a CMake instrumentation index, its snippets, the files they point
+    at and, after a configure, the File API reply into the store before CMake
+    deletes the data; list the tests with ctest after a configure and a build.
+    Registered as the callback by 'longpole enable', which puts the store,
+    the plugin masks and the labels on its command line; rarely capture by
+    hand. One status line goes to standard error. When a capture plugin fails the capture is still
     stored, with that plugin marked failed in its manifest, and the exit code is 1.
 
     Args:

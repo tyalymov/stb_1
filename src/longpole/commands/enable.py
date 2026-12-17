@@ -131,7 +131,7 @@ def _requested_data_version() -> DataVersion:
     try:
         info = tooling.describe(Path("cmake"))
     except CMakeToolError as exc:
-        log.warning("%s; the query asks for data version 1.0 without process metrics", exc)
+        log.warning("%s; the query asks for data version 1.0 and its options only", exc)
         return DataVersion(major=1, minor=0)
     if info.data_version is None:
         log.warning(
@@ -174,7 +174,7 @@ def query_document(data_version: DataVersion, callback: str) -> dict[str, object
     return {
         "version": {"major": data_version.major, "minor": data_version.minor},
         # Every hook for work done through cmake and ctest themselves. preBuild and
-        # postBuild fire when ninja or make is capture directly; the generator is CMake's
+        # postBuild fire when ninja or make is run directly; the generator is CMake's
         # implementation detail here, so they are left out.
         "hooks": [
             "postGenerate",

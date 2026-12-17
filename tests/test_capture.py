@@ -293,11 +293,18 @@ def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     assert not (directory / "raw" / "core.cmake" / "ctest.json").exists()
 
 
-def _stored_index(tmp_path: Path) -> Path:
-    """A one-snippet index in a made-up data directory."""
+def _stored_index(
+    tmp_path: Path,
+    *,
+    hook: str = "postGenerate",
+    snippet: str = "generate-1.json",
+    exists: bool = True,
+) -> Path:
+    """A one-snippet index in a made-up data directory; the snippet file may be left out."""
     data = tmp_path / "data"
     data.mkdir()
-    (data / "generate-1.json").write_text("{}", encoding="utf-8")
+    if exists:
+        (data / snippet).write_text("{}", encoding="utf-8")
     index = data / "index-1.json"
     index.write_text(
         json.dumps(
@@ -305,8 +312,8 @@ def _stored_index(tmp_path: Path) -> Path:
                 "version": {"major": 1, "minor": 2},
                 "buildDir": str(tmp_path / "build"),
                 "dataDir": str(data),
-                "hook": "postGenerate",
-                "snippets": ["generate-1.json"],
+                "hook": hook,
+                "snippets": [snippet],
             }
         ),
         encoding="utf-8",
@@ -365,21 +372,7 @@ def test_a_missing_snippet_fails_the_plugin_but_the_capture_is_stored(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The callback exits 1 and names the file, yet the capture is listed with the failure."""
-    data = tmp_path / "data"
-    data.mkdir()
-    index = data / "index-1.json"
-    index.write_text(
-        json.dumps(
-            {
-                "version": {"major": 1, "minor": 2},
-                "buildDir": str(tmp_path / "build"),
-                "dataDir": str(data),
-                "hook": "postCMakeBuild",
-                "snippets": ["ghost-1.json"],
-            }
-        ),
-        encoding="utf-8",
-    )
+    index = _stored_index(tmp_path, hook="postCMakeBuild", snippet="ghost-1.json", exists=False)
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 1
     assert "core.cmake failed" in capsys.readouterr().err
