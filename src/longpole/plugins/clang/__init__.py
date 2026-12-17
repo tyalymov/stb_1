@@ -37,9 +37,9 @@ from pathlib import PurePosixPath
 
 from longpole import __version__
 from longpole.enriched import ActionNode, PluginNode, Reason
-from longpole.jsonfields import load_dataclass
+from longpole.jsonfields import FieldError, load_dataclass
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext, EnrichContext
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext, EnrichContext, ExportContext
 from longpole.plugins.clang.trace import Include, Phase, summarize
 from longpole.run import Attachment, Command
 
@@ -149,12 +149,14 @@ class Clang:
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
         requires: Ids of plugins that must have run first; the compile actions come from them.
+        formats: The formats the export hook draws.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
     requires: tuple[str, ...] = ("core.actions",)
+    formats: tuple[str, ...] = ("terminal", "markdown")
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Write the phases of each traced compile, its headers and the include edges."""
@@ -244,6 +246,32 @@ class Clang:
             ),
             version=SECTION_VERSION,
         )
+        return ()
+
+    def export(self, ctx: ExportContext) -> tuple[str, ...]:
+        """Draw the section as a table for the terminal and Markdown.
+
+        A section of another version, or whose data does not fit, is left to
+        the generic tree, and the plugin says so in a warning.
+        """
+        section = ctx.section(ID)
+        if section is None:
+            return ()
+        if section.version != SECTION_VERSION:
+            return (f"{ID}: section version {section.version} is not known, shown as a tree",)
+        try:
+            data = load_dataclass(ClangSection, section.data)
+        except FieldError as exc:
+            return (f"{ID}: not drawn as a table, the data does not fit: {exc}",)
+        from longpole.plugins.clang import render  # rich stays out of a plain import
+
+        run = ctx.report.run
+        text = (
+            render.terminal(run, data)
+            if ctx.format == "terminal"
+            else render.markdown(run, data, ctx.rows)
+        )
+        ctx.render(ID, text)
         return ()
 
     def _enrich_one(

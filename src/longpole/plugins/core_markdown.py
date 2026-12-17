@@ -167,7 +167,7 @@ def _summary(
         lines.extend([f"> {hint}", ""])
     if data.sessions:
         lines.extend(
-            _table(
+            table(
                 ("session", "span", "busy", "commands", "failed"),
                 [
                     (
@@ -185,7 +185,7 @@ def _summary(
     if data.phases:
         busy = max(sum(p.total_ms for p in data.phases), 1)
         lines.extend(
-            _table(
+            table(
                 ("phase", "commands", "total", "share"),
                 [
                     (
@@ -243,7 +243,7 @@ def _entries(run: RunHeader, title: str, entries: Sequence[core_summary.Entry]) 
         )
         for e in entries
     ]
-    return _folded(title, _table(("name", "time", "commands", "detail"), rows))
+    return folded(title, table(("name", "time", "commands", "detail"), rows))
 
 
 def _critical_path(
@@ -263,7 +263,7 @@ def _critical_path(
                 "",
                 *_gantt(chain),
                 "",
-                *_table(
+                *table(
                     ("target", "kind", "time", "what", "waited because"),
                     [
                         (
@@ -281,9 +281,9 @@ def _critical_path(
         )
     if data.unattributed and rows != 0:
         lines.extend(
-            _folded(
+            folded(
                 "Custom commands outside any target",
-                _table(
+                table(
                     ("outputs", "time"),
                     [
                         (f"`{u.name}`", units.duration(u.duration_ms))
@@ -349,7 +349,7 @@ def _sizes(run: RunHeader, data: core_sizes.SizesData, rows: int | None) -> str:
     count = sum(total.count for total in data.by_kind)
     lines.extend([f"{units.size(data.total_bytes)} in {count} files.", ""])
     lines.extend(
-        _table(
+        table(
             ("kind", "files", "size"),
             [(t.kind, str(t.count), units.size(t.total_bytes)) for t in data.by_kind],
         )
@@ -357,9 +357,9 @@ def _sizes(run: RunHeader, data: core_sizes.SizesData, rows: int | None) -> str:
     lines.append("")
     if data.largest and rows != 0:
         lines.extend(
-            _folded(
+            folded(
                 "Largest artifacts",
-                _table(
+                table(
                     ("path", "size", "kind", "target"),
                     [
                         (
@@ -388,7 +388,7 @@ def _tests(run: RunHeader, data: core_tests.TestsData, rows: int | None) -> str:
     if rows != 0:
         for title, results in (("Slowest tests", data.slowest), ("Failed tests", data.failures)):
             if results:
-                lines.extend(_folded(title, _results(run, results[:rows])))
+                lines.extend(folded(title, _results(run, results[:rows])))
         if data.not_run:
             lines.extend(
                 [f"Listed but not run: {', '.join(f'`{name}`' for name in data.not_run)}.", ""]
@@ -398,7 +398,7 @@ def _tests(run: RunHeader, data: core_tests.TestsData, rows: int | None) -> str:
 
 def _results(run: RunHeader, results: Sequence[core_tests.TestResult]) -> list[str]:
     """A table of tests with where each was defined."""
-    return _table(
+    return table(
         ("name", "time", "runs", "result", "target", "defined at"),
         [
             (
@@ -427,7 +427,7 @@ def _timeline(data: core_timeline.TimelineData) -> str:
     )
 
 
-def _folded(title: str, body: list[str]) -> list[str]:
+def folded(title: str, body: list[str]) -> list[str]:
     """A table inside a collapsible block."""
     return [f"<details><summary>{title}</summary>", "", *body, "", "</details>", ""]
 
@@ -436,7 +436,7 @@ _CELL_LIMIT = 200
 """Longest cell, in characters, before it is cut with an ellipsis."""
 
 
-def _table(columns: Sequence[str], rows: Iterable[Sequence[str]]) -> list[str]:
+def table(columns: Sequence[str], rows: Iterable[Sequence[str]]) -> list[str]:
     """A GitHub-flavoured Markdown table.
 
     A cell stays on one line, so a command line with newlines cannot end the row.
