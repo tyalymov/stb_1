@@ -74,9 +74,9 @@ def enable(
 
     Write the query file that makes CMake record every step and call
     'longpole capture' afterwards, and ask the File API for the target
-    graph. The store, the plugin masks and any labels are written into the callback, so every
-    capture it records goes there and carries them. Nothing in the project
-    changes. 'longpole disable' undoes it.
+    graph. The store, the plugin masks and any labels are written into the
+    callback, so every capture it records goes there and carries them.
+    Nothing in the project changes. 'longpole disable' undoes it.
 
     Args:
         build_dir: Build tree to instrument; may not exist yet.

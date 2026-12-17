@@ -45,7 +45,8 @@ def assemble(
     Args:
         store: Store to read the captures from and write the run to.
         capture: Capture to use instead of the newest of its kind: id or prefix,
-            latest, latest~N or label:<name>; the capture must be in the store; may be repeated.
+            latest, latest~N or label:<name>. The capture must be in the store.
+            May be repeated.
         repo_root: Directory that source paths in the run are relative to; must contain
             the source directory CMake reported (default: that source directory).
         plugins: Plugins to run, as comma-separated glob masks.
