@@ -18,10 +18,11 @@ from longpole.enriched import ActionNode, Edge, Enriched, Node, Origin, PluginNo
 from longpole.errors import PluginError
 from longpole.model import Manifest
 from longpole.paths import PathRoots, RootedPath
-from longpole.report import ReportDraft, Section, section_json
+from longpole.report import Report, ReportDraft, Section, section_json
 from longpole.run import Attachment, Command, Run, RunDraft, RunRecords, SessionKind
 
 if TYPE_CHECKING:
+    from longpole.export import ExportDraft
     from longpole.graph import ExecutionGraph
 
 PLUGIN_API_VERSION = 1
@@ -322,6 +323,56 @@ class AnalyzeContext:
         self._draft.set_section(self.plugin_id, Section(version=version, data=plain))
 
 
+@dataclass(frozen=True, kw_only=True)
+class ExportContext:
+    """What an export plugin gets: the report, read-only, and a way to render it.
+
+    Every export plugin is called once per format, so a plugin that does not
+    handle ``format`` returns without touching the context. A format made of
+    sections (``terminal``, ``markdown``) is put together by longpole: a
+    plugin gives the text of the sections it knows how to draw with
+    :meth:`render`, and every other section gets a generic key and value tree.
+    A format that is one document (``perfetto``) is written whole with
+    :meth:`write`.
+
+    Attributes:
+        plugin_id: The plugin this context was made for.
+        report: The report being exported.
+        format: The format asked for.
+        rows: How many rows a table or list may have, or ``None`` for all. The
+            export shrinks it, and calls the plugins again, when a text format
+            has to fit a size limit.
+    """
+
+    plugin_id: str
+    report: Report
+    format: str
+    rows: int | None
+    _out: ExportDraft
+
+    def section(self, plugin_id: str) -> Section | None:
+        """The section an analyzer wrote, or ``None`` if it wrote none."""
+        return self.report.sections.get(plugin_id)
+
+    def render(self, section: str, text: str) -> None:
+        """Draw one section of a text format; longpole places the text in display order.
+
+        Raises:
+            PluginError: The report has no such section, another plugin (or
+                this one) already drew it, or the format is one document.
+        """
+        self._out.render(self.plugin_id, section, text)
+
+    def write(self, text: str) -> None:
+        """Write the whole document of a one-document format.
+
+        Raises:
+            PluginError: The format is made of sections, or a plugin already
+                wrote the document.
+        """
+        self._out.write(self.plugin_id, text)
+
+
 class Plugin(Protocol):
     """A part of longpole that takes part in one or more stages.
 
@@ -390,6 +441,19 @@ class AnalyzeHook(Plugin, Protocol):
         ...
 
 
+@runtime_checkable
+class ExportHook(Plugin, Protocol):
+    """A plugin with the export hook: draw report sections, or write a whole document.
+
+    ``export`` writes through ``ctx`` and returns warnings; raising means the
+    plugin failed and nothing it drew is kept.
+    """
+
+    def export(self, ctx: ExportContext) -> tuple[str, ...]:
+        """Draw this plugin's part of ``ctx.format``."""
+        ...
+
+
 H = TypeVar("H")
 
 
@@ -420,3 +484,7 @@ ENRICH = StageSpec(name="enrich", hook=EnrichHook)
 
 ANALYZE = StageSpec(name="analyze", hook=AnalyzeHook)
 """The analyze stage."""
+
+
+EXPORT = StageSpec(name="export", hook=ExportHook)
+"""The export stage."""

@@ -1,0 +1,288 @@
+"""How a report becomes text: claimed sections, the generic tree, and the size budget."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from typing import cast
+
+import pytest
+
+from longpole.export import (
+    DISPLAY_ORDER,
+    TRUNCATED_NOTE,
+    display_order,
+    export_report,
+    tree_markdown,
+    tree_terminal,
+)
+from longpole.model import PluginStatus
+from longpole.plugins.api import ExportContext, Plugin
+from longpole.report import Report, Section
+from tests.support.reports import analyzed, sample_run
+
+
+@dataclass
+class Exporter:
+    """A plugin whose export hook is a function of the test."""
+
+    id: str
+    on_export: Callable[[ExportContext], object]
+    requires: tuple[str, ...] = ()
+    version: str = "1"
+    api_version: int = 1
+    calls: list[int | None] = field(default_factory=lambda: [])
+
+    def export(self, ctx: ExportContext) -> tuple[str, ...]:
+        """Remember the row limit of the call, then run the test's body."""
+        self.calls.append(ctx.rows)
+        self.on_export(ctx)
+        return ()
+
+
+def _report(**sections: object) -> Report:
+    base = analyzed(sample_run())
+    return replace(
+        base,
+        sections={name: Section(version=1, data=data) for name, data in sections.items()},
+        plugins=(),
+    )
+
+
+def _export(
+    report: Report, format: str, *plugins: Exporter
+) -> tuple[str | None, list[PluginStatus]]:
+    text, statuses = export_report(report, format, cast("tuple[Plugin, ...]", plugins))
+    return text, list(statuses)
+
+
+def test_a_claimed_section_is_drawn_by_its_plugin_and_the_rest_get_a_tree() -> None:
+    """The plugin's text stands in for the tree; an unclaimed section is not lost."""
+    report = _report(**{"acme.a": {"n": 1}, "acme.b": {"n": 2}})
+
+    def draw(ctx: ExportContext) -> None:
+        if ctx.format == "terminal":
+            ctx.render("acme.a", "ACME A, drawn")
+
+    text, statuses = _export(report, "terminal", Exporter("acme.draw", draw))
+    assert text == "ACME A, drawn\n\nacme.b\n  n: 2\n"
+    assert [s.status for s in statuses] == ["ok"]
+
+
+def test_sections_come_in_display_order_then_by_id() -> None:
+    """Core sections first in the fixed order, other ids sorted after them."""
+    names = ["zeta.x", "core.tests", "acme.y", "core.summary", "core.timeline"]
+    assert display_order(names) == (
+        "core.summary",
+        "core.tests",
+        "core.timeline",
+        "acme.y",
+        "zeta.x",
+    )
+    assert set(DISPLAY_ORDER) >= {"core.summary", "core.timeline"}
+
+
+def test_a_duplicate_render_is_refused_and_the_failed_plugin_leaves_nothing() -> None:
+    """The second drawer fails by name; its text does not replace the first one's."""
+    report = _report(**{"acme.a": {"n": 1}})
+    first = Exporter("acme.one", lambda ctx: ctx.render("acme.a", "ONE"))
+    second = Exporter("acme.two", lambda ctx: ctx.render("acme.a", "TWO"))
+
+    text, statuses = _export(report, "terminal", first, second)
+    assert text == "ONE\n"
+    assert [(s.id, s.status) for s in statuses] == [("acme.one", "ok"), ("acme.two", "failed")]
+    assert "acme.one already drew" in (statuses[1].message or "")
+
+
+def test_a_plugin_that_fails_after_rendering_loses_its_text() -> None:
+    """Half of a plugin's output is never kept."""
+    report = _report(**{"acme.a": {"n": 1}})
+
+    def broken(ctx: ExportContext) -> None:
+        ctx.render("acme.a", "HALF")
+        raise RuntimeError("boom")
+
+    text, statuses = _export(report, "terminal", Exporter("acme.broken", broken))
+    assert text == "acme.a\n  n: 1\n"
+    assert statuses[0].status == "failed"
+
+
+def test_an_unknown_section_cannot_be_rendered() -> None:
+    """A plugin may only draw what the report holds."""
+    report = _report(**{"acme.a": {"n": 0}})
+    _, statuses = _export(report, "terminal", Exporter("acme.x", lambda c: c.render("acme.zz", "")))
+    assert statuses[0].status == "failed"
+    assert "no section acme.zz" in (statuses[0].message or "")
+
+
+def test_write_is_refused_for_a_section_format_and_render_for_a_document() -> None:
+    """Each kind of format has one way to give text."""
+    report = _report(**{"acme.a": {"n": 0}})
+    _, statuses = _export(report, "terminal", Exporter("acme.w", lambda c: c.write("x")))
+    assert "made of sections" in (statuses[0].message or "")
+    text, statuses = _export(
+        report, "perfetto", Exporter("acme.r", lambda c: c.render("acme.a", "x"))
+    )
+    assert text is None
+    assert "one document" in (statuses[0].message or "")
+
+
+def test_a_document_format_gives_what_was_written_once() -> None:
+    """The text is the document as written; a second writer fails."""
+    report = _report()
+    ok = Exporter("acme.doc", lambda c: c.write("{}"))
+    dup = Exporter("acme.dup", lambda c: c.write("[]"))
+    text, statuses = _export(report, "perfetto", ok, dup)
+    assert text == "{}"
+    assert [s.status for s in statuses] == ["ok", "failed"]
+
+
+def test_a_failed_analyzer_gets_one_line() -> None:
+    """The reader sees that a section is missing and why."""
+    report = replace(
+        _report(**{"acme.a": {"n": 1}}),
+        plugins=(
+            PluginStatus(id="acme.a", version="1", status="ok", elapsed_ms=1),
+            PluginStatus(
+                id="acme.b", version="1", status="failed", elapsed_ms=1, message="KeyError: 'x'"
+            ),
+        ),
+    )
+    text, _ = _export(report, "terminal")
+    assert text == "acme.a\n  n: 1\n\nacme.b failed: KeyError: 'x'\n"
+    markdown, _ = _export(report, "markdown")
+    assert markdown is not None and markdown.endswith("\n\n- acme.b failed: KeyError: 'x'\n")
+
+
+def test_a_plugin_that_does_not_know_the_version_leaves_the_tree() -> None:
+    """The version rule is the plugin's: it declines, and the section is shown as data."""
+    report = replace(_report(), sections={"acme.a": Section(version=9, data={"n": 1})})
+
+    def draw(ctx: ExportContext) -> None:
+        section = ctx.section("acme.a")
+        if section is not None and section.version == 1:
+            ctx.render("acme.a", "KNOWN")
+
+    text, _ = _export(report, "terminal", Exporter("acme.draw", draw))
+    assert text == "acme.a\n  n: 1\n"
+
+
+def test_an_exporter_is_skipped_when_its_analyzer_did_not_end_ok() -> None:
+    """``requires`` reaches back into the analyze stage."""
+    report = replace(
+        _report(),
+        plugins=(PluginStatus(id="acme.a", version="1", status="failed", elapsed_ms=1),),
+    )
+    exporter = Exporter("acme.draw", lambda c: c.write("{}"), requires=("acme.a",))
+    analyzer = _AnalyzerStub("acme.a")
+    text, statuses = export_report(
+        report, "perfetto", cast("tuple[Plugin, ...]", (analyzer, exporter))
+    )
+    assert text is None
+    assert [(s.id, s.status) for s in statuses] == [("acme.draw", "skipped")]
+    assert exporter.calls == []
+
+
+@dataclass
+class _AnalyzerStub:
+    """A plugin with no export hook, there only to be required."""
+
+    id: str
+    requires: tuple[str, ...] = ()
+    version: str = "1"
+    api_version: int = 1
+
+
+def test_the_markdown_budget_shrinks_rows_until_the_text_fits() -> None:
+    """Rows go 10, 5, 3, ... as needed; the note says tables were cut."""
+    data = {"items": [{"name": f"item{i}", "ms": i} for i in range(40)]}
+    report = _report(**{"acme.a": data})
+    exporter = Exporter("acme.noop", lambda _: None)
+    full, _ = _export(report, "markdown", exporter)
+    assert full is not None and TRUNCATED_NOTE not in full and "item39" in full
+    limit = len(full.encode()) - 1
+    text, _ = export_report(
+        report, "markdown", cast("tuple[Plugin, ...]", (exporter,)), limit_bytes=limit
+    )
+    assert text is not None and "item9" in text and "item10" not in text
+    assert text.endswith(TRUNCATED_NOTE + "\n")
+    assert exporter.calls == [None, None, 10]
+
+
+def test_the_budget_ends_at_zero_rows_when_nothing_fits() -> None:
+    """The last attempt is taken whatever its size."""
+    report = _report(**{"acme.a": {"items": [{"n": i} for i in range(20)]}})
+    exporter = Exporter("acme.noop", lambda _: None)
+    text, _ = export_report(
+        report, "markdown", cast("tuple[Plugin, ...]", (exporter,)), limit_bytes=1
+    )
+    assert text is not None and "... 20 more" in text
+    assert exporter.calls[-1] == 0
+
+
+def test_the_terminal_tree_shows_scalars_dicts_and_lists() -> None:
+    """Keys with values, nested dicts indented, lists of scalars on one line, items with dashes."""
+    data = {
+        "name": "x",
+        "ok": True,
+        "none": None,
+        "empty": {},
+        "inner": {"a": 1.5},
+        "tags": ["a", "b", 3],
+        "rows": [{"k": 1, "v": {"w": 2}}, {"k": 2, "v": {"w": 3}}],
+    }
+    assert tree_terminal("acme.a", data, None) == "\n".join(
+        [
+            "acme.a",
+            "  name: x",
+            "  ok: true",
+            "  none: null",
+            "  empty: {}",
+            "  inner:",
+            "    a: 1.5",
+            "  tags: a, b, 3",
+            "  rows:",
+            "    - k: 1",
+            "      v:",
+            "        w: 2",
+            "    - k: 2",
+            "      v:",
+            "        w: 3",
+        ]
+    )
+
+
+def test_the_terminal_tree_caps_lists_at_rows() -> None:
+    """Both kinds of list say how many entries they left out."""
+    data = {"tags": ["a", "b", "c"], "rows": [{"k": 1}, {"k": 2}, {"k": 3}]}
+    assert tree_terminal("acme.a", data, 2) == "\n".join(
+        [
+            "acme.a",
+            "  tags: a, b ... 1 more",
+            "  rows:",
+            "    - k: 1",
+            "    - k: 2",
+            "    ... 1 more",
+        ]
+    )
+
+
+def test_the_markdown_tree_is_a_details_block_of_bullets() -> None:
+    """A collapsed block, so a long unknown section does not bury the known ones."""
+    assert tree_markdown("acme.a", {"n": 1, "rows": [{"k": 1}]}, None) == "\n".join(
+        [
+            "<details><summary>acme.a</summary>",
+            "",
+            "- n: 1",
+            "- rows:",
+            "  - k: 1",
+            "",
+            "</details>",
+        ]
+    )
+
+
+@pytest.mark.parametrize("data", [3, "text", [], [[1, 2], [3]]])
+def test_the_tree_takes_a_section_that_is_not_a_dict(data: object) -> None:
+    """Any JSON value is a valid section, so the tree must not crash on one."""
+    assert tree_terminal("acme.a", data, None).startswith("acme.a")
