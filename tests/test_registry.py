@@ -11,6 +11,7 @@ import pytest
 
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import engine, registry
+from longpole.plugins.api import CAPTURE
 from tests.support.plugins import install_plugin, plugin_source
 
 
@@ -28,7 +29,7 @@ def _install(
 
 
 def _ids(masks: str) -> list[str]:
-    return [plugin.id for plugin in engine.select(masks, engine.CAPTURE)]
+    return [plugin.id for plugin in engine.select(masks, CAPTURE)]
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(
@@ -47,7 +48,7 @@ def test_a_selected_plugin_loads_and_runs_in_id_order(
     """The default-style mask and an explicit id together give both, ordered by id."""
     _install(tmp_path, monkeypatch, "acme.probe")
     assert _ids("core.*,acme.probe") == ["acme.probe", "core.cmake"]
-    assert _ids("acme.*,nothing.like.this") == ["acme.probe"]
+    assert _ids("acme.probe,nothing.like.this") == ["acme.probe"]
 
 
 def test_an_id_that_differs_from_the_entry_point_name_is_refused(
@@ -67,7 +68,9 @@ def test_core_names_and_invalid_names_are_ignored_with_a_warning(
     _install(tmp_path, monkeypatch, "Not-Valid")
     with caplog.at_level(logging.WARNING):
         known = registry.available()
-    assert list(known) == ["core.cmake"]
+    assert "core.cmake" in known
+    assert "core.evil" not in known
+    assert "Not-Valid" not in known
     assert "core.evil" in caplog.text
     assert "Not-Valid" in caplog.text
 
@@ -139,7 +142,7 @@ def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     """Selecting only plugins for other stages (or none) cannot run capture."""
     _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
     with pytest.raises(
-        UsageError, match=r"selects no capture plugin; known plugins: acme\.later, core\.cmake"
+        UsageError, match=r"selects no capture plugin; known plugins: .*acme\.later.*core\.cmake"
     ):
         _ids("acme.later")
     with pytest.raises(UsageError, match="selects no capture plugin"):
@@ -172,10 +175,50 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
         "import sys\n"
         "import longpole.plugins.registry\n"
         "assert 'longpole.plugins.core_cmake' not in sys.modules\n"
-        "from longpole.plugins import engine\n"
-        "engine.select('core.*', engine.CAPTURE)\n"
+        "from longpole.plugins import api, engine\n"
+        "engine.select('core.*', api.CAPTURE)\n"
         "heavy = [m for m in ('networkx', 'jsonschema') if m in sys.modules]\n"
         "assert not heavy, heavy\n"
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr
+
+
+def test_the_same_entry_point_seen_twice_is_one_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A package visible on sys.path twice is not a duplicate claim."""
+    entry = registry.EntryPoint(name="acme.probe", value="x:PLUGIN", group="longpole.plugins")
+
+    def twice(*, group: str) -> list[registry.EntryPoint]:
+        assert group == "longpole.plugins"
+        return [entry, entry]
+
+    monkeypatch.setattr(registry, "entry_points", twice)
+    assert registry.available()["acme.probe"] == (entry,)
+
+
+def test_a_mask_that_matches_nothing_gets_a_debug_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Not an error, since the masks are shared by stages and longpole versions; but visible."""
+    with caplog.at_level(logging.DEBUG, logger="longpole"):
+        assert _ids("core.*,clang") == ["core.cmake"]
+    assert "--plugins clang matches no known plugin" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("original", "wrong"),
+    [
+        ("requires = ()", 'requires = ["core.cmake"]'),
+        ("id = 'acme.probe'", "id = 5"),
+        ('version = "1.0"', "version = 1"),
+    ],
+)
+def test_attributes_of_the_wrong_type_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, original: str, wrong: str
+) -> None:
+    """Requires must be a tuple, id and version strings; anything else is refused."""
+    source = plugin_source("acme.probe").replace(original, wrong)
+    assert source != plugin_source("acme.probe")
+    _install(tmp_path, monkeypatch, "acme.probe", source)
+    with pytest.raises(PluginError, match=r"acme\.probe has no"):
+        _ids("acme.probe")

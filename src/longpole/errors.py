@@ -74,9 +74,11 @@ class UnknownReferenceError(LongpoleError):
 
 
 class PluginError(LongpoleError):
-    """A plugin cannot be used.
+    """A selection of plugins cannot be used.
 
-    Raised when a selected plugin cannot be imported, lacks a required
-    attribute, was written for another plugin API version, or requires a
-    plugin that is not selected. The message names the plugin.
+    Raised when a selected plugin cannot be imported, is a class or lacks an
+    attribute the API asks for, has an id other than its entry point name,
+    was written for another plugin API version, or is provided by several
+    packages; and when the selection requires a plugin it does not contain
+    or the requirements form a cycle. The message names the plugin.
     """

@@ -33,7 +33,7 @@ from longpole.errors import IndexFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import Manifest, PluginStatus, new_capture_id
 from longpole.plugins import engine
-from longpole.plugins.api import CaptureContext, CaptureHook
+from longpole.plugins.api import CAPTURE, CaptureContext, CaptureHook
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -61,7 +61,7 @@ def capture(
     Args:
         index: Index file; CMake appends it to the callback.
         store: Store to write the capture to.
-        plugins: Capture plugins to run, as glob masks.
+        plugins: Plugins to run, as comma-separated glob masks.
         label: Label the capture; may be repeated.
 
     Raises:
@@ -71,7 +71,7 @@ def capture(
         IndexFormatError: The index does not say which files to copy.
         OSError: The store cannot be written.
     """
-    chosen = engine.select(plugins, engine.CAPTURE)
+    chosen = engine.select(plugins, CAPTURE)
     try:
         document = load_object(index)
         fields = Fields(document)
@@ -106,7 +106,7 @@ def capture(
                 )
             )
 
-        statuses = engine.run_stage(engine.CAPTURE, chosen, invoke)
+        statuses = engine.run_stage(CAPTURE, chosen, invoke)
         return Manifest(
             tool_version=__version__,
             hook=hook,

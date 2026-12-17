@@ -2,15 +2,15 @@
 
 A plugin module is imported whenever the plugin is selected, and capture runs
 on every build, so keep the import cheap: no ``networkx`` or other heavy
-imports at module level. Import only types from here, and take builders from
-the stage's context.
+imports at module level. Import only types from here. Builders for heavy objects
+will arrive in the contexts of the stages that need them (assemble, enrich).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol, runtime_checkable
+from typing import Generic, Literal, Protocol, TypeVar, runtime_checkable
 
 PLUGIN_API_VERSION = 1
 """The plugin API this longpole provides; a plugin must declare exactly this."""
@@ -70,3 +70,23 @@ class CaptureHook(Plugin, Protocol):
     def capture(self, ctx: CaptureContext) -> tuple[str, ...]:
         """Store this plugin's files for the index in ``ctx``."""
         ...
+
+
+H = TypeVar("H")
+
+
+@dataclass(frozen=True, kw_only=True)
+class StageSpec(Generic[H]):
+    """A stage and the hook protocol its plugins implement.
+
+    Attributes:
+        name: Stage name.
+        hook: Runtime-checkable protocol of the stage's hook.
+    """
+
+    name: Stage
+    hook: type[H]
+
+
+CAPTURE = StageSpec(name="capture", hook=CaptureHook)
+"""The capture stage."""

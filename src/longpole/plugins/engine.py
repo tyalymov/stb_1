@@ -12,36 +12,17 @@ import heapq
 import logging
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Generic, TypeVar, cast
+from typing import Any, cast
 
 from longpole.errors import PluginError, UsageError
 from longpole.model import PluginState, PluginStatus
 from longpole.plugins import registry
-from longpole.plugins.api import CaptureHook, Plugin, Stage
+from longpole.plugins.api import H, Plugin, Stage, StageSpec
 from longpole.plugins.masks import parse_masks
 from longpole.plugins.masks import select as select_ids
 
 log = logging.getLogger(__name__)
-
-H = TypeVar("H")
-
-
-@dataclass(frozen=True, kw_only=True)
-class StageSpec(Generic[H]):
-    """A stage and the hook protocol its plugins implement.
-
-    Attributes:
-        name: Stage name.
-        hook: Runtime-checkable protocol of the stage's hook.
-    """
-
-    name: Stage
-    hook: type[H]
-
-
-CAPTURE = StageSpec(name="capture", hook=CaptureHook)
 
 
 def select(masks: str, stage: StageSpec[Any]) -> tuple[Plugin, ...]:

@@ -34,6 +34,7 @@ from longpole.commands.options import (
 from longpole.errors import CMakeToolError, UsageError
 from longpole.model import DataVersion
 from longpole.plugins import engine
+from longpole.plugins.api import CAPTURE
 
 log = logging.getLogger(__name__)
 
@@ -73,7 +74,7 @@ def enable(
     Args:
         build_dir: Build tree to instrument; may not exist yet.
         store: Store the callback writes to.
-        plugins: Capture plugins the callback runs, as glob masks.
+        plugins: Plugins the callback runs, as comma-separated glob masks.
         label: Label every recorded capture; may be repeated.
         output_format: text, or json for a program.
 
@@ -83,7 +84,7 @@ def enable(
         PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         OSError: A query directory cannot be created or written.
     """
-    engine.select(plugins, engine.CAPTURE)
+    engine.select(plugins, CAPTURE)
     result = write_query(build_dir, labels=label, store=store, plugins=plugins)
     output.result(result, output_format, text=lambda r: f"enabled: {r.query}")
     return 0

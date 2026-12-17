@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -10,8 +10,9 @@ from typing import Any, cast
 import pytest
 
 from longpole.errors import PluginError
+from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import CaptureContext, CaptureHook, Plugin
+from longpole.plugins.api import CAPTURE, CaptureContext, CaptureHook, Plugin
 
 CTX = CaptureContext(
     index=Path("index.json"),
@@ -21,20 +22,22 @@ CTX = CaptureContext(
     snippets=(),
     raw_dir=Path("raw"),
 )
-CALLS: list[str] = []
-"""Ids of the fakes whose hook ran, in order."""
 
 
-@pytest.fixture(autouse=True)
-def _clear_calls() -> Iterator[None]:
-    """Start each test with no recorded calls."""
-    CALLS.clear()
-    yield
+def _run(plugins: Sequence[Plugin], **kwargs: Any) -> tuple[tuple[PluginStatus, ...], list[str]]:
+    """Run the capture stage; also give the ids whose hook was called, in order."""
+    calls: list[str] = []
+
+    def invoke(hook: CaptureHook) -> tuple[str, ...]:
+        calls.append(hook.id)
+        return hook.capture(CTX)
+
+    return engine.run_stage(CAPTURE, plugins, invoke, **kwargs), calls
 
 
 @dataclass
 class Fake:
-    """A plugin with the capture hook that records its calls."""
+    """A plugin with the capture hook."""
 
     id: str
     requires: tuple[str, ...] = ()
@@ -43,9 +46,8 @@ class Fake:
     api_version: int = 1
 
     def capture(self, ctx: CaptureContext) -> tuple[str, ...]:
-        """Record the call; fail on request."""
+        """Warn, or fail on request."""
         assert ctx is CTX
-        CALLS.append(self.id)
         if self.fail:
             raise RuntimeError("boom")
         return (f"warn from {self.id}",)
@@ -87,11 +89,23 @@ def test_a_cycle_is_named() -> None:
         engine.order(plugins)
 
 
+def test_a_plugin_that_requires_itself_is_a_cycle() -> None:
+    """The smallest cycle is named too."""
+    with pytest.raises(PluginError, match=r"cycle: a -> a"):
+        engine.order([Fake("a", ("a",))])
+
+
+def test_a_requirement_listed_twice_counts_once() -> None:
+    """Duplicates in requires must not leave the plugin waiting for ever."""
+    plugins = [Fake("b", ("a", "a")), Fake("a")]
+    assert _ids(engine.order(plugins)) == ["a", "b"]
+
+
 def test_a_failure_skips_everything_that_needs_it_and_nothing_else() -> None:
     """Skips follow requirements transitively; independent plugins still run."""
     plugins = [Fake("a", fail=True), Fake("b", ("a",)), Fake("c", ("b",)), Fake("d")]
-    statuses = engine.run_stage(engine.CAPTURE, plugins, lambda hook: hook.capture(CTX))
-    assert CALLS == ["a", "d"]
+    statuses, calls = _run(plugins)
+    assert calls == ["a", "d"]
     assert [(s.id, s.status) for s in statuses] == [
         ("a", "failed"),
         ("b", "skipped"),
@@ -107,9 +121,9 @@ def test_a_failure_skips_everything_that_needs_it_and_nothing_else() -> None:
 def test_a_plugin_without_the_hook_has_no_status_and_does_not_break_the_chain() -> None:
     """A hookless plugin in the middle passes a failure through without a status of its own."""
     plugins: list[Plugin] = [Fake("a", fail=True), NoHook("b", ("a",)), Fake("c", ("b",))]
-    statuses = engine.run_stage(engine.CAPTURE, plugins, lambda hook: hook.capture(CTX))
+    statuses, calls = _run(plugins)
     assert [(s.id, s.status) for s in statuses] == [("a", "failed"), ("c", "skipped")]
-    assert CALLS == ["a"]
+    assert calls == ["a"]
 
 
 def test_a_failed_requirement_is_named_before_a_skipped_one() -> None:
@@ -120,13 +134,13 @@ def test_a_failed_requirement_is_named_before_a_skipped_one() -> None:
         Fake("b", fail=True),
         Fake("c", ("a", "b")),
     ]
-    statuses = engine.run_stage(engine.CAPTURE, plugins, lambda hook: hook.capture(CTX))
+    statuses, _ = _run(plugins)
     assert statuses[3].message == "needs b, which failed"
 
 
 def test_a_hook_that_returns_no_warnings_tuple_has_failed() -> None:
     """A plugin returning None is a failure with a message, not a crash later on."""
-    statuses = engine.run_stage(engine.CAPTURE, [Fake("a")], lambda _: cast(Any, None))
+    statuses = engine.run_stage(CAPTURE, [Fake("a")], lambda _: cast(Any, None))
     assert [(s.status, s.message) for s in statuses] == [
         ("failed", "TypeError: capture hook returned NoneType, not a tuple of warnings")
     ]
@@ -138,17 +152,15 @@ def test_a_plugin_that_exits_has_failed_too() -> None:
     def invoke(hook: CaptureHook) -> tuple[str, ...]:
         raise SystemExit(3)
 
-    statuses = engine.run_stage(engine.CAPTURE, [Fake("a")], invoke)
+    statuses = engine.run_stage(CAPTURE, [Fake("a")], invoke)
     assert [(s.status, s.message) for s in statuses] == [("failed", "SystemExit: 3")]
 
 
 def test_a_requirement_that_failed_in_an_earlier_stage_skips_the_plugin() -> None:
     """The outcomes of earlier stages seed the skip rule."""
     plugins: list[Plugin] = [NoHook("a"), Fake("b", ("a",))]
-    statuses = engine.run_stage(
-        engine.CAPTURE, plugins, lambda hook: hook.capture(CTX), prior={"a": "failed"}
-    )
+    statuses, calls = _run(plugins, prior={"a": "failed"})
     assert [(s.id, s.status, s.message) for s in statuses] == [
         ("b", "skipped", "needs a, which failed in an earlier stage")
     ]
-    assert CALLS == []
+    assert calls == []
