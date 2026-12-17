@@ -87,7 +87,7 @@ def capture(
         raise UsageError(
             f"module protocol {module_protocol} in the callback, this longpole speaks "
             f"{MODULE_PROTOCOL}; nothing recorded: write the module again with "
-            "'longpole cmake-module > cmake/longpole.cmake' and configure again"
+            "'longpole cmake-module' and configure again"
         )
     chosen = engine.select(plugins, CAPTURE)
     try:

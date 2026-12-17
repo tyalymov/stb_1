@@ -87,7 +87,7 @@ def enable(
 
     Raises:
         UsageError: A plugin mask is malformed or selects no capture plugin, or a
-            label or the store path has a quote in it.
+            label or the store path has a quote or a backslash in it.
         PluginError: A selected plugin cannot be loaded, or its requirements are not met.
         OSError: A query directory cannot be created or written.
     """
@@ -114,7 +114,7 @@ def write_query(
     harmless. The File API query is planted as well.
 
     Raises:
-        UsageError: The store path or a label has a quote in it.
+        UsageError: The store path or a label has a quote or a backslash in it.
         OSError: A directory cannot be created or a file written.
     """
     data_version = _requested_data_version()
@@ -202,14 +202,16 @@ def callback_command(
     because a list may start with ``-``, which the parser would otherwise
     take for an option; they need no quotes, since a mask has no space or
     quote in it. A quote in the store path or a label would end the quoting
-    early, so it is refused.
+    early, so it is refused; so is a backslash, which CMake drops from the line.
 
     Raises:
-        UsageError: The store path or a label has a quote in it.
+        UsageError: The store path or a label has a quote or a backslash in it.
     """
     for value in (str(store), *labels):
-        if '"' in value:
-            raise UsageError(f"{value!r}: a quote cannot go into the callback command line")
+        if '"' in value or "\\" in value:
+            raise UsageError(
+                f"{value!r}: a quote or a backslash cannot go into the callback command line"
+            )
     command = f'longpole capture --store "{store.resolve()}" --plugins={plugins}'
     for label in labels:
         command += f' --label "{label}"'

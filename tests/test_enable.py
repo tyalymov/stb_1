@@ -108,16 +108,19 @@ def test_a_selected_plugin_for_another_api_is_refused_by_enable(
     assert not build.exists()
 
 
-@pytest.mark.parametrize("quoted", ["--label", "--store"])
-def test_a_quote_in_a_label_or_the_store_is_refused(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], quoted: str
+@pytest.mark.parametrize("bad", ['"', "\\"], ids=["quote", "backslash"])
+@pytest.mark.parametrize("where", ["--label", "--store"])
+def test_a_quote_or_backslash_in_a_label_or_the_store_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], where: str, bad: str
 ) -> None:
-    """A quote would end the callback's quoting early, so enable refuses before writing."""
+    """A quote ends the callback's quoting early and CMake drops a backslash, so enable refuses."""
     build = tmp_path / "build"
     store = str(tmp_path / "s")
-    arguments = ["--store", store, "--label", 'a"b'] if quoted == "--label" else ["--store", 'x"y']
+    arguments = (
+        ["--store", store, "--label", f"a{bad}b"] if where == "--label" else ["--store", f"x{bad}y"]
+    )
     assert main(["enable", str(build), *arguments]) == 1
-    assert "quote" in capsys.readouterr().err
+    assert "quote or a backslash" in capsys.readouterr().err
     assert not build.exists()
 
 
