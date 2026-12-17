@@ -190,6 +190,21 @@ def test_a_capture_outside_the_store_is_refused(
     assert not (store.root / "runs").exists()
 
 
+def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    """The capture stays on disk for a fix; the error says which snippet is broken."""
+    store = Store(tmp_path)
+    ids = sample_pass(store, kinds=("configure", "build"))
+    data = tmp_path / "captures" / ids["build"] / "raw" / "core.cmake" / "data"
+    victim = sorted(data.glob("*.json"))[1]
+    victim.write_text("{broken", encoding="utf-8")
+    with caplog.at_level(logging.ERROR):
+        code, _, _ = _assemble(tmp_path, capsys)
+    assert code == 1
+    assert victim.name in caplog.text
+
+
 def test_an_unreadable_reply_leaves_the_source_dir_unknown_and_warns(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 from cyclopts import App
 
@@ -150,7 +149,8 @@ def _show(store: Store, ref: str, *, output_format: OutputFormat) -> int:
     directory = store.resolve(ref)
     manifest = dump.read_manifest(directory)
     summary = CaptureSummary.read(directory)
-    has_graph = store.reply_for(directory.name, Path(manifest.build_dir)) is not None
+    # Only a configure copies the File API reply into its dump.
+    has_graph = dump.reply_dir(directory).is_dir()
     # A capture whose index cannot be read still shows its manifest.
     version = None if summary.problem else dump.read_index(directory).version
     found = (summary, manifest, version, has_graph)

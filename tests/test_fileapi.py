@@ -1,4 +1,4 @@
-"""The File API gives us the target graph and the compilers, or tells us it has not answered yet."""
+"""The File API gives us the target graph, or tells us it has not answered yet."""
 
 from __future__ import annotations
 
@@ -11,12 +11,10 @@ from longpole.cmake.fileapi import (
     CLIENT,
     backtrace,
     codemodel_paths,
-    graph_from_reply,
     query_path,
     read_reply,
     reply_dir,
     target_graph,
-    toolchains_from_reply,
     write_query,
 )
 from longpole.errors import FileApiError
@@ -138,27 +136,6 @@ def _write_reply(
     return reply
 
 
-def test_graph_and_toolchains_from_a_reply(tmp_path: Path) -> None:
-    """Targets, edges and compilers come out of the reply files as the model expects."""
-    _write_reply(tmp_path)
-    reply = read_reply(reply_dir(tmp_path))
-    assert reply is not None
-
-    graph = graph_from_reply(reply)
-    assert graph.source == "file-api"
-    assert [t.name for t in graph.targets] == ["lib", "app"]
-    assert graph.target("app::@1").artifacts == ("app",)
-    assert graph.target("lib::@1").sources == ("lib.c",)
-    assert graph.edges == (("app::@1", "lib::@1"),)
-    assert graph.dependencies_of("app::@1") == ("lib::@1",)
-
-    (toolchain,) = toolchains_from_reply(reply)
-    assert toolchain.language == "C"
-    assert toolchain.compiler_id == "GNU"
-    assert toolchain.compiler_path == "/usr/bin/cc"
-    assert toolchain.compiler_version == "14.2"
-
-
 def _roots() -> PathRoots:
     """The roots of the synthetic reply."""
     return PathRoots.of(build_dir="/build", source_root="/src")
@@ -170,15 +147,6 @@ def test_reply_for_another_client_only_is_no_reply(tmp_path: Path) -> None:
     assert read_reply(reply_dir(tmp_path)) is None
 
 
-def test_unknown_configuration_is_an_error(tmp_path: Path) -> None:
-    """Asking for a configuration the codemodel does not have fails by name."""
-    _write_reply(tmp_path)
-    reply = read_reply(reply_dir(tmp_path))
-    assert reply is not None
-    with pytest.raises(FileApiError, match="Release"):
-        graph_from_reply(reply, configuration="Release")
-
-
 def test_broken_reply_file_is_a_file_api_error(tmp_path: Path) -> None:
     """A target file that is not JSON is reported as a File API problem, with the location."""
     reply = _write_reply(tmp_path)
@@ -186,7 +154,7 @@ def test_broken_reply_file_is_a_file_api_error(tmp_path: Path) -> None:
     loaded = read_reply(reply_dir(tmp_path))
     assert loaded is not None
     with pytest.raises(FileApiError, match="codemodel"):
-        graph_from_reply(loaded)
+        target_graph(loaded, _roots(), source_dir="/src", build_dir="/build", labels={})
 
 
 def _src(path: str) -> RootedPath:
@@ -346,33 +314,6 @@ def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
     assert links == {("b", "a"), ("c", "b")}
     link_b = next(e for e in graph.edges if e.kind == "links" and by_id[e.target] == "b")
     assert [(f.line, f.command) for f in link_b.backtrace[:1]] == [(40, "target_link_libraries")]
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_real_chain_graph_has_the_dependency_chain(built_chain: BuiltChain) -> None:
-    """For the chain fixture, every installed CMake reports a <- b <- c and a C compiler."""
-    reply = read_reply(reply_dir(built_chain.project.build_dir))
-    assert reply is not None
-
-    graph = graph_from_reply(reply)
-    by_name = {target.name: target for target in graph.targets}
-    assert set(by_name) == {"a", "b", "c"}
-    assert by_name["a"].type == by_name["b"].type == "SHARED_LIBRARY"
-    assert by_name["c"].type == "EXECUTABLE"
-    assert any(path.endswith("gen_b.c") for path in by_name["b"].sources)
-    assert by_name["c"].artifacts == ("c",)
-
-    edges_by_name = {
-        (graph.target(dependent).name, graph.target(dependency).name)
-        for dependent, dependency in graph.edges
-    }
-    assert {("b", "a"), ("c", "b")} <= edges_by_name
-
-    (toolchain,) = toolchains_from_reply(reply)
-    assert toolchain.language == "C"
-    assert toolchain.compiler_id
-    assert toolchain.compiler_path
 
 
 @pytest.mark.cmake

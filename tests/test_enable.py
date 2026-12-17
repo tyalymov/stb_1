@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from longpole import dump
 from longpole.cli import main
 from longpole.cmake import fileapi, tooling
 from longpole.commands import enable
@@ -200,7 +201,7 @@ def test_enable_with_label_and_store_records_there_with_the_label(
 
     store = Store(store_dir)
     assert [summary.hook for summary in store.summaries()] == ["postGenerate", "postCMakeBuild"]
-    assert store.read("latest").manifest.labels == ("nightly",)
+    assert dump.read_manifest(store.resolve("latest")).labels == ("nightly",)
 
 
 def test_missing_cmake_is_a_warning_not_a_refusal(

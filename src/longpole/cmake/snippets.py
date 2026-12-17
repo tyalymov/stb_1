@@ -1,4 +1,4 @@
-"""Read CMake's instrumentation index and snippet files into model objects.
+"""Read CMake's instrumentation index and snippet files.
 
 CMake hands a callback the path of an index file. The index names the build
 tree, the hook that fired and the snippet files written since the previous
@@ -6,11 +6,10 @@ index, all relative to its data directory. Once every callback has returned,
 CMake deletes the index and the snippets, so whoever reads them has to do it
 right then or work from a copy.
 
-Reading is two steps: :func:`read_index` for the index, then
-:func:`read_steps` for the snippets it lists. Both validate against the
-vendored schemas first, then normalise CMake's field names into
-:class:`~longpole.model.Step`. Fields this longpole does not know are kept in
-``Step.extra`` rather than dropped.
+:func:`read_index` reads the index and validates it against the vendored
+schema. :func:`command_from_snippet` turns one snippet into a run command, and
+:func:`read_show_only` answers the one question the store asks of a snippet
+without parsing it whole.
 """
 
 from __future__ import annotations
@@ -22,39 +21,9 @@ from pathlib import Path
 from longpole.cmake.schema import validate
 from longpole.errors import IndexFormatError, SnippetFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.model import DataVersion, HostLoad, ProcessMetrics, Step, SystemInfo
+from longpole.model import DataVersion, HostLoad, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
 from longpole.run import Command, Output, SessionKind
-
-KNOWN_SNIPPET_FIELDS = frozenset(
-    {
-        "version",
-        "role",
-        "command",
-        "workingDir",
-        "result",
-        "timeStart",
-        "duration",
-        "target",
-        "targetLabels",
-        "outputs",
-        "outputSizes",
-        "source",
-        "language",
-        "config",
-        "testName",
-        "showOnly",
-        "cmakeContent",
-        "traceFile",
-        "stdout",
-        "stderr",
-        "interruptSignal",
-        "processMetrics",
-        "dynamicSystemInformation",
-    }
-)
-"""Snippet fields of data versions 1.0 to 1.2. Anything else lands in ``Step.extra``."""
-
 
 MAPPED_FIELDS = frozenset(
     {
@@ -115,7 +84,7 @@ def read_index(path: Path, *, data_dir: Path | None = None, validate_schema: boo
     """Read an index file.
 
     Nothing on disk is modified. The returned snippet paths are not checked
-    for existence; :func:`read_steps` reports a missing one.
+    for existence.
 
     Raises:
         FileNotFoundError: ``path`` does not exist. CMake deletes the index
@@ -148,95 +117,18 @@ def read_index(path: Path, *, data_dir: Path | None = None, validate_schema: boo
         raise IndexFormatError(f"index file {path}: {exc}") from exc
 
 
-def read_steps(index: Index, *, validate_schema: bool = True) -> tuple[Step, ...]:
-    """Read every snippet an index lists.
-
-    An index with no snippets, as ``postCMakeWorkflow`` produces, yields an
-    empty tuple; that is a valid outcome, not an error.
-
-    Raises:
-        FileNotFoundError: A listed snippet is gone.
-        SnippetFormatError: A snippet is not a JSON object or has a field of
-            the wrong type.
-        SchemaError: ``validate_schema`` is on and a snippet violates the
-            snippet schema.
-    """
-    return tuple(
-        read_snippet(path, validate_schema=validate_schema) for path in index.snippet_paths
-    )
-
-
-def read_snippet(path: Path, *, validate_schema: bool = True) -> Step:
-    """Read one snippet file.
+def read_show_only(path: Path) -> bool:
+    """Whether a snippet is a ``ctest -N`` listing, which runs no test.
 
     Raises:
         FileNotFoundError: ``path`` does not exist.
-        SnippetFormatError: The file is not a JSON object or has a field of
-            the wrong type.
-        SchemaError: ``validate_schema`` is on and the document violates the
-            snippet schema.
+        SnippetFormatError: The file is not a JSON object or ``showOnly`` is
+            not a boolean.
     """
     try:
-        document = load_object(path)
+        return Fields(load_object(path)).optional_bool("showOnly") is True
     except FieldError as exc:
         raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
-    if validate_schema:
-        validate("snippet", document, source=str(path))
-    return step_from_snippet(document, source=path)
-
-
-def step_from_snippet(snippet: Json, *, source: Path | None = None) -> Step:
-    """Normalise one parsed snippet into a :class:`~longpole.model.Step`.
-
-    Pure: no I/O. Known fields are renamed and typed; absent optional fields
-    become ``None`` or empty tuples; every unknown field is copied verbatim
-    into ``Step.extra``.
-
-    Raises:
-        SnippetFormatError: A required field is missing or a field has the
-            wrong type.
-    """
-    try:
-        return _step(snippet)
-    except FieldError as exc:
-        where = f" file {source}" if source is not None else ""
-        raise SnippetFormatError(f"snippet{where}: {exc}") from exc
-
-
-def _step(snippet: Json) -> Step:
-    """Build a Step from a snippet, reporting bad fields as ``FieldError``.
-
-    Raises:
-        FieldError: A required field is missing or a field has the wrong type.
-    """
-    fields = Fields(snippet)
-    metrics = fields.optional_object("processMetrics")
-    load = fields.optional_object("dynamicSystemInformation")
-    return Step(
-        role=fields.string("role"),
-        command=fields.optional_string("command"),
-        working_dir=fields.string("workingDir"),
-        result=fields.optional_int("result"),
-        time_start_ms=fields.integer("timeStart"),
-        duration_ms=fields.integer("duration"),
-        target=fields.optional_string("target"),
-        target_labels=fields.strings("targetLabels"),
-        outputs=fields.strings("outputs"),
-        output_sizes=fields.integers("outputSizes"),
-        source=fields.optional_string("source"),
-        language=fields.optional_string("language"),
-        config=fields.optional_string("config"),
-        test_name=fields.optional_string("testName"),
-        show_only=fields.optional_bool("showOnly"),
-        cmake_content=fields.optional_string("cmakeContent"),
-        trace_file=fields.optional_string("traceFile"),
-        stdout=fields.optional_string("stdout"),
-        stderr=fields.optional_string("stderr"),
-        interrupt_signal=fields.optional_int("interruptSignal"),
-        process_metrics=_process_metrics(metrics) if metrics is not None else None,
-        host_load=_host_load(load) if load is not None else None,
-        extra={key: value for key, value in snippet.items() if key not in KNOWN_SNIPPET_FIELDS},
-    )
 
 
 def command_from_snippet(

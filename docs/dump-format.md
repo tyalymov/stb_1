@@ -81,7 +81,7 @@ is not copied and leaves a warning in the manifest.
 Neither the callback nor the readers validate against the vendored schema:
 a CMake newer than it writes fields and versions the schema forbids, and the
 point of keeping raw files is that such a dump is still stored and still
-reads, unknown snippet fields landing in `Step.extra`. The schema serves the
+reads, unknown snippet fields landing in `Command.extra`. The schema serves the
 tests, which check longpole's reading of the format against CMake's own
 description of it.
 

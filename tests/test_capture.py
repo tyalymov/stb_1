@@ -57,11 +57,10 @@ def _roles(store: Store, hook: str) -> dict[str, int]:
     return counts
 
 
-def _target_names(store: Store, directory: Path) -> list[str] | None:
-    """Names of the targets in the File API reply that applies to a dump, or None without one."""
-    manifest = dump.read_manifest(directory)
-    reply_dir = store.reply_for(directory.name, Path(manifest.build_dir))
-    if reply_dir is None:
+def _target_names(directory: Path) -> list[str] | None:
+    """Names of the targets in the File API reply a dump holds, or None without one."""
+    reply_dir = dump.reply_dir(directory)
+    if not reply_dir.is_dir():
         return None
     reply = fileapi.read_reply(reply_dir)
     assert reply is not None
@@ -105,7 +104,8 @@ def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
     index = dump.read_index(dump_dir)
     expected_minor = {3: 0, 4: 1, 5: 2}[cmake_version_of(cmake_binary)[1]]
     assert index.version.minor == expected_minor
-    assert _target_names(store, dump_dir) == ["a", "b", "c"], "borrowed from the postGenerate run"
+    assert _target_names(_newest(store, "postGenerate")) == ["a", "b", "c"]
+    assert _target_names(dump_dir) is None, "only a configure copies the reply"
     assert manifest.environment.generator == "Ninja"
     assert index.system is not None
 
@@ -154,11 +154,11 @@ def test_tree_generated_before_the_query_records_only_the_wrapper_until_reconfig
     store = Store(store_dir)
     half = store.resolve("latest")
     assert _snippet_roles(half) == ["cmakeBuild"]
-    assert _target_names(store, half) is None, "no configure was recorded before this build"
+    assert _target_names(half) is None
 
     project.configure()
     project.build()
-    assert _target_names(store, store.resolve("latest")) is not None
+    assert _target_names(_newest(store, "postGenerate")) is not None
     assert _roles(store, "postCMakeBuild") == CHAIN_BUILD_ROLES
 
 

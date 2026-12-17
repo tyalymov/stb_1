@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 
 from longpole import __version__
 from longpole.cmake import ctest, fileapi, snippets, tooling
-from longpole.errors import CMakeToolError
+from longpole.errors import CMakeToolError, SnippetFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import capture_time
 from longpole.plugins.api import (
@@ -239,8 +239,12 @@ def _session(
     commands: list[Command] = []
     warnings: list[str] = []
     for position, path in enumerate(index.snippet_paths):
+        try:
+            document = load_object(path)
+        except FieldError as exc:
+            raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
         command, found = snippets.command_from_snippet(
-            load_object(path),
+            document,
             id=f"{capture.kind}:{position}",
             session=capture.kind,
             roots=ctx.roots,

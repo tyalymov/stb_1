@@ -179,7 +179,7 @@ def _fill(directory: Path, run: CaptureSpec) -> Manifest:
 
 
 def _snippet(step: StepSpec, version: DataVersion) -> Json:
-    """One snippet as CMake writes it, the inverse of ``snippets.step_from_snippet``."""
+    """One snippet as CMake writes it, the inverse of ``snippets.command_from_snippet``."""
     document: Json = {
         "version": {"major": version.major, "minor": version.minor},
         "role": step.role,

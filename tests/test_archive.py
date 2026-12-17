@@ -10,7 +10,6 @@ from longpole import dump
 from longpole.errors import DumpFormatError
 from longpole.store import Store
 from tests.support.captures import CaptureSpec, sample_capture, write_capture, write_dump
-from tests.support.legacy import capture_of
 
 
 def _dump(run: CaptureSpec, tmp_path: Path) -> Path:
@@ -27,7 +26,7 @@ def test_pack_and_unpack_round_trip(tmp_path: Path) -> None:
     assert archive.is_file()
     extracted = dump.unpack(archive, tmp_path / "dest")
     assert extracted == tmp_path / "dest" / run.capture_id
-    assert dump.read_capture(extracted) == capture_of(run)
+    assert dump.read_manifest(extracted) == run.manifest
     assert (extracted / "raw" / "core.cmake" / "index.json").is_file()
     assert not list((tmp_path / "dest").glob(".unpack-*"))
 
@@ -71,8 +70,8 @@ def test_store_pack_and_import_move_a_run_between_stores(tmp_path: Path) -> None
     target = Store(tmp_path / "target")
     imported = target.import_archive(archive)
     assert imported == target.captures_dir / run.capture_id
-    assert target.read("latest") == capture_of(run)
-    assert target.read("label:baseline") == capture_of(run)
+    assert target.resolve("latest") == imported
+    assert target.resolve("label:baseline") == imported
     assert [summary.capture_id for summary in target.summaries()] == [run.capture_id]
 
     with pytest.raises(FileExistsError):

@@ -6,21 +6,17 @@ import os
 import re
 import shutil
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from longpole.cmake import fileapi, snippets
-from longpole.env import collect
-from longpole.model import Capture, Manifest, new_capture_id
+from longpole.cmake import fileapi
 from tests.support.cmake import (
     CapturedIndex,
     CMakeProject,
     InstrumentationQuery,
     instrumentation_options,
 )
-from tests.support.legacy import capture_from_stub
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MINIMUM_VERSION = (4, 3)
@@ -182,57 +178,3 @@ def built_chain(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) ->
             project=project, version=version, captures=tuple(project.captured())
         )
     return _BUILT_CHAINS[cmake_binary]
-
-
-@pytest.fixture
-def chain_capture(built_chain: BuiltChain) -> Capture:
-    """The chain fixture's build run assembled from what CMake wrote, graph included."""
-    capture = built_chain.build_capture
-    index = snippets.read_index(
-        capture.directory / "index.json", data_dir=capture.directory / "snippets"
-    )
-    reply = fileapi.read_reply(fileapi.reply_dir(built_chain.project.build_dir))
-    assert reply is not None
-    return Capture(
-        capture_id=new_capture_id(datetime.now(UTC)),
-        manifest=Manifest(
-            tool_version="test",
-            hook=index.hook,
-            build_dir=str(index.build_dir),
-            environment=collect(built_chain.project.build_dir),
-        ),
-        data_version=index.version,
-        steps=snippets.read_steps(index),
-        graph=fileapi.graph_from_reply(reply),
-        toolchains=fileapi.toolchains_from_reply(reply),
-        system=index.system,
-    )
-
-
-_FANOUT_RUNS: dict[Path, Capture] = {}
-
-
-@pytest.fixture
-def fanout_capture(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) -> Capture:
-    """The fan-out fixture built once with eight jobs, with its graph, for parallelism tests.
-
-    Eight independent generators overlap when the build tool may run eight
-    jobs, which is what the utilization and critical path analyzers need to
-    see. Built once per session with the default CMake; the tree is not
-    exposed, so nothing can modify it.
-    """
-    if cmake_binary not in _FANOUT_RUNS:
-        project = make_project("fanout", tmp_path_factory.mktemp("built-fanout"), cmake_binary)
-        project.write_query(
-            InstrumentationQuery(
-                hooks=("postCMakeBuild",),
-                callbacks=(project.callback,),
-                options=instrumentation_options(cmake_version_of(cmake_binary)),
-            )
-        )
-        fileapi.write_query(project.build_dir)
-        project.configure()
-        project.build("--parallel", "8")
-        capture = next(c for c in project.captured() if c.hook == "postCMakeBuild")
-        _FANOUT_RUNS[cmake_binary] = capture_from_stub(capture, project.build_dir)
-    return _FANOUT_RUNS[cmake_binary]

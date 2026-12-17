@@ -1,16 +1,12 @@
-"""Data model of one capture: what one callback invocation stored.
+"""Value types the capture dump and the run share.
 
-Everything longpole stores or analyses is one of these frozen dataclasses.
-They mirror what CMake records, under our own names: a :class:`Step` is one
-instrumentation snippet, a :class:`Graph` is the target dependency graph from
-the File API, :class:`SystemInfo` is the static host description from an
-index, and a :class:`Capture` ties them together with a :class:`Manifest` that
-says where, when and how the data was captured.
+The CMake data version, the per-command metrics, the static host description
+from an index, the environment of a capture, the plugin statuses and the
+manifest that says where, when and how a capture was taken. The run, the
+enriched graph and the report have modules of their own.
 
 Times are integer milliseconds, as CMake writes them. Fields that only newer
-data versions carry are ``None`` when the data predates them. Anything in a
-snippet this version of longpole does not know ends up in ``Step.extra``, so a
-dump written today can be re-read by a smarter reader tomorrow.
+data versions carry are ``None`` when the data predates them.
 """
 
 from __future__ import annotations
@@ -22,23 +18,6 @@ from typing import Final, Literal
 
 DUMP_FORMAT_VERSION: Final = 4
 """Version of the on-disk capture layout described in ``docs/dump-format.md``."""
-
-KNOWN_ROLES: Final = frozenset(
-    {
-        "configure",
-        "generate",
-        "compile",
-        "link",
-        "custom",
-        "build",
-        "cmakeBuild",
-        "cmakeInstall",
-        "install",
-        "ctest",
-        "test",
-    }
-)
-"""Snippet roles the v1 API defines. A step may carry another role if CMake grows one."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -99,136 +78,6 @@ class HostLoad:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Step:
-    """One command CMake launched and timed: a normalised instrumentation snippet.
-
-    One snippet is one launched command, not one CMake-level action. A static
-    library therefore yields several ``link`` steps (four under Ninja: ``rm``,
-    ``ar``, ``ranlib`` and ``touch``; two under Makefiles) and a
-    custom command with two ``COMMAND`` entries yields two ``custom`` steps.
-    Group by ``target`` or ``outputs`` before reasoning about a target's cost.
-
-    Attributes:
-        role: What kind of command this was; one of :data:`KNOWN_ROLES` unless
-            CMake has added a role this version does not know.
-        command: Full command line. ``None`` only for the ``build`` role, which
-            CMake records without one.
-        working_dir: Directory the command ran in.
-        result: Exit code, or ``None`` when CMake could not determine it.
-        time_start_ms: Start time, milliseconds since the Unix epoch.
-        duration_ms: Wall-clock duration in milliseconds.
-        target: CMake target the command belongs to; set for compile and link
-            steps and for custom commands attached to a target.
-        target_labels: ``LABELS`` property of that target, if any.
-        outputs: Files the command produced, relative to ``working_dir``.
-        output_sizes: Size in bytes of each entry of ``outputs``, same order.
-        source: Source file of a compile step.
-        language: Language of a compile or link step as the snippet spells it,
-            ``C`` or ``C++``; the File API and CMake variables say ``CXX`` for
-            the same language.
-        config: Build configuration such as ``Debug``; empty for single-config
-            generators, ``None`` for roles that do not carry one.
-        test_name: Name of the test for a ``test`` step.
-        show_only: Whether ``ctest`` ran with ``--show-only``; ``ctest`` steps only.
-        cmake_content: Path of the CMake content file, relative to the data
-            directory, or ``None``.
-        trace_file: Compiler trace copied by CMake, relative to the data
-            directory (data 1.1 and later); ``None`` when absent.
-        stdout: Captured standard output (data 1.1 and later, by request).
-        stderr: Captured standard error (data 1.1 and later, by request).
-        interrupt_signal: Signal that interrupted the command (data 1.2 and later).
-        process_metrics: Resource usage of the command (data 1.2 and later).
-        host_load: Host memory and load around the command, when requested.
-        extra: Snippet fields this version does not know, verbatim.
-    """
-
-    role: str
-    command: str | None
-    working_dir: str
-    result: int | None
-    time_start_ms: int
-    duration_ms: int
-    target: str | None = None
-    target_labels: tuple[str, ...] = ()
-    outputs: tuple[str, ...] = ()
-    output_sizes: tuple[int, ...] = ()
-    source: str | None = None
-    language: str | None = None
-    config: str | None = None
-    test_name: str | None = None
-    show_only: bool | None = None
-    cmake_content: str | None = None
-    trace_file: str | None = None
-    stdout: str | None = None
-    stderr: str | None = None
-    interrupt_signal: int | None = None
-    process_metrics: ProcessMetrics | None = None
-    host_load: HostLoad | None = None
-    extra: dict[str, object] = field(default_factory=dict[str, object])
-
-    @property
-    def time_end_ms(self) -> int:
-        """Start plus duration, milliseconds since the epoch."""
-        return self.time_start_ms + self.duration_ms
-
-
-@dataclass(frozen=True, kw_only=True)
-class TargetNode:
-    """One CMake target as the File API describes it.
-
-    Attributes:
-        id: File API target id, unique within a build tree, e.g.
-            ``b::@6890427a1f51a3e7e1df``.
-        name: Target name as written in ``CMakeLists.txt``.
-        type: ``EXECUTABLE``, ``SHARED_LIBRARY``, ``STATIC_LIBRARY``,
-            ``OBJECT_LIBRARY``, ``UTILITY`` and so on.
-        artifacts: Files the target produces, relative to the build directory.
-        sources: Source files of the target, as the File API lists them.
-    """
-
-    id: str
-    name: str
-    type: str
-    artifacts: tuple[str, ...] = ()
-    sources: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, kw_only=True)
-class Graph:
-    """Target dependency graph of a build tree.
-
-    An edge ``(dependent, dependency)`` means ``dependent`` cannot be built
-    before ``dependency`` is done. The File API lists the dependencies a
-    generator enforces, which includes transitive link dependencies, so the
-    graph may contain edges that are implied by others.
-
-    Attributes:
-        source: Where the graph came from; ``file-api`` for now.
-        targets: Every target of the build tree.
-        edges: ``(dependent_id, dependency_id)`` pairs over target ids.
-    """
-
-    source: str
-    targets: tuple[TargetNode, ...]
-    edges: tuple[tuple[str, str], ...]
-
-    def target(self, target_id: str) -> TargetNode:
-        """Look a target up by its File API id.
-
-        Raises:
-            KeyError: No target has that id.
-        """
-        for node in self.targets:
-            if node.id == target_id:
-                return node
-        raise KeyError(target_id)
-
-    def dependencies_of(self, target_id: str) -> tuple[str, ...]:
-        """Ids of the targets that must be built before the given one."""
-        return tuple(dependency for dependent, dependency in self.edges if dependent == target_id)
-
-
-@dataclass(frozen=True, kw_only=True)
 class SystemInfo:
     """Static description of the host, from an index's ``staticSystemInformation``.
 
@@ -255,23 +104,6 @@ class SystemInfo:
     physical_cpus: int | None
     total_memory_mib: int | None
     raw: dict[str, object] = field(default_factory=dict[str, object])
-
-
-@dataclass(frozen=True, kw_only=True)
-class Toolchain:
-    """Compiler CMake selected for one language, from the File API ``toolchains`` reply.
-
-    Attributes:
-        language: ``C``, ``CXX`` and so on.
-        compiler_id: CMake's compiler id, e.g. ``AppleClang`` or ``GNU``.
-        compiler_path: Path to the compiler executable.
-        compiler_version: Version string as CMake detected it.
-    """
-
-    language: str
-    compiler_id: str | None
-    compiler_path: str | None
-    compiler_version: str | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -355,46 +187,3 @@ class Manifest:
     environment: Environment
     labels: tuple[str, ...] = ()
     plugins: tuple[PluginStatus, ...] = ()
-
-
-@dataclass(frozen=True, kw_only=True)
-class Capture:
-    """One captured index: its steps, the target graph and the host description.
-
-    Attributes:
-        capture_id: Store id, see :func:`new_capture_id`; the dump directory's name.
-        manifest: Capture metadata.
-        data_version: Version of the instrumentation data, from the index.
-        steps: Every step the index listed, in index order.
-        graph: Target dependency graph, or ``None`` when no File API reply
-            describes the tree as it was for this capture.
-        toolchains: Compilers per language from the same reply; empty without one.
-        system: Static host information, or ``None`` when the query did not
-            ask for it.
-    """
-
-    capture_id: str
-    manifest: Manifest
-    data_version: DataVersion
-    steps: tuple[Step, ...]
-    graph: Graph | None = None
-    toolchains: tuple[Toolchain, ...] = ()
-    system: SystemInfo | None = None
-
-    @property
-    def created_at(self) -> datetime:
-        """Capture time, read from the id."""
-        return capture_time(self.capture_id)
-
-    def steps_with_role(self, role: str) -> tuple[Step, ...]:
-        """Select steps of one role, keeping index order."""
-        return tuple(step for step in self.steps if step.role == role)
-
-    @property
-    def span_ms(self) -> int:
-        """Wall-clock span from the earliest start to the latest end; 0 with no steps."""
-        if not self.steps:
-            return 0
-        start = min(step.time_start_ms for step in self.steps)
-        end = max(step.time_end_ms for step in self.steps)
-        return end - start

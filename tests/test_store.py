@@ -15,7 +15,6 @@ from longpole.env import collect
 from longpole.errors import (
     DumpFormatError,
     RunFormatError,
-    SnippetFormatError,
     UnknownReferenceError,
 )
 from longpole.model import DataVersion, Manifest, new_capture_id
@@ -25,12 +24,10 @@ from longpole.store import CaptureSummary, Store
 from tests.conftest import BuiltChain
 from tests.support.captures import (
     CaptureSpec,
-    raw_files,
     sample_capture,
     write_capture,
     write_dump,
 )
-from tests.support.legacy import capture_of
 
 
 def _dump(run: CaptureSpec, tmp_path: Path) -> Path:
@@ -38,10 +35,15 @@ def _dump(run: CaptureSpec, tmp_path: Path) -> Path:
     return write_dump(tmp_path / run.capture_id, run)
 
 
-def test_dump_round_trip_preserves_every_field(tmp_path: Path) -> None:
-    """Raw files written for a run read back as an equal run, optional parts included."""
+def test_a_dump_reads_back_its_manifest_and_index(tmp_path: Path) -> None:
+    """Raw files written for a capture read back as its manifest and its index."""
     run = sample_capture()
-    assert dump.read_capture(_dump(run, tmp_path)) == capture_of(run)
+    directory = _dump(run, tmp_path)
+    assert dump.read_manifest(directory) == run.manifest
+    index = dump.read_index(directory)
+    assert index.version == run.data_version
+    assert len(index.snippet_paths) == len(run.steps)
+    assert all(path.is_file() for path in index.snippet_paths)
 
 
 def test_dump_layout_matches_the_documented_format(tmp_path: Path) -> None:
@@ -60,34 +62,11 @@ def test_dump_layout_matches_the_documented_format(tmp_path: Path) -> None:
     assert (raw / "fileapi" / "codemodel-v2.json").is_file()
 
 
-def test_a_run_without_a_reply_has_no_graph_unless_lent_one(tmp_path: Path) -> None:
-    """Without raw/fileapi the run reads back graphless; a reply directory passed in fills it."""
-    run = sample_capture(with_graph=False, with_system=False)
-    directory = _dump(run, tmp_path)
+def test_a_capture_without_a_reply_has_no_fileapi_directory(tmp_path: Path) -> None:
+    """Only a configure copies the File API reply into its dump."""
+    directory = _dump(sample_capture(with_graph=False, with_system=False), tmp_path)
     assert not (directory / "raw" / "core.cmake" / "fileapi").exists()
-    assert dump.read_capture(directory) == capture_of(run)
-
-    lender = raw_files(sample_capture(), tmp_path / "lender")
-    assert lender.reply_dir is not None
-    borrowed = dump.read_capture(directory, reply_from=lender.reply_dir)
-    assert borrowed.graph == capture_of(sample_capture()).graph
-    assert borrowed.toolchains == capture_of(sample_capture()).toolchains
-
-
-def test_unknown_snippet_fields_survive_a_read(tmp_path: Path) -> None:
-    """A field this longpole does not know lands in Step.extra instead of failing the read."""
-    run = sample_capture()
-    loaded = dump.read_capture(_dump(run, tmp_path))
-    assert [step.extra for step in loaded.steps if step.extra] == [{"futureField": 2}]
-
-
-def test_broken_snippet_is_a_format_error_naming_the_file(tmp_path: Path) -> None:
-    """A corrupted snippet is reported by name; the dump stays on disk for a fix."""
-    directory = _dump(sample_capture(), tmp_path)
-    victim = sorted((directory / "raw" / "core.cmake" / "data").iterdir())[1]
-    victim.write_text("{broken", encoding="utf-8")
-    with pytest.raises(SnippetFormatError, match=victim.name):
-        dump.read_capture(directory)
+    assert not dump.reply_dir(directory).is_dir()
 
 
 def test_format_3_capture_is_refused(tmp_path: Path) -> None:
@@ -97,7 +76,7 @@ def test_format_3_capture_is_refused(tmp_path: Path) -> None:
     manifest["format_version"] = 3
     (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(DumpFormatError, match="is format 3; this longpole reads format 4"):
-        dump.read_capture(directory)
+        dump.read_manifest(directory)
 
 
 def test_plugin_statuses_survive_the_manifest(tmp_path: Path) -> None:
@@ -116,16 +95,14 @@ def _failed_core_cmake(run: CaptureSpec) -> CaptureSpec:
     return replace(run, manifest=replace(run.manifest, plugins=(failed,)))
 
 
-def test_a_capture_whose_core_cmake_failed_lists_but_does_not_read(tmp_path: Path) -> None:
-    """It lists with no steps; reading it says what failed instead of a missing file."""
+def test_a_capture_whose_core_cmake_failed_lists_with_the_reason(tmp_path: Path) -> None:
+    """It lists with no steps and says what failed instead of a missing file."""
     store = Store(tmp_path / "store")
     directory = write_capture(store, _failed_core_cmake(sample_capture()))
     (directory / "raw" / "core.cmake" / "index.json").unlink()
     assert [summary.step_count for summary in store.summaries()] == [0]
     (summary,) = store.summaries()
     assert summary.problem == "core.cmake failed: FileNotFoundError: ghost-1.json"
-    with pytest.raises(DumpFormatError, match=r"core\.cmake failed: FileNotFoundError"):
-        store.read("latest")
 
 
 def test_a_capture_with_an_unreadable_index_is_a_problem_not_a_crash(tmp_path: Path) -> None:
@@ -162,7 +139,7 @@ def test_broken_manifest_is_a_dump_format_error(tmp_path: Path) -> None:
     manifest["hook"] = 7
     (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(DumpFormatError, match="hook"):
-        dump.read_capture(directory)
+        dump.read_manifest(directory)
 
 
 def test_run_ids_sort_by_time() -> None:
@@ -204,7 +181,7 @@ def test_store_lists_oldest_first_and_the_last_name_is_the_latest(tmp_path: Path
     first = CaptureSummary.read(store.captures_dir / runs[0].capture_id)
     assert store.summaries()[0] == first
     assert first.step_count == len(runs[0].steps)
-    assert store.latest() == capture_of(runs[2])
+    assert store.resolve("latest") == store.captures_dir / runs[2].capture_id
     assert [path.name for path in (tmp_path / "store").iterdir()] == ["captures"]
 
 
@@ -212,12 +189,13 @@ def test_references_resolve_to_the_right_run(tmp_path: Path) -> None:
     """latest, latest~N, id prefixes and label: all find their run; a path is itself."""
     store = Store(tmp_path / "store")
     first, second, third = _three_captures(store)
-    assert store.read("latest") == capture_of(third)
-    assert store.read("latest~1") == capture_of(second)
-    assert store.read("latest~2") == capture_of(first)
-    assert store.read("20261031T120000") == capture_of(first)
-    assert store.read("label:ci:7") == capture_of(second)
-    assert store.read(str(store.captures_dir / second.capture_id)) == capture_of(second)
+    directory = store.captures_dir
+    assert store.resolve("latest") == directory / third.capture_id
+    assert store.resolve("latest~1") == directory / second.capture_id
+    assert store.resolve("latest~2") == directory / first.capture_id
+    assert store.resolve("20261031T120000") == directory / first.capture_id
+    assert store.resolve("label:ci:7") == directory / second.capture_id
+    assert store.resolve(str(directory / second.capture_id)) == directory / second.capture_id
 
 
 def test_unresolvable_references_say_why(tmp_path: Path) -> None:
@@ -237,7 +215,6 @@ def test_unresolvable_references_say_why(tmp_path: Path) -> None:
 def test_empty_store_has_no_latest(tmp_path: Path) -> None:
     """A store that was never written to is empty, not broken."""
     store = Store(tmp_path / "store")
-    assert store.latest() is None
     assert store.summaries() == []
     with pytest.raises(UnknownReferenceError):
         store.resolve("latest")
@@ -275,7 +252,7 @@ def test_prune_keeps_the_newest_and_fixes_latest(tmp_path: Path) -> None:
     assert removed == [first.capture_id, second.capture_id]
     assert [s.capture_id for s in store.summaries()] == [third.capture_id]
     assert not (store.captures_dir / first.capture_id).exists()
-    assert store.read("latest") == capture_of(third)
+    assert store.resolve("latest") == store.captures_dir / third.capture_id
 
 
 def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
@@ -286,14 +263,12 @@ def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
     write_capture(store, old)
     write_capture(store, recent)
     assert store.prune(older_than=timedelta(days=30)) == [old.capture_id]
-    assert store.read("latest") == capture_of(recent)
+    assert store.resolve("latest") == store.captures_dir / recent.capture_id
 
     assert store.prune(older_than=timedelta(seconds=-60)) == [recent.capture_id]
-    assert store.latest() is None
+    assert store.summaries() == []
 
 
-@pytest.mark.cmake
-@pytest.mark.slow
 def _copy_real_capture(
     directory: Path, index: snippets.Index, built_chain: BuiltChain, manifest: Manifest
 ) -> Manifest:
@@ -310,10 +285,12 @@ def _copy_real_capture(
     return manifest
 
 
+@pytest.mark.cmake
+@pytest.mark.slow
 def test_a_real_capture_round_trips_through_the_store(
     built_chain: BuiltChain, tmp_path: Path
 ) -> None:
-    """What the callback copies from a real build reads back as a complete run."""
+    """What the callback copies from a real build lists with its steps and reads back as copied."""
     capture = built_chain.build_capture
     index = snippets.read_index(
         capture.directory / "index.json", data_dir=capture.directory / "snippets"
@@ -332,47 +309,18 @@ def test_a_real_capture_round_trips_through_the_store(
         lambda directory: _copy_real_capture(directory, index, built_chain, manifest),
     )
 
-    loaded = store.read("latest")
-    assert loaded.capture_id == capture_id
-    assert loaded.manifest == manifest
-    assert loaded.steps == snippets.read_steps(index)
-    assert loaded.graph is not None
-    assert sorted(target.name for target in loaded.graph.targets) == ["a", "b", "c"]
-    assert [toolchain.language for toolchain in loaded.toolchains] == ["C"]
-    assert loaded.system == index.system
-    assert loaded.data_version == DataVersion(
-        major=1, minor={3: 0, 4: 1, 5: 2}[built_chain.version[1]]
-    )
-    dump_dir = store.captures_dir / capture_id
-    raw = dump_dir / "raw" / "core.cmake"
-    assert len(list((raw / "data").iterdir())) == len(loaded.steps)
+    directory = store.resolve("latest")
+    assert directory.name == capture_id
+    assert dump.read_manifest(directory) == manifest
+    (summary,) = store.summaries()
+    assert summary.problem is None
+    assert summary.step_count == len(index.snippet_paths)
+    copied = dump.read_index(directory)
+    assert copied.system == index.system
+    assert copied.version == DataVersion(major=1, minor={3: 0, 4: 1, 5: 2}[built_chain.version[1]])
+    raw = directory / "raw" / "core.cmake"
+    assert len(list((raw / "data").iterdir())) == summary.step_count
     assert (raw / "fileapi").is_dir()
-
-
-def test_a_build_borrows_the_graph_from_the_configure_before_it(tmp_path: Path) -> None:
-    """A run without a reply gets the newest earlier reply of its tree, and only its tree."""
-    store = Store(tmp_path / "store")
-    configure = sample_capture(capture_id="20261031T120000.000Z-000001")
-    build = sample_capture(
-        capture_id="20261031T120100.000Z-000002",
-        with_graph=False,
-    )
-    elsewhere = sample_capture(
-        capture_id="20261031T120200.000Z-000003",
-        build_dir="/elsewhere/build",
-        with_graph=False,
-    )
-    earlier_build = sample_capture(
-        capture_id="20261031T115900.000Z-000000",
-        with_graph=False,
-    )
-    for run in (earlier_build, configure, build, elsewhere):
-        write_capture(store, run)
-
-    assert store.read(build.capture_id).graph == capture_of(configure).graph
-    assert store.read(build.capture_id).toolchains == capture_of(configure).toolchains
-    assert store.read(elsewhere.capture_id).graph is None, "another tree"
-    assert store.read(earlier_build.capture_id).graph is None, "before any configure"
 
 
 def test_runs_captured_within_one_second_keep_capture_order(tmp_path: Path) -> None:

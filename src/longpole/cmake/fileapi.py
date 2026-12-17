@@ -21,7 +21,6 @@ from pathlib import Path
 
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.model import Graph, TargetNode, Toolchain
 from longpole.paths import PathRoots
 from longpole.run import Backtrace, EdgeKind, Frame, Source, Target, TargetEdge, TargetGraph
 
@@ -127,41 +126,6 @@ def _shared_files(reply: Fields) -> dict[str, str]:
         if entry is not None and isinstance(entry.get("jsonFile"), str):
             files[kind] = Fields(entry).string("jsonFile")
     return files
-
-
-def graph_from_reply(reply: Reply, *, configuration: str | None = None) -> Graph:
-    """Build the target graph from a codemodel reply.
-
-    Single-configuration generators have exactly one configuration; for a
-    multi-configuration generator the first is used unless one is named.
-    Edges follow the codemodel's ``dependencies``, which list what the
-    generator makes a target wait for, transitive link dependencies included.
-
-    Raises:
-        FileApiError: The codemodel or a target file lacks a promised field,
-            or the named configuration does not exist.
-    """
-    try:
-        configurations = Fields(reply.codemodel).objects("configurations")
-        chosen = _configuration(configurations, configuration)
-        targets: list[TargetNode] = []
-        edges: list[tuple[str, str]] = []
-        for entry in chosen.objects("targets"):
-            target = Fields(load_object(reply.reply_dir / entry.string("jsonFile")))
-            target_id = target.string("id")
-            targets.append(
-                TargetNode(
-                    id=target_id,
-                    name=target.string("name"),
-                    type=target.string("type"),
-                    artifacts=tuple(a.string("path") for a in target.objects("artifacts")),
-                    sources=tuple(s.string("path") for s in target.objects("sources")),
-                )
-            )
-            edges.extend((target_id, dep.string("id")) for dep in target.objects("dependencies"))
-    except FieldError as exc:
-        raise FileApiError(f"File API codemodel in {reply.reply_dir}: {exc}") from exc
-    return Graph(source="file-api", targets=tuple(targets), edges=tuple(edges))
 
 
 def codemodel_paths(reply: Reply) -> tuple[str, str]:
@@ -393,32 +357,6 @@ def _walk(graph: _BacktraceGraph, node: int | None, roots: PathRoots, *, base: s
             )
         current = entry.optional_int("parent")
     raise FieldError("backtrace graph has a parent loop")
-
-
-def toolchains_from_reply(reply: Reply) -> tuple[Toolchain, ...]:
-    """Read which compiler CMake chose for each language.
-
-    Raises:
-        FileApiError: The toolchains object lacks a promised field.
-    """
-    if reply.toolchains is None:
-        return ()
-    try:
-        toolchains: list[Toolchain] = []
-        for entry in Fields(reply.toolchains).objects("toolchains"):
-            compiler = entry.optional_object("compiler")
-            about = Fields(compiler) if compiler is not None else Fields({})
-            toolchains.append(
-                Toolchain(
-                    language=entry.string("language"),
-                    compiler_id=about.optional_string("id"),
-                    compiler_path=about.optional_string("path"),
-                    compiler_version=about.optional_string("version"),
-                )
-            )
-    except FieldError as exc:
-        raise FileApiError(f"File API toolchains in {reply.reply_dir}: {exc}") from exc
-    return tuple(toolchains)
 
 
 def _configuration(configurations: tuple[Fields, ...], name: str | None) -> Fields:

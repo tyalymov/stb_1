@@ -1,13 +1,12 @@
-"""Write a capture and read it back, in the layout ``docs/dump-format.md`` fixes.
+"""Write a capture and read its manifest and index, in the layout ``docs/dump-format.md`` fixes.
 
 A dump is a directory named after the capture id with two things in it:
 ``manifest.json``, what the callback knew at capture time, and ``raw/``,
 what each capture plugin stored. CMake's own files, the index, every
 snippet it listed and, after a configure, the File API reply, are
-``raw/core.cmake/``. Steps, graph, toolchains and the host description are
-parsed out of there on every read, so the callback never parses anything
-that could fail while CMake is about to delete the originals, and a dump
-written today reads with whatever a later longpole knows about the data.
+``raw/core.cmake/``. ``assemble`` parses them, so the callback never parses
+anything that could fail while CMake is about to delete the originals, and a
+dump written today reads with whatever a later longpole knows about the data.
 """
 
 from __future__ import annotations
@@ -21,12 +20,11 @@ from typing import cast, get_args
 
 import zstandard
 
-from longpole.cmake import fileapi, snippets
+from longpole.cmake import snippets
 from longpole.errors import DumpFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import (
     DUMP_FORMAT_VERSION,
-    Capture,
     Environment,
     Manifest,
     PluginState,
@@ -99,42 +97,6 @@ def core_cmake_problem(manifest: Manifest) -> str | None:
 def reply_dir(directory: Path) -> Path:
     """Where a dump keeps its copy of the File API reply, existing or not."""
     return core_cmake.reply_dir(core_cmake.raw_dir(directory))
-
-
-def read_capture(directory: Path, *, reply_from: Path | None = None) -> Capture:
-    """Parse a dump into a capture.
-
-    The schema check is off here on purpose: data from a CMake newer than
-    this longpole has fields the vendored schema forbids, and the point of
-    keeping raw files is that such a dump still reads, unknown fields landing
-    in ``Step.extra``.
-
-    Raises:
-        FileNotFoundError: The manifest, the index or a listed snippet is missing.
-        DumpFormatError: The manifest is malformed, or says ``core.cmake`` did
-            not store its files.
-        IndexFormatError: The index is not v1 data.
-        SnippetFormatError: A snippet is not v1 data.
-        FileApiError: The reply exists but cannot be read.
-    """
-    manifest = read_manifest(directory)
-    problem = core_cmake_problem(manifest)
-    if problem is not None:
-        raise DumpFormatError(f"capture {directory}: {problem}")
-    index = read_index(directory)
-    steps = snippets.read_steps(index, validate_schema=False)
-    own = reply_dir(directory)
-    source = own if own.is_dir() else reply_from
-    reply = fileapi.read_reply(source) if source is not None else None
-    return Capture(
-        capture_id=directory.name,
-        manifest=manifest,
-        data_version=index.version,
-        steps=steps,
-        graph=fileapi.graph_from_reply(reply) if reply is not None else None,
-        toolchains=fileapi.toolchains_from_reply(reply) if reply is not None else (),
-        system=index.system,
-    )
 
 
 def _write_json(path: Path, document: object) -> None:

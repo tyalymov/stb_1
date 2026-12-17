@@ -9,10 +9,7 @@ capture is the last name. Every command gets the store's path
 explicitly through ``--store``; nothing looks for it in the environment or
 the working directory.
 
-A dump holds raw files and is parsed when read. The target graph of a build
-capture comes from the configure before it: a ``postGenerate`` capture keeps a copy
-of the File API reply, and :meth:`Store.read` finds the newest such copy
-for the same tree captured no later than the capture being read.
+A dump holds raw files; ``assemble`` reads them into a run.
 
 Captures and runs are addressed by references: a full or prefix id, ``latest``,
 ``latest~N``, ``label:<name>``, or a path to the directory. Both kinds share
@@ -42,7 +39,7 @@ from longpole.errors import (
     UnknownReferenceError,
     UsageError,
 )
-from longpole.model import Capture, Manifest, capture_time
+from longpole.model import Manifest, capture_time
 from longpole.report import Report
 from longpole.run import Run
 
@@ -184,10 +181,7 @@ class CaptureSummary:
                 paths = dump.read_index(directory).snippet_paths
                 step_count = len(paths)
                 if manifest.hook == "postCTest":
-                    show_only = any(
-                        snippets.read_snippet(path, validate_schema=False).show_only is True
-                        for path in paths
-                    )
+                    show_only = any(snippets.read_show_only(path) for path in paths)
             except (OSError, IndexFormatError, SnippetFormatError) as exc:
                 problem = f"index or snippets unreadable: {exc}"
                 step_count = 0
@@ -438,45 +432,6 @@ class Store:
         """
         entries = [(summary.capture_id, summary.labels) for summary in self.summaries()]
         return _resolve(ref, entries, self.captures_dir, dump.MANIFEST, "capture")
-
-    def read(self, ref: str) -> Capture:
-        """Load and parse the capture a reference names, graph included when one applies.
-
-        Raises:
-            UnknownReferenceError: The reference names no single capture.
-            DumpFormatError: The manifest on disk is malformed.
-            IndexFormatError: The copied index is not v1 data.
-            SnippetFormatError: A copied snippet is not v1 data.
-            FileApiError: The File API reply that applies cannot be read.
-        """
-        directory = self.resolve(ref)
-        manifest = dump.read_manifest(directory)
-        reply = self.reply_for(directory.name, Path(manifest.build_dir))
-        return dump.read_capture(directory, reply_from=reply)
-
-    def reply_for(self, capture_id: str, build_dir: Path) -> Path | None:
-        """The File API reply describing the tree as it was for a capture.
-
-        A configure copies the reply into its own dump; a build does not,
-        because the launcher that records its steps was written into the
-        build system by that configure, and the graph did not change since.
-        So the newest dump of the same tree captured no later than the capture,
-        holding a reply, is the one.
-        """
-        for summary in reversed(self.summaries()):
-            same_tree = summary.build_dir == str(build_dir)
-            not_later = summary.capture_id <= capture_id
-            candidate = dump.reply_dir(self.captures_dir / summary.capture_id)
-            if same_tree and not_later and candidate.is_dir():
-                return candidate
-        return None
-
-    def latest(self) -> Capture | None:
-        """The newest stored capture."""
-        summaries = self.summaries()
-        if not summaries:
-            return None
-        return self.read(summaries[-1].capture_id)
 
     def pack(self, ref: str, into: Path) -> Path:
         """Archive one capture as ``<into>/<capture_id>.tar.zst``.
