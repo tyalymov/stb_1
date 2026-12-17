@@ -26,7 +26,15 @@ BUILTIN = (
         name="core.cmake", value="longpole.plugins.core_cmake:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(
+        name="core.custom", value="longpole.plugins.core_custom:PLUGIN", group=ENTRY_POINT_GROUP
+    ),
+    EntryPoint(
         name="core.files", value="longpole.plugins.core_files:PLUGIN", group=ENTRY_POINT_GROUP
+    ),
+    EntryPoint(
+        name="core.link_inputs",
+        value="longpole.plugins.core_link_inputs:PLUGIN",
+        group=ENTRY_POINT_GROUP,
     ),
 )
 """Built-in plugins, loaded the same way and with the same checks as external ones.

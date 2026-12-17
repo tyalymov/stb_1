@@ -38,7 +38,13 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
     """A broken package cannot hurt a run that does not select it."""
     module = _install(tmp_path, monkeypatch, "acme.probe", "raise RuntimeError('imported')\n")
     assert "acme.probe" in registry.available()
-    assert _ids("core.*") == ["core.cmake", "core.actions", "core.files"]
+    assert _ids("core.*") == [
+        "core.cmake",
+        "core.actions",
+        "core.files",
+        "core.custom",
+        "core.link_inputs",
+    ]
     assert module not in sys.modules
 
 
@@ -47,7 +53,14 @@ def test_a_selected_plugin_loads_and_runs_in_id_order(
 ) -> None:
     """The default-style mask and an explicit id together give both, ordered by id."""
     _install(tmp_path, monkeypatch, "acme.probe")
-    assert _ids("core.*,acme.probe") == ["acme.probe", "core.cmake", "core.actions", "core.files"]
+    assert _ids("core.*,acme.probe") == [
+        "acme.probe",
+        "core.cmake",
+        "core.actions",
+        "core.files",
+        "core.custom",
+        "core.link_inputs",
+    ]
     assert _ids("acme.probe,nothing.like.this") == ["acme.probe"]
 
 
@@ -93,7 +106,13 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
         source=plugin_source("acme.probe"),
         dist="two",
     )
-    assert _ids("core.*") == ["core.cmake", "core.actions", "core.files"]
+    assert _ids("core.*") == [
+        "core.cmake",
+        "core.actions",
+        "core.files",
+        "core.custom",
+        "core.link_inputs",
+    ]
     with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
         _ids("acme.probe")
 
@@ -203,7 +222,13 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
 ) -> None:
     """Not an error, since the masks are shared by stages and longpole versions; but visible."""
     with caplog.at_level(logging.DEBUG, logger="longpole"):
-        assert _ids("core.*,clang") == ["core.cmake", "core.actions", "core.files"]
+        assert _ids("core.*,clang") == [
+            "core.cmake",
+            "core.actions",
+            "core.files",
+            "core.custom",
+            "core.link_inputs",
+        ]
     assert "--plugins clang matches no known plugin" in caplog.text
 
 
