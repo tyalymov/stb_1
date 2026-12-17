@@ -8,15 +8,13 @@ prints one capture's manifest, ``prune`` deletes old captures by count or by age
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
 
-from cyclopts import App, Parameter, Token
+from cyclopts import App
 
 from longpole import output
-from longpole.commands.options import DEFAULT_STORE, Output, StorePath
+from longpole.commands.options import DEFAULT_STORE, Age, Output, StorePath
 from longpole.errors import UsageError
 from longpole.model import Capture
 from longpole.output import OutputFormat
@@ -24,35 +22,6 @@ from longpole.store import CaptureSummary, Store
 from longpole.tables import render, table
 
 log = logging.getLogger(__name__)
-
-_DURATION = re.compile(r"^(\d+)([mhd])$")
-_UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
-
-
-def duration(text: str) -> timedelta:
-    """Parse an age such as ``90m``, ``12h`` or ``7d``.
-
-    Raises:
-        ValueError: The text is not a number followed by m, h or d.
-    """
-    match = _DURATION.match(text.strip())
-    if match is None:
-        raise ValueError(f"{text!r} is not an age like 90m, 12h or 7d")
-    return timedelta(seconds=int(match[1]) * _UNIT_SECONDS[match[2]])
-
-
-def _age(_type: type, tokens: list[Token]) -> timedelta:
-    """Adapt :func:`duration` to the converter signature cyclopts calls.
-
-    Raises:
-        ValueError: The token is not an age.
-    """
-    return duration(tokens[0].value)
-
-
-Age = Annotated[timedelta | None, Parameter(converter=_age, metavar="AGE")]
-"""An option such as ``--since 7d``."""
-
 
 app = App(
     name="captures",

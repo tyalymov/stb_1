@@ -90,6 +90,25 @@ def _resolve(
     raise UnknownReferenceError(f"{ref!r} is ambiguous: {', '.join(matches)}")
 
 
+def _prune(
+    directory: Path, ids: Sequence[str], keep: int | None, older_than: timedelta | None
+) -> list[str]:
+    """Delete the entries of ``directory`` beyond the ``keep`` newest or older than ``older_than``.
+
+    ``ids`` are the stored ids, oldest first; their time is read from the id. Returns the
+    deleted ids, sorted.
+    """
+    doomed: set[str] = set()
+    if keep is not None and keep < len(ids):
+        doomed.update(ids[: len(ids) - keep])
+    if older_than is not None:
+        floor = datetime.now(UTC) - older_than
+        doomed.update(entry for entry in ids if capture_time(entry) < floor)
+    for entry in doomed:
+        shutil.rmtree(directory / entry, ignore_errors=True)
+    return sorted(doomed)
+
+
 def _write_dir(parent: Path, name: str, noun: str, fill: Callable[[Path], None]) -> Path:
     """Create ``parent/name`` atomically: ``fill`` writes into a staging directory.
 
@@ -191,11 +210,18 @@ class RunSummary:
         run_id: Store id of the run, the name of its directory.
         labels: The run's labels.
         build_dir: Build tree of the run, or ``None`` for a run without captures.
+        stages: The stages that have written their file: ``assemble``, ``enrich``, ``analyze``.
     """
 
     run_id: str
     labels: tuple[str, ...]
     build_dir: str | None
+    stages: tuple[str, ...]
+
+    @property
+    def created_at(self) -> datetime:
+        """Assemble time, read from the id."""
+        return capture_time(self.run_id)
 
 
 class Store:
@@ -339,8 +365,18 @@ class Store:
         summaries: list[RunSummary] = []
         for path in self._run_dirs():
             header = runfile.read_run(path).run
+            stages = ["assemble"]
+            if (path / enrichedfile.ENRICHED_FILE).is_file():
+                stages.append("enrich")
+            if (path / reportfile.REPORT_FILE).is_file():
+                stages.append("analyze")
             summaries.append(
-                RunSummary(run_id=path.name, labels=header.labels, build_dir=header.build_dir)
+                RunSummary(
+                    run_id=path.name,
+                    labels=header.labels,
+                    build_dir=header.build_dir,
+                    stages=tuple(stages),
+                )
             )
         return summaries
 
@@ -466,16 +502,18 @@ class Store:
 
     def prune(self, *, keep: int | None = None, older_than: timedelta | None = None) -> list[str]:
         """Delete captures beyond the ``keep`` newest or older than ``older_than``."""
-        summaries = self.summaries()
-        doomed: set[str] = set()
-        if keep is not None and keep < len(summaries):
-            doomed.update(summary.capture_id for summary in summaries[: len(summaries) - keep])
-        if older_than is not None:
-            floor = datetime.now(UTC) - older_than
-            doomed.update(s.capture_id for s in summaries if s.created_at < floor)
-        for capture_id in doomed:
-            shutil.rmtree(self.captures_dir / capture_id, ignore_errors=True)
-        return sorted(doomed)
+        ids = [summary.capture_id for summary in self.summaries()]
+        return _prune(self.captures_dir, ids, keep, older_than)
+
+    def prune_runs(
+        self, *, keep: int | None = None, older_than: timedelta | None = None
+    ) -> list[str]:
+        """Delete runs beyond the ``keep`` newest or older than ``older_than``.
+
+        Captures are left alone: a run can be assembled from them again.
+        """
+        ids = [path.name for path in self._run_dirs()]
+        return _prune(self.runs_dir, ids, keep, older_than)
 
     def _run_dirs(self) -> list[Path]:
         """Run directories under ``runs/``, ignoring staging leftovers."""

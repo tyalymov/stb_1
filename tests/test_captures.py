@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from longpole.cli import main
-from longpole.commands.captures import duration
+from longpole.commands.options import duration
 from longpole.model import new_capture_id
 from longpole.store import Store
 from tests.support.captures import sample_capture, write_capture
