@@ -104,7 +104,7 @@ The rules behind that shape:
   annotations give the types, the defaults make them optional, and the
   `Args:` section of its docstring is the help text, with the docstring's
   first paragraphs as the command's description. A command with actions of
-  its own (`captures show`, `captures prune`) is a cyclopts `App` whose default
+  its own (`captures show`/`prune`, `runs show`/`prune`) is a cyclopts `App` whose default
   function handles the bare command. Options several commands share, such
   as `--store` and `--output-format`, are `Annotated` aliases in
   `commands/options.py`, so their names and help text are written once and
@@ -123,7 +123,8 @@ The rules behind that shape:
 - The module docstring of an entry module is the `--help` output, verbatim.
   A test compares the two, with the help rendered at a fixed width so the
   text does not depend on the terminal; `scripts/sync-cli-help.py`
-  regenerates the docstring after a help string changes.
+  regenerates the docstring after a help string changes. When a command or
+  an option changes, update the command list in `README.md` too.
 
 ## Logging and output
 
@@ -136,6 +137,50 @@ The output layer is `longpole/output.py`: `output.stdout(text)` for
 results, `output.stderr(text)` for messages to the person at the terminal.
 ruff's `T20` rule flags `print` anywhere in the package.
 
+## Plugins
+
+How a plugin is written and registered is in [docs/plugins.md](docs/plugins.md).
+These are the rules for plugins in this repository.
+
+- A built-in plugin is `src/longpole/plugins/core_<name>.py` that exposes
+  `PLUGIN`. It is listed as a literal `EntryPoint` in `registry.BUILTIN`, so
+  that importing the registry imports no plugin. The ids `core` and `core.*`
+  are reserved for built-ins; the registry ignores an installed package that
+  claims one.
+- A plugin in this repository that is not built in, like `clang`, is a package
+  under `src/longpole/plugins/`. It is registered in the entry points of
+  `pyproject.toml` and chosen by a mask.
+- A plugin talks to longpole only through its context. By convention a plugin
+  never imports another plugin. Drawing code that several plugins share goes
+  into `longpole/tables.py` or `longpole/markdown.py`.
+- Keep imports cheap. Capture runs on every build, and a selected plugin is
+  imported in every stage. Do not import `networkx`, `jsonschema` or `rich` at
+  module level in a plugin. Only `longpole/graph.py` imports `networkx`, and
+  only `enrich.py` and `analyze.py` import that module (by convention).
+  `tests/test_registry.py::test_choosing_the_built_ins_imports_no_heavy_module`
+  checks the built-ins for `networkx` and `jsonschema`, and
+  `tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` checks
+  `clang` for those two and for `rich`.
+
+## File formats
+
+- Each stage file has a schema in `src/longpole/schemas/` and a page in
+  `docs/`: `run.json` (`run.schema.json`, `docs/run-format.md`), `enriched.json`
+  (`enriched.schema.json`, `docs/enriched-format.md`) and `report.json`
+  (`report.schema.json`, `docs/report-format.md`). The tests
+  `tests/test_run_format.py`, `tests/test_enriched_format.py` and
+  `tests/test_report_format.py` validate what the writer produces against the
+  schema, so the two cannot drift apart.
+- A change to the envelope of a file raises its `format_version`
+  (`RUN_FORMAT_VERSION`, `ENRICHED_FORMAT_VERSION` and the report's). Change the
+  schema and the page in the same commit. A reader refuses another version.
+- The `version` of a core section changes on its own, when the shape of that
+  section's `data` changes. `report.schema.json` changes with it.
+- The capture layout is described in `docs/dump-format.md`. Its version is
+  `DUMP_FORMAT_VERSION` in `longpole/model.py`.
+- The vendored CMake schemas in `src/longpole/cmake/schemas/` are refreshed
+  with `scripts/refresh-schemas.sh`, which also records the CMake tag.
+
 ## Tests
 
 - Integration tests go through `main`: call `main([...])` with `tmp_path`
@@ -144,12 +189,42 @@ ruff's `T20` rule flags `print` anywhere in the package.
 - Unit tests cover the pure functions: analyzers and parsers take a model
   and return a result, without touching the file system.
 - CMake fixtures are real projects under `tests/fixtures/`, configured,
-  built and tested with real CMake versions. Tests that need CMake carry
-  the `cmake` marker; tests that run whole builds carry `slow`.
+  built and tested with real CMake versions.
 - Behaviour of CMake that the documentation does not spell out is pinned
   by a test that records what we observed, with the date and version.
 - Mock only at the boundary with the outside world (network, GitHub API).
   Our own modules are cheap to call for real.
+
+Where tests go (a convention):
+
+- `tests/test_<module>.py` for a module or a command.
+- `tests/test_core_<plugin>.py` for a built-in plugin, driven through
+  `tests/support/reports.py` and `tests/support/runs.py`.
+- `tests/test_clang_*.py` for the `clang` plugin.
+- `tests/test_fixture_<name>.py` for end-to-end tests on
+  `tests/fixtures/<name>`.
+- `tests/test_cmake_behaviors.py` for observed CMake facts. A new fact gets a
+  dated row in `docs/cmake-behaviors.md` and a test there.
+
+Helpers in `tests/support/`:
+
+- `cmake.py`: runs a fixture project through a given CMake and collects what
+  it recorded.
+- `captures.py`: ready-made captures, and the raw files a store needs for one.
+- `runs.py`: hand-made runs for the stages after assemble.
+- `reports.py`: a hand-made run taken through enrich and analyze.
+- `plugins.py`: installs a test plugin package onto `sys.path`.
+- `schemas.py`: checks a document against the published schemas.
+- `clang.py`: traces and runs for the `clang` plugin tests.
+- `capture_stub.py`: a callback that copies an index and its snippets aside.
+
+Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`):
+
+- `cmake`: the test needs CMake. It is skipped when there is no CMake 4.3 or
+  newer, from `LONGPOLE_CMAKE` or `PATH`.
+- `slow`: the test runs whole builds. Deselect with `-m 'not slow'`.
+- A test that needs a newer CMake line skips itself on `cmake_version_of`, as
+  `tests/test_fixture_clang.py` does for CMake 4.4.
 
 ## Comments and text
 
