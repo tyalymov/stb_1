@@ -12,6 +12,7 @@ from longpole.model import PluginStatus
 from longpole.paths import RootedPath
 from longpole.run import (
     Command,
+    EdgeKind,
     Frame,
     Output,
     Run,
@@ -114,6 +115,25 @@ def links(dependent: str, dependency: str) -> TargetEdge:
     """A ``links`` edge between two File API ids."""
     return TargetEdge(
         kind="links", target=dependent, dependency=dependency, fragment=None, backtrace=()
+    )
+
+
+def target_edge(
+    kind: EdgeKind,
+    dependent: str,
+    dependency: str,
+    *,
+    line: int | None = None,
+    command: str | None = None,
+) -> TargetEdge:
+    """A target edge of any kind; ``line`` gives it a backtrace frame in ``CMakeLists.txt``."""
+    frames = (
+        ()
+        if line is None
+        else (Frame(file=source_file("CMakeLists.txt"), line=line, command=command),)
+    )
+    return TargetEdge(
+        kind=kind, target=dependent, dependency=dependency, fragment=None, backtrace=frames
     )
 
 

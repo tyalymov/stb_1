@@ -43,7 +43,7 @@ def test_the_run_id_is_printed_and_the_file_matches_its_schema(
     code, out, err = _run(tmp_path, capsys)
     directory = tmp_path / "runs" / RUN_ID
     assert (code, out.strip()) == (0, RUN_ID)
-    assert "2 actions, 3 files, 0 waits, 0 warnings" in err
+    assert "2 actions, 3 files, 1 waits, 0 warnings" in err
     validate_enriched(directory)
     enriched = read_enriched(directory)
     assert [s.id for s in enriched.plugins] == [
@@ -52,6 +52,7 @@ def test_the_run_id_is_printed_and_the_file_matches_its_schema(
         "core.custom",
         "core.link_inputs",
         "core.tests",
+        "core.schedule",
     ]
     assert [s.id for s in enriched.assemble.plugins] == ["core.cmake"]
     assert len(enriched.commands) == 2
@@ -80,7 +81,7 @@ def test_a_run_whose_core_cmake_failed_is_enriched_with_the_plugin_skipped(
     assert "core.actions skipped: needs core.cmake, which failed in an earlier stage" in err
     enriched = read_enriched(tmp_path / "runs" / RUN_ID)
     assert enriched.graph.nodes == ()
-    assert [s.status for s in enriched.plugins] == ["skipped"] * 5
+    assert [s.status for s in enriched.plugins] == ["skipped"] * 6
     assert [s.status for s in enriched.assemble.plugins] == ["failed"]
 
 

@@ -37,6 +37,11 @@ BUILTIN = (
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
+        name="core.schedule",
+        value="longpole.plugins.core_schedule:PLUGIN",
+        group=ENTRY_POINT_GROUP,
+    ),
+    EntryPoint(
         name="core.tests", value="longpole.plugins.core_tests:PLUGIN", group=ENTRY_POINT_GROUP
     ),
 )
