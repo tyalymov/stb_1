@@ -25,7 +25,7 @@ from pathlib import Path
 from longpole import output
 from longpole.cmake import fileapi, tooling
 from longpole.commands.options import (
-    DEFAULT_PLUGINS,
+    DEFAULT_PLUGIN_MASKS,
     DEFAULT_STORE,
     Output,
     PluginMasks,
@@ -66,7 +66,7 @@ def enable(
     /,
     *,
     store: StorePath = DEFAULT_STORE,
-    plugins: PluginMasks = DEFAULT_PLUGINS,
+    plugins: PluginMasks = DEFAULT_PLUGIN_MASKS,
     label: tuple[str, ...] = (),
     output_format: Output = "text",
 ) -> int:
@@ -107,7 +107,7 @@ def write_query(
     build_dir: Path,
     *,
     store: Path,
-    plugins: str = DEFAULT_PLUGINS,
+    plugins: str = DEFAULT_PLUGIN_MASKS,
     labels: tuple[str, ...] = (),
 ) -> EnableResult:
     """Write the query file for a build tree.
@@ -213,7 +213,7 @@ def query_document(data_version: DataVersion, callback: str) -> dict[str, object
 
 
 def callback_command(
-    *, store: Path, plugins: str = DEFAULT_PLUGINS, labels: tuple[str, ...] = ()
+    *, store: Path, plugins: str = DEFAULT_PLUGIN_MASKS, labels: tuple[str, ...] = ()
 ) -> str:
     """The command line CMake runs at each hook.
 

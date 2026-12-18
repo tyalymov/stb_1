@@ -9,7 +9,7 @@ pass it on.
 from __future__ import annotations
 
 from longpole import output
-from longpole.commands.options import DEFAULT_PLUGINS, DEFAULT_STORE, PluginMasks, StorePath
+from longpole.commands.options import DEFAULT_PLUGIN_MASKS, DEFAULT_STORE, PluginMasks, StorePath
 from longpole.enriched import ActionNode, Enriched, FileNode
 from longpole.plugins import engine
 from longpole.plugins.api import ENRICH
@@ -21,7 +21,7 @@ def enrich(
     /,
     *,
     store: StorePath = DEFAULT_STORE,
-    plugins: PluginMasks = DEFAULT_PLUGINS,
+    plugins: PluginMasks = DEFAULT_PLUGIN_MASKS,
 ) -> int:
     """Enrich a run: group its commands into actions and link them into a graph.
 

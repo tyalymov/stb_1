@@ -15,7 +15,7 @@ from typing import Annotated
 from cyclopts import Parameter
 
 from longpole import output
-from longpole.commands.options import DEFAULT_PLUGINS, DEFAULT_STORE, PluginMasks, StorePath
+from longpole.commands.options import DEFAULT_PLUGIN_MASKS, DEFAULT_STORE, PluginMasks, StorePath
 from longpole.errors import UsageError
 from longpole.export import export_report
 from longpole.plugins import engine
@@ -32,7 +32,7 @@ def export(
     /,
     *,
     store: StorePath = DEFAULT_STORE,
-    plugins: PluginMasks = DEFAULT_PLUGINS,
+    plugins: PluginMasks = DEFAULT_PLUGIN_MASKS,
     perfetto: Annotated[str | None, Parameter(metavar="PATH", allow_leading_hyphen=True)] = None,
     markdown: Annotated[str | None, Parameter(metavar="PATH", allow_leading_hyphen=True)] = None,
 ) -> int:

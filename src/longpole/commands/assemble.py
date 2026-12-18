@@ -18,7 +18,7 @@ from pathlib import Path
 
 from longpole import output
 from longpole.assemble import assemble_run, select_captures
-from longpole.commands.options import DEFAULT_PLUGINS, DEFAULT_STORE, PluginMasks, StorePath
+from longpole.commands.options import DEFAULT_PLUGIN_MASKS, DEFAULT_STORE, PluginMasks, StorePath
 from longpole.errors import UsageError
 from longpole.plugins import engine
 from longpole.plugins.api import ASSEMBLE
@@ -32,7 +32,7 @@ def assemble(
     store: StorePath = DEFAULT_STORE,
     capture: tuple[str, ...] = (),
     repo_root: Path | None = None,
-    plugins: PluginMasks = DEFAULT_PLUGINS,
+    plugins: PluginMasks = DEFAULT_PLUGIN_MASKS,
 ) -> int:
     """Assemble the captures of one pass over a build tree into a run.
 

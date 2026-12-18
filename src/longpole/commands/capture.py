@@ -29,7 +29,7 @@ from cyclopts import Parameter
 
 from longpole import __version__, env, output
 from longpole.commands.cmake_module import MODULE_PROTOCOL
-from longpole.commands.options import DEFAULT_PLUGINS, PluginMasks
+from longpole.commands.options import DEFAULT_PLUGIN_MASKS, PluginMasks
 from longpole.errors import IndexFormatError, UsageError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import Manifest, PluginStatus, new_capture_id
@@ -45,7 +45,7 @@ def capture(
     /,
     *,
     store: Annotated[Path, Parameter(name="--store", help="capture store to write the capture to")],
-    plugins: PluginMasks = DEFAULT_PLUGINS,
+    plugins: PluginMasks = DEFAULT_PLUGIN_MASKS,
     label: tuple[str, ...] = (),
     module_protocol: Annotated[
         int | None,

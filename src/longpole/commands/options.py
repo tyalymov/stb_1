@@ -28,8 +28,8 @@ Output = Annotated[
 ]
 """``--output-format FORMAT``."""
 
-DEFAULT_PLUGINS = "core.*"
-"""Plugins chosen when ``--plugins`` is not given."""
+DEFAULT_PLUGIN_MASKS = "core.*"
+"""Masks used when ``--plugins`` is not given; the type matches :data:`PluginMasks`."""
 
 PluginMasks = Annotated[
     str,

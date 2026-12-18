@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from longpole import output
 from longpole.commands.options import (
-    DEFAULT_PLUGINS,
+    DEFAULT_PLUGIN_MASKS,
     DEFAULT_STORE,
     Output,
     PluginMasks,
@@ -31,7 +31,7 @@ def analyze(
     /,
     *,
     store: StorePath = DEFAULT_STORE,
-    plugins: PluginMasks = DEFAULT_PLUGINS,
+    plugins: PluginMasks = DEFAULT_PLUGIN_MASKS,
     top: int = DEFAULT_TOP,
     output_format: Output = "text",
 ) -> int:
