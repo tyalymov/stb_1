@@ -91,7 +91,7 @@ def _build(
     validate_report(where.report_path(where.find_build()))
     plugins = engine.select(PLUGINS.removeprefix("--plugins="), ASSEMBLE, ENRICH, ANALYZE)
     run = assemble_run(where, select_pass(where, "latest"), plugins, repo_root=None)
-    graph = analysed(run, *plugins, store_root=store).graph
+    graph = analysed(run, *plugins).graph
     return Built(store=store, run=run, graph=graph, report=report)
 
 
@@ -160,10 +160,11 @@ def test_a_compile_has_an_edge_only_to_the_headers_it_included(built: Built) -> 
     }
 
 
-def test_the_attachments_are_compile_traces(built: Built) -> None:
-    """core.cmake files each trace under the kind the clang plugin reads."""
-    kinds = [a.kind for a in built.run.attachments]
-    assert kinds.count("cmake-compile-trace") == 3
+def test_each_compile_command_points_at_its_trace(built: Built) -> None:
+    """The three compile commands each carry the trace file the clang plugin reads."""
+    compiles = [c for c in built.run.commands if c.role == "compile"]
+    assert len(compiles) == 3
+    assert all(c.trace is not None and c.trace.is_file() for c in compiles)
 
 
 def test_export_draws_the_table_with_the_whole_selection(

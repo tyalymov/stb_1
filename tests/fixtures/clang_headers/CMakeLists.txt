@@ -7,7 +7,7 @@ project(clang_headers CXX)
 # c.cpp only light. No standard header is included, so a trace of any
 # granularity stays small and its numbers do not depend on the C++ library.
 #
-# -ftime-trace is the project's own business: CMake attaches the trace of a
+# -ftime-trace is the project's own business: CMake records the trace of a
 # compile (CMake 4.4 and newer) but never adds the flag. Granularity 0 keeps
 # every include, however short.
 

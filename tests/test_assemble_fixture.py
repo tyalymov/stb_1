@@ -53,15 +53,12 @@ def test_a_full_pass_of_the_workflow_fixture_becomes_one_run(
     assert test.name == "hello_runs"
     assert test.program == hello.artifacts[0]
     assert test.program == RootedPath(root="build", path="hello")
-    assert any(a.kind == "cmake-content" for a in run.attachments)
 
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_compile_traces_become_attachments_of_their_compile_commands(
-    tmp_path: Path, cmake_on_path: Path
-) -> None:
-    """With -ftime-trace each trace file is attached to the compile command that wrote it."""
+def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_on_path: Path) -> None:
+    """With -ftime-trace each compile command points at its trace file in its operation."""
     if cmake_version_of(cmake_on_path)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
     project = make_project("chain", tmp_path, cmake_on_path)
@@ -73,11 +70,14 @@ def test_compile_traces_become_attachments_of_their_compile_commands(
     project.build()
 
     run = _records(store)
-    traces = [a for a in run.attachments if a.kind == "cmake-compile-trace"]
-    assert len(traces) == 3
-    compile_ids = {c.id for c in run.commands if c.role == "compile"}
-    assert {a.command for a in traces} == compile_ids
-    assert all((store / a.path).is_file() for a in traces)
+    (build,) = Store(store).operations(("build",))
+    compiles = [c for c in run.commands if c.role == "compile"]
+    assert len(compiles) == 3
+    assert all(c.trace is not None and c.trace.is_file() for c in compiles)
+    assert all(c.trace is not None and c.trace.is_relative_to(build.path) for c in compiles)
+    assert len({c.trace for c in compiles}) == 3
+    assert not [c for c in run.commands if c.role != "compile" and c.trace is not None]
+    assert not [w for w in run.warnings if "trace file" in w]
 
 
 @pytest.mark.cmake

@@ -80,9 +80,7 @@ def analyze(
     from longpole.export import export_report
     from longpole.graph import ExecutionGraph
 
-    report = analyze_run(
-        ExecutionGraph(run), chosen, top=top, header=_header(selection, run), store_root=where.root
-    )
+    report = analyze_run(ExecutionGraph(run), chosen, top=top, header=_header(selection, run))
     path = where.write_report(selection.build, report)
     drawn: str | None = None
     drawn_by: tuple[PluginStatus, ...] = ()

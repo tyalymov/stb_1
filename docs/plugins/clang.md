@@ -52,13 +52,17 @@ small project or a single target.
 
 ## What enrich writes
 
+Enrich opens the `trace` file of each compile command
+([../graph.md](../graph.md#compile-traces)) and writes:
+
 - `ext["clang"]` on each compile action: `compiler_us`, `frontend_us`,
   `backend_us`, `headers_us`, the number of `headers`, and every
   phase (`phases`: `name`, `us`, `count`; about 50 names per compile). A total the trace lacks is `null`.
 - A `clang.header` node per header, shared by all compiles. Its id is
   `clang.header:<root>:<path>`, and `attrs.path` is the rooted path.
 - A `clang.includes` edge from the compile action to each header it included,
-  with origin `measured` and `ext["clang"]` of `us`, `self_us` and `count`.
+  with origin `measured`, the fact `command:<id>` of the compile, and
+  `ext["clang"]` of `us`, `self_us` and `count`.
   There are no edges between headers: which header pulls in which differs from
   compile to compile.
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from pathlib import Path
 from typing import cast
 
 import pytest
@@ -23,7 +22,6 @@ from longpole.model import PluginStatus
 from longpole.paths import RootedPath
 from longpole.plugins.api import EnrichContext
 from longpole.run import (
-    Attachment,
     Command,
     Output,
     Run,
@@ -100,10 +98,6 @@ def _run() -> Run:
             _command("build:3", 5, 1, Output(path=GEN, size=7)),
         ),
         tests=(),
-        attachments=(
-            Attachment(id="p/0", kind="k", plugin="p", path="raw/x.json", command=None),
-            Attachment(id="p/1", kind="other", plugin="p", path="raw/y.json", command=None),
-        ),
         ext={},
         plugins=(PluginStatus(id="core.cmake", version="1", status="ok", elapsed_ms=1),),
         warnings=(),
@@ -141,10 +135,8 @@ def _nothing(ctx: EnrichContext) -> None:
     assert ctx.plugin_id
 
 
-def _enrich(
-    *plugins: Probe | Passive, run: Run | None = None, store: Path = Path("/nowhere")
-) -> Analysed:
-    return analysed(run or _run(), *plugins, store_root=store)
+def _enrich(*plugins: Probe | Passive, run: Run | None = None) -> Analysed:
+    return analysed(run or _run(), *plugins)
 
 
 def _reason(*facts: str) -> Reason:
@@ -232,7 +224,7 @@ def test_an_edge_records_origin_reason_author_and_a_plugin_can_add_its_own_type(
             link,
             ctx.target("a::@1"),
             origin="modeled",
-            reason=_reason("target:a::@1", "target_edge:0", "attachment:p/0"),
+            reason=_reason("target:a::@1", "target_edge:0"),
         )
 
     result = _enrich(Probe("acme.a", body))
@@ -468,20 +460,3 @@ def test_a_requirement_absent_from_assemble_blocks_even_when_selected() -> None:
         "skipped",
         "needs core.cmake, which has no record in an earlier stage",
     )
-
-
-def test_attachments_are_listed_and_resolved_against_the_store(tmp_path: Path) -> None:
-    """A pruned capture is a FileNotFoundError; an unknown id a KeyError."""
-    (tmp_path / "raw").mkdir()
-    (tmp_path / "raw" / "x.json").write_text("{}")
-
-    def body(ctx: EnrichContext) -> None:
-        assert [a.id for a in ctx.attachments()] == ["p/0", "p/1"]
-        assert [a.id for a in ctx.attachments("other")] == ["p/1"]
-        assert ctx.attachment_path("p/0") == tmp_path / "raw" / "x.json"
-        with pytest.raises(FileNotFoundError):
-            ctx.attachment_path("p/1")
-        with pytest.raises(KeyError):
-            ctx.attachment_path("p/9")
-
-    assert _status(_enrich(Probe("acme.a", body), store=tmp_path), "acme.a").status == "ok"

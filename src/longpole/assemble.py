@@ -181,7 +181,6 @@ def assemble_run(
     def invoke(plugin: AssembleHook) -> tuple[str, ...]:
         context = AssembleContext(
             plugin_id=plugin.id,
-            store_root=store.root,
             tree=selection.tree,
             captures=captures,
             roots=roots,

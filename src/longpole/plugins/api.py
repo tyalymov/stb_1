@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
 
 from longpole.enriched import ActionNode, Edge, Node, Origin, PluginNode, Reason
@@ -19,8 +18,8 @@ from longpole.errors import PluginError
 from longpole.model import Manifest, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
-from longpole.run import Attachment, Command, Run, RunDraft, RunRecords, SessionKind
-from longpole.store import CONTENT, MANIFEST, Operation
+from longpole.run import Command, Run, RunDraft, RunRecords, SessionKind
+from longpole.store import Operation
 
 if TYPE_CHECKING:
     from longpole.export import ExportDraft
@@ -57,21 +56,19 @@ class CaptureInput:
 class AssembleContext:
     """What an assemble plugin gets: the operations of one pass and a narrow way to write the run.
 
-    A plugin writes only its own ``ext`` entry and attachments, so plugins have
-    equal rights whatever their origin. The records (sessions, targets, commands,
-    tests) come from the one plugin that understands CMake's files, ``core.cmake``;
-    a plugin that needs command ids requires it and reads :meth:`records`.
+    A plugin writes only its own ``ext`` entry, so plugins have equal rights
+    whatever their origin. The records (sessions, targets, commands, tests) come
+    from the one plugin that understands CMake's files, ``core.cmake``; a plugin
+    that needs command ids requires it and reads :meth:`records`.
 
     Attributes:
         plugin_id: The plugin this context was made for.
-        store_root: The store; attachment paths are relative to it.
         tree: The build tree of the pass, or ``None`` when its ``tree.json`` is missing.
         captures: The operations of the pass in pipeline order.
         roots: Path roots, fixed before any plugin runs.
     """
 
     plugin_id: str
-    store_root: Path
     tree: Tree | None
     captures: tuple[CaptureInput, ...]
     roots: PathRoots
@@ -104,33 +101,6 @@ class AssembleContext:
             raise ValueError(f"ext data of plugin {self.plugin_id} is not JSON: {exc}") from exc
         self._draft.set_ext(self.plugin_id, cast(dict[str, object], json.loads(text)))
 
-    def attach(self, file: Path, *, kind: str, command: str | None = None) -> str:
-        """Point the run at a file CMake wrote for an operation of the pass.
-
-        That is a file in an operation's folder, or the content file of its
-        configure under the key's ``content/``. Nothing is copied; the run keeps
-        the path relative to the store. Returns the attachment id, ``<plugin id>/<n>``.
-
-        Raises:
-            ValueError: The file is elsewhere, it is a manifest, or ``command`` is not a
-                command of the records.
-        """
-        resolved = file.resolve()
-        allowed = [
-            root.resolve()
-            for c in self.captures
-            for root in (c.operation.path, c.operation.key_dir / CONTENT)
-        ]
-        inside = any(resolved.is_relative_to(root) for root in allowed)
-        if not inside or resolved.name == MANIFEST:
-            raise ValueError(f"{file} is not a file CMake wrote for an operation of the pass")
-        if command is not None:
-            records = self._draft.records()
-            if records is None or command not in {c.id for c in records.commands}:
-                raise ValueError(f"unknown command {command!r}")
-        relative = PurePosixPath(*resolved.relative_to(self.store_root.resolve()).parts)
-        return self._draft.attach(self.plugin_id, kind=kind, path=str(relative), command=command).id
-
 
 def _known(directory: str | None) -> tuple[str, ...]:
     return () if directory is None else (directory,)
@@ -148,12 +118,10 @@ class EnrichContext:
     Attributes:
         plugin_id: The plugin this context was made for.
         run: The run being enriched.
-        store_root: The store; attachment paths are relative to it.
     """
 
     plugin_id: str
     run: Run
-    store_root: Path
     _graph: ExecutionGraph
 
     @property
@@ -232,25 +200,6 @@ class EnrichContext:
     ) -> tuple[Edge, ...]:
         """Every edge matching the filters, in the order they were added."""
         return self._graph.edges(type, source=source, target=target)
-
-    def attachments(self, kind: str | None = None) -> tuple[Attachment, ...]:
-        """The run's attachments, or those of one kind."""
-        return tuple(a for a in self.run.attachments if kind is None or a.kind == kind)
-
-    def attachment_path(self, id: str) -> Path:
-        """Where an attachment's file is.
-
-        Raises:
-            KeyError: No attachment has this id.
-            FileNotFoundError: The file is gone, for instance after the capture was pruned.
-        """
-        found = next((a for a in self.run.attachments if a.id == id), None)
-        if found is None:
-            raise KeyError(id)
-        path = self.store_root / found.path
-        if not path.is_file():
-            raise FileNotFoundError(f"attachment {id} points at {path}, which does not exist")
-        return path
 
 
 @dataclass(frozen=True, kw_only=True)

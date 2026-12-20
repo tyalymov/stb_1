@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,14 @@ from longpole.plugins import core_cmake
 from longpole.plugins.api import AssembleContext, Plugin
 from longpole.run import Run
 from longpole.store import Store
-from tests.support.captures import START_MS, StepSpec, sample_pass, sample_steps
+from tests.support.captures import (
+    START_MS,
+    IndexSpec,
+    StepSpec,
+    record_index,
+    sample_pass,
+    sample_steps,
+)
 
 
 def _steps(tmp_path: Path, *kinds: str) -> list[StepSpec]:
@@ -200,10 +208,30 @@ def test_the_run_carries_the_target_graph_of_the_configure_reply(tmp_path: Path)
     labels = {t.name: t.labels for t in run.targets.nodes}
     assert labels == {"a": ("core",), "b": (), "c": ()}
     assert {t.name: t.artifacts[0].path for t in run.targets.nodes}["c"] == "c"
-    assert [(a.kind, a.plugin, a.command) for a in run.attachments] == [
-        ("cmake-content", "core.cmake", None)
-    ]
-    assert (tmp_path / "store" / run.attachments[0].path) == content
+
+
+def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path: Path) -> None:
+    """The trace CMake wrote is in the operation's folder; one CMake named but lost is not."""
+    store = Store(tmp_path / "store")
+    sample_pass(store, tmp_path / "build", kinds=("configure",))
+    tree = (tmp_path / "build").resolve()
+    data = tree / ".cmake" / "instrumentation" / "v1" / "data"
+    (data / "trace").mkdir(parents=True)
+    (data / "trace" / "a.json").write_text("{}", encoding="utf-8")
+    names = iter(("trace/a.json", "trace/b.json"))
+    steps = tuple(
+        replace(step, trace_file=next(names, None)) if step.role == "compile" else step
+        for step in sample_steps("build", tree, start_ms=START_MS + 10_000)
+    )
+    (build,) = record_index(store, tree, IndexSpec(hook="postCMakeBuild", steps=steps)).stored
+    run = _records(store)
+    first, second, third = (c for c in run.commands if c.role == "compile")
+    assert first.trace == build.path / "trace" / "a.json"
+    assert (build.path / "trace" / "a.json").is_file()
+    assert second.trace is None
+    assert third.trace is None
+    (reader,) = run.plugins
+    assert f"{second.id}: trace file trace/b.json is not in {build.id}" in reader.warnings
 
 
 def test_repo_root_moves_the_root_source_paths_are_relative_to(tmp_path: Path) -> None:
@@ -225,7 +253,7 @@ def test_a_repo_root_that_is_not_an_ancestor_is_refused(tmp_path: Path) -> None:
 
 
 class _Probe:
-    """Reads the records, writes its own ext and attaches the first snippet to a command."""
+    """Reads the records and writes its own ext."""
 
     id = "acme.probe"
     version = "1.0"
@@ -236,23 +264,20 @@ class _Probe:
         records = ctx.records()
         assert records is not None
         ctx.set_ext({"commands": len(records.commands), "captures": len(ctx.captures)})
-        snippet = ctx.captures[0].operation.snippet_paths()[0]
-        ctx.attach(snippet, kind="probe", command=records.commands[0].id)
         return ()
 
 
-class _Thief:
-    """Writes ext, then attaches a manifest, which is refused."""
+class _Failing:
+    """Writes ext, then fails."""
 
-    id = "acme.thief"
+    id = "acme.failing"
     version = "1.0"
     api_version = 1
     requires: tuple[str, ...] = ("core.cmake",)
 
     def assemble(self, ctx: AssembleContext) -> tuple[str, ...]:
-        ctx.set_ext({"stolen": True})
-        ctx.attach(ctx.captures[0].operation.path / "manifest.json", kind="x")
-        return ()
+        ctx.set_ext({"written": True})
+        raise RuntimeError("boom")
 
 
 class _BadExt:
@@ -268,29 +293,22 @@ class _BadExt:
         return ()
 
 
-def test_a_third_party_plugin_reads_the_records_and_writes_its_own_ext_and_attachment(
-    tmp_path: Path,
-) -> None:
-    """It requires core.cmake, sees its commands, and owns an ext key and an attachment."""
+def test_a_third_party_plugin_reads_the_records_and_writes_its_own_ext(tmp_path: Path) -> None:
+    """It requires core.cmake, sees its commands, and owns an ext key."""
     store = Store(tmp_path / "store")
-    ids = sample_pass(store, tmp_path / "build", kinds=("configure", "build"))
+    sample_pass(store, tmp_path / "build", kinds=("configure", "build"))
     run = _records(store, plugins=(_Probe(),))
     assert run.ext == {"acme.probe": {"commands": len(run.commands), "captures": 2}}
-    (attachment,) = [a for a in run.attachments if a.plugin == "acme.probe"]
-    assert attachment.id == "acme.probe/0"
-    assert attachment.command == run.commands[0].id
-    assert attachment.path == f"{ids['configure']}/configure-000.json"
     assert [(p.id, p.status) for p in run.plugins] == [("core.cmake", "ok"), ("acme.probe", "ok")]
 
 
-def test_a_plugin_attaching_a_manifest_fails_alone(tmp_path: Path) -> None:
-    """core.cmake is ok and the thief leaves nothing behind."""
+def test_a_failing_plugin_fails_alone(tmp_path: Path) -> None:
+    """core.cmake is ok and the failed plugin leaves no ext behind."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "build", kinds=("configure", "build"))
-    run = _records(store, plugins=(_Thief(),))
-    assert {p.id: p.status for p in run.plugins} == {"core.cmake": "ok", "acme.thief": "failed"}
+    run = _records(store, plugins=(_Failing(),))
+    assert {p.id: p.status for p in run.plugins} == {"core.cmake": "ok", "acme.failing": "failed"}
     assert run.ext == {}
-    assert [a.plugin for a in run.attachments] == ["core.cmake"]
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
 
 

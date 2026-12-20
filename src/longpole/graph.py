@@ -59,7 +59,6 @@ class ExecutionGraph:
         self._targets = {target.id for target in run.targets.nodes}
         self._tests = {test.name for test in run.tests}
         self._sessions = {session.kind for session in run.sessions}
-        self._attachments = {attachment.id for attachment in run.attachments}
         self._sizes: dict[RootedPath, int] = {}
         self._generated: set[RootedPath] = set()
         # The writer that ended last gives a file its size: it is the file as it was left.
@@ -313,8 +312,6 @@ class ExecutionGraph:
             return value in self._tests
         if kind == "session":
             return value in self._sessions
-        if kind == "attachment":
-            return value in self._attachments
         return False
 
 

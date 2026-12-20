@@ -140,10 +140,6 @@ in memory. `AssembleContext` has:
   them. A plugin that needs command ids requires `core.cmake` and reads them
   here. It returns `None` if no plugin set them.
 - `set_ext(data)`: write this plugin's entry under `ext` of the run.
-- `attach(file, kind=..., command=...)`: point the run at a file in the
-  folder of an operation of the pass, or the content file of its key. Nothing
-  is copied. It returns the attachment id, `<plugin id>/<n>`. Any other file,
-  a manifest, or an unknown command is a `ValueError`.
 
 ### Enrich
 
@@ -159,8 +155,10 @@ Enrich builds the execution graph over the run, in memory. `EnrichContext` has:
   entry, and read every plugin's entries.
 - `node(id)`, `nodes(type)` and `edges(type, source=, target=)`: read the
   graph, including what earlier plugins added.
-- `attachments(kind)` and `attachment_path(id)`: the run's attachments, and
-  where an attachment's file is.
+
+A compile command's `trace` is the path of its compile trace in the store, or
+`None`. Open the file yourself; a prune may have removed it since `analyze`
+read the store ([graph.md](graph.md#compile-traces)).
 
 ### Analyze
 
@@ -199,8 +197,8 @@ Node types are `target`, `action` and `file` from the core, and your own
 An edge has an `origin`: `measured`, `matched` or `modeled`. It has a
 `Reason(text, facts, at)`. The `facts` must not be empty, and each one must
 point at something in the run: `command:<id>`, `target:<id>`,
-`target_edge:<n>`, `test:<name>`, `session:<kind>` or `attachment:<id>`. There
-is one edge for each (type, source, target). longpole records which plugin
+`target_edge:<n>`, `test:<name>` or `session:<kind>`. There is one edge for
+each (type, source, target). longpole records which plugin
 made a node or edge in its `by` field. The tables and the rules for ids are in
 [graph.md](graph.md); they are not repeated here.
 
@@ -246,8 +244,8 @@ envelope: [report-format.md](report-format.md).
 A hook fails when it raises, when it calls `sys.exit`, or when it returns
 anything other than a tuple of strings. longpole then does this:
 
-- It drops everything the plugin wrote. In assemble that means records, `ext`
-  and attachments. In enrich it is nodes, edges and `ext`, removed before the
+- It drops everything the plugin wrote. In assemble that means records and
+  `ext`. In enrich it is nodes, edges and `ext`, removed before the
   next plugin runs. In analyze it is the section. In export it is the text.
 - It marks the plugin `failed`. Plugins that require it, directly or not, are
   marked `skipped`. The other plugins go on.

@@ -34,7 +34,7 @@ def _pipeline(
         project.install(tmp_path / "prefix")
     plugins = engine.select("core.*", ASSEMBLE, ENRICH, ANALYZE)
     run = assemble_run(store, select_pass(store, "latest"), plugins, repo_root=None)
-    result = analysed(run, *plugins, store_root=store.root)
+    result = analysed(run, *plugins)
     assert [(s.id, s.status) for s in result.report.plugins if s.status != "ok"] == []
     return result.graph
 

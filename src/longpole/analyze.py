@@ -11,7 +11,6 @@ for ``networkx``.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from pathlib import Path
 
 from longpole.graph import ExecutionGraph
 from longpole.model import BuildHeader, PluginStatus
@@ -34,7 +33,6 @@ def analyze_run(
     *,
     top: int,
     header: BuildHeader,
-    store_root: Path,
 ) -> Report:
     """Build the graph of the run in ``graph`` and make the report of the build.
 
@@ -48,7 +46,7 @@ def analyze_run(
     run = graph.run
 
     def enrich(plugin: EnrichHook) -> tuple[str, ...]:
-        context = EnrichContext(plugin_id=plugin.id, run=run, store_root=store_root, _graph=graph)
+        context = EnrichContext(plugin_id=plugin.id, run=run, _graph=graph)
         return plugin.enrich(context)
 
     assembled = run.plugins

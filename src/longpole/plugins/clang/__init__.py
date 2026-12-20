@@ -1,10 +1,10 @@
 """The ``clang`` plugin: where Clang spends its compile time, from ``-ftime-trace``.
 
-It is not built in: select it with ``--plugins "core.*,clang"``. CMake attaches
+It is not built in: select it with ``--plugins "core.*,clang"``. CMake stores
 the trace of a compile only when the project passes ``-ftime-trace`` to Clang
 and CMake is 4.4 or newer; see ``docs/cmake-behaviors.md``.
 
-Enrich reads the traces that ``core.cmake`` attached and writes:
+Enrich reads the trace of each compile command (``Command.trace``) and writes:
 
 - ``ext["clang"]`` on each compile action: the compiler, frontend, backend and
   include totals, and every phase;
@@ -34,7 +34,7 @@ import json
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from functools import lru_cache
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from longpole import __version__
 from longpole.enriched import ActionNode, PluginNode, Reason
@@ -42,12 +42,9 @@ from longpole.jsonfields import FieldError, load_dataclass
 from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext, EnrichContext, ExportContext
 from longpole.plugins.clang.trace import Include, Phase, summarize
-from longpole.run import Attachment, Command
+from longpole.run import Command
 
 ID = "clang"
-
-TRACE_KIND = "cmake-compile-trace"
-"""Attachment kind ``core.cmake`` gives to a compile trace; it says where the file is from."""
 
 SECTION_VERSION = 1
 """Format version of the section data."""
@@ -125,7 +122,6 @@ class ClangSection:
 class _ActionExt:
     """What enrich wrote in ``ext["clang"]`` of a compile action."""
 
-    attachment: str
     compiler_us: int | None
     frontend_us: int | None
     backend_us: int | None
@@ -144,7 +140,7 @@ class _EdgeExt:
 
 
 class Clang:
-    """Plugin that reads ``-ftime-trace`` documents attached to compile actions.
+    """Plugin that reads the ``-ftime-trace`` documents of compile commands.
 
     Attributes:
         id: Plugin id.
@@ -167,22 +163,22 @@ class Clang:
             if isinstance(node, ActionNode) and node.kind == "compile":
                 for command_id in node.commands:
                     by_command[command_id] = node
-        commands = {command.id: command for command in ctx.run.commands}
         # Many compiles include the same headers, and rooting was a third of enrich time.
         rooted = lru_cache(maxsize=None)(ctx.roots.rooted)
         warnings: list[str] = []
         traced: set[str] = set()
-        for attachment in ctx.attachments(TRACE_KIND):
-            action = by_command.get(attachment.command or "")
+        for command in ctx.run.commands:
+            if command.trace is None:
+                continue
+            action = by_command.get(command.id)
             if action is None:
-                warnings.append(f"trace {attachment.id} belongs to no compile action, skipped")
+                warnings.append(f"trace of {command.id} belongs to no compile action, skipped")
             elif action.id in traced:
                 warnings.append(
-                    f"{action.id} has more than one trace; kept the first, skipped {attachment.id}"
+                    f"{action.id} has more than one trace; kept the first, "
+                    f"skipped the one of {command.id}"
                 )
-            elif self._enrich_one(
-                ctx, attachment, action, commands[attachment.command or ""], rooted, warnings
-            ):
+            elif self._enrich_one(ctx, command.trace, action, command, rooted, warnings):
                 traced.add(action.id)
         return tuple(warnings)
 
@@ -285,7 +281,7 @@ class Clang:
     def _enrich_one(
         self,
         ctx: EnrichContext,
-        attachment: Attachment,
+        trace: Path,
         action: ActionNode,
         command: Command,
         rooted: Callable[..., RootedPath],
@@ -293,11 +289,11 @@ class Clang:
     ) -> bool:
         """Add one trace to the graph; say whether it was used."""
         try:
-            document = json.loads(ctx.attachment_path(attachment.id).read_text(encoding="utf-8"))
+            document = json.loads(trace.read_text(encoding="utf-8"))
             summary = summarize(document)
         except (OSError, ValueError, OverflowError, RecursionError) as exc:
             # a pruned file, bad JSON, another format, a number or nesting no one can read
-            warnings.append(f"trace {attachment.id} skipped: {exc}")
+            warnings.append(f"trace of {command.id} skipped: {exc}")
             return False
         base = ctx.run.run.absolute(command.working_dir)
         costs: dict[RootedPath, Include] = {}
@@ -305,9 +301,7 @@ class Clang:
             try:
                 place = rooted(include.path, base=base)
             except ValueError:  # a relative path, and the compile has no directory to join it to
-                warnings.append(
-                    f"{attachment.id}: header {include.path} skipped, no base directory"
-                )
+                warnings.append(f"{command.id}: header {include.path} skipped, no base directory")
                 continue
             seen = costs.get(place)
             costs[place] = (
@@ -323,7 +317,6 @@ class Clang:
         ctx.set_ext(
             action.id,
             {
-                "attachment": attachment.id,
                 "compiler_us": summary.compiler_us,
                 "frontend_us": summary.frontend_us,
                 "backend_us": summary.backend_us,
@@ -347,7 +340,7 @@ class Clang:
                         f"compiling {compiling} spent {include.us / 1000:.1f} ms "
                         f"in {PurePosixPath(path.path).name} (-ftime-trace)"
                     ),
-                    facts=(f"attachment:{attachment.id}", f"command:{command.id}"),
+                    facts=(f"command:{command.id}",),
                 ),
             )
             ctx.set_ext(

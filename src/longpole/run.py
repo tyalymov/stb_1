@@ -1,19 +1,21 @@
 """A run: the records of one pass over a build tree, as plugins read them.
 
 A run holds sessions (one per stored operation of the pass), the target graph,
-one command per snippet, the test listing, files that plugins attached, plugin
-output under ``ext`` and the warnings raised while reading the store. It lives
+one command per snippet, the test listing, plugin output under ``ext`` and the
+warnings raised while reading the store. It lives
 in memory only, for one ``analyze``; ``docs/graph.md`` describes what plugins
 see of it.
 
 Paths are :class:`~longpole.paths.RootedPath`, so a run says nothing about
-where the build happened to live. Times are integer milliseconds since the
+where the build happened to live. The one exception is a command's trace file,
+which lies in the store. Times are integer milliseconds since the
 Unix epoch, as CMake writes them.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Final, Literal
 
 from longpole.errors import PluginError
@@ -255,6 +257,8 @@ class Command:
         metrics: Resource usage of the command (data 1.2 and later).
         host_load: Host memory and load around the command, when requested.
         extra: Snippet fields without a field of their own, verbatim.
+        trace: The compile trace CMake stored for it in the operation's folder,
+            ``None`` when it has none or the file is not there.
     """
 
     id: str
@@ -275,6 +279,7 @@ class Command:
     metrics: ProcessMetrics | None
     host_load: HostLoad | None
     extra: dict[str, object]
+    trace: Path | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -300,25 +305,6 @@ class TestDefinition:
     working_dir: RootedPath | None
     defined_at: Backtrace
     properties: dict[str, object]
-
-
-@dataclass(frozen=True, kw_only=True)
-class Attachment:
-    """A file a plugin points at.
-
-    Attributes:
-        id: ``<plugin>/<n>``.
-        kind: What the file is, e.g. ``cmake-compile-trace``.
-        plugin: Id of the plugin that attached it.
-        path: Path relative to the store root; the file is not copied.
-        command: Id of the command it belongs to, if any.
-    """
-
-    id: str
-    kind: str
-    plugin: str
-    path: str
-    command: str | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -348,7 +334,6 @@ class Run:
         targets: See :class:`RunRecords`.
         commands: See :class:`RunRecords`.
         tests: See :class:`RunRecords`.
-        attachments: Files plugins pointed at.
         ext: Plugin output, keyed by plugin id; each plugin writes only its own key.
         plugins: What each assemble plugin did.
         warnings: What assemble noticed and the report should show.
@@ -359,7 +344,6 @@ class Run:
     targets: TargetGraph
     commands: tuple[Command, ...]
     tests: tuple[TestDefinition, ...]
-    attachments: tuple[Attachment, ...]
     ext: dict[str, object]
     plugins: tuple[PluginStatus, ...]
     warnings: tuple[str, ...]
@@ -368,9 +352,9 @@ class Run:
 class RunDraft:
     """What the assemble plugins have written so far; :meth:`finish` makes the run of it.
 
-    Each plugin reaches it through its context, which fixes whose ``ext`` and
-    attachments it writes. Parts are kept per plugin, so that a plugin that
-    failed can be dropped whole: a run never holds half of a plugin's output.
+    Each plugin reaches it through its context, which fixes whose ``ext`` it
+    writes. Parts are kept per plugin, so that a plugin that failed can be
+    dropped whole: a run never holds half of a plugin's output.
     """
 
     def __init__(self) -> None:
@@ -378,7 +362,6 @@ class RunDraft:
         self._records_owner: str | None = None
         self._records: RunRecords | None = None
         self._ext: dict[str, dict[str, object]] = {}
-        self._attachments: dict[str, list[Attachment]] = {}
 
     def records(self) -> RunRecords | None:
         """The records a plugin handed over, or ``None`` before that."""
@@ -402,41 +385,19 @@ class RunDraft:
         """Replace the plugin's ``ext`` entry."""
         self._ext[plugin_id] = data
 
-    def attach(self, plugin_id: str, *, kind: str, path: str, command: str | None) -> Attachment:
-        """Add an attachment of the plugin and give it the id ``<plugin>/<n>``."""
-        mine = self._attachments.setdefault(plugin_id, [])
-        attachment = Attachment(
-            id=f"{plugin_id}/{len(mine)}", kind=kind, plugin=plugin_id, path=path, command=command
-        )
-        mine.append(attachment)
-        return attachment
-
     def finish(
         self, header: RunHeader, statuses: tuple[PluginStatus, ...], warnings: tuple[str, ...]
     ) -> Run:
-        """Build the run, leaving out what plugins that did not end ``ok`` wrote.
-
-        An attachment that points at a command the kept records do not have
-        goes with them.
-        """
+        """Build the run, leaving out what plugins that did not end ``ok`` wrote."""
         failed = {status.id for status in statuses if status.status != "ok"}
         records = self._records if self._records_owner not in failed else None
         records = records or RunRecords()
-        known = {command.id for command in records.commands}
-        attachments = tuple(
-            attachment
-            for plugin_id, mine in self._attachments.items()
-            if plugin_id not in failed
-            for attachment in mine
-            if attachment.command is None or attachment.command in known
-        )
         return Run(
             run=header,
             sessions=records.sessions,
             targets=records.targets,
             commands=records.commands,
             tests=records.tests,
-            attachments=attachments,
             ext={pid: data for pid, data in self._ext.items() if pid not in failed},
             plugins=statuses,
             warnings=warnings,

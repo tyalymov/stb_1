@@ -1,15 +1,16 @@
-"""Hand-made ``-ftime-trace`` files and the runs they are attached to, for tests of ``clang``."""
+"""Hand-made ``-ftime-trace`` files and runs of compiles that have them, for tests of ``clang``."""
 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from longpole.plugins import core_actions
 from longpole.plugins.clang import PLUGIN
-from longpole.run import Attachment, Run
+from longpole.run import Command, Run
 from tests.support.runs import Analysed, CMakeStandIn, analysed, command, run_of
 
 HEAVY = "/s/include/heavy.hpp"
@@ -39,21 +40,14 @@ def trace(*events: object, compiler: int = 5000) -> str:
     return json.dumps({"traceEvents": [*events, total("ExecuteCompiler", compiler)]})
 
 
-def attachment(n: int, command_id: str | None, kind: str = "cmake-compile-trace") -> Attachment:
-    """An attachment of ``core.cmake`` whose file is ``trace<n>.json`` in the store."""
-    return Attachment(
-        id=f"core.cmake/{n}",
-        kind=kind,
-        plugin="core.cmake",
-        path=f"trace{n}.json",
-        command=command_id,
-    )
+def with_clang(run: Run, *, top: int = 10) -> Analysed:
+    """Analyze the run with ``core.actions`` and ``clang``."""
+    return analysed(run, CMakeStandIn(), core_actions.PLUGIN, PLUGIN, top=top)
 
 
 def traced(
-    store: Path,
-    traces: dict[int, str],
-    attachments: list[Attachment],
+    directory: Path,
+    traces: Mapping[int, str | None],
     *,
     compiles: int = 2,
     header: dict[str, Any] | None = None,
@@ -61,18 +55,23 @@ def traced(
 ) -> Analysed:
     """Analyze a run of compiles ``build:1`` (``a.cpp``), ``build:2``, ... with these traces.
 
-    ``header`` replaces fields of the run header, such as the root spellings.
+    ``traces[n]`` is the text of the trace of ``build:n``, written to ``trace<n>.json``
+    in ``directory``; ``None`` points the command at that file without writing it, as
+    after a prune. ``header`` replaces fields of the run header, such as the root
+    spellings.
     """
-    for n, text in traces.items():
-        (store / f"trace{n}.json").write_text(text, encoding="utf-8")
-    run: Run = run_of(
-        *(
-            command(f"build:{n}", "compile", target="app", source=f"{'abcdef'[n - 1]}.cpp")
-            for n in range(1, compiles + 1)
-        )
-    )
-    run = replace(run, attachments=tuple(attachments), run=replace(run.run, **(header or {})))
-    return analysed(run, CMakeStandIn(), core_actions.PLUGIN, PLUGIN, top=top, store_root=store)
+    commands: list[Command] = []
+    for n in range(1, compiles + 1):
+        file = None
+        if n in traces:
+            file = directory / f"trace{n}.json"
+            text = traces[n]
+            if text is not None:
+                file.write_text(text, encoding="utf-8")
+        source = f"{'abcdef'[n - 1]}.cpp"
+        commands.append(command(f"build:{n}", "compile", target="app", source=source, trace=file))
+    run = run_of(*commands)
+    return with_clang(replace(run, run=replace(run.run, **(header or {}))), top=top)
 
 
 def two_traces() -> dict[int, str]:

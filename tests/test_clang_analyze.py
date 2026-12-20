@@ -21,17 +21,18 @@ from longpole.plugins.clang import (
 )
 from longpole.plugins.clang.trace import Phase
 from longpole.report import REPORT_FILE, Report, read_report, write_report
+from longpole.run import Command
 from tests.support.clang import (
     HEAVY,
     LIGHT,
-    attachment,
     pair,
     total,
     trace,
     traced,
     two_traces,
+    with_clang,
 )
-from tests.support.runs import Analysed
+from tests.support.runs import Analysed, command, run_of
 from tests.support.schemas import report_errors
 
 
@@ -48,8 +49,7 @@ def _section(result: Analysed) -> ClangSection:
 
 
 def _both(tmp_path: Path, *, top: int = 10) -> Analysed:
-    attachments = [attachment(1, "build:1"), attachment(2, "build:2")]
-    return traced(tmp_path, two_traces(), attachments, top=top)
+    return traced(tmp_path, two_traces(), top=top)
 
 
 def test_headers_are_ranked_by_total_inclusive_time_with_the_worst_compile(
@@ -87,11 +87,13 @@ def test_headers_are_ranked_by_total_inclusive_time_with_the_worst_compile(
 
 
 def test_the_worst_compile_ties_go_to_the_smaller_action_id(tmp_path: Path) -> None:
-    """Equal times in two compiles give the same answer on every run."""
-    traces = {1: trace(*pair(HEAVY, 0, 10)), 2: trace(*pair(HEAVY, 0, 10))}
-    section = _section(
-        traced(tmp_path, traces, [attachment(2, "build:2"), attachment(1, "build:1")])
-    )
+    """Equal times in two compiles give the same answer whatever order the compiles have."""
+    compiles: list[Command] = []
+    for n, source in ((2, "b.cpp"), (1, "a.cpp")):
+        file = tmp_path / f"trace{n}.json"
+        file.write_text(trace(*pair(HEAVY, 0, 10)), encoding="utf-8")
+        compiles.append(command(f"build:{n}", "compile", target="app", source=source, trace=file))
+    section = _section(with_clang(run_of(*compiles)))
     assert section.headers[0].worst == "compile:app:source:a.cpp"
 
 
@@ -110,9 +112,7 @@ def test_phases_are_added_up_over_the_compiles(tmp_path: Path) -> None:
         1: trace(total("ParseClass", 70, 3), total("Optimizer", 20), *pair(LIGHT, 0, 5)),
         2: trace(total("ParseClass", 30, 2)),
     }
-    section = _section(
-        traced(tmp_path, traces, [attachment(1, "build:1"), attachment(2, "build:2")])
-    )
+    section = _section(traced(tmp_path, traces))
     assert section.phases == (
         Phase(name="ParseClass", us=100, count=5),
         Phase(name="Optimizer", us=20, count=1),
@@ -120,15 +120,15 @@ def test_phases_are_added_up_over_the_compiles(tmp_path: Path) -> None:
 
 
 def test_a_compile_without_a_trace_is_counted(tmp_path: Path) -> None:
-    """The second compile has no attachment."""
-    section = _section(traced(tmp_path, {1: two_traces()[1]}, [attachment(1, "build:1")]))
+    """The second compile has no trace."""
+    section = _section(traced(tmp_path, {1: two_traces()[1]}))
     assert (section.traced, section.untraced) == (1, 1)
     assert section.hints == ()
 
 
 def test_no_traces_gives_the_flag_hint(tmp_path: Path) -> None:
     """Without any trace the section says how to get one."""
-    section = _section(traced(tmp_path, {}, []))
+    section = _section(traced(tmp_path, {}))
     assert (section.traced, section.untraced) == (0, 2)
     assert section.hints == (NO_TRACES_HINT,)
     assert (section.headers, section.compiles, section.phases) == ((), (), ())
@@ -136,13 +136,13 @@ def test_no_traces_gives_the_flag_hint(tmp_path: Path) -> None:
 
 def test_include_time_without_include_events_gives_the_granularity_hint(tmp_path: Path) -> None:
     """The compiler spent time in includes, but all were under the granularity."""
-    result = traced(tmp_path, {1: trace(total("Source", 300))}, [attachment(1, "build:1")])
+    result = traced(tmp_path, {1: trace(total("Source", 300))})
     assert _section(result).hints == (NO_HEADERS_HINT,)
 
 
 def test_traces_of_files_without_includes_give_no_granularity_hint(tmp_path: Path) -> None:
     """A trace with no include time at all (a C file, say) is not a granularity problem."""
-    result = traced(tmp_path, {1: trace()}, [attachment(1, "build:1")])
+    result = traced(tmp_path, {1: trace()})
     assert _section(result).hints == ()
 
 
@@ -185,10 +185,9 @@ def test_phases_are_summed_over_all_names_and_cut_only_by_top(tmp_path: Path) ->
     first = [total(f"P{n:02d}", 100 + n) for n in range(20)]
     second = [total(f"P{n:02d}", 100 + n) for n in range(10, 30)]
     traces = {1: trace(*first), 2: trace(*second)}
-    attachments = [attachment(1, "build:1"), attachment(2, "build:2")]
-    full = _section(traced(tmp_path, traces, attachments, top=100)).phases
+    full = _section(traced(tmp_path, traces, top=100)).phases
     assert len(full) == 30
     assert {p.name: p.us for p in full}["P05"] == 105
     assert {p.name: p.us for p in full}["P15"] == 230
-    top3 = _section(traced(tmp_path, traces, attachments, top=3)).phases
+    top3 = _section(traced(tmp_path, traces, top=3)).phases
     assert [p.name for p in top3] == ["P19", "P18", "P17"]

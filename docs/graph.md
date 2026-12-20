@@ -15,9 +15,8 @@ and `longpole.enriched` (the graph); how a plugin reaches them is in
 | `run` | `labels` (union of the operations' labels), `tool_version`, `build_dir`, `source_dir`, `source_root`, `source_spellings`, `build_spellings`. The three directories are `None` for a run without a build; `source_dir` is also `None` without a configure. The two spellings lists hold every way the source root and the build directory were written (as CMake wrote them and resolved through symlinks), so that enrich classifies paths by text and gives the same ids when a symlink is gone. |
 | `sessions` | One per operation of the pass, in pipeline order (configure, build, test, install): `kind`, `capture` (the operation's id in the store, such as `<key>/build/<op time>`), `hook`, `data_version`, `start_ms`, `duration_ms`, `environment` (`cmake_version` and `generator` from the key's `tree.json`), `host` (from the manifest's `host`, `None` without it; `logical_cpus` is the machine's core count). The time is the span of the session's commands. |
 | `targets` | `nodes` (`id`, `name`, `type`, `imported`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`, `depends`. An edge whose `dependency` is `None` carries a `fragment` instead: a link item that is no target, such as `-lm`. |
-| `commands` | One per snippet: `id` (`<session>:<n>`, numbered in the order the commands started), `session`, `role`, `command_line`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`. `extra` holds the snippet fields that have no field of their own: `stdout`, `stderr`, `targetLabels`, `cmakeContent`, `traceFile` and whatever a newer CMake adds. `target` is the target name as the snippet gives it, `None` for a custom command that belongs to no target; commands are tied to targets by that name, and custom commands through their `outputs`. `command_line` is the line as CMake wrote it. CMake does not shell-quote it, so `argv`, a split of it, is a guess meant for display; read `command_line` for facts. |
+| `commands` | One per snippet: `id` (`<session>:<n>`, numbered in the order the commands started), `session`, `role`, `command_line`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`, `trace`. `extra` holds the snippet fields that have no field of their own: `stdout`, `stderr`, `targetLabels`, `cmakeContent`, `traceFile` and whatever a newer CMake adds. `target` is the target name as the snippet gives it, `None` for a custom command that belongs to no target; commands are tied to targets by that name, and custom commands through their `outputs`. `command_line` is the line as CMake wrote it. CMake does not shell-quote it, so `argv`, a split of it, is a guess meant for display; read `command_line` for facts. `trace` is the command's compile trace in the store; see [Compile traces](#compile-traces). |
 | `tests` | The test listing: `name`, `config`, `argv`, `program`, `working_dir`, `defined_at`, `properties`. |
-| `attachments` | Files plugins point at: `id` (`<plugin>/<n>`), `kind`, `plugin`, `path` (relative to the store root), `command`. |
 | `ext` | Output of the assemble plugins, one key per plugin id. A plugin writes only its own key. |
 | `plugins` | What each assemble plugin did: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
 | `warnings` | What reading the store turned up, for the report to show. |
@@ -75,17 +74,20 @@ for, with interface libraries looked through, so `app` linking `iface` that
 links `deep` has `depends` on `deep`. Use `depends` for build order and the
 other kinds to explain why.
 
-### Attachments
+### Compile traces
 
-An attachment points at a file in the store; nothing is copied. `kind` says
-where the file came from. `core.cmake` attaches:
+A compile snippet names a trace file in `traceFile` when the project passes
+`-ftime-trace` to a compiler that writes one and the query asks for
+`compileTrace`. The callback stores the file in the operation's folder, at
+the path `traceFile` gives (see [store-format.md](store-format.md)). The
+command's `trace` is the absolute path of that file in the store, and `None`
+when the snippet names none. When the snippet names a file that is not in the
+folder, `trace` is `None` and the report gets the warning `<command id>: trace
+file <name> is not in <operation id>`.
 
-- `cmake-compile-trace`: the `traceFile` of a compile snippet, with that
-  command's id in `command`. A trace exists when the project passes
-  `-ftime-trace` to a compiler that writes one and the query asks for
-  `compileTrace`.
-- `cmake-content`: the content file of the configure (targets, labels and the
-  project's own `CUSTOM_CONTENT`), without a command.
+`trace` is the one path in a run that is not rooted: it points into the store
+on this machine, not into the build. A plugin opens it directly, and a prune
+can remove it, so a plugin that reads it handles a missing file.
 
 ## The execution graph
 
@@ -155,7 +157,7 @@ most one edge per `(type, source, target)`.
 - `text` is one sentence for a person;
 - `facts` is a non-empty list of pointers into the run:
   `command:<id>`, `target:<File API id>`, `target_edge:<index into
-  targets.edges>`, `test:<name>`, `session:<kind>`, `attachment:<id>`;
+  targets.edges>`, `test:<name>`, `session:<kind>`;
 - `at` is a backtrace copied from the fact (a target edge, `add_test`), so a
   report can print `CMakeLists.txt:49 target_link_libraries` without a lookup.
   It is empty when the fact has none.

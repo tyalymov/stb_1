@@ -65,6 +65,7 @@ def command(
     result: int | None = 0,
     language: str | None = None,
     config: str | None = None,
+    trace: Path | None = None,
 ) -> Command:
     """One command; ``outputs`` are build paths of 100 bytes each, ``source`` a source path."""
     return Command(
@@ -86,6 +87,7 @@ def command(
         metrics=None,
         host_load=None,
         extra={},
+        trace=trace,
     )
 
 
@@ -181,7 +183,6 @@ def run_of(
         targets=TargetGraph(nodes=tuple(targets), edges=tuple(edges)),
         commands=commands,
         tests=tuple(tests),
-        attachments=(),
         ext={},
         plugins=statuses,
         warnings=(),
@@ -216,10 +217,8 @@ class Analysed:
     report: Report
 
 
-def analysed(
-    run: Run, *plugins: Plugin, top: int = 10, store_root: Path = Path("/nowhere")
-) -> Analysed:
+def analysed(run: Run, *plugins: Plugin, top: int = 10) -> Analysed:
     """Run the plugins, in the order given, over the run in memory, as ``analyze`` does."""
     graph = ExecutionGraph(run)
-    report = analyze_run(graph, plugins, top=top, header=header_of(run.run), store_root=store_root)
+    report = analyze_run(graph, plugins, top=top, header=header_of(run.run))
     return Analysed(graph=graph.freeze(), report=report)

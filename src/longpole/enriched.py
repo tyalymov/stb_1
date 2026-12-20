@@ -42,7 +42,7 @@ class Reason:
         text: One sentence for a person.
         facts: Pointers that lead to the facts in the run: ``command:<id>``,
             ``target:<id>``, ``target_edge:<index into targets.edges>``,
-            ``test:<name>``, ``session:<kind>``, ``attachment:<id>``.
+            ``test:<name>``, ``session:<kind>``.
         at: Where the fact was declared (a target edge, ``add_test``), copied from
             it so a report can print the line without a lookup.
     """

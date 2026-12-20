@@ -7,6 +7,7 @@ of the run.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from longpole import __version__
@@ -79,7 +80,6 @@ class CMakeReader:
                 tests=tests,
             )
         )
-        warnings.extend(_attach(ctx, commands))
         return tuple(warnings)
 
 
@@ -89,6 +89,8 @@ def _session(
     """Read one operation into its session, its commands and their warnings.
 
     Commands are numbered in the order they started, the file name breaking ties.
+    A command whose snippet names a trace file gets it when the file is in the
+    operation's folder, and a warning when it is not.
 
     Raises:
         SnippetFormatError: A snippet is not v1 data.
@@ -110,8 +112,15 @@ def _session(
             session=capture.kind,
             roots=ctx.roots,
         )
-        commands.append(command)
         warnings.extend(found)
+        name = command.extra.get("traceFile")
+        if isinstance(name, str):
+            trace = capture.operation.path / name
+            if trace.is_file():
+                command = replace(command, trace=trace)
+            else:
+                warnings.append(f"{command.id}: trace file {name} is not in {capture.operation.id}")
+        commands.append(command)
     start = min(c.start_ms for c in commands)
     end = max(c.start_ms + c.duration_ms for c in commands)
     host = None
@@ -224,27 +233,6 @@ def _tests(ctx: AssembleContext) -> tuple[TestDefinition, ...]:
                 load_object(listing), ctx.roots, build_dir=ctx.tree.build_dir
             )
     return ()
-
-
-def _attach(ctx: AssembleContext, commands: list[Command]) -> list[str]:
-    """Point the run at the files commands produced: compile traces, then CMake content."""
-    warnings: list[str] = []
-    for command in commands:
-        name = command.extra.get("traceFile")
-        capture = _capture_of(ctx, command.session)
-        if not isinstance(name, str) or capture is None:
-            continue
-        file = capture.operation.path / name
-        if file.is_file():
-            ctx.attach(file, kind="cmake-compile-trace", command=command.id)
-        else:
-            warnings.append(f"{command.id}: trace file {name} is not in {capture.operation.id}")
-    configure = _capture_of(ctx, "configure")
-    if configure is not None:
-        for file in _content_files(configure, commands):
-            if file.is_file():
-                ctx.attach(file, kind="cmake-content")
-    return warnings
 
 
 PLUGIN = CMakeReader()
