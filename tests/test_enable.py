@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import stat
 from pathlib import Path
 
 import pytest
@@ -15,7 +14,7 @@ from longpole.cmake import fileapi, tooling
 from longpole.commands import enable
 from longpole.model import DataVersion
 from longpole.store import Store
-from tests.conftest import cmake_version_of, make_project
+from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
 
 CAPTURE_HOOKS = [
@@ -29,6 +28,13 @@ CAPTURE_HOOKS = [
 
 
 BASE_OPTIONS = ["staticSystemInformation", "dynamicSystemInformation", "trace"]
+
+
+def _query(build: Path) -> dict[str, object]:
+    """The query file `enable` wrote into the tree."""
+    path = enable.query_location(build)
+    document: dict[str, object] = json.loads(path.read_text(encoding="utf-8"))
+    return document
 
 
 @pytest.mark.parametrize(
@@ -90,16 +96,15 @@ def test_enable_writes_query_graph_request_and_store_marker(
     build = tmp_path / "build"
     assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
 
-    query = build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json"
-    document = json.loads(query.read_text(encoding="utf-8"))
-    expected_minor = tooling.data_version_for_line(cmake_version_of(cmake_on_path))
-    assert expected_minor is not None
-    assert document["version"] == {"major": 1, "minor": expected_minor.minor}
+    document = _query(build)
+    expected = tooling.describe(cmake_on_path).data_version
+    assert expected is not None
+    assert document["version"] == {"major": 1, "minor": expected.minor}
     assert document["hooks"] == CAPTURE_HOOKS
     assert document["callbacks"] == [enable.callback_command(store=tmp_path / "store")]
     assert fileapi.query_path(build).is_file()
 
-    assert capsys.readouterr().out.startswith(f"enabled: {query}")
+    assert capsys.readouterr().out.startswith(f"enabled: {enable.query_location(build)}")
 
 
 @pytest.mark.cmake
@@ -109,7 +114,7 @@ def test_enable_is_idempotent_and_json_reports_the_same_paths(
     """A second enable rewrites identical content; --json carries the paths as strings."""
     build = tmp_path / "build"
     assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
-    first = (build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json").read_bytes()
+    first = enable.query_location(build).read_bytes()
     capsys.readouterr()
 
     store = str(tmp_path / "store")
@@ -127,7 +132,7 @@ def test_disable_deletes_the_queries_but_keeps_the_store(
     build = tmp_path / "build"
     assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
     assert main(["disable", str(build)]) == 0
-    query = build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json"
+    query = enable.query_location(build)
     assert not query.exists()
     assert not fileapi.query_path(build).exists()
     assert capsys.readouterr().out.splitlines()[-1] == f"removed {query}"
@@ -152,7 +157,7 @@ def test_enable_refuses_a_tree_the_module_records(
     _module_query(build)
     assert main(["enable", str(build), "--store", str(tmp_path / "s")]) == 1
     assert "CMake module records" in capsys.readouterr().err
-    assert not (build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json").exists()
+    assert not enable.query_location(build).exists()
 
 
 def test_disable_says_the_module_records_the_tree(
@@ -207,28 +212,9 @@ def test_missing_cmake_is_a_warning_not_a_refusal(
     captured = capsys.readouterr()
     assert "WARNING: cannot run cmake" in captured.err
     assert captured.out.startswith("enabled: ")
-    document = json.loads(
-        (build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json").read_text()
-    )
+    document = _query(build)
     assert document["version"] == {"major": 1, "minor": 0}
     assert document["options"] == BASE_OPTIONS
-
-
-def test_old_cmake_is_a_warning_not_a_refusal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A CMake older than 4.3 records nothing; the query is written anyway and the user is told."""
-
-    def describe(cmake: Path, *, timeout: float = 30.0) -> tooling.CMakeInfo:
-        return tooling.CMakeInfo(
-            executable=cmake, version="3.31.9", version_tuple=(3, 31, 9), data_version=None
-        )
-
-    monkeypatch.setattr(tooling, "describe", describe)
-    assert main(["enable", str(tmp_path / "build"), "--store", str(tmp_path / "store")]) == 0
-    captured = capsys.readouterr()
-    assert "WARNING: cmake is 3.31.9, older than 4.3" in captured.err
-    assert captured.out.startswith("enabled: ")
 
 
 def _cmake_stub(directory: Path, version: tuple[int, int, int], data_minor: int | None) -> Path:
@@ -250,18 +236,22 @@ def _cmake_stub(directory: Path, version: tuple[int, int, int], data_minor: int 
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "cmake"
     path.write_text(f"#!/bin/sh\necho '{json.dumps(capabilities)}'\n", encoding="utf-8")
-    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+    path.chmod(0o755)
     return path
+
+
+def _first_on_path(cmake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Put ``cmake`` first on PATH; the rest stays, so the callback still finds ``longpole``."""
+    monkeypatch.setenv("PATH", f"{cmake.parent}{os.pathsep}{os.environ.get('PATH', '')}")
 
 
 def _newer_cmake_first_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Put a 9.9.0 ``cmake`` that writes data version 1.99 first on PATH.
 
     Every real CMake ignores a query for minor 99 whole, so a query asked of this one records
-    nothing. The rest of PATH stays, so the callback still finds ``longpole``.
+    nothing.
     """
-    stub = _cmake_stub(tmp_path / "newer", (9, 9, 0), data_minor=99)
-    monkeypatch.setenv("PATH", f"{stub.parent}{os.pathsep}{os.environ.get('PATH', '')}")
+    _first_on_path(_cmake_stub(tmp_path / "newer", (9, 9, 0), data_minor=99), monkeypatch)
 
 
 def _cache_naming(build: Path, cmake: Path) -> None:
@@ -270,11 +260,17 @@ def _cache_naming(build: Path, cmake: Path) -> None:
     (build / "CMakeCache.txt").write_text(f"CMAKE_COMMAND:INTERNAL={cmake}\n", encoding="utf-8")
 
 
-def _query(build: Path) -> dict[str, object]:
-    """The query file `enable` wrote into the tree."""
-    path = build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json"
-    document: dict[str, object] = json.loads(path.read_text(encoding="utf-8"))
-    return document
+def test_old_cmake_is_a_warning_not_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A CMake older than 4.3 records nothing; the query is written anyway and the user is told."""
+    _first_on_path(_cmake_stub(tmp_path / "old", (3, 31, 9), data_minor=None), monkeypatch)
+    build = tmp_path / "build"
+    assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
+    captured = capsys.readouterr()
+    assert "WARNING: cmake is 3.31.9, older than 4.3" in captured.err
+    assert captured.out.startswith("enabled: ")
+    assert _query(build)["version"] == {"major": 1, "minor": 0}
 
 
 def test_a_configured_tree_is_asked_of_the_cmake_in_its_cache(
@@ -297,6 +293,18 @@ def test_a_tree_not_configured_yet_is_asked_of_the_cmake_on_path(
     """With no cache there is no other CMake to ask; the one on PATH most likely configures it."""
     _newer_cmake_first_on_path(tmp_path, monkeypatch)
     build = tmp_path / "build"
+    assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
+    assert _query(build)["version"] == {"major": 1, "minor": 99}
+
+
+def test_a_cache_that_names_no_cmake_is_asked_of_the_cmake_on_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cache without ``CMAKE_COMMAND`` says nothing about the CMake, so PATH decides."""
+    _newer_cmake_first_on_path(tmp_path, monkeypatch)
+    build = tmp_path / "build"
+    build.mkdir()
+    (build / "CMakeCache.txt").write_text("CMAKE_GENERATOR:INTERNAL=Ninja\n", encoding="utf-8")
     assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
     assert _query(build)["version"] == {"major": 1, "minor": 99}
 

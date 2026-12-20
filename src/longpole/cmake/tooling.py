@@ -1,8 +1,10 @@
 """Ask the ``cmake`` executable and a build tree's cache about themselves.
 
 Two facts drive everything else: which data version a given CMake writes
-(to request the right query minor), and which generator and CMake version a
-build tree was configured with (to record with each capture).
+(to request the right query minor), and what a build tree's cache says.
+The cache names the ``cmake`` that ``enable`` asks for that data version,
+the generator and CMake version recorded with each capture, and the
+``ctest`` that lists the tests.
 """
 
 from __future__ import annotations

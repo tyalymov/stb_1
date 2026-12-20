@@ -68,7 +68,7 @@ def cmake_binary() -> Path:
 
 @pytest.fixture
 def cmake_on_path(cmake_binary: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Put the session's CMake first on PATH, where `enable` looks for it."""
+    """Put the session's CMake first on PATH, which `enable` asks while the tree has no cache."""
     monkeypatch.setenv("PATH", f"{cmake_binary.parent}{os.pathsep}{os.environ.get('PATH', '')}")
     return cmake_binary
 

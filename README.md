@@ -31,8 +31,8 @@ pip install git+https://github.com/tyalymov/longpole
 ```
 
 You need Python 3.11 or newer and CMake 4.3 or newer on the machine that
-builds; `longpole enable` warns when the CMake that configured the tree (for
-a tree not configured yet, the one on PATH) is older.
+builds; `longpole enable` warns when the tree's CMake is older (the one on
+PATH, for a tree not configured yet).
 
 Plugins from other packages go into the same environment. For example:
 `uv tool install git+https://github.com/tyalymov/longpole --with acme-longpole`.
@@ -66,6 +66,8 @@ enabled: build/.cmake/instrumentation/v1/query/longpole.json
 - A tree that was configured before `enable` records only the outer build
   step, and no target graph, until you run `cmake` on it again. The report
   says so when that happens.
+- The query is written for the CMake that configured the tree. If you
+  configure the tree later with another CMake, run `longpole enable` again.
 - The callback is a bare `longpole capture`, found on the `PATH` of whatever
   runs `cmake`. An IDE or a runner with its own environment may not have it.
   CMake then prints only `no such file or directory` and records nothing.
