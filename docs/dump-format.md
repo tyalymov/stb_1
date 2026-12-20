@@ -2,12 +2,11 @@
 
 A capture is what `longpole capture` writes for one CMake instrumentation
 index and what `longpole assemble` reads; `longpole captures` lists and
-shows it. It is a directory (or a `.tar.zst` of that directory) holding a
-manifest and the files CMake wrote, unchanged, under `raw/core.cmake/`.
-Nothing is normalised at capture time: the callback runs while CMake is
-about to delete its data, so it copies and stops. `longpole assemble` parses
-`raw/core.cmake/` once into `run.json` (`docs/run-format.md`), and no later
-stage reads `raw/`.
+shows it. It is a directory holding a manifest and the files CMake wrote,
+unchanged, under `raw/core.cmake/`. Nothing is normalised at capture time:
+the callback runs while CMake is about to delete its data, so it copies and
+stops. `longpole assemble` parses `raw/core.cmake/` once into `run.json`
+(`docs/run-format.md`), and no later stage reads `raw/`.
 
 ```
 <capture-id>/

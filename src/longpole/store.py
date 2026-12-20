@@ -467,28 +467,6 @@ class Store:
         entries = [(summary.capture_id, summary.labels) for summary in self.summaries()]
         return _resolve(ref, entries, self.captures_dir, dump.MANIFEST, "capture")
 
-    def pack(self, ref: str, into: Path) -> Path:
-        """Archive one capture as ``<into>/<capture_id>.tar.zst``.
-
-        Raises:
-            UnknownReferenceError: The reference names no single capture.
-        """
-        directory = self.resolve(ref)
-        return dump.pack(directory, into / f"{directory.name}{dump.ARCHIVE_SUFFIX}")
-
-    def import_archive(self, archive: Path) -> Path:
-        """Add a capture from an archive made by :meth:`pack`, possibly on another machine.
-
-        This is how a CI job brings in the baseline capture it downloaded. The
-        dump is extracted under ``captures/``, where its name places it in order.
-
-        Raises:
-            FileExistsError: A capture with the same id is already stored.
-            DumpFormatError: The archive is not a single valid capture.
-        """
-        self.captures_dir.mkdir(parents=True, exist_ok=True)
-        return dump.unpack(archive, self.captures_dir)
-
     def prune(self, *, keep: int | None = None, older_than: timedelta | None = None) -> list[str]:
         """Delete captures beyond the ``keep`` newest or older than ``older_than``."""
         ids = [summary.capture_id for summary in self.summaries()]

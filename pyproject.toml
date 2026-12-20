@@ -24,7 +24,6 @@ dependencies = [
     "jsonschema>=4.26.0",
     "networkx>=3.6.1",
     "rich>=15.0.0",
-    "zstandard>=0.25.0",
 ]
 
 [project.scripts]
