@@ -4,9 +4,10 @@ A store is a directory with one folder per configure key and ``runs/``
 (``docs/store-format.md``). A configure key names the configure that generated
 the build system: the UTC time of its content file and a hash of the build
 tree. Under it lie ``tree.json``, the configure's ``content/`` file, the one
-``configure/`` operation and one folder per build, test run and install, named
-by its UTC start. This module is the only one that knows the layout: the
-callback writes through it and every reader finds operations through it.
+``configure/`` operation, one folder per build, test run and install, named
+by its UTC start, and ``reports/`` with one report per analyzed build. This
+module is the only one that knows the layout: the callback writes through it
+and every reader finds operations and reports through it.
 
 Every command gets the store's path explicitly through ``--store``; nothing
 looks for it in the environment or the working directory.
@@ -70,6 +71,9 @@ COMPILE_TRACE: Final = "compile-trace"
 
 REPORTS: Final = "reports"
 """A key's reports, one folder per build."""
+
+NO_BUILD: Final = "no-build"
+"""The folder under the store's own ``reports/`` for the report of a store with no build."""
 
 OperationKind = Literal["configure", "build", "test", "install", "other"]
 """What an operation under a configure key is; also the name of the folder it lies in."""
@@ -614,6 +618,56 @@ class Store:
                 deleted.append(path.relative_to(self.root).as_posix())
         return deleted
 
+    def find_build(self, ref: str = "latest") -> Operation | None:
+        """The build a reference names; ``None`` only for ``latest`` in a store with no build.
+
+        Raises:
+            UnknownReferenceError: Nothing matches, or a prefix matches more than one build.
+            StoreFormatError: ``label:`` met a manifest it cannot read.
+        """
+        if ref == "latest" and not self.operations(("build",)):
+            return None
+        return self.resolve(ref, ("build",))
+
+    def report_path(self, build: Operation | None) -> Path:
+        """Where the report of a build lies: ``<key>/reports/<build>/report.json``.
+
+        The report of a store with no build lies in ``reports/no-build/`` at the top,
+        which no key can collide with.
+        """
+        if build is None:
+            return self.root / REPORTS / NO_BUILD / reportfile.REPORT_FILE
+        return build.key_dir / REPORTS / str(build.name) / reportfile.REPORT_FILE
+
+    def write_report(self, build: Operation | None, report: Report) -> Path:
+        """Store the report of a build, replacing an earlier one atomically; returns its path.
+
+        Raises:
+            OSError: The store cannot be written.
+        """
+        path = self.report_path(build)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        reportfile.write_report(path, report)
+        return path
+
+    def read_report(self, ref: str = "latest") -> Report:
+        """Load the report of the build a reference names.
+
+        Raises:
+            UnknownReferenceError: The reference names no single build.
+            UsageError: The build has no report yet; the message says what to run.
+            ReportFormatError: The ``report.json`` cannot be read.
+        """
+        build = self.find_build(ref)
+        path = self.report_path(build)
+        if not path.is_file():
+            if build is None:
+                raise UsageError(f"no report in {self.root}; run `longpole analyze` first")
+            raise UsageError(
+                f"no report for build {build.id}; run `longpole analyze --build {build.name}` first"
+            )
+        return reportfile.read_report(path)
+
     @property
     def runs_dir(self) -> Path:
         """Directory holding one subdirectory per assembled run."""
@@ -656,31 +710,6 @@ class Store:
             raise UsageError(
                 f"run {directory.name} has no enriched.json; "
                 f"run `longpole enrich {directory.name}` first"
-            ) from None
-
-    def write_report(self, run_id: str, report: Report) -> Path:
-        """Store ``report.json`` in the run's directory, replacing an earlier one atomically.
-
-        Raises:
-            FileNotFoundError: The store has no run with this id.
-            OSError: The store cannot be written.
-        """
-        return self._replace_in_run(run_id, reportfile.REPORT_FILE, reportfile.write_report, report)
-
-    def read_report(self, ref: str) -> Report:
-        """Load the report a reference names.
-
-        Raises:
-            UnknownReferenceError: The reference names no single run.
-            UsageError: The run has no report yet.
-            ReportFormatError: The ``report.json`` cannot be read.
-        """
-        directory = self.resolve_run(ref)
-        try:
-            return reportfile.read_report(directory)
-        except FileNotFoundError:
-            raise UsageError(
-                f"run {directory.name} has no report; run `longpole analyze {directory.name}` first"
             ) from None
 
     def _replace_in_run(

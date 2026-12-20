@@ -7,7 +7,7 @@ from pathlib import Path
 
 from longpole.jsonfields import load_dataclass
 from longpole.plugins import core_tests as ct
-from longpole.report import Report, write_report
+from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import EPOCH_MS, analyzed, failing, sample_run, session, validate_report
 from tests.support.runs import command, listed_test, run_of, target
@@ -116,5 +116,5 @@ def test_listed_tests_that_never_ran_are_reported_only_with_a_test_session() -> 
 
 def test_the_section_validates(tmp_path: Path) -> None:
     """The written file obeys the published schema."""
-    write_report(tmp_path, analyzed(failing(sample_run(), "test:2", 1)))
-    validate_report(tmp_path)
+    write_report(tmp_path / REPORT_FILE, analyzed(failing(sample_run(), "test:2", 1)))
+    validate_report(tmp_path / REPORT_FILE)

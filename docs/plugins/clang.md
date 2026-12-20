@@ -14,18 +14,19 @@ longpole but not built in, so you select it.
 2. Pass `-ftime-trace` to Clang yourself, for example
    `-DCMAKE_CXX_FLAGS=-ftime-trace`. CMake never adds the flag. AppleClang
    accepts it too.
-3. Add `clang` to the selection of every stage that reads it:
+3. Add `clang` to the selection of `analyze` and `export`:
 
    ```console
-   $ longpole enrich  --plugins "core.*,clang"
    $ longpole analyze --plugins "core.*,clang"
    $ longpole export  --plugins "core.*,clang"
    ```
 
-`assemble` needs no mask, since `clang` has no assemble hook.
+`analyze` runs the plugin's enrich hook, then its analyze hook. When the enrich
+hook fails, the analyze hook does not run, and the report has no `clang`
+section.
 
 In `export`, `--plugins=clang` alone draws only the `clang` section. Its
-requirement on `core.actions` is checked against what `enrich` recorded, which
+requirement on `core.actions` is checked against the plugin statuses that
 `report.json` carries.
 
 ## Granularity

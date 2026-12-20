@@ -5,7 +5,7 @@ later can write for every configure, compile, link, custom command and test step
 hook delivers, and shows what actually gated it.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ analyze       Analyze an enriched run: totals, critical path, parallelism, sizes, tests.         │
+│ analyze       Analyze a build: totals, critical path, parallelism, sizes, tests.                 │
 │ assemble      Assemble a build and the operations that belong with it into a run.                │
 │ capture       Store what an instrumentation index delivers; CMake runs this at each hook.        │
 │ cmake-module  Print the CMake module that records a build tree through include(longpole).        │

@@ -236,10 +236,14 @@ def test_other_formats_are_left_alone() -> None:
     assert statuses == ()
 
 
-def test_other_data_names_the_run() -> None:
+def test_other_data_names_the_build() -> None:
     """The header and the sessions travel with the trace."""
     other = _trace(_sample())["otherData"]
-    assert other["run_id"] == "20261217T101500.123Z-a1b2c3"
+    assert (other["build"], other["key"]) == (
+        "2026-12-17_10-15-00.123",
+        "2026-12-17_10-14-00.0000_a1b2c3",
+    )
+    assert (other["build_dir"], other["source_dir"]) == ("/b", "/s")
     assert [s["kind"] for s in other["sessions"]] == ["configure", "build", "test"]
     assert other["sessions"][1]["generator"] == "Ninja"
 
@@ -268,8 +272,7 @@ def test_real_chain_trace_has_a_slice_per_command_and_the_path(
     assert main(["enable", str(chain.build_dir), "--store", str(store)]) == 0
     chain.configure()
     chain.build()
-    for command in ("assemble", "enrich", "analyze"):
-        assert main([command, "--store", str(store)]) == 0
+    assert main(["analyze", "--store", str(store)]) == 0
     capsys.readouterr()
     report = Store(store).read_report("latest")
     text, statuses = export_report(report, "perfetto", _PLUGINS)

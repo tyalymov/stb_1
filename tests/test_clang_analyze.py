@@ -16,7 +16,6 @@ from longpole.plugins import core_markdown, core_terminal
 from longpole.plugins.clang import (
     NO_HEADERS_HINT,
     NO_TRACES_HINT,
-    NOT_ENRICHED_HINT,
     PLUGIN,
     SECTION_VERSION,
     ClangSection,
@@ -34,11 +33,12 @@ from tests.support.clang import (
     trace,
     two_traces,
 )
+from tests.support.reports import header_of
 from tests.support.schemas import report_errors
 
 
 def _report(enriched: Enriched, *, top: int = 10) -> Report:
-    report = analyze_run(enriched, [PLUGIN], top=top)
+    report = analyze_run(enriched, [PLUGIN], top=top, header=header_of(enriched.run))
     (status,) = report.plugins
     assert status.status == "ok", status.message
     return report
@@ -155,33 +155,21 @@ def _with_clang_record(enriched: Enriched, record: PluginStatus | None) -> Enric
     return replace(enriched, plugins=others if record is None else (*others, record))
 
 
-def test_a_run_enriched_without_clang_says_to_select_it_there(tmp_path: Path) -> None:
-    """No enrich record is not the same as no traces: a hint and a warning say what to do."""
-    enriched = _with_clang_record(_both(tmp_path), None)
-    report = analyze_run(enriched, [PLUGIN], top=10)
-    (status,) = report.plugins
-    assert status.status == "ok"
-    assert any("did not run at enrich" in w for w in status.warnings)
-    data = load_dataclass(ClangSection, report.sections["clang"].data)
-    assert data.hints == (NOT_ENRICHED_HINT,)
-
-
-def test_a_failed_enrich_leaves_no_section_and_names_the_failure(tmp_path: Path) -> None:
-    """The section would claim no traces, which is wrong; the warning carries the reason."""
+def test_a_failed_enrich_leaves_no_section_and_one_failed_status(tmp_path: Path) -> None:
+    """The analyze hook is not called; the report names the enrich failure once."""
     failed = PluginStatus(id="clang", version="0", status="failed", elapsed_ms=1, message="boom")
     enriched = _with_clang_record(_both(tmp_path), failed)
-    report = analyze_run(enriched, [PLUGIN], top=10)
-    (status,) = report.plugins
+    report = analyze_run(enriched, [PLUGIN], top=10, header=header_of(enriched.run))
     assert "clang" not in report.sections
-    assert any("enrich failed: boom" in w for w in status.warnings)
+    assert [(s.id, s.status, s.message) for s in report.plugins] == [("clang", "failed", "boom")]
 
 
 def test_the_section_is_in_a_report_the_schema_and_a_reader_accept(tmp_path: Path) -> None:
     """A section of a plugin the schema does not know is plain data, and it survives a write."""
     report = _report(_both(tmp_path))
-    write_report(tmp_path, report)
+    write_report(tmp_path / REPORT_FILE, report)
     assert report_errors(json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))) == []
-    assert read_report(tmp_path).sections == report.sections
+    assert read_report(tmp_path / REPORT_FILE).sections == report.sections
 
 
 def test_both_text_formats_show_the_section_as_a_generic_tree(tmp_path: Path) -> None:

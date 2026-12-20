@@ -16,6 +16,7 @@ from longpole.model import PluginStatus
 from longpole.plugins import engine
 from longpole.plugins.api import ENRICH, AnalyzeContext, EnrichContext, Plugin
 from longpole.report import Report
+from tests.support.reports import header_of
 from tests.support.runs import command, run_of, target
 
 
@@ -55,7 +56,7 @@ def _enriched(*plugins: Plugin) -> Enriched:
 
 
 def _analyze(enriched: Enriched, *plugins: Plugin) -> Report:
-    return analyze_run(enriched, engine.order(plugins), top=5)
+    return analyze_run(enriched, engine.order(plugins), top=5, header=header_of(enriched.run))
 
 
 def _status(report: Report, plugin_id: str) -> PluginStatus:
@@ -79,7 +80,7 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
     assert report.sections["acme.a"].version == 2
     assert report.sections["acme.a"].data == {"names": ["a", "b"]}
     assert report.sections["acme.b"].data == {"n": [1, None]}
-    assert report.run == _enriched().run
+    assert report.header == header_of(_enriched().run)
     assert [s.status for s in report.plugins] == ["ok", "ok"]
 
 
@@ -115,7 +116,9 @@ def test_the_context_reads_the_graph_and_the_run() -> None:
     enriched = _enriched(*engine.order([*core, reader]))
     # The analyzer sees what the file holds, so read it back the way analyze does.
     reader.on_analyze = analyze
-    report = analyze_run(enriched, engine.order([*core, reader]), top=7)
+    report = analyze_run(
+        enriched, engine.order([*core, reader]), top=7, header=header_of(enriched.run)
+    )
     assert _status(report, "acme.reader").status == "ok", _status(report, "acme.reader")
     assert seen["kinds"] == ["compile", "link"]
     assert seen["ext"] == {"acme.reader": {"hot": True}}
@@ -235,19 +238,43 @@ def test_a_plugin_that_enrich_did_not_run_skips_its_dependent() -> None:
     )
 
 
-def test_a_plugins_own_enrich_failure_does_not_stop_its_analyze_hook() -> None:
-    """Only ``requires`` blocks; the plugin analyzes what the graph has."""
+def test_a_plugins_own_enrich_failure_skips_its_analyze_hook_and_is_reported_once() -> None:
+    """The analyze hook would build on a graph without the plugin's part; one failed status."""
+    calls: list[str] = []
 
     def boom(ctx: EnrichContext) -> None:
         raise RuntimeError("no graph")
 
     def analyze(ctx: AnalyzeContext) -> None:
+        calls.append("analyze")
         ctx.set_section({}, version=1)
 
     both = Probe("acme.both", analyze, on_enrich=boom)
     report = _analyze(_enriched(both), both)
-    assert _status(report, "acme.both").status == "ok"
-    assert "acme.both" in report.sections
+    assert calls == []
+    assert "acme.both" not in report.sections
+    assert [(s.id, s.status, s.message) for s in report.plugins] == [
+        ("acme.both", "failed", "RuntimeError: no graph")
+    ]
+
+
+def test_a_plugin_with_both_hooks_gets_its_times_added_and_its_warnings_joined() -> None:
+    """One status per plugin: ok in both stages is ok, with both stages' warnings in order."""
+
+    def enrich(ctx: EnrichContext) -> tuple[str, ...]:
+        return ("from enrich",)
+
+    def analyze(ctx: AnalyzeContext) -> tuple[str, ...]:
+        ctx.set_section({}, version=1)
+        return ("from analyze",)
+
+    both = Probe("acme.both", analyze, on_enrich=enrich)
+    enriched = _enriched(both)
+    report = _analyze(enriched, both)
+    (status,) = report.plugins
+    (enriched_status,) = enriched.plugins
+    assert (status.status, status.warnings) == ("ok", ("from enrich", "from analyze"))
+    assert status.elapsed_ms >= enriched_status.elapsed_ms
 
 
 def test_prior_states_take_the_worst_outcome_and_know_only_what_was_recorded() -> None:

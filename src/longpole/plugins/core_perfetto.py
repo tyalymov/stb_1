@@ -28,9 +28,9 @@ from typing import Final, TypeVar, cast
 from longpole import __version__
 from longpole.errors import PluginError
 from longpole.jsonfields import FieldError, load_dataclass
+from longpole.model import BuildHeader
 from longpole.plugins import core_critical_path, core_timeline
 from longpole.plugins.api import PLUGIN_API_VERSION, ExportContext
-from longpole.run import RunHeader
 
 ID = "core.perfetto"
 
@@ -115,7 +115,7 @@ class CorePerfetto:
                     f"{core_critical_path.ID} is in a version this plugin does not know; "
                     "the trace has no critical path"
                 )
-        ctx.write(json.dumps(_document(ctx.report.run, timeline, path), separators=(",", ":")))
+        ctx.write(json.dumps(_document(ctx.report.header, timeline, path), separators=(",", ":")))
         return tuple(warnings)
 
 
@@ -135,7 +135,7 @@ def _load(ctx: ExportContext, section_id: str, version: int, cls: type[_T]) -> _
 
 
 def _document(
-    run: RunHeader,
+    header: BuildHeader,
     timeline: core_timeline.TimelineData,
     path: core_critical_path.CriticalPathData | None,
 ) -> dict[str, object]:
@@ -151,7 +151,7 @@ def _document(
     events: list[Event] = []
     events.extend(_process_metadata(pids))
     events.extend(_thread_metadata(placed))
-    events.extend(_command_event(run, item, origin_ms) for item in placed)
+    events.extend(_command_event(header, item, origin_ms) for item in placed)
     events.extend(_flow_events(timeline, placed, origin_ms))
     if path is not None:
         events.extend(_critical_path_events(path, origin_ms))
@@ -160,11 +160,12 @@ def _document(
         "displayTimeUnit": "ms",
         "otherData": {
             "longpole": __version__,
-            "run_id": run.id,
-            "labels": list(run.labels),
-            "tool_version": run.tool_version,
-            "build_dir": run.build_dir,
-            "source_dir": run.source_dir,
+            "build": header.build,
+            "key": header.key,
+            "labels": list(header.labels),
+            "tool_version": header.tool_version,
+            "build_dir": header.build_dir,
+            "source_dir": header.source_dir,
             "sessions": [
                 {
                     "kind": s.kind,
@@ -298,14 +299,14 @@ def _metadata(kind: str, pid: int, tid: int, args: dict[str, object]) -> Event:
     return {"ph": "M", "name": kind, "pid": pid, "tid": tid, "args": args}
 
 
-def _command_event(run: RunHeader, item: _Placed, origin_ms: int) -> Event:
+def _command_event(header: BuildHeader, item: _Placed, origin_ms: int) -> Event:
     """A complete event for one command."""
     command, action = item.command, item.action
     args: dict[str, object] = {"role": command.role, "result": command.result}
     if command.argv is not None:
         args["argv"] = list(command.argv)
     if command.outputs:
-        args["outputs"] = [run.absolute(o.path) for o in command.outputs]
+        args["outputs"] = [header.absolute(o.path) for o in command.outputs]
         args["output_sizes"] = [o.size for o in command.outputs]
     if command.metrics is not None:
         args["max_rss_kib"] = command.metrics.max_rss_kib

@@ -11,7 +11,7 @@ import pytest
 
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import engine, registry
-from longpole.plugins.api import ASSEMBLE
+from longpole.plugins.api import ANALYZE, ASSEMBLE, ENRICH
 from tests.support.plugins import install_plugin, plugin_source
 
 
@@ -197,6 +197,19 @@ def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     with pytest.raises(UsageError, match="selects no assemble plugin"):
         _ids("core.*,-core.*")
     assert _ids("acme.later,core.cmake") == ["acme.later", "core.cmake"]
+
+
+def test_a_command_of_several_stages_checks_requirements_across_them() -> None:
+    """The analyze command runs three stages; a requirement in any of them must be selected."""
+    stages = (ASSEMBLE, ENRICH, ANALYZE)
+    with pytest.raises(
+        PluginError, match=r"core\.summary requires core\.actions.*installed but not selected"
+    ):
+        engine.select("core.summary", *stages)
+    with pytest.raises(UsageError, match="selects no assemble, enrich or analyze plugin"):
+        engine.select("core.terminal", *stages)
+    chosen = [p.id for p in engine.select("core.cmake,core.actions,core.summary", *stages)]
+    assert chosen == ["core.cmake", "core.actions", "core.summary"]
 
 
 def test_a_class_instead_of_a_plugin_object_is_refused(

@@ -20,12 +20,14 @@ configure generated lie under it.
 │   ├── install/<op time>/            one `cmake --install` each
 │   ├── other/<op time>/              snippets of a role this longpole does not know
 │   └── reports/<build op time>/      what `analyze` writes for one build of the key
-└── runs/<run id>/                    what assemble, enrich and analyze write (docs/run-format.md)
+├── reports/no-build/                 the report of a store with no build
+└── runs/<run id>/                    what assemble and enrich write (docs/run-format.md)
 ```
 
 Nothing is normalised at capture time. The callback runs while CMake is
 about to delete its data, so it sorts the snippets into operations, copies
-them unchanged and stops. `longpole assemble` parses them into `run.json`.
+them unchanged and stops. `longpole analyze` parses them when it reads a
+build ([report-format.md](report-format.md)).
 
 ## Names
 

@@ -137,8 +137,8 @@ def test_a_run_without_outputs_is_empty() -> None:
 def test_the_section_validates_and_survives_a_round_trip(tmp_path: Path) -> None:
     """The written file obeys the published schema and reads back to the same data."""
     report = analyzed(sample_run(), cs.PLUGIN)
-    write_report(tmp_path, report)
-    validate_report(tmp_path)
+    write_report(tmp_path / REPORT_FILE, report)
+    validate_report(tmp_path / REPORT_FILE)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
     assert _read(report) == load_dataclass(cs.SizesData, document["sections"]["core.sizes"]["data"])
 
@@ -146,7 +146,7 @@ def test_the_section_validates_and_survives_a_round_trip(tmp_path: Path) -> None
 def test_an_unknown_kind_is_refused_by_the_schema(tmp_path: Path) -> None:
     """The kinds are a closed set in the schema."""
     report = analyzed(sample_run(), cs.PLUGIN)
-    write_report(tmp_path, report)
+    write_report(tmp_path / REPORT_FILE, report)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
     document["sections"]["core.sizes"]["data"]["by_kind"][0]["kind"] = "banana"
     assert report_errors(document) != []

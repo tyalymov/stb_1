@@ -1,6 +1,6 @@
 """``longpole export``: render a stored report in a format another tool reads.
 
-Export reads ``report.json`` and nothing else. Each format is a flag with a
+Export reads the ``report.json`` of a build and nothing else. Each format is a flag with a
 destination path, so one invocation can write several files; a destination of
 ``-`` sends that format to standard output. With no flag the terminal
 rendering is printed, which shows an old report without analyzing it again.
@@ -28,7 +28,7 @@ STDOUT = "-"
 
 
 def export(
-    run: str = "latest",
+    build: str = "latest",
     /,
     *,
     store: StorePath = DEFAULT_STORE,
@@ -38,7 +38,7 @@ def export(
 ) -> int:
     """Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.
 
-    Read runs/<id>/report.json (run longpole analyze first) and let the export
+    Read the report of a build (run longpole analyze first) and let the export
     plugins draw it. --perfetto writes a Chrome JSON trace that ui.perfetto.dev
     opens directly; --markdown writes a snapshot for a CI job summary or check
     run. With neither, the terminal tables are printed. Only the plugins that
@@ -46,15 +46,16 @@ def export(
     formats are still written, and the exit code is 1.
 
     Args:
-        run: Run id or prefix, latest, latest~N, label:<name>, or a run directory.
+        build: Build whose report to draw: latest, latest~N, label:<name> or a prefix
+            of its name.
         store: Store to read the report from.
         plugins: Plugins to run, as comma-separated glob masks.
         perfetto: Write the Perfetto trace to PATH ('-' for standard output).
         markdown: Write the Markdown snapshot to PATH ('-' for standard output).
 
     Raises:
-        UnknownReferenceError: The reference names no single run.
-        UsageError: The run has no report, a mask is malformed, the masks select no
+        UnknownReferenceError: The reference names no single build.
+        UsageError: The build has no report, a mask is malformed, the masks select no
             export plugin, or '-' is given for more than one format.
         ReportFormatError: The stored report.json is malformed.
         PluginError: A selected plugin cannot be loaded.
@@ -68,7 +69,7 @@ def export(
     if [destination for _, destination in wanted].count(STDOUT) > 1:
         raise UsageError("only one format can go to standard output ('-')")
     chosen = engine.select(plugins, EXPORT)
-    report = Store(store).read_report(run)
+    report = Store(store).read_report(build)
     failed = False
     for name, destination in wanted:
         text, statuses = export_report(report, name, chosen)

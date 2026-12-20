@@ -138,8 +138,8 @@ def test_a_full_run_has_no_hints_and_carries_the_run_ext() -> None:
     assert data.ext == {"acme.sccache": {"hits": 12}}
 
 
-def test_an_empty_run_gives_zeros_and_the_no_captures_hint() -> None:
-    """A store without captures still gets a summary, which says what to check."""
+def test_an_empty_run_gives_zeros_and_the_no_build_hint() -> None:
+    """A store without a build still gets a summary, which says what to check."""
     data = _data(
         replace(
             sample_run(),
@@ -149,9 +149,9 @@ def test_an_empty_run_gives_zeros_and_the_no_captures_hint() -> None:
         )
     )
     assert (data.sessions, data.phases, data.slowest_targets) == ((), (), ())
-    assert data.hints == (core_summary.NO_CAPTURES_HINT,)
-    assert "PATH" in core_summary.NO_CAPTURES_HINT
-    assert "--store" in core_summary.NO_CAPTURES_HINT
+    assert data.hints == (core_summary.NO_BUILD_HINT,)
+    for cause in ("PATH", "configured before `longpole enable`", "--store"):
+        assert cause in core_summary.NO_BUILD_HINT
 
 
 def test_a_build_without_configure_gets_the_configure_hint() -> None:
@@ -175,14 +175,14 @@ def test_a_test_only_run_gets_the_configure_hint() -> None:
 
 def test_the_section_obeys_the_report_schema(tmp_path: Path) -> None:
     """What the plugin writes is what the published schema describes."""
-    write_report(tmp_path, analyzed(sample_run(), core_summary.PLUGIN))
-    validate_report(tmp_path)
+    write_report(tmp_path / REPORT_FILE, analyzed(sample_run(), core_summary.PLUGIN))
+    validate_report(tmp_path / REPORT_FILE)
 
 
 def test_a_section_that_breaks_the_schema_is_caught(tmp_path: Path) -> None:
     """The schema is strict about the summary, so a drifting writer fails the test."""
     report = analyzed(sample_run(), core_summary.PLUGIN)
-    write_report(tmp_path, report)
+    write_report(tmp_path / REPORT_FILE, report)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
     document["sections"]["core.summary"]["data"]["surprise"] = 1
     assert report_errors(document)

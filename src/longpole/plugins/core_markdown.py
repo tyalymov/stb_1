@@ -23,6 +23,7 @@ from typing import TypeVar
 from longpole import __version__, units
 from longpole.jsonfields import FieldError, load_dataclass
 from longpole.markdown import folded, table
+from longpole.model import BuildHeader
 from longpole.paths import RootedPath
 from longpole.plugins import (
     core_critical_path,
@@ -33,7 +34,6 @@ from longpole.plugins import (
     core_utilization,
 )
 from longpole.plugins.api import PLUGIN_API_VERSION, ExportContext
-from longpole.run import RunHeader
 
 ID = "core.markdown"
 
@@ -62,7 +62,7 @@ class CoreMarkdown:
         if ctx.format != "markdown":
             return ()
         rows = ctx.rows
-        run = ctx.report.run
+        header = ctx.report.header
         path = _load(ctx, core_critical_path.ID, core_critical_path.SECTION_VERSION, _PATH)
         warnings = (
             _draw(
@@ -70,14 +70,14 @@ class CoreMarkdown:
                 core_summary.ID,
                 core_summary.SECTION_VERSION,
                 core_summary.SummaryData,
-                lambda data: _summary(run, data, path, rows),
+                lambda data: _summary(header, data, path, rows),
             ),
             _draw(
                 ctx,
                 core_critical_path.ID,
                 core_critical_path.SECTION_VERSION,
                 _PATH,
-                lambda data: _critical_path(run, data, rows),
+                lambda data: _critical_path(header, data, rows),
             ),
             _draw(
                 ctx,
@@ -91,14 +91,14 @@ class CoreMarkdown:
                 core_sizes.ID,
                 core_sizes.SECTION_VERSION,
                 core_sizes.SizesData,
-                lambda data: _sizes(run, data, rows),
+                lambda data: _sizes(header, data, rows),
             ),
             _draw(
                 ctx,
                 core_tests.ID,
                 core_tests.SECTION_VERSION,
                 core_tests.TestsData,
-                lambda data: _tests(run, data, rows),
+                lambda data: _tests(header, data, rows),
             ),
             _draw(
                 ctx,
@@ -148,21 +148,22 @@ def _draw(
     return None
 
 
-def _shown(run: RunHeader, path: RootedPath | None, fallback: str) -> str:
+def _shown(header: BuildHeader, path: RootedPath | None, fallback: str) -> str:
     """A path in full, or ``fallback`` for a row that is not one file."""
-    return run.absolute(path) if path is not None else fallback
+    return header.absolute(path) if path is not None else fallback
 
 
 def _summary(
-    run: RunHeader,
+    header: BuildHeader,
     data: core_summary.SummaryData,
     path: core_critical_path.CriticalPathData | None,
     rows: int | None,
 ) -> str:
     """The title, the headline, the phases, then the slowest items folded away."""
-    lines = [f"## longpole: run `{run.id}`", ""]
-    if run.build_dir:
-        lines.extend([f"`{run.build_dir}`", ""])
+    heading = f"build `{header.build}`" if header.build else "no build recorded"
+    lines = [f"## longpole: {heading}", ""]
+    if header.build_dir:
+        lines.extend([f"`{header.build_dir}`", ""])
     lines.extend([_headline(data, path), ""])
     for hint in data.hints:
         lines.extend([f"> {hint}", ""])
@@ -207,7 +208,7 @@ def _summary(
             ("Slowest custom commands", data.slowest_custom),
         ):
             if entries:
-                lines.extend(_entries(run, title, entries[:rows]))
+                lines.extend(_entries(header, title, entries[:rows]))
     return "\n".join(lines)
 
 
@@ -233,11 +234,11 @@ def _headline(
     return " · ".join(pieces)
 
 
-def _entries(run: RunHeader, title: str, entries: Sequence[core_summary.Entry]) -> list[str]:
+def _entries(header: BuildHeader, title: str, entries: Sequence[core_summary.Entry]) -> list[str]:
     """A ranked table inside a collapsible block."""
     rows = [
         (
-            f"`{_shown(run, e.path, e.name)}`",
+            f"`{_shown(header, e.path, e.name)}`",
             units.duration(e.total_ms),
             str(e.count),
             e.detail,
@@ -248,7 +249,7 @@ def _entries(run: RunHeader, title: str, entries: Sequence[core_summary.Entry]) 
 
 
 def _critical_path(
-    run: RunHeader, data: core_critical_path.CriticalPathData, rows: int | None
+    header: BuildHeader, data: core_critical_path.CriticalPathData, rows: int | None
 ) -> str:
     """Each chain as a Gantt chart plus its table, or the reason there is none."""
     lines = ["### Critical path", ""]
@@ -271,7 +272,7 @@ def _critical_path(
                             f"`{link.target}`" if link.target else "",
                             link.kind,
                             units.duration(link.weight_ms),
-                            f"`{_shown(run, link.path, link.name)}`",
+                            f"`{_shown(header, link.path, link.name)}`",
                             link.waited.text if link.waited else "",
                         )
                         for link in chain.links
@@ -342,7 +343,7 @@ def _utilization(data: core_utilization.UtilizationData) -> str:
     return "\n".join(lines)
 
 
-def _sizes(run: RunHeader, data: core_sizes.SizesData, rows: int | None) -> str:
+def _sizes(header: BuildHeader, data: core_sizes.SizesData, rows: int | None) -> str:
     """Artifact sizes by kind, with the largest files folded away."""
     lines = ["### Artifacts", ""]
     if not data.by_kind:
@@ -364,7 +365,7 @@ def _sizes(run: RunHeader, data: core_sizes.SizesData, rows: int | None) -> str:
                     ("path", "size", "kind", "target"),
                     [
                         (
-                            f"`{run.absolute(a.path)}`",
+                            f"`{header.absolute(a.path)}`",
                             units.size(a.size_bytes),
                             a.kind,
                             f"`{a.target}`" if a.target else "",
@@ -377,7 +378,7 @@ def _sizes(run: RunHeader, data: core_sizes.SizesData, rows: int | None) -> str:
     return "\n".join(lines)
 
 
-def _tests(run: RunHeader, data: core_tests.TestsData, rows: int | None) -> str:
+def _tests(header: BuildHeader, data: core_tests.TestsData, rows: int | None) -> str:
     """How many tests ran and failed, with the slowest and the failures folded away."""
     failed = f", {data.failed} failed" if data.failed else ""
     lines = [
@@ -389,7 +390,7 @@ def _tests(run: RunHeader, data: core_tests.TestsData, rows: int | None) -> str:
     if rows != 0:
         for title, results in (("Slowest tests", data.slowest), ("Failed tests", data.failures)):
             if results:
-                lines.extend(folded(title, _results(run, results[:rows])))
+                lines.extend(folded(title, _results(header, results[:rows])))
         if data.not_run:
             lines.extend(
                 [f"Listed but not run: {', '.join(f'`{name}`' for name in data.not_run)}.", ""]
@@ -397,7 +398,7 @@ def _tests(run: RunHeader, data: core_tests.TestsData, rows: int | None) -> str:
     return "\n".join(lines)
 
 
-def _results(run: RunHeader, results: Sequence[core_tests.TestResult]) -> list[str]:
+def _results(header: BuildHeader, results: Sequence[core_tests.TestResult]) -> list[str]:
     """A table of tests with where each was defined."""
     return table(
         ("name", "time", "runs", "result", "target", "defined at"),
@@ -408,7 +409,7 @@ def _results(run: RunHeader, results: Sequence[core_tests.TestResult]) -> list[s
                 str(r.runs),
                 "passed" if r.passed else ("failed" if r.passed is False else "unknown"),
                 f"`{r.target}`" if r.target else "",
-                f"`{run.absolute(r.defined_at.file)}:{r.defined_at.line}`"
+                f"`{header.absolute(r.defined_at.file)}:{r.defined_at.line}`"
                 if r.defined_at and r.defined_at.line is not None
                 else "",
             )

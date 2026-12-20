@@ -10,7 +10,7 @@ from pathlib import Path
 from longpole.analyze import analyze_run
 from longpole.enrich import enrich_run
 from longpole.enriched import Enriched
-from longpole.model import DataVersion, Environment
+from longpole.model import BuildHeader, DataVersion, Environment, Tree
 from longpole.plugins import (
     core_actions,
     core_custom,
@@ -21,8 +21,8 @@ from longpole.plugins import (
     engine,
 )
 from longpole.plugins.api import Plugin
-from longpole.report import REPORT_FILE, Report
-from longpole.run import Command, Host, Run, Session, SessionKind, TargetEdge
+from longpole.report import Report
+from longpole.run import Command, Host, Run, RunHeader, Session, SessionKind, TargetEdge
 from tests.support.runs import (
     CMakeStandIn,
     command,
@@ -180,13 +180,28 @@ def enriched_of(run: Run) -> Enriched:
     return enriched
 
 
+def header_of(header: RunHeader) -> BuildHeader:
+    """The report header of a hand-made run: its roots, labels and build tree."""
+    return BuildHeader(
+        build="2026-12-17_10-15-00.123",
+        key="2026-12-17_10-14-00.0000_a1b2c3",
+        tree=None
+        if header.build_dir is None
+        else Tree(build_dir=header.build_dir, cmake_version="4.4.4", generator="Ninja"),
+        source_dir=header.source_dir,
+        source_root=header.source_root,
+        labels=header.labels,
+        tool_version=header.tool_version,
+    )
+
+
 def analyzed(run: Run, *analyzers: Plugin, top: int = 10) -> Report:
     """Enrich the run and run the analyzers over it."""
     plugins = engine.order([*ENRICHERS, *analyzers])
-    return analyze_run(enriched_of(run), plugins, top=top)
+    return analyze_run(enriched_of(run), plugins, top=top, header=header_of(run.run))
 
 
-def validate_report(directory: Path) -> None:
-    """Assert that ``report.json`` in a run directory obeys the published schema."""
-    document = json.loads((directory / REPORT_FILE).read_text("utf-8"))
+def validate_report(path: Path) -> None:
+    """Assert that a ``report.json`` obeys the published schema."""
+    document = json.loads(path.read_text("utf-8"))
     assert report_errors(document) == []

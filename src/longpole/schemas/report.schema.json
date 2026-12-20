@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://longpole.invalid/report.schema.json",
-  "title": "longpole report.json, format version 1",
+  "title": "longpole report.json, format version 2",
   "type": "object",
   "properties": {
     "format_version": {
-      "const": 1
+      "const": 2
     },
-    "run": {
-      "$ref": "run.schema.json#/$defs/header"
+    "header": {
+      "$ref": "#/$defs/header"
     },
     "sections": {
       "type": "object",
@@ -120,16 +120,10 @@
         }
       }
     },
-    "assemble": {
-      "$ref": "enriched.schema.json#/$defs/stage"
-    },
-    "enrich": {
-      "$ref": "enriched.schema.json#/$defs/stage"
-    },
     "plugins": {
       "type": "array",
       "items": {
-        "$ref": "run.schema.json#/$defs/plugin"
+        "$ref": "#/$defs/plugin"
       }
     },
     "warnings": {
@@ -141,15 +135,231 @@
   },
   "required": [
     "format_version",
-    "run",
+    "header",
     "sections",
-    "assemble",
-    "enrich",
     "plugins",
     "warnings"
   ],
   "additionalProperties": false,
   "$defs": {
+    "header": {
+      "type": "object",
+      "properties": {
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tree": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/tree"
+            }
+          ]
+        },
+        "source_dir": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_root": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "key",
+        "tree",
+        "source_dir",
+        "source_root",
+        "labels",
+        "tool_version"
+      ],
+      "additionalProperties": false
+    },
+    "tree": {
+      "type": "object",
+      "properties": {
+        "build_dir": {
+          "type": "string"
+        },
+        "cmake_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "generator": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "build_dir",
+        "cmake_version",
+        "generator"
+      ],
+      "additionalProperties": false
+    },
+    "plugin": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "failed",
+            "skipped"
+          ]
+        },
+        "elapsed_ms": {
+          "type": "integer"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "status",
+        "elapsed_ms",
+        "message",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "rooted": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "enum": [
+            "source",
+            "build",
+            "external"
+          ]
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "frame": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/rooted"
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "line",
+        "command"
+      ],
+      "additionalProperties": false
+    },
+    "backtrace": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/frame"
+      }
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/rooted"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "reason": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "at": {
+          "$ref": "#/$defs/backtrace"
+        }
+      },
+      "required": [
+        "text",
+        "facts",
+        "at"
+      ],
+      "additionalProperties": false
+    },
     "section": {
       "type": "object",
       "properties": {
@@ -255,7 +465,7 @@
         "path": {
           "oneOf": [
             {
-              "$ref": "run.schema.json#/$defs/rooted"
+              "$ref": "#/$defs/rooted"
             },
             {
               "type": "null"
@@ -364,7 +574,7 @@
         "path": {
           "oneOf": [
             {
-              "$ref": "run.schema.json#/$defs/rooted"
+              "$ref": "#/$defs/rooted"
             },
             {
               "type": "null"
@@ -394,7 +604,7 @@
         "waited": {
           "oneOf": [
             {
-              "$ref": "enriched.schema.json#/$defs/reason"
+              "$ref": "#/$defs/reason"
             },
             {
               "type": "null"
@@ -579,7 +789,7 @@
       "type": "object",
       "properties": {
         "path": {
-          "$ref": "run.schema.json#/$defs/rooted"
+          "$ref": "#/$defs/rooted"
         },
         "size_bytes": {
           "type": "integer",
@@ -706,7 +916,7 @@
         "defined_at": {
           "oneOf": [
             {
-              "$ref": "run.schema.json#/$defs/frame"
+              "$ref": "#/$defs/frame"
             },
             {
               "type": "null"
@@ -828,7 +1038,7 @@
         "outputs": {
           "type": "array",
           "items": {
-            "$ref": "run.schema.json#/$defs/output"
+            "$ref": "#/$defs/output"
           }
         },
         "metrics": {

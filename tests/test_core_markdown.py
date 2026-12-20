@@ -62,7 +62,7 @@ def _edited(report: Report, section: str, edit: Callable[[dict[str, Any]], objec
 def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
     """The headline carries the key numbers; every section is present; the chain is drawn."""
     text = _sample()
-    assert text.startswith("## longpole: run `20261217T101500.123Z-a1b2c3`\n\n`/b`\n")
+    assert text.startswith("## longpole: build `2026-12-17_10-15-00.123`\n\n`/b`\n")
     assert "**1.8 s** in sessions · 532 ms busy · 11 commands · critical path" in text
     assert "critical path 132 ms (9% of the build span)" in text
     for heading in ("### Critical path", "### Parallelism", "### Artifacts", "### Tests"):
@@ -160,6 +160,14 @@ def test_the_snapshot_shrinks_to_fit_the_limit() -> None:
     assert "Tables shortened" not in full
 
 
+def test_a_report_without_a_build_says_so_in_the_title() -> None:
+    """The empty store's report has no build to name."""
+    report = analyzed(sample_run(), *ANALYZERS)
+    header = replace(report.header, build=None, key=None, tree=None)
+    text, _ = _markdown(replace(report, header=header))
+    assert text.startswith("## longpole: no build recorded\n\n")
+
+
 def test_other_formats_are_left_alone() -> None:
     """The plugin does not run for the terminal, so it has no status there."""
     text, statuses = export_report(
@@ -192,8 +200,7 @@ def test_real_chain_snapshot_draws_the_chain(
     assert main(["enable", str(chain.build_dir), "--store", str(store)]) == 0
     chain.configure()
     chain.build()
-    for command in ("assemble", "enrich", "analyze"):
-        assert main([command, "--store", str(store)]) == 0
+    assert main(["analyze", "--store", str(store)]) == 0
     capsys.readouterr()
     text, statuses = _markdown(Store(store).read_report("latest"))
     assert [s.status for s in statuses] == ["ok"]

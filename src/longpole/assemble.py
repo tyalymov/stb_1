@@ -34,12 +34,14 @@ class Selection:
     """The operations that make one run.
 
     Attributes:
+        build: The build of the pass, or ``None`` when the store has no build.
         tree: The build tree of the pass, or ``None`` when there is no pass.
         operations: The operations with their session kind, in pipeline order,
             at most one per kind.
         warnings: Things the reader of the run should know, in the order found.
     """
 
+    build: Operation | None
     tree: Tree | None
     operations: tuple[tuple[SessionKind, Operation], ...]
     warnings: tuple[str, ...]
@@ -50,21 +52,22 @@ class Selection:
         return self.tree.build_dir if self.tree is not None else None
 
 
-def select_pass(store: Store, build_ref: str | None) -> Selection:
-    """Pick the pass of a build: the newest build of the store when ``build_ref`` is ``None``.
+def select_pass(store: Store, build_ref: str) -> Selection:
+    """Pick the pass of the build ``build_ref`` names (:meth:`Store.find_build`).
 
-    A store without a build gives a selection with a warning, not an error. A build
-    whose configure was not recorded gives a pass without one and a warning.
+    ``latest`` in a store without a build gives a selection with a warning, not an
+    error. A build whose configure was not recorded gives a pass without one and a
+    warning.
 
     Raises:
         UnknownReferenceError: ``build_ref`` names no single build.
         SnippetFormatError: A snippet of a test run is not a JSON object.
     """
-    if build_ref is None and not store.operations(("build",)):
+    build = store.find_build(build_ref)
+    if build is None:
         warning = f"no build recorded in {store.root}"
         _LOG.warning("%s", warning)
-        return Selection(tree=None, operations=(), warnings=(warning,))
-    build = store.resolve(build_ref or "latest", ("build",))
+        return Selection(build=None, tree=None, operations=(), warnings=(warning,))
     found = store.pass_for(build)
     warnings: tuple[str, ...] = ()
     if found.configure is None:
@@ -79,6 +82,7 @@ def select_pass(store: Store, build_ref: str | None) -> Selection:
         ("install", found.install),
     ]
     return Selection(
+        build=build,
         tree=store.tree(build.key),
         operations=tuple((kind, op) for kind, op in chosen if op is not None),
         warnings=warnings,

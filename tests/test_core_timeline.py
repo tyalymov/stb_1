@@ -10,9 +10,16 @@ from longpole.graph import ExecutionGraph
 from longpole.jsonfields import load_dataclass
 from longpole.plugins import core_timeline as tl
 from longpole.plugins import engine
-from longpole.report import Report, write_report
+from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
-from tests.support.reports import ENRICHERS, analyzed, enriched_of, sample_run, validate_report
+from tests.support.reports import (
+    ENRICHERS,
+    analyzed,
+    enriched_of,
+    header_of,
+    sample_run,
+    validate_report,
+)
 
 
 def _read(report: Report) -> tl.TimelineData:
@@ -74,7 +81,9 @@ def test_a_run_without_schedule_still_has_a_timeline_without_waits() -> None:
     """Waits are optional; the commands are not."""
     plugins = [p for p in ENRICHERS if p.id != "core.schedule"]
     enriched = enrich_run(sample_run(), engine.order(plugins), store_root=Path("/nowhere"))
-    report = analyze_run(enriched, engine.order([*plugins, tl.PLUGIN]), top=10)
+    report = analyze_run(
+        enriched, engine.order([*plugins, tl.PLUGIN]), top=10, header=header_of(enriched.run)
+    )
     build = _session(_read(report), "build")
     assert build.waits == ()
     assert len(build.commands) == 8
@@ -91,5 +100,5 @@ def test_ext_of_an_action_is_carried() -> None:
 
 def test_the_section_validates(tmp_path: Path) -> None:
     """The written file obeys the published schema."""
-    write_report(tmp_path, analyzed(sample_run(), tl.PLUGIN))
-    validate_report(tmp_path)
+    write_report(tmp_path / REPORT_FILE, analyzed(sample_run(), tl.PLUGIN))
+    validate_report(tmp_path / REPORT_FILE)

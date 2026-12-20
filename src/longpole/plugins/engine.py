@@ -2,14 +2,15 @@
 
 Every stage works the same way: the plugins a ``--plugins`` selection chose
 are put in one order, the one ``requires`` dictates, and the stage runs the
-ones that have its hook.
+ones that have its hook. ``analyze`` runs three stages, assemble, enrich and
+analyze, over one selection; ``export`` runs one.
 
 A requirement means one of two things. If the required plugin has the
 stage's hook too, it is a dependency inside the stage: it must be selected,
 runs first and must end ``ok``. If it has not, the requirement is on data:
-the plugin must have written to the stage's input, so the input file must
-record it as ``ok``. Whether it is selected now does not matter, since a
-plugin without the hook does nothing here.
+the plugin must have written to the stage's input, so the statuses of the
+earlier stages must record it as ``ok``. Whether it is selected now does not
+matter, since a plugin without the hook does nothing here.
 """
 
 from __future__ import annotations
@@ -33,20 +34,20 @@ from longpole.plugins.masks import select as select_ids
 log = logging.getLogger(__name__)
 
 
-def select(masks: str, stage: StageSpec[Any]) -> tuple[Plugin, ...]:
+def select(masks: str, *stages: StageSpec[Any]) -> tuple[Plugin, ...]:
     """Load the plugins a ``--plugins`` value chooses and put them in run order.
 
-    The same masks go to every stage of longpole, so a plain mask that
-    matches no known plugin (one for a later longpole) is not an error and
-    only gets a debug line. The result is the whole selection, including
-    plugins without ``stage``'s hook. Only the chosen plugins are imported,
-    and the plugins they require from outside the selection, to tell a
-    requirement inside the stage from one on the stage's input.
+    ``stages`` are the stages the command runs, in order. A plain mask that matches
+    no known plugin (one for a later longpole) is not an error and only gets a debug
+    line. The result is the whole selection, including plugins without a hook of
+    ``stages``. Only the chosen plugins are imported, and the plugins they require
+    from outside the selection, to tell a requirement inside the command from one
+    on its input.
 
     Raises:
-        UsageError: A mask is malformed, or no chosen plugin has the stage's hook.
+        UsageError: A mask is malformed, or no chosen plugin has a hook of ``stages``.
         PluginError: A chosen plugin cannot be loaded, requires a plugin that is
-            not installed or one with the stage's hook that is not selected, or
+            not installed or one with a hook of ``stages`` that is not selected, or
             the requirements form a cycle (see :func:`order` and
             :func:`longpole.plugins.registry.load`).
     """
@@ -57,36 +58,46 @@ def select(masks: str, stage: StageSpec[Any]) -> tuple[Plugin, ...]:
             log.debug("--plugins %s matches no known plugin", mask)
     chosen = select_ids(parsed, known)
     plugins = tuple(registry.load(known[plugin_id]) for plugin_id in chosen)
-    _refuse_unselected(plugins, stage, known)
+    _refuse_unselected(plugins, stages, known)
     ordered = order(plugins)
-    if not any(isinstance(plugin, stage.hook) for plugin in ordered):
+    if not any(_takes_part(plugin, stages) for plugin in ordered):
+        *rest, last = [stage.name for stage in stages]
+        listed = f"{', '.join(rest)} or {last}" if rest else last
         raise UsageError(
-            f"--plugins {masks!r} selects no {stage.name} plugin; known plugins: {', '.join(known)}"
+            f"--plugins {masks!r} selects no {listed} plugin; known plugins: {', '.join(known)}"
         )
     return ordered
 
 
-def _refuse_unselected(
-    plugins: Sequence[Plugin], stage: StageSpec[Any], known: Mapping[str, Sequence[EntryPoint]]
-) -> None:
-    """Refuse a requirement inside the stage that the selection leaves out.
+def _takes_part(plugin: Plugin, stages: Sequence[StageSpec[Any]]) -> bool:
+    """Whether the plugin has the hook of any of the stages."""
+    return any(isinstance(plugin, stage.hook) for stage in stages)
 
-    A required plugin outside the selection is loaded to see its hooks: with
-    the stage's hook it would have to run here first, so it must be selected;
-    without it, the requirement is on the input and :func:`run_stage` checks it.
+
+def _refuse_unselected(
+    plugins: Sequence[Plugin],
+    stages: Sequence[StageSpec[Any]],
+    known: Mapping[str, Sequence[EntryPoint]],
+) -> None:
+    """Refuse a requirement inside the command that the selection leaves out.
+
+    A required plugin outside the selection is loaded to see its hooks: with a
+    hook of ``stages`` it would have to run in this command first, so it must be
+    selected; without one, the requirement is on the input and :func:`run_stage`
+    checks it.
 
     Raises:
-        PluginError: A plugin with the stage's hook requires one that is not
-            installed, or one with the stage's hook that is not selected.
+        PluginError: A plugin with a hook of ``stages`` requires one that is not
+            installed, or one with a hook of ``stages`` that is not selected.
     """
     selected = {plugin.id for plugin in plugins}
     for plugin in plugins:
-        if not isinstance(plugin, stage.hook):
+        if not _takes_part(plugin, stages):
             continue
         for required in sorted(set(plugin.requires) - selected):
             if required not in known:
                 raise PluginError(f"plugin {plugin.id} requires {required}, which is not installed")
-            if isinstance(registry.load(known[required]), stage.hook):
+            if _takes_part(registry.load(known[required]), stages):
                 raise PluginError(
                     f"plugin {plugin.id} requires {required}, which is installed but not "
                     f"selected; select it in --plugins"

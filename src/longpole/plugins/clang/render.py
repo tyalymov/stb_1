@@ -13,9 +13,9 @@ from rich.text import Text
 from longpole import units
 from longpole.markdown import folded
 from longpole.markdown import table as markdown_table
+from longpole.model import BuildHeader
 from longpole.paths import RootedPath
 from longpole.plugins.clang import ClangSection
-from longpole.run import RunHeader
 from longpole.tables import render, strip_common_dir, table
 
 _OVERLAP_NOTE = (
@@ -33,8 +33,8 @@ def _time(us: int | None) -> str:
     return units.duration(us // 1000)
 
 
-def _shown(run: RunHeader, path: RootedPath) -> str:
-    return run.absolute(path)
+def _shown(header: BuildHeader, path: RootedPath) -> str:
+    return header.absolute(path)
 
 
 def _summary(data: ClangSection) -> str:
@@ -45,11 +45,11 @@ def _phases_line(data: ClangSection) -> str:
     return "phases: " + ", ".join(f"{p.name} {_time(p.us)}" for p in data.phases)
 
 
-def terminal(run: RunHeader, data: ClangSection) -> str:
+def terminal(header: BuildHeader, data: ClangSection) -> str:
     """Header and compile tables, a line of phases and the hints, as plain text."""
     parts: list[RenderableType] = [Text(f"clang: {_summary(data)}")]
     if data.headers:
-        prefix, names = strip_common_dir([_shown(run, h.path) for h in data.headers])
+        prefix, names = strip_common_dir([_shown(header, h.path) for h in data.headers])
         caption = "most expensive headers" + (f" (under {prefix})" if prefix else "")
         parts.append(
             table(
@@ -70,7 +70,7 @@ def terminal(run: RunHeader, data: ClangSection) -> str:
                 ("compile", "total", "frontend", "backend", "includes"),
                 [
                     (
-                        _shown(run, c.source) if c.source else c.action,
+                        _shown(header, c.source) if c.source else c.action,
                         _time(c.compiler_us),
                         _time(c.frontend_us),
                         _time(c.backend_us),
@@ -87,7 +87,7 @@ def terminal(run: RunHeader, data: ClangSection) -> str:
     return render(*(item for part in parts for item in (part, Text(""))))
 
 
-def markdown(run: RunHeader, data: ClangSection, rows: int | None) -> str:
+def markdown(header: BuildHeader, data: ClangSection, rows: int | None) -> str:
     """The headers as a table, the compiles and phases folded away; ``rows`` limits them."""
     lines = ["### Clang compile traces", "", _summary(data), ""]
     if data.headers and rows != 0:
@@ -96,7 +96,7 @@ def markdown(run: RunHeader, data: ClangSection, rows: int | None) -> str:
                 ("header", "total", "self", "compiles", "max"),
                 [
                     (
-                        f"`{_shown(run, h.path)}`",
+                        f"`{_shown(header, h.path)}`",
                         _time(h.total_us),
                         _time(h.self_us),
                         str(h.tus),
@@ -116,7 +116,7 @@ def markdown(run: RunHeader, data: ClangSection, rows: int | None) -> str:
                         ("compile", "total", "frontend", "backend", "includes"),
                         [
                             (
-                                f"`{_shown(run, c.source) if c.source else c.action}`",
+                                f"`{_shown(header, c.source) if c.source else c.action}`",
                                 _time(c.compiler_us),
                                 _time(c.frontend_us),
                                 _time(c.backend_us),

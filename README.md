@@ -13,9 +13,9 @@ build does not change. There is no wrapper around it.
 
 It works through CMake's instrumentation API. CMake calls `longpole capture`
 after each configure, build, install and test run, and the callback copies
-what CMake recorded into the store before CMake deletes it. Four more stages
-turn what is stored into a report: `assemble`, `enrich`, `analyze` and
-`export`. Each stage is made of plugins.
+what CMake recorded into the store before CMake deletes it. `longpole
+analyze` turns what is stored into a report, and `longpole export` draws the
+report for a terminal, a CI job summary or Perfetto. Both are made of plugins.
 
 ## Install
 
@@ -110,19 +110,19 @@ CMake prints where the store is:
 it to every later command, or they look in `./.longpole` and find nothing:
 
 ```sh
-longpole assemble --store build/.longpole
+longpole analyze --store build/.longpole
 ```
 
-Without `--store`, `assemble` in the source directory makes an empty run,
-and says so:
+Without `--store`, `analyze` in the source directory finds no build and
+writes a report that says so:
 
 ```
 WARNING: no build recorded in .longpole
-longpole: run 20261217T111202.779Z-5f61ea from no build in .longpole; 1 warning
+longpole: wrote .longpole/reports/no-build/report.json: 6 sections, 0 plugins not ok
 ```
 
-That run lands in `./.longpole` in the source directory. Delete that stray
-directory, or later commands without `--store` pick up the empty run.
+That report lands in `./.longpole` in the source directory. Delete that
+stray directory.
 
 These cache variables change what the module does:
 
@@ -166,38 +166,34 @@ The store keeps one folder per configure of the tree, named by the configure's
 time, and under it the configure, each build, each test run and each install,
 named by the time they started.
 
-The pipeline is `enable`, `capture`, `assemble`, `enrich`, `analyze` and
-`export`. CMake runs `capture`. You run the other four, and each one reads
-the file the one before wrote. None of them runs another:
+The pipeline is `enable`, `capture`, `analyze` and `export`. CMake runs
+`capture`. You run the other two:
 
 ```sh
-longpole assemble   # a build and its pass  -> runs/<id>/run.json
-longpole enrich     # run.json             -> enriched.json: actions, files, waits
-longpole analyze    # enriched.json        -> report.json, and prints it
-longpole export     # report.json          -> terminal, Markdown or Perfetto
+longpole analyze    # the newest build -> <key>/reports/<build>/report.json, and prints it
+longpole export     # report.json     -> terminal, Markdown or Perfetto
 ```
 
 With the CMake module, add `--store build/.longpole` to each of them.
 
-`assemble` and `enrich` print the id of the run on standard output. `analyze`
-prints the report. Each of the three prints one status line on standard error:
+`analyze` prints the report, and one status line on standard error:
 
 ```
-longpole: run 20261217T111149.453Z-38ab2c from configure 2026-12-17_11-11-47.0685_5c1d2e/configure, build 2026-12-17_11-11-47.0685_5c1d2e/build/2026-12-17_11-11-49.204; 0 warnings
-longpole: enriched 20261217T111149.453Z-38ab2c: 9 actions, 9 files, 15 waits, 0 warnings
-longpole: report for run 20261217T111149.453Z-38ab2c: 6 sections, 0 plugins not ok
+longpole: wrote .longpole/2026-12-17_11-11-47.0685_5c1d2e/reports/2026-12-17_11-11-49.204/report.json: 6 sections, 0 plugins not ok
 ```
 
-Each command takes the newest run by default. `assemble` takes the newest
-build in the store, the configure that generated its build system, which
-supplies the target graph, and the test run and install that followed the
-build. Here is the `chain` fixture of this repository,
+`analyze` takes the newest build in the store, the configure that generated
+its build system, which supplies the target graph, and the test run and
+install that followed the build. It reads them, builds the graph and writes
+the report in one go; nothing is written in between. `export` takes the
+report of the newest build. Here is the `chain` fixture of this repository,
 three targets that link one after another, each with a custom command that
 generates its source (shortened). On macOS the tool prints `/tmp` as its real
 path under `/private`; the output below shows `/tmp/lpd`:
 
 ```
-run 20261217T111149.453Z-38ab2c
+build 2026-12-17_11-11-49.204
+key: 2026-12-17_11-11-47.0685_5c1d2e
 build dir: /tmp/lpd/build
 source dir: /tmp/lpd/src
 
@@ -243,7 +239,9 @@ the bound is well below the span, the build was waiting for cores or for an
 ordering that CMake does not record.
 
 When a plugin fails, its section is left out of the report, the file is
-still written, and the command exits with 1.
+still written, and the command exits with 1. A store with no build still
+gets a report, which says so and exits with 0, so `analyze` then `export`
+works in a CI job that recorded nothing.
 
 ## Plugins
 
@@ -257,11 +255,12 @@ built-in plugins:
 | analyze | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
 | export | `core.terminal`, `core.markdown`, `core.perfetto` |
 
-Every stage command (`assemble`, `enrich`, `analyze`, `export`) takes
-`--plugins`, a comma-separated list of glob masks. A mask adds the plugins it
+`analyze` and `export` take `--plugins`, a comma-separated list of glob
+masks. `analyze` runs the assemble, enrich and analyze stages, `export` the
+export stage. A mask adds the plugins it
 matches, and `-mask` removes them. The default is `core.*`. Write
 `--plugins=MASKS` when the list starts with `-`. Each command has its own
-list. Give every stage the same list.
+list. Give both the same list.
 
 ```sh
 longpole analyze --plugins "core.*,-core.sizes"    # a report without sizes
@@ -278,7 +277,7 @@ ERROR: plugin core.critical_path requires core.schedule, which is installed but 
 The `clang` plugin is installed with longpole but not built in. It reads
 the `-ftime-trace` files of Clang and shows which headers cost the most. It
 needs CMake 4.4 or newer, `-DCMAKE_CXX_FLAGS=-ftime-trace`, and
-`--plugins "core.*,clang"` at enrich, analyze and export. See
+`--plugins "core.*,clang"` at analyze and export. See
 [docs/plugins/clang.md](docs/plugins/clang.md).
 
 A package can add plugins. It registers them in the entry point group
@@ -292,7 +291,7 @@ longpole store                         # every configure key with its operations
 longpole store show latest             # one operation: hook, host, labels, warnings
 longpole store prune --keep 5          # drop all but the 5 newest configure keys
 longpole store prune --build latest~1  # drop one build, its report, tests and installs
-longpole assemble --build latest~1     # a run of the build before the last
+longpole analyze --build latest~1      # the report of the build before the last
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
 longpole export --markdown run.md      # a snapshot for a CI job summary
 longpole analyze --output-format json  # the report as JSON
@@ -302,9 +301,8 @@ longpole cmake-module --protocol       # the module protocol this longpole speak
 
 An operation is named by `latest`, `latest~N`, `label:<name>`, or a prefix of
 its UTC start such as `2026-12-20_19-46`; a configure by a prefix of its key.
-`--build` takes a build the same way. `store prune --key` takes `latest`,
-`latest~N` or a prefix of a key. A run reference is an id or a prefix of one,
-`latest`, `latest~N`, `label:<name>`, or the path of a run directory.
+`analyze --build` and the argument of `export` take a build the same way.
+`store prune --key` takes `latest`, `latest~N` or a prefix of a key.
 
 ## What the store holds
 
@@ -315,7 +313,7 @@ the target graph comes from. Next to them are the list of the tree's tests
 (from `ctest`) and, per operation, a manifest with what is only knowable at
 capture time: the hook, the machine, your labels and warnings about files that
 could not be copied. The callback copies and stops. Parsing happens later, in
-`assemble`. The layout is described in
+`analyze`. The layout is described in
 [docs/store-format.md](docs/store-format.md). The files the later stages write
 are in [docs/run-format.md](docs/run-format.md),
 [docs/enriched-format.md](docs/enriched-format.md) and

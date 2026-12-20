@@ -1,10 +1,9 @@
-"""The report: what ``longpole analyze`` makes out of an enriched run.
+"""The report: what ``longpole analyze`` finds in one build.
 
-``report.json`` holds the run's identity, one section per analyzer, and how
-each analyzer ended. Export reads this file and nothing else, so a section must
-carry everything a renderer needs. ``docs/report-format.md`` describes the
-file; :func:`write_report` and :func:`read_report` are the only code that
-touches it.
+``report.json`` names the build, holds one section per analyzer and one status
+per plugin. Export reads this file and nothing else, so a section must carry
+everything a renderer needs. ``docs/report-format.md`` describes the file;
+:func:`write_report` and :func:`read_report` are the only code that touches it.
 
 This module has no graph library in it, so plugins can import it cheaply.
 """
@@ -12,21 +11,20 @@ This module has no graph library in it, so plugins can import it cheaply.
 from __future__ import annotations
 
 import json
+import uuid
 from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
 from typing import Final
 
-from longpole.enriched import StageLog
 from longpole.errors import PluginError, ReportFormatError
 from longpole.jsonfields import FieldError, Fields, load_dataclass, load_object
-from longpole.model import PluginStatus
-from longpole.run import RunHeader
+from longpole.model import BuildHeader, PluginStatus
 
-REPORT_FORMAT_VERSION: Final = 1
+REPORT_FORMAT_VERSION: Final = 2
 """Version of the ``report.json`` layout in ``docs/report-format.md``."""
 
 REPORT_FILE: Final = "report.json"
-"""Name of the file inside ``runs/<id>/``."""
+"""Name of the report file in its folder of the store."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,23 +47,17 @@ class Report:
 
     Attributes:
         format_version: :data:`REPORT_FORMAT_VERSION`.
-        run: Identity of the run, carried so an exporter can name it and resolve
-            paths even when the summary section is missing.
+        header: The build, carried so an exporter can name it and resolve paths
+            even when the summary section is missing.
         sections: Analyzer id to its section; a failed analyzer has none.
-        assemble: The assemble stage's plugin statuses and warnings, carried
-            from ``enriched.json``.
-        enrich: The enrich stage's plugin statuses and warnings. Export checks
-            an exporter's requirements against these and ``plugins``: the
-            report rests on what each plugin wrote in the earlier stages.
-        plugins: How each analyze plugin ended.
+        plugins: How each plugin that ran in analyze ended, one status per plugin.
+            Export checks an exporter's requirements against these.
         warnings: What analyze noticed; every text export shows one line for each.
     """
 
     format_version: int = REPORT_FORMAT_VERSION
-    run: RunHeader
+    header: BuildHeader
     sections: dict[str, Section]
-    assemble: StageLog
-    enrich: StageLog
     plugins: tuple[PluginStatus, ...]
     warnings: tuple[str, ...]
 
@@ -129,36 +121,46 @@ def report_document(report: Report) -> dict[str, object]:
     """The report as the JSON document ``report.json`` holds."""
     return {
         "format_version": report.format_version,
-        "run": asdict(report.run),
+        "header": asdict(report.header),
         "sections": {
             name: {"version": section.version, "data": section.data}
             for name, section in report.sections.items()
         },
-        "assemble": asdict(report.assemble),
-        "enrich": asdict(report.enrich),
         "plugins": [asdict(item) for item in report.plugins],
         "warnings": report.warnings,
     }
 
 
-def write_report(directory: Path, report: Report) -> None:
-    """Write ``report.json`` into an existing directory.
+def write_report(path: Path, report: Report) -> None:
+    """Write ``report.json`` to ``path`` in an existing folder, replacing an earlier file.
 
-    Sections are written sorted by id, so the same findings always give the same file.
-    """
-    text = json.dumps(report_document(report), indent=2, sort_keys=True) + "\n"
-    (directory / REPORT_FILE).write_text(text, encoding="utf-8")
-
-
-def read_report(directory: Path) -> Report:
-    """Read ``report.json`` from a run directory.
+    The text goes to a temporary file in the same folder that is then renamed, so a
+    reader never sees half a report. Sections are written sorted by id, so the same
+    findings always give the same file.
 
     Raises:
-        FileNotFoundError: The directory has no ``report.json``.
+        OSError: The file cannot be written; an earlier report is left as it was.
+    """
+    text = json.dumps(report_document(report), indent=2, sort_keys=True) + "\n"
+    # Unique, so two analyses of one build cannot write into each other's file. Not
+    # mkstemp: its file is private (0600), and the rename would keep that mode.
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        temporary.write_text(text, encoding="utf-8")
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def read_report(path: Path) -> Report:
+    """Read a ``report.json``.
+
+    Raises:
+        FileNotFoundError: There is no file at ``path``.
         ReportFormatError: The file is not JSON, has another format version, or
             has a missing field or a field of the wrong type.
     """
-    path = directory / REPORT_FILE
     try:
         document = load_object(path)
         version = Fields(document).integer("format_version")

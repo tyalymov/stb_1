@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
 
-from longpole.enriched import ActionNode, Edge, Enriched, Node, Origin, PluginNode, Reason
+from longpole.enriched import ActionNode, Edge, Node, Origin, PluginNode, Reason
 from longpole.errors import PluginError
 from longpole.model import Manifest, Tree
 from longpole.paths import PathRoots, RootedPath
@@ -261,16 +261,15 @@ class AnalyzeContext:
 
     Plugins run one after another; the section of an earlier one can be read,
     and a plugin that needs it requires that plugin. If a plugin fails, its
-    section is removed.
+    section is removed. A plugin whose assemble or enrich did not end ``ok`` is
+    not called.
 
     Attributes:
         plugin_id: The plugin this context was made for.
-        enriched: The enriched run being analyzed, with the enrich stage's statuses.
         top: How many entries a "slowest ..." list should hold.
     """
 
     plugin_id: str
-    enriched: Enriched
     top: int
     _graph: ExecutionGraph
     _draft: ReportDraft

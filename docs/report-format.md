@@ -1,28 +1,48 @@
-# Report format, version 1
+# Report format, version 2
 
-`longpole analyze` reads an enriched run and writes `runs/<run-id>/report.json`
-next to it. Export reads this file and nothing else, so a section carries
-everything a renderer needs.
+`longpole analyze` reads a build and the operations that belong with it from
+the store and writes one report per build:
+`<store>/<configure key>/reports/<build>/report.json`, where `<build>` is the
+build's folder name. Analyzing the build again replaces the file. Export reads
+this file and nothing else, so a section carries everything a renderer needs.
 `src/longpole/schemas/report.schema.json` is the machine-readable form of this
 page, and the tests check the writer against it.
+
+A store with no build still gets a report, so `analyze` then `export` works in
+a CI job that recorded nothing. It lies at `<store>/reports/no-build/report.json`.
+Its warnings and the hints of `core.summary` say why it is empty. `export` reads
+it while the store has no build. Once a build is recorded, `latest` names that
+build and the file is left alone.
 
 ## Shape
 
 | Key | Meaning |
 |-----|---------|
-| `format_version` | `1`. A reader refuses any other number. |
-| `run` | The identity of the run: `id`, `labels`, `tool_version`, `build_dir`, `source_dir`, `source_root`, `source_spellings`, `build_spellings`. Carried from `run.json`, so an exporter can name the run and resolve paths even when the summary section is missing. |
+| `format_version` | `2`. A reader refuses any other number. |
+| `header` | The build the report describes; see below. Carried so an exporter can name the build and resolve paths even when the summary section is missing. |
 | `sections` | One entry per analyzer that succeeded, keyed by plugin id. |
-| `assemble` | `plugins` and `warnings` of the assemble stage, carried from `enriched.json`. |
-| `enrich` | `plugins` and `warnings` of the enrich stage, carried from `enriched.json`. |
-| `plugins` | What each analyze plugin did: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
-| `warnings` | What analyze noticed; the terminal and Markdown exports show one line for each. |
+| `plugins` | One status per plugin that ran in `analyze`: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
+| `warnings` | What `analyze` noticed while reading the build and building the graph; the terminal and Markdown exports show one line for each. |
 
-The envelope is closed: the schema rejects unknown keys. The top-level
-`plugins` and `warnings` belong to the analyze stage. The earlier stages' own
-are under `assemble` and `enrich`, so export can check an exporter's
-requirements against everything the report rests on: a required plugin without
-an export hook must be recorded `ok` in one of the three tables.
+The `header` has these keys:
+
+| Key | Meaning |
+|-----|---------|
+| `build` | The build's folder name, its UTC start such as `2026-12-20_19-46-45.103`; `null` when the store has no build. |
+| `key` | The configure key the build lies under, or `null`. |
+| `tree` | `build_dir`, `cmake_version` and `generator` of the key, from its `tree.json`; `null` when unknown. |
+| `source_dir` | The top source directory from the configure's File API reply, or `null` without a configure. |
+| `source_root` | What `source` paths are relative to: `--repo-root` if given, else `source_dir`. |
+| `labels` | The labels of the operations the report was made from. |
+| `tool_version` | The longpole version that wrote the report. |
+
+The envelope is closed: the schema rejects unknown keys.
+
+A plugin can have hooks in several stages of `analyze`; it still gets one
+status. The first stage that did not end `ok` gives the status and the
+message, the times of its stages are added up, and its warnings are kept in
+stage order. Export checks an exporter's requirements against this list: a
+required plugin without an export hook must be recorded `ok` here.
 
 A plugin that failed has an entry in `plugins` and no section, so a reader can
 tell a failed analyzer from one that found nothing. Sections are written sorted
@@ -38,9 +58,9 @@ renderer draws a section its own way only when it knows the version. Any other
 section, and any section from a plugin it has never heard of, is shown as a
 generic tree of its `data`. The shape of `data` is the analyzer's to document.
 
-Paths inside a section are written the way `run.json` writes them: a root
-(`source`, `build` or `external`) and a path under it. They are joined with the
-`run` roots only when shown.
+Paths inside a section are rooted: a root (`source`, `build` or `external`)
+and a path under it. They are joined with the roots in `header` only when
+shown.
 
 ## Versioning
 
@@ -65,7 +85,7 @@ Version 1. The numbers to read first, and what to fix when the run is incomplete
 | `slowest_sources` | Translation units by compile time, longest first. Each entry has `name`, `path` (a rooted path), `total_ms`, `count` (commands), `detail` (languages). |
 | `slowest_targets` | Targets by the commands of all their build actions, custom commands included, with `detail` such as `1 custom, 1 compile, 1 link`. `path` is `null`. Tests are not counted; `core.tests` has them. |
 | `slowest_custom` | Custom commands, named by their outputs, with `detail` `passed` or `failed (exit N)`. |
-| `hints` | Sentences about what is missing: nothing recorded at all, or a run without its configure. |
+| `hints` | Sentences about what is missing: no build recorded in the store, or a build without its configure. |
 | `ext` | The `ext` of the run, as assemble plugins wrote it. |
 
 Each table holds at most `--top` rows.
@@ -154,8 +174,8 @@ cover every artifact.
 ## `core.tests`
 
 Version 1. The tests that ran and how they went. The plugin has an enrich hook
-and an analyze hook under one id. The analyze hook does not depend on the enrich
-hook: if enrich failed, a test has no `target` and no `defined_at`.
+and an analyze hook under one id. When its enrich hook fails, its analyze hook
+does not run and the report has no `core.tests` section.
 
 | Key | Meaning |
 |-----|---------|

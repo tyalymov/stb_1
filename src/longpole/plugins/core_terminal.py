@@ -6,7 +6,7 @@ data does not fit the section's shape, is left to the generic tree, and the
 plugin says so in a warning. It requires nothing: an analyzer that failed has
 no section, and the rest still draws.
 
-Paths are shown absolute, joined with the roots of the run, and a directory
+Paths are shown absolute, joined with the roots of the build, and a directory
 that every path of one table shares moves into the table's caption.
 """
 
@@ -20,6 +20,7 @@ from rich.text import Text
 
 from longpole import __version__, units
 from longpole.jsonfields import FieldError, load_dataclass
+from longpole.model import BuildHeader
 from longpole.paths import RootedPath
 from longpole.plugins import (
     core_critical_path,
@@ -30,7 +31,7 @@ from longpole.plugins import (
     core_utilization,
 )
 from longpole.plugins.api import PLUGIN_API_VERSION, ExportContext
-from longpole.run import Frame, RunHeader
+from longpole.run import Frame
 from longpole.tables import render, strip_common_dir, table
 
 ID = "core.terminal"
@@ -99,7 +100,7 @@ def _draw(
     section_id: str,
     version: int,
     cls: type[_T],
-    draw: Callable[[RunHeader, _T], str],
+    draw: Callable[[BuildHeader, _T], str],
 ) -> str | None:
     """Draw one section if the report has it in the version this plugin knows.
 
@@ -113,13 +114,13 @@ def _draw(
         data = load_dataclass(cls, section.data)
     except FieldError as exc:
         return f"{section_id}: not drawn as a table, the data does not fit: {exc}"
-    ctx.render(section_id, draw(ctx.report.run, data))
+    ctx.render(section_id, draw(ctx.report.header, data))
     return None
 
 
-def _shown(run: RunHeader, path: RootedPath | None, fallback: str) -> str:
+def _shown(header: BuildHeader, path: RootedPath | None, fallback: str) -> str:
     """A path in full, or ``fallback`` for a row that is not one file."""
-    return run.absolute(path) if path is not None else fallback
+    return header.absolute(path) if path is not None else fallback
 
 
 def _under(title: str, prefix: str | None) -> str:
@@ -132,14 +133,16 @@ def _location(frame: Frame) -> str:
     return f"{frame.file.path}:{frame.line}" if frame.line is not None else frame.file.path
 
 
-def _summary(run: RunHeader, data: core_summary.SummaryData) -> str:
-    """The run header, the sessions, the phases, the slowest items and the hints."""
-    labels = f"  {', '.join(run.labels)}" if run.labels else ""
-    header = f"run {run.id}{labels}\n"
-    if run.build_dir:
-        header += f"build dir: {run.build_dir}\n"
-    if run.source_dir:
-        header += f"source dir: {run.source_dir}\n"
+def _summary(header: BuildHeader, data: core_summary.SummaryData) -> str:
+    """The build, the sessions, the phases, the slowest items and the hints."""
+    labels = f"  {', '.join(header.labels)}" if header.labels else ""
+    heading = f"build {header.build}{labels}\n" if header.build else f"no build recorded{labels}\n"
+    if header.key:
+        heading += f"key: {header.key}\n"
+    if header.build_dir:
+        heading += f"build dir: {header.build_dir}\n"
+    if header.source_dir:
+        heading += f"source dir: {header.source_dir}\n"
     parts: list[RenderableType] = []
     if data.sessions:
         parts.append(
@@ -183,15 +186,17 @@ def _summary(run: RunHeader, data: core_summary.SummaryData) -> str:
         ("slowest custom commands", data.slowest_custom),
     ):
         if entries:
-            parts.append(_entries(run, title, entries))
+            parts.append(_entries(header, title, entries))
     for hint in data.hints:
         parts.append(Text(f"hint: {hint}"))
-    return header + ("\n" + _spaced(parts) if parts else "")
+    return heading + ("\n" + _spaced(parts) if parts else "")
 
 
-def _entries(run: RunHeader, title: str, entries: Sequence[core_summary.Entry]) -> RenderableType:
+def _entries(
+    header: BuildHeader, title: str, entries: Sequence[core_summary.Entry]
+) -> RenderableType:
     """A slowest-items table with the shared directory folded into the caption."""
-    prefix, names = strip_common_dir([_shown(run, e.path, e.name) for e in entries])
+    prefix, names = strip_common_dir([_shown(header, e.path, e.name) for e in entries])
     return table(
         _under(title, prefix),
         ("name", "time", "commands", "detail"),
@@ -203,13 +208,13 @@ def _entries(run: RunHeader, title: str, entries: Sequence[core_summary.Entry]) 
     )
 
 
-def _critical_path(run: RunHeader, data: core_critical_path.CriticalPathData) -> str:
+def _critical_path(header: BuildHeader, data: core_critical_path.CriticalPathData) -> str:
     """One table per chain, with why each link waited, or the reason there is no chain."""
     if data.unavailable is not None:
         return render(Text(f"critical path: {data.unavailable}"))
     parts: list[RenderableType] = []
     for chain in data.chains:
-        prefix, names = strip_common_dir([_shown(run, k.path, k.name) for k in chain.links])
+        prefix, names = strip_common_dir([_shown(header, k.path, k.name) for k in chain.links])
         caption = (
             f"critical path, {chain.session}: {units.duration(chain.lower_bound_ms)} lower bound, "
             f"{chain.share:.0%} of the {units.duration(chain.span_ms)} span"
@@ -253,7 +258,7 @@ def _because(link: core_critical_path.Link) -> str:
     return text
 
 
-def _utilization(_: RunHeader, data: core_utilization.UtilizationData) -> str:
+def _utilization(_: BuildHeader, data: core_utilization.UtilizationData) -> str:
     """Parallelism of each session in three lines."""
     lines: list[str] = []
     for s in data.sessions:
@@ -268,7 +273,7 @@ def _utilization(_: RunHeader, data: core_utilization.UtilizationData) -> str:
     return "\n\n".join(lines) + "\n" if lines else "parallelism: nothing ran\n"
 
 
-def _sizes(run: RunHeader, data: core_sizes.SizesData) -> str:
+def _sizes(header: BuildHeader, data: core_sizes.SizesData) -> str:
     """A total line, the kinds, and the largest files."""
     if not data.by_kind:
         return "artifacts: none recorded\n"
@@ -282,7 +287,7 @@ def _sizes(run: RunHeader, data: core_sizes.SizesData) -> str:
         )
     ]
     if data.largest:
-        prefix, names = strip_common_dir([run.absolute(a.path) for a in data.largest])
+        prefix, names = strip_common_dir([header.absolute(a.path) for a in data.largest])
         parts.append(
             table(
                 _under("largest artifacts", prefix),
@@ -297,7 +302,7 @@ def _sizes(run: RunHeader, data: core_sizes.SizesData) -> str:
     return _spaced(parts)
 
 
-def _tests(run: RunHeader, data: core_tests.TestsData) -> str:
+def _tests(header: BuildHeader, data: core_tests.TestsData) -> str:
     """How many tests ran and failed, the slowest, the failures and the ones never run."""
     failed = f", {data.failed} failed" if data.failed else ""
     parts: list[RenderableType] = [
@@ -305,14 +310,14 @@ def _tests(run: RunHeader, data: core_tests.TestsData) -> str:
     ]
     for title, results in (("slowest tests", data.slowest), ("failed tests", data.failures)):
         if results:
-            parts.append(_results(run, title, results))
+            parts.append(_results(header, title, results))
     if data.not_run:
         parts.append(Text(f"listed but not run: {', '.join(data.not_run)}"))
     return _spaced(parts)
 
 
 def _results(
-    run: RunHeader, title: str, results: Sequence[core_tests.TestResult]
+    header: BuildHeader, title: str, results: Sequence[core_tests.TestResult]
 ) -> RenderableType:
     """A table of tests with where each was defined."""
     return table(
@@ -325,7 +330,7 @@ def _results(
                 str(r.runs),
                 "passed" if r.passed else ("failed" if r.passed is False else "unknown"),
                 r.target or "",
-                f"{run.absolute(r.defined_at.file)}:{r.defined_at.line}"
+                f"{header.absolute(r.defined_at.file)}:{r.defined_at.line}"
                 if r.defined_at and r.defined_at.line is not None
                 else "",
             )
@@ -335,7 +340,7 @@ def _results(
     )
 
 
-def _timeline(_: RunHeader, data: core_timeline.TimelineData) -> str:
+def _timeline(_: BuildHeader, data: core_timeline.TimelineData) -> str:
     """One line: the timeline is for Perfetto, not for reading."""
     sessions = data.sessions
     commands = sum(len(s.commands) for s in sessions)

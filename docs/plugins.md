@@ -1,17 +1,20 @@
 # Writing a plugin
 
 longpole records what CMake writes with `longpole capture`, the callback,
-which is core code. What it recorded goes through a pipeline of four stages:
-assemble, enrich, analyze and export. Every piece of work in them is done by
-a plugin. The built-in plugins (`core.*`) and the plugins other packages
-install have the same rights and go through the same checks. The `clang`
+which is core code. What it recorded goes through four stages: assemble,
+enrich, analyze and export. The `analyze` command runs the first three in
+memory and writes the report. The `export` command runs the last one. Every
+piece of work in the stages is done by a plugin. The built-in plugins
+(`core.*`) and the plugins other packages install have the same rights and go
+through the same checks. The `clang`
 plugin is a worked example that lives in this repository: see
 [plugins/clang.md](plugins/clang.md).
 
 The project is pre-alpha. The only API this page promises is what
 `longpole.plugins.api` defines, and the model types it names:
 `longpole.enriched`, `longpole.run`, `longpole.report`, `longpole.paths`,
-`longpole.model.Manifest` (in `CaptureInput.manifest`) and
+`longpole.model.Manifest` (in `CaptureInput.manifest`),
+`longpole.model.BuildHeader` (in `Report.header`) and
 `longpole.errors.PluginError`, which context methods raise.
 Everything else may change.
 
@@ -60,8 +63,7 @@ $ pipx inject longpole acme-longpole
 
 ## Select plugins
 
-Every stage command (`assemble`, `enrich`, `analyze`, `export`) takes
-`--plugins`, a comma-separated list of glob masks. The masks are read from
+`analyze` and `export` take `--plugins`, a comma-separated list of glob masks. The masks are read from
 left to right. A mask adds the plugins it matches. A mask that starts with
 `-` removes the plugins it matches from what was added so far. The default
 is `core.*`. For example, `core.*,-core.sizes,acme.*` selects the built-ins
@@ -70,29 +72,29 @@ except `core.sizes`, and every `acme.` plugin.
 longpole imports only the plugins that a mask selects. A package that is
 installed and not selected costs nothing.
 
-A requirement means one of two things, depending on the stage.
+A requirement means one of two things, depending on the command.
 
-If the required plugin has a hook in the same stage, the requirement is inside
-the stage: the required plugin must be selected too, and it runs first. If it
-is missing, the command stops and names both plugins. Remove `core.files` from
-the selection, and `enrich` stops:
+If the required plugin has a hook in a stage the command runs, the requirement
+is inside the command: the required plugin must be selected too, and it runs
+first. If it is missing, the command stops and names both plugins. Remove
+`core.files` from the selection, and `analyze` stops:
 
 ```console
-$ longpole enrich --plugins "core.*,-core.files"
+$ longpole analyze --plugins "core.*,-core.files"
 ERROR: plugin core.custom requires core.files, which is installed but not selected; select it in --plugins
 ```
 
-If the required plugin has no hook in the stage, the requirement is on the
-stage's input: the required plugin must have written to it in an earlier
-stage, so the input must record it as `ok`. Whether it is selected now makes
-no difference, since it does nothing here. Every stage file carries the
-plugin statuses of the stages before it, so `export` sees what `enrich` did.
-Enrich without `core.schedule`, and `analyze` skips the critical path:
+If the required plugin has no hook in the stages the command runs, the
+requirement is on the command's input. The required plugin must have done its
+part before, so the input must record it as `ok`. Whether it is selected now
+makes no difference, since it does nothing here. The report carries the plugin
+statuses of `analyze`, so `export` sees what `analyze` did. Analyze without
+`core.timeline`, and `export` skips the Perfetto trace:
 
 ```console
-$ longpole enrich --plugins "core.*,-core.schedule"
-$ longpole analyze
-ERROR: core.critical_path skipped in analyze: needs core.schedule, which has no record in an earlier stage
+$ longpole analyze --plugins "core.*,-core.timeline"
+$ longpole export --plugins core.perfetto --perfetto trace.json
+ERROR: core.perfetto skipped in export: needs core.timeline, which has no record in an earlier stage
 ```
 
 A skipped plugin makes the command exit with 1; the other plugins still run.
@@ -101,10 +103,10 @@ Plugins run in dependency order. A plugin that requires another one runs after
 it. When two plugins are free to run, the one with the smaller id goes first.
 A cycle in `requires` is a refusal.
 
-Each command has its own `--plugins`, and a plugin runs only in the stages
-where it is selected. Select a plugin with enrich and analyze hooks in both,
-for example `--plugins "core.*,acme.slow"`. In `export` it can be selected
-alone: `--plugins acme.slow` draws only its section.
+Each command has its own `--plugins`, and a plugin runs only in the commands
+where it is selected. Give `analyze` and `export` the same list, for example
+`--plugins "core.*,acme.slow"`. In `export` a plugin can be selected alone:
+`--plugins acme.slow` draws only its section.
 
 ## The stages and their contexts
 
@@ -123,8 +125,8 @@ can come back as an extension of the plugin API.
 
 ### Assemble
 
-Assemble reads the operations of one pass from the store and writes
-`run.json`. `AssembleContext` has:
+Assemble reads the operations of one pass from the store and builds the run
+in memory. `AssembleContext` has:
 
 - `captures`: a tuple of `CaptureInput`, one per operation of the pass, each
   with `kind`, `operation` and `manifest`. `operation.path` is the operation's
@@ -136,7 +138,7 @@ Assemble reads the operations of one pass from the store and writes
 - `records()`: the sessions, targets, commands and tests. Only `core.cmake` sets
   them. A plugin that needs command ids requires `core.cmake` and reads them
   here. It returns `None` if no plugin set them.
-- `set_ext(data)`: write this plugin's entry under `ext` in `run.json`.
+- `set_ext(data)`: write this plugin's entry under `ext` of the run.
 - `attach(file, kind=..., command=...)`: point the run at a file in the
   folder of an operation of the pass, or the content file of its key. Nothing
   is copied. It returns the attachment id, `<plugin id>/<n>`. Any other file,
@@ -144,7 +146,7 @@ Assemble reads the operations of one pass from the store and writes
 
 ### Enrich
 
-Enrich reads `run.json` and builds the execution graph. `EnrichContext` has:
+Enrich builds the execution graph over the run, in memory. `EnrichContext` has:
 
 - `run`: the run, read-only, and `roots`: the path roots as assemble knew them.
 - `add_node(node)`: add an `ActionNode`, or a `PluginNode` whose `type` is
@@ -161,13 +163,12 @@ Enrich reads `run.json` and builds the execution graph. `EnrichContext` has:
 
 ### Analyze
 
-Analyze reads the enriched graph and writes `report.json`. `AnalyzeContext` has:
+Analyze reads the graph enrich built and writes one section of `report.json`.
+`AnalyzeContext` has:
 
 - `run`: the run, read-only, as enrich saw it: sessions, targets, commands,
   tests and `ext`. `top`: how many entries a "slowest ..." list should hold
   (`--top`).
-- `enriched`: the enriched run, with the status of each enrich plugin in
-  `plugins`.
 - `node(id)`, `nodes(type)`, `edges(...)`, `ext(element)` and `command(id)`:
   read the graph and the commands. The graph is read-only here.
 - `section(plugin_id)`: the section an earlier analyzer wrote, or `None`.
@@ -249,12 +250,14 @@ anything other than a tuple of strings. longpole then does this:
   next plugin runs. In analyze it is the section. In export it is the text.
 - It marks the plugin `failed`. Plugins that require it, directly or not, are
   marked `skipped`. The other plugins go on.
-- It still writes the output file, with the statuses in `plugins`. The exit
+- `analyze` still writes the report, with the statuses in `plugins`. The exit
   code is 1 if any plugin failed or was skipped.
 
-A plugin that failed, was skipped, or did not run in an earlier stage makes the
-plugins that require it skipped in the later stages. Its own enrich failure
-does not block its own analyze.
+A plugin that failed or was skipped in a stage is not called in the later
+stages of `analyze`, and the plugins that require it are skipped there too. The
+report gives it one status, from the first stage that did not end `ok`. In
+`export`, a plugin that requires one that is not recorded `ok` in the report is
+skipped.
 
 Some errors stop the whole command before anything is written: a plugin that
 cannot be imported, a wrong `api_version`, a missing attribute, a class where an
@@ -354,10 +357,9 @@ PLUGIN = Slow()
 ```
 
 Register it as `"acme.slow" = "acme_longpole:PLUGIN"`, install the package, and
-give every stage the same list:
+give both commands the same list:
 
 ```console
-$ longpole enrich  --plugins "core.*,acme.slow"
 $ longpole analyze --plugins "core.*,acme.slow"
 $ longpole export  --plugins "core.*,acme.slow"
 ```
@@ -374,8 +376,10 @@ way it finds an installed package. `plugin_source()` makes a small assemble
 plugin for probes.
 
 Then drive the command line through `longpole.cli.main([...])` with `tmp_path`
-and `capsys`. Build a store with `tests/support/runs.py` (`run_of`, `command`,
-`target`, then `Store.write_run`), and a report with `tests/support/reports.py`.
+and `capsys`. Build a store with `tests/support/captures.py`: `sample_pass`
+records a configure, a build and a test run through the real capture code. A
+hand-made run is in `tests/support/runs.py` (`run_of`, `command`, `target`),
+and a report in `tests/support/reports.py`.
 Use the `cmake` and `slow` marks for tests that run a real build. The pattern to
 copy is
 `tests/test_enrich.py::test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing`.

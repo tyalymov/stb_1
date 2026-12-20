@@ -36,19 +36,22 @@ def enriched_errors(document: object) -> list[str]:
 
 
 def report_errors(document: object) -> list[str]:
-    """Violations of ``report.schema.json``, as messages."""
-    return _errors("report.schema.json", document)
+    """Violations of ``report.schema.json``, as messages.
+
+    No other schema is registered: the report's schema must stand on its own.
+    """
+    validator = Draft202012Validator(_schema("report.schema.json"))
+    return [error.message for error in validator.iter_errors(cast(Any, document))]
 
 
 def _errors(name: str, document: object) -> list[str]:
-    """Violations of one schema that points into the others.
+    """Violations of one schema that points into the other.
 
-    All three are registered under their ids so the references resolve.
+    Both are registered under their ids so the references resolve.
     """
     schema = _schema(name)
     registry: Registry[Any] = Registry().with_resources(
-        (each["$id"], Resource.from_contents(each))
-        for each in (_schema("run.schema.json"), _schema("enriched.schema.json"), schema)
+        (each["$id"], Resource.from_contents(each)) for each in (_schema("run.schema.json"), schema)
     )
     validator = Draft202012Validator(schema, registry=registry)
     return [error.message for error in validator.iter_errors(cast(Any, document))]

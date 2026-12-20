@@ -56,9 +56,6 @@ NO_TRACES_HINT = (
     "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) "
     "with CMake 4.4 or newer; `longpole enable` already asks for compileTrace"
 )
-NOT_ENRICHED_HINT = (
-    'clang did not run at enrich: select it there too, for example --plugins "core.*,clang"'
-)
 NO_HEADERS_HINT = (
     "the traces report include time but hold no include events: "
     "lower -ftime-trace-granularity (the default is 500 us)"
@@ -192,16 +189,9 @@ class Clang:
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Rank the headers and compiles by the time the traces measured.
 
-        Without a record of this plugin in the enrich stage the section says to
-        select it there; when enrich failed, there is no section.
+        Its enrich ran first in the same command: when that did not end ``ok``,
+        this hook is not called and there is no section.
         """
-        warnings: list[str] = []
-        enrich_record = next((p for p in ctx.enriched.plugins if p.id == ID), None)
-        if enrich_record is None:
-            warnings.append(f"{ID} did not run at enrich; its section has no traces")
-        elif enrich_record.status != "ok":
-            reason = enrich_record.message or enrich_record.status
-            return (f"{ID} enrich {enrich_record.status}: {reason}; no section",)
         traced: dict[str, _ActionExt] = {}
         sources: dict[str, RootedPath | None] = {}
         untraced = 0
@@ -248,9 +238,7 @@ class Clang:
         ]
         compiles.sort(key=lambda c: (-(c.compiler_us or 0), c.action))
         hints: list[str] = []
-        if enrich_record is None:
-            hints.append(NOT_ENRICHED_HINT)
-        elif not traced:
+        if not traced:
             hints.append(NO_TRACES_HINT)
         elif not headers and any(data.headers_us for data in traced.values()):
             # Without Total Source time, the compiles may simply be C files with no includes.
@@ -266,7 +254,7 @@ class Clang:
             ),
             version=SECTION_VERSION,
         )
-        return tuple(warnings)
+        return ()
 
     def export(self, ctx: ExportContext) -> tuple[str, ...]:
         """Draw the section as a table for the terminal and Markdown.
@@ -285,11 +273,11 @@ class Clang:
             return (f"{ID}: not drawn as a table, the data does not fit: {exc}",)
         from longpole.plugins.clang import render  # rich stays out of a plain import
 
-        run = ctx.report.run
+        header = ctx.report.header
         text = (
-            render.terminal(run, data)
+            render.terminal(header, data)
             if ctx.format == "terminal"
-            else render.markdown(run, data, ctx.rows)
+            else render.markdown(header, data, ctx.rows)
         )
         ctx.render(ID, text)
         return ()

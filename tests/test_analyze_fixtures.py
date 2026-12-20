@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from longpole.cli import main
+from longpole.store import Store
 from tests.support.cmake import CMakeProject
 from tests.support.reports import validate_report
 
@@ -23,17 +24,16 @@ def _sections(
     capsys: pytest.CaptureFixture[str],
     *build_args: str,
 ) -> Sections:
-    """Enable, build, assemble, enrich and analyze; the report must be valid."""
+    """Enable, build and analyze; the report must be valid."""
     store = tmp_path / "store"
     assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
     project.configure()
     project.build(*build_args)
-    for command in ("assemble", "enrich"):
-        assert main([command, "--store", str(store)]) == 0
     capsys.readouterr()
     assert main(["analyze", "--store", str(store), "--output-format", "json"]) == 0
     document = json.loads(capsys.readouterr().out)
-    validate_report(store / "runs" / document["run"]["id"])
+    where = Store(store)
+    validate_report(where.report_path(where.find_build()))
     return {key: section["data"] for key, section in document["sections"].items()}
 
 

@@ -39,12 +39,23 @@ def _sample() -> str:
     return text
 
 
-def test_the_summary_opens_with_the_run_and_its_sessions() -> None:
-    """Identity, roots, then one row per session."""
+def test_the_summary_opens_with_the_build_and_its_sessions() -> None:
+    """The build, its key, the roots, then one row per session."""
     text = _sample()
-    assert text.startswith("run 20261217T101500.123Z-a1b2c3\nbuild dir: /b\nsource dir: /s\n\n")
+    assert text.startswith(
+        "build 2026-12-17_10-15-00.123\nkey: 2026-12-17_10-14-00.0000_a1b2c3\n"
+        "build dir: /b\nsource dir: /s\n\n"
+    )
     assert "configure │ 272 ms │ 272 ms │        1 │      0" in text
     assert "build     │  1.5 s │ 210 ms │        8 │      0" in text
+
+
+def test_a_report_without_a_build_says_so_where_the_build_would_be() -> None:
+    """The empty store's report has no build, key or roots to name."""
+    report = analyzed(sample_run(), *ANALYZERS)
+    header = replace(report.header, build=None, key=None, tree=None, source_dir=None)
+    text, _ = _terminal(replace(report, header=header))
+    assert text.startswith("no build recorded\n\n")
 
 
 def test_slowest_sources_show_full_paths_with_the_shared_directory_in_the_caption() -> None:
@@ -90,7 +101,7 @@ def test_the_tests_section_says_where_a_test_was_defined() -> None:
 def test_sections_come_in_display_order() -> None:
     """Summary first, then the path, parallelism, sizes and the timeline."""
     text = _sample()
-    marks = ["run 2026", "critical path, build", "parallelism, build", "artifacts:", "timeline:"]
+    marks = ["build 2026", "critical path, build", "parallelism, build", "artifacts:", "timeline:"]
     positions = [text.index(mark) for mark in marks]
     assert positions == sorted(positions)
 
@@ -98,7 +109,7 @@ def test_sections_come_in_display_order() -> None:
 def test_the_no_configure_hint_is_shown() -> None:
     """A build without a configure says what to do about it."""
     text, _ = _terminal(analyzed(without_session(sample_run(), "configure"), *ANALYZERS))
-    assert "hint: This run has no configure" in text
+    assert "hint: This build has no configure" in text
 
 
 def test_a_section_of_another_version_falls_back_to_the_tree() -> None:

@@ -11,6 +11,7 @@ import pytest
 
 from longpole.cli import main
 from longpole.enriched import ActionNode, Enriched, read_enriched
+from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject
 from tests.support.reports import validate_report
@@ -53,7 +54,11 @@ def _build(
     *,
     default_granularity: bool = False,
 ) -> Built:
-    """Capture a build with ``-ftime-trace``, then enrich and analyze it with ``clang``."""
+    """Capture a build with ``-ftime-trace``, then enrich and analyze it with ``clang``.
+
+    The graph is read from what ``enrich`` writes; the report comes from ``analyze``,
+    which builds the same graph again in memory.
+    """
     if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
     project: CMakeProject = make_project("clang_headers", tmp_path, cmake_binary)
@@ -76,7 +81,8 @@ def _build(
     validate_enriched(directory)
     assert main(["analyze", "--store", str(store), PLUGINS, "--output-format", "json"]) == 0
     report = json.loads(capsys.readouterr().out)
-    validate_report(directory)
+    where = Store(store)
+    validate_report(where.report_path(where.find_build()))
     return Built(store=store, run_id=run_id, enriched=read_enriched(directory), report=report)
 
 
@@ -167,7 +173,7 @@ def test_export_draws_the_table_with_the_whole_selection(
 def test_export_with_clang_alone_draws_only_its_section(
     built: Built, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The report carries enrich's record of ``core.actions``, so ``clang`` alone is enough."""
+    """The report records ``core.actions`` as ok, so ``clang`` alone is enough."""
     capsys.readouterr()
     assert main(["export", "--store", str(built.store), "--plugins=clang"]) == 0
     out = capsys.readouterr().out

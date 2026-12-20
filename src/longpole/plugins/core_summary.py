@@ -40,17 +40,18 @@ PHASE_ORDER: tuple[str, ...] = (
 )
 """Display order of the leaf roles; roles CMake adds later sort after these."""
 
-NO_CAPTURES_HINT = (
-    "No captures were recorded. If you built after `longpole enable`, the callback could not "
-    "run: `longpole` was probably not on the PATH of the process that ran CMake, and CMake "
-    "then prints only 'no such file or directory'. Visual Studio and Xcode generators record "
-    "nothing. With the CMake module, captures go to `.longpole` in the build directory; pass it "
-    "with --store."
+NO_BUILD_HINT = (
+    "No build was recorded in this store. If you built after `longpole enable`, the callback "
+    "could not run: `longpole` was probably not on the PATH of the process that ran CMake, and "
+    "CMake then prints only 'no such file or directory'. A tree configured before "
+    "`longpole enable` records nothing until it is configured again: run cmake on it once. "
+    "Visual Studio and Xcode generators record nothing. With the CMake module, the store is "
+    "`.longpole` in the build directory; pass it with --store."
 )
 
 NO_CONFIGURE_HINT = (
-    "This run has no configure: the configure of its key was not stored. Run cmake on the "
-    "tree once more; later runs come with the target graph."
+    "This build has no configure: the configure of its key was not stored. Run cmake on the "
+    "tree once more; the builds after that come with the target graph."
 )
 
 
@@ -313,7 +314,7 @@ def _hints(sessions: tuple[Session, ...]) -> tuple[str, ...]:
     """The two setups that leave a run without what the analyzers need."""
     kinds = {session.kind for session in sessions}
     if not sessions:
-        return (NO_CAPTURES_HINT,)
+        return (NO_BUILD_HINT,)
     if "configure" not in kinds:
         return (NO_CONFIGURE_HINT,)
     return ()

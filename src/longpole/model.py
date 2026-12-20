@@ -2,9 +2,10 @@
 
 The CMake data version, the per-command metrics, the static host description
 from an index, the environment of a session, the plugin statuses of the
-stages, and the two files the store keeps beside CMake's: the manifest of an
-operation and the tree of a configure key. The run, the enriched graph and the
-report have modules of their own.
+stages, the two files the store keeps beside CMake's (the manifest of an
+operation and the tree of a configure key), and the header that names the build
+a run and its report describe. The run, the enriched graph and the report have
+modules of their own.
 
 Times are integer milliseconds, as CMake writes them. Fields that only newer
 data versions carry are ``None`` when the data predates them.
@@ -16,6 +17,8 @@ import secrets
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Final, Literal
+
+from longpole.paths import RootedPath
 
 STORE_FORMAT_VERSION: Final = 5
 """Version of the store layout described in ``docs/store-format.md``."""
@@ -197,3 +200,44 @@ class Tree:
     build_dir: str
     cmake_version: str | None
     generator: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class BuildHeader:
+    """Which build a report describes, and where its paths are rooted.
+
+    Attributes:
+        build: The build's operation name, such as ``2026-12-20_19-46-45.103``, or
+            ``None`` when the store had no build.
+        key: The configure key the build lies under, or ``None`` without a build.
+        tree: The key's build tree, CMake version and generator, or ``None`` when
+            unknown.
+        source_dir: Top source directory of the project, or ``None`` without a configure.
+        source_root: What ``source`` paths are relative to: the repo root if given,
+            else ``source_dir``.
+        labels: The labels of the operations the run was made of.
+        tool_version: longpole version that made the report.
+    """
+
+    build: str | None
+    key: str | None
+    tree: Tree | None
+    source_dir: str | None
+    source_root: str | None
+    labels: tuple[str, ...]
+    tool_version: str
+
+    @property
+    def build_dir(self) -> str | None:
+        """The build tree, or ``None`` when unknown."""
+        return self.tree.build_dir if self.tree is not None else None
+
+    def absolute(self, path: RootedPath) -> str:
+        """The path as a person reads it: joined to its root, when the header knows the root.
+
+        A path whose root is unknown stays as stored, relative to that root.
+        """
+        base = {"source": self.source_root, "build": self.build_dir}.get(path.root)
+        if base is None or path.path == ".":
+            return base or path.path
+        return f"{base.rstrip('/')}/{path.path}"

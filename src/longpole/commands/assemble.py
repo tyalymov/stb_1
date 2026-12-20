@@ -58,7 +58,7 @@ def assemble(
     """
     chosen = engine.select(plugins, ASSEMBLE)
     where = Store(store)
-    selection = select_pass(where, build)
+    selection = select_pass(where, build or "latest")
     run = assemble_run(where, selection, chosen, repo_root=repo_root, now=datetime.now(UTC))
     where.write_run(run)
     output.stdout(run.run.id)
