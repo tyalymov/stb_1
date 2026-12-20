@@ -52,7 +52,9 @@ _MEMBER_HEADS: Final[Mapping[str, frozenset[str]]] = {
     "link": _BUILD_HEADS,
     "custom": _BUILD_HEADS,
     "test": frozenset({"ctest"}),
-    "install": frozenset({"cmakeInstall"}),
+    # `cmake --build --target install` and `ninja install` write `install` inside the build;
+    # `cmake --install` writes a `cmakeInstall` alone (docs/cmake-behaviors.md, row 10).
+    "install": _BUILD_HEADS | {"cmakeInstall"},
 }
 """Roles that join a head's operation, and the head roles that can hold them."""
 
@@ -72,6 +74,7 @@ class Snippet:
             system, or ``None`` when the snippet has none (every ``test`` snippet, and every
             snippet of a tree configured before recording started).
         trace_file: ``traceFile``, a compile trace relative to the data directory, or ``None``.
+        result: ``result``, the exit code of the step, or ``None`` when the snippet has none.
     """
 
     name: str
@@ -80,6 +83,7 @@ class Snippet:
     duration_ms: int
     content: str | None
     trace_file: str | None
+    result: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -107,9 +111,10 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
     build, test run or install is a head snippet plus each member whose start lies in the
     head's ``[timeStart, timeStart + duration]``. Snippets of a role this module does not know
     form one ``other`` operation per content file. An index may hold operations of several
-    configures; each carries its own content file. Returns the operations and one warning for
-    each kind of loss: members no head holds, operations that name no content file, unknown
-    roles.
+    configures; each carries its own content file. A configure whose ``generate`` failed is
+    dropped: it names the content file of the configure before it. Returns the operations and
+    one warning for each kind of loss: members no head holds, operations that name no content
+    file, a failed configure, unknown roles.
     """
     heads = [snippet for snippet in snippets if snippet.role in _HEAD_KIND]
     by_head: list[list[Snippet]] = [[head] for head in heads]
@@ -135,18 +140,25 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
     groups.extend((kind, group) for (kind, _), group in by_content.items())
     operations: list[NewOperation] = []
     unkeyed: list[Snippet] = []
+    warnings: list[str] = []
     for kind, group in groups:
         content = group[0].content
         if content is None:
             unkeyed += group
             continue
         ordered = tuple(sorted(group, key=lambda snippet: (snippet.start_ms, snippet.name)))
+        failed = _failed_generate(ordered) if kind == "configure" else None
+        if failed is not None:
+            warnings.append(
+                "a configure whose generate failed is not stored: it started at "
+                f"{operation_name(ordered[0].start_ms)} UTC, its generate ended with {failed}"
+            )
+            continue
         operations.append(
             NewOperation(kind=kind, content=content, start_ms=ordered[0].start_ms, snippets=ordered)
         )
     operations.sort(key=lambda operation: (operation.start_ms, operation.kind))
 
-    warnings: list[str] = []
     if orphans:
         warnings.append(
             f"not recorded, no build, test run or install holds them: {_count_roles(orphans)}"
@@ -176,6 +188,23 @@ def _holder(member: Snippet, heads: Sequence[Snippet]) -> int | None:
             holders.append(position)
     # Nested heads were never observed; the one that started last is the innermost.
     return max(holders, key=lambda position: heads[position].start_ms, default=None)
+
+
+def _failed_generate(configure: Sequence[Snippet]) -> int | None:
+    """The non-zero ``result`` of a configure's ``generate``, or ``None`` when none failed.
+
+    A failed generate fires no hook, and its ``configure`` and ``generate`` snippets name the
+    content file of the configure before it. That configure left with its own ``postGenerate``
+    index, which longpole always registers, so the whole group is the failed one.
+    """
+    return next(
+        (
+            snippet.result
+            for snippet in configure
+            if snippet.role == "generate" and snippet.result not in (None, 0)
+        ),
+        None,
+    )
 
 
 def _count_roles(snippets: Sequence[Snippet]) -> str:
@@ -248,8 +277,8 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
     The snippets are read before anything is written, so a bad index or a missing
     snippet stores nothing. Each operation is then written whole or not at all, one
     after another; an error part way leaves the earlier ones stored. A snippet that
-    cannot be split, an operation without a configure key and a configure stored
-    before are left out with a warning.
+    cannot be read, an operation without a configure key, a configure whose generate
+    failed and a configure stored before are left out with a warning.
 
     Raises:
         IndexFormatError: The index lacks a field the copy needs.
@@ -338,6 +367,7 @@ def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
                     duration_ms=fields.integer("duration"),
                     content=fields.optional_string("cmakeContent"),
                     trace_file=fields.optional_string("traceFile"),
+                    result=fields.optional_int("result"),
                 )
             )
         except FieldError as exc:
@@ -407,7 +437,8 @@ def _store_operation(
     try:
         written = store.write_operation(key, operation.kind, name, fill)
     except FileExistsError:
-        # A failed configure writes no snippet, so this was never seen; the first one stays.
+        # Every configure writes a content file of its own, and :func:`split` drops one whose
+        # generate failed, so only the same index delivered twice gets here; the first stays.
         return None, [f"the configure of {key} is stored already; this one was not"]
     return written, notes
 

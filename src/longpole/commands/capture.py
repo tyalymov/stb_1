@@ -56,8 +56,9 @@ def capture(
     'longpole cmake-module' prints; either puts the store and the labels on its
     command line. Rarely capture by hand. One line per stored operation goes to
     standard error. What could not be stored, such as a missing trace file or a
-    build of a tree configured before recording started, is a warning; a snippet
-    that cannot be copied stores nothing and the exit code is 1.
+    build of a tree configured before recording started, is a warning. A snippet
+    that is gone ends the capture with exit code 1; the operations stored before
+    it stay.
 
     Args:
         index: Index file; CMake appends it to the callback.
@@ -68,7 +69,8 @@ def capture(
     Raises:
         UsageError: The callback comes from a CMake module of another protocol, which is
             checked first, so nothing is read or stored.
-        FileNotFoundError: The index or a snippet it lists is already gone; nothing is stored.
+        FileNotFoundError: The index or a snippet it lists is already gone; only the
+            operations stored before stay.
         IndexFormatError: The index does not say which files to copy; nothing is stored.
         ValueError: A snippet name points outside CMake's data directory; nothing is stored.
         OSError: The store cannot be written.

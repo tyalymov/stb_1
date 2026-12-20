@@ -7,7 +7,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 from collections.abc import Mapping
 from dataclasses import replace
@@ -22,6 +21,7 @@ from longpole.store import Operation, Store, operation_name
 from tests.conftest import FIXTURES, cmake_version_of, make_project
 from tests.support.captures import (
     CONTENT,
+    SAMPLE_TARGETS,
     START_MS,
     IndexSpec,
     fake_tree,
@@ -175,8 +175,7 @@ def test_a_plain_build_tool_run_is_stored_with_the_next_hook(
     store_dir = tmp_path / "store"
     _instrument(project, store_dir, *EVERY_HOOK)
     project.configure()
-    tool = "ninja" if generator == "Ninja" else "make"
-    subprocess.run([tool, "-C", str(project.build_dir)], check=True, capture_output=True)
+    project.run_build_tool()
     assert _kinds(Store(store_dir)) == ["configure"]
     project.run_ctest()
 
@@ -188,6 +187,61 @@ def test_a_plain_build_tool_run_is_stored_with_the_next_hook(
     assert _roles(build) == {"build": 1, "compile": 1, "link": 1}
     assert build.name == operation_name(_head_start(build, "build"))
     assert store.pass_for(build).test == test
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_plain_build_and_the_reconfigure_it_runs_land_under_their_own_keys(
+    tmp_path: Path, cmake_binary: Path, generator: str
+) -> None:
+    """One postGenerate index holds the old key's build and the new key's configure.
+
+    The first ``ninja`` or ``make`` run fires no hook. The second re-runs CMake because
+    CMakeLists.txt changed, and the index of that re-run sweeps up the first run's build
+    too. Each operation lands under the key its snippets name. Under Ninja the second
+    run's build starts before the configure it re-runs ends, yet the configure comes first
+    in its key.
+    """
+    project = make_project("workflow", tmp_path, cmake_binary, generator)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, *EVERY_HOOK)
+    project.configure()
+    project.run_build_tool()
+    project.waited_snippet("build")
+    with (project.source_dir / "CMakeLists.txt").open("a", encoding="utf-8") as cmakelists:
+        cmakelists.write("# edited\n")
+    project.run_build_tool()
+    project.waited_snippet("build")
+    project.run_ctest()
+
+    store = Store(store_dir)
+    old, new = store.keys()
+    listed = store.operations()
+    assert [(op.key, op.kind, store.manifest(op).hook) for op in listed] == [
+        (old, "configure", "postGenerate"),
+        (old, "build", "postGenerate"),
+        (new, "configure", "postGenerate"),
+        (new, "build", "postCTest"),
+        (new, "test", "postCTest"),
+    ]
+    assert store.resolve("latest~1") == listed[3]
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_an_install_through_the_build_is_stored_with_its_build(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """``cmake --build --target install`` writes its install step inside the build."""
+    project = make_project("workflow", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, *EVERY_HOOK)
+    project.configure(f"-DCMAKE_INSTALL_PREFIX={tmp_path / 'prefix'}")
+    installed = project.build("--target", "install")
+
+    (build,) = Store(store_dir).operations(("build",))
+    assert _roles(build) == {"cmakeBuild": 1, "compile": 1, "link": 1, "install": 1}
+    assert "not recorded" not in installed.stderr
 
 
 @pytest.mark.cmake
@@ -396,6 +450,30 @@ def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_keeps_the_trac
     assert store.manifest(newer).warnings == ("tests not listed: the build cache names no ctest",)
 
 
+def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path: Path) -> None:
+    """The reply on disk is the one the last generate wrote; the older configure gets none."""
+    build_dir = fake_tree(tmp_path / "build")
+    store = Store(tmp_path / "store")
+    newer = "content/cmake-2026-12-01T00-00-06-0000.json"
+    recording = record_index(
+        store,
+        build_dir,
+        IndexSpec(
+            hook="postGenerate",
+            steps=(
+                *sample_steps("configure", build_dir),
+                *sample_steps("configure", build_dir, start_ms=START_MS + 5000, content=newer),
+            ),
+            targets=SAMPLE_TARGETS,
+        ),
+    )
+    older_configure, newer_configure = recording.stored
+    assert (older_configure.kind, newer_configure.kind) == ("configure", "configure")
+    assert older_configure.key != newer_configure.key
+    assert not (older_configure.path / "fileapi").exists()
+    assert _target_names(newer_configure) == ["a", "b", "c"]
+
+
 def test_a_second_build_that_starts_in_the_same_millisecond_gets_a_suffix(tmp_path: Path) -> None:
     """The name of the folder is taken, so the second gets ``-2``."""
     build_dir = fake_tree(tmp_path / "build")
@@ -490,6 +568,22 @@ def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> Non
     assert len(build.snippet_paths()) == len(steps)
     (warning,) = recording.warnings
     assert warning.startswith("compile-001.json: not recorded, it cannot be read:")
+
+
+def test_a_snippet_that_is_not_utf8_is_left_out_with_a_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """It is one snippet that cannot be read, not a failed capture."""
+    configure = {"role": "configure", "timeStart": START_MS, "duration": 1, "cmakeContent": CONTENT}
+    index = _index(tmp_path / "build", ("configure-1.json", configure), ("odd-1.json", {}))
+    (index.parent / "odd-1.json").write_bytes(b'{"role": "\xff"}')
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(index), "--store", str(store_dir)]) == 0
+    assert "WARNING: postGenerate: odd-1.json: not recorded, it cannot be read: not JSON" in (
+        capsys.readouterr().err
+    )
+    (stored,) = Store(store_dir).operations()
+    assert [path.name for path in stored.snippet_paths()] == ["configure-1.json"]
 
 
 def test_an_empty_index_records_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

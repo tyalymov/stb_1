@@ -290,7 +290,7 @@ it. [docs/plugins.md](docs/plugins.md) says how to write one.
 longpole store                         # every configure key with its operations
 longpole store show latest             # one operation: hook, host, labels, warnings
 longpole store prune --keep 5          # drop all but the 5 newest configure keys
-longpole store prune --build latest~1  # drop one build and its report
+longpole store prune --build latest~1  # drop one build, its report, tests and installs
 longpole assemble --build latest~1     # a run of the build before the last
 longpole runs                          # every run, with the stages it has reached
 longpole runs show latest              # one run

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import stat
 import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -93,6 +95,19 @@ def test_a_second_configure_of_a_key_is_refused_before_anything_is_written(
         store.write_operation(KEY_A, "configure", None, fill)
 
 
+def test_an_operation_folder_follows_the_umask(tmp_path: Path) -> None:
+    """A store shared in CI stays readable: the folders get the mode a plain mkdir gives."""
+    store = Store(tmp_path / "store")
+    previous = os.umask(0o022)
+    try:
+        configure = _write(store, KEY_A, "configure", START)
+        build = _write(store, KEY_A, "build", START + 1000)
+    finally:
+        os.umask(previous)
+    for operation in (configure, build):
+        assert stat.S_IMODE(operation.path.stat().st_mode) == 0o755
+
+
 def test_a_taken_name_gets_a_suffix(tmp_path: Path) -> None:
     """Two builds that start in one millisecond keep both."""
     store = Store(tmp_path / "store")
@@ -142,6 +157,25 @@ def test_operations_come_oldest_first_across_keys(tmp_path: Path) -> None:
     assert Store(tmp_path / "nothing").operations() == []
 
 
+def test_a_configure_comes_first_in_its_key_even_after_a_build_that_ran_it(
+    tmp_path: Path,
+) -> None:
+    """A ``cmake --build`` that re-runs CMake starts before its configure's time.
+
+    The configure takes the start of its key's first operation, so the listing and
+    ``latest`` show the build after it; other keys still order by time.
+    """
+    store = Store(tmp_path / "store")
+    b_build = _write(store, KEY_B, "build", START - 600_000)
+    rerun = _write(store, KEY_A, "build", START - 2000)  # KEY_A's time is START - 1000
+    configure = _write(store, KEY_A, "configure", START)
+    test = _write(store, KEY_A, "test", START + 1000)
+    assert rerun.started < configure.started
+    assert store.operations() == [b_build, configure, rerun, test]
+    assert store.resolve("latest~1") == rerun
+    assert store.resolve("latest", ("configure",)) == configure
+
+
 def test_references_find_operations(tmp_path: Path) -> None:
     """latest, latest~N, a name or its prefix, a key for its configure, and label:."""
     store = Store(tmp_path / "store")
@@ -176,6 +210,15 @@ def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
         store.resolve("latest", ("test",))
     with pytest.raises(UnknownReferenceError, match="no configure key matches"):
         store.resolve_key("1999")
+
+
+def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
+    """Two trees that share a store can build in one millisecond; neither is picked."""
+    store = Store(tmp_path / "store")
+    _write(store, KEY_A, "build", START)
+    _write(store, KEY_B, "build", START)
+    with pytest.raises(UnknownReferenceError, match="is ambiguous"):
+        store.resolve(operation_name(START))
 
 
 def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> None:
@@ -217,6 +260,21 @@ def test_a_pass_takes_the_tests_and_install_between_its_build_and_the_next(
     assert after.install is None
 
 
+def test_a_pass_window_opens_at_its_build_and_closes_at_the_next(tmp_path: Path) -> None:
+    """A test that starts with its build is in; one that starts with the next build is not."""
+    store = Store(tmp_path / "store")
+    build = _write(store, KEY_A, "build", START + 1000)
+    test = _write(store, KEY_A, "test", START + 1000)
+    install = _write(store, KEY_A, "install", START + 1000)
+    later = _write(store, KEY_A, "build", START + 9000)
+    later_test = _write(store, KEY_A, "test", START + 9000)
+    later_install = _write(store, KEY_A, "install", START + 9000)
+    found = store.pass_for(build)
+    assert (found.test, found.install) == (test, install)
+    after = store.pass_for(later)
+    assert (after.test, after.install) == (later_test, later_install)
+
+
 def test_a_pass_skips_a_test_listing_and_may_lack_a_configure(tmp_path: Path) -> None:
     """``ctest -N`` ran no test; a build whose configure was lost has none."""
     store = Store(tmp_path / "store")
@@ -240,18 +298,27 @@ def test_pruning_keys_by_count_age_and_name(tmp_path: Path) -> None:
     assert store.keys() == []
 
 
-def test_pruning_a_build_takes_its_report(tmp_path: Path) -> None:
-    """The build's folder and ``reports/<name>`` go; the rest of the key stays."""
+def test_pruning_a_build_takes_its_report_tests_and_installs(tmp_path: Path) -> None:
+    """What belongs to its pass goes with it, so the build before does not inherit it."""
     store = Store(tmp_path / "store")
     configure = _write(store, KEY_A, "configure", START)
-    build = _write(store, KEY_A, "build", START + 1000)
+    first = _write(store, KEY_A, "build", START + 1000)
+    first_test = _write(store, KEY_A, "test", START + 2000)
+    build = _write(store, KEY_A, "build", START + 5000)
+    test = _write(store, KEY_A, "test", START + 6000)
+    install = _write(store, KEY_A, "install", START + 7000)
+    later = _write(store, KEY_A, "build", START + 9000)
+    later_test = _write(store, KEY_A, "test", START + 9500)
     report = store.root / KEY_A / "reports" / str(build.name)
     report.mkdir(parents=True)
     assert store.prune_build(build) == [
-        f"{KEY_A}/build/{build.name}",
+        build.id,
         f"{KEY_A}/reports/{build.name}",
+        test.id,
+        install.id,
     ]
-    assert store.operations() == [configure]
+    assert store.operations() == [configure, first, first_test, later, later_test]
+    assert store.pass_for(first).test == first_test
 
 
 def _run(run_id: str, *, labels: tuple[str, ...] = (), build_dir: str | None = "/b") -> Run:

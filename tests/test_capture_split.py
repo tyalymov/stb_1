@@ -9,7 +9,12 @@ NEW = "content/cmake-2026-12-20T19-55-59-0789.json"
 
 
 def _snippet(
-    name: str, role: str, start_ms: int, duration_ms: int = 0, content: str | None = OLD
+    name: str,
+    role: str,
+    start_ms: int,
+    duration_ms: int = 0,
+    content: str | None = OLD,
+    result: int | None = 0,
 ) -> Snippet:
     """A snippet as the index would list it; a ``test`` snippet names no content file."""
     return Snippet(
@@ -19,6 +24,7 @@ def _snippet(
         duration_ms=duration_ms,
         content=None if role == "test" else content,
         trace_file=None,
+        result=result,
     )
 
 
@@ -92,26 +98,32 @@ def test_two_builds_in_one_index_split_their_steps_by_time() -> None:
     assert warnings == ()
 
 
-def test_tests_join_their_ctest_and_install_steps_their_install() -> None:
-    """An install can take no time at all; its step still joins it."""
+def test_tests_join_their_ctest_and_install_steps_a_build_or_an_install() -> None:
+    """``--target install`` writes ``install`` inside the build; a zero-length install holds one."""
     operations, warnings = split(
         [
             _snippet("ctest", "ctest", 1000, 300),
             _snippet("test-b", "test", 1100, 50),
             _snippet("test-a", "test", 1100, 50),
             _snippet("cmakeInstall", "cmakeInstall", 2000, 0),
-            _snippet("install", "install", 2000, 0),
+            _snippet("install-alone", "install", 2000, 0),
+            _snippet("cmakeBuild", "cmakeBuild", 3000, 90),
+            _snippet("install-target", "install", 3080, 5),
+            _snippet("build", "build", 4000, 90),
+            _snippet("install-ninja", "install", 4010, 5),
         ]
     )
     assert _shape(operations) == [
         ("test", 1000, ["ctest", "test-a", "test-b"]),
-        ("install", 2000, ["cmakeInstall", "install"]),
+        ("install", 2000, ["cmakeInstall", "install-alone"]),
+        ("build", 3000, ["cmakeBuild", "install-target"]),
+        ("build", 4000, ["build", "install-ninja"]),
     ]
     assert warnings == ()
 
 
 def test_a_head_holds_only_the_roles_of_its_own_kind() -> None:
-    """A compile inside a ctest run and a test inside a build belong to neither."""
+    """A compile, a link or an install inside a ctest run and a test inside a build stay out."""
     operations, warnings = split(
         [
             _snippet("cmakeBuild", "cmakeBuild", 1000, 1000),
@@ -235,3 +247,33 @@ def test_operations_that_start_together_are_ordered_by_kind() -> None:
     backward, _ = split(list(reversed(snippets)))
     assert [op.kind for op in forward] == ["build", "test"]
     assert forward == backward
+
+
+def test_a_configure_whose_generate_failed_is_dropped_with_a_warning() -> None:
+    """It names the content file of the configure before it, whose key it must not take."""
+    operations, warnings = split(
+        [
+            _snippet("configure-failed", "configure", 1_796_083_201_000, 300),
+            _snippet("generate-failed", "generate", 1_796_083_201_300, 50, result=-1),
+            _snippet("configure", "configure", 1_796_083_205_000, 300, content=NEW),
+            _snippet("generate", "generate", 1_796_083_205_300, 50, content=NEW),
+        ]
+    )
+    assert _shape(operations) == [("configure", 1_796_083_205_000, ["configure", "generate"])]
+    assert operations[0].content == NEW
+    assert warnings == (
+        "a configure whose generate failed is not stored: it started at "
+        "2026-12-01_00-00-01.000 UTC, its generate ended with -1",
+    )
+
+
+def test_a_generate_without_a_result_is_not_a_failure() -> None:
+    """Older data may lack ``result``; only a non-zero one drops the configure."""
+    operations, warnings = split(
+        [
+            _snippet("configure", "configure", 1000, 300, result=None),
+            _snippet("generate", "generate", 1300, 50, result=None),
+        ]
+    )
+    assert _shape(operations) == [("configure", 1000, ["configure", "generate"])]
+    assert warnings == ()

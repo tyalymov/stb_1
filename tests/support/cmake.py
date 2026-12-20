@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -179,6 +180,35 @@ class CMakeProject:
             subprocess.CalledProcessError: The build failed.
         """
         return self._run(self.cmake, "--build", str(self.build_dir), *extra_args)
+
+    def run_build_tool(self) -> None:
+        """Build with ninja or make directly, the way a user does without ``cmake --build``.
+
+        Raises:
+            subprocess.CalledProcessError: The build failed.
+        """
+        tool = "ninja" if self.generator == "Ninja" else "make"
+        subprocess.run([tool, "-C", str(self.build_dir)], capture_output=True, check=True)
+
+    def waited_snippet(self, role: str) -> Json:
+        """The one snippet of ``role`` in the data dir, waiting up to ten seconds for it.
+
+        The ``build`` snippet of a ninja or make run is written by a helper process after
+        the tool has exited, so it may not be there yet.
+        """
+        deadline = time.monotonic() + 10
+        while True:
+            found = [
+                snippet
+                for snippet in (
+                    json.loads(path.read_text(encoding="utf-8")) for path in self.snippet_files()
+                )
+                if snippet["role"] == role
+            ]
+            if found or time.monotonic() > deadline:
+                (snippet,) = found
+                return snippet
+            time.sleep(0.05)
 
     def run_ctest(self, *extra_args: str) -> subprocess.CompletedProcess[str]:
         """Capture ``ctest --test-dir <build>`` without failing on failing tests.

@@ -25,6 +25,7 @@ import os
 import re
 import shutil
 import tempfile
+import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
@@ -234,10 +235,10 @@ def _pick(
     """The position in ``names`` (oldest first) a reference names.
 
     ``latest~N`` counts back from the newest, ``label:<x>`` takes the newest whose
-    ``labels`` hold ``x``, and anything else is a name or a unique prefix of one.
+    ``labels`` hold ``x``, and anything else is a unique name or a unique prefix of one.
 
     Raises:
-        UnknownReferenceError: Nothing matches, or a prefix matches more than one.
+        UnknownReferenceError: Nothing matches, or the name or prefix matches more than one.
     """
     latest = _LATEST_PATTERN.match(ref)
     if latest:
@@ -251,9 +252,11 @@ def _pick(
             if wanted in labels(position):
                 return position
         raise UnknownReferenceError(f"no {noun} labelled {wanted!r}")
-    if ref in names:
-        return names.index(ref)
-    matches = [position for position, name in enumerate(names) if name.startswith(ref)]
+    # A whole name wins over the longer names it is a prefix of, as ``x`` over ``x-2``; two
+    # trees that share a store can still have operations of one name.
+    matches = [position for position, name in enumerate(names) if name == ref] or [
+        position for position, name in enumerate(names) if name.startswith(ref)
+    ]
     if len(matches) == 1:
         return matches[0]
     if not matches:
@@ -264,6 +267,25 @@ def _pick(
 def _by_start(operation: Operation) -> tuple[datetime, str, str]:
     """Sort key of operations: start, then key and name for those that start together."""
     return (operation.started, operation.key, operation.name or "")
+
+
+def _listed(operations: Sequence[Operation]) -> list[Operation]:
+    """Order operations by start, except that a configure goes first in its key.
+
+    A configure's time is the end of its generate, and a ``cmake --build`` that re-runs
+    CMake starts before that, so by start alone the build would come before the configure
+    it ran on. The configure takes the start of its key's first operation instead.
+    """
+    first: dict[str, datetime] = {}
+    for op in operations:
+        first[op.key] = min(first.get(op.key, op.started), op.started)
+
+    def order(op: Operation) -> tuple[datetime, bool, str, str]:
+        if op.kind == "configure":
+            return (first[op.key], False, op.key, "")
+        return (op.started, True, op.key, op.name or "")
+
+    return sorted(operations, key=order)
 
 
 def _check_keep(keep: int | None) -> None:
@@ -346,7 +368,9 @@ class Store:
         if name is None and (key_dir / "configure").exists():
             raise FileExistsError(f"the configure of {key} is already stored")
         key_dir.mkdir(parents=True, exist_ok=True)
-        staging = Path(tempfile.mkdtemp(prefix=".staging-", dir=key_dir))
+        # Not mkdtemp: its folder is private (0700), and the rename would keep that mode.
+        staging = key_dir / f".staging-{uuid.uuid4().hex}"
+        staging.mkdir()
         try:
             manifest = fill(staging)
             _write_json(staging / MANIFEST, asdict(manifest))
@@ -409,9 +433,13 @@ class Store:
         return sorted(found, key=key_time)
 
     def operations(self, kinds: Sequence[OperationKind] = ALL_KINDS) -> list[Operation]:
-        """Every complete operation of the given kinds, oldest first, across all keys."""
+        """Every complete operation of the given kinds, oldest first, across all keys.
+
+        A configure comes before every other operation of its key, also a build that
+        started before the configure's time: that build re-ran CMake.
+        """
         found = [op for key in self.keys() for op in self._operations_of(key, kinds)]
-        return sorted(found, key=_by_start)
+        return _listed(found)
 
     def _operations_of(self, key: str, kinds: Sequence[OperationKind]) -> list[Operation]:
         """The complete operations of one key, unordered; staging folders are not complete."""
@@ -504,28 +532,34 @@ class Store:
             FileNotFoundError: A snippet of a test run vanished while it was read.
             SnippetFormatError: A snippet of a test run is not a JSON object.
         """
-        mine = sorted(self._operations_of(build.key, ALL_KINDS), key=_by_start)
-        later = [op.started for op in mine if op.kind == "build" and op.started > build.started]
-        closes = min(later, default=None)
-
-        def in_window(op: Operation) -> bool:
-            return build.started <= op.started and (closes is None or op.started < closes)
-
-        configure = next((op for op in mine if op.kind == "configure"), None)
+        configure = next(iter(self._operations_of(build.key, ("configure",))), None)
+        window = self._window(build)
         tests = [
             op
-            for op in mine
+            for op in window
             if op.kind == "test"
-            and in_window(op)
             and not any(snippets.read_show_only(path) for path in op.snippet_paths())
         ]
-        installs = [op for op in mine if op.kind == "install" and in_window(op)]
+        installs = [op for op in window if op.kind == "install"]
         return Pass(
             build=build,
             configure=configure,
             test=tests[-1] if tests else None,
             install=installs[-1] if installs else None,
         )
+
+    def _window(self, build: Operation) -> list[Operation]:
+        """The test runs and installs of a build's window, oldest first (:meth:`pass_for`)."""
+        mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)
+        later = [op.started for op in mine if op.kind == "build" and op.started > build.started]
+        closes = min(later, default=None)
+        return [
+            op
+            for op in mine
+            if op.kind != "build"
+            and build.started <= op.started
+            and (closes is None or op.started < closes)
+        ]
 
     def prune_keys(
         self,
@@ -557,9 +591,16 @@ class Store:
         return [key for key in by_age if key in doomed]
 
     def prune_build(self, build: Operation) -> list[str]:
-        """Delete a build and its report; returns what was deleted, as store paths."""
+        """Delete a build, its report, and the test runs and installs of its window.
+
+        They go with it because they belong to its pass (:meth:`pass_for`); left alone, they
+        would fall into the window of the build before it. Returns what was deleted, as store
+        paths.
+        """
         deleted: list[str] = []
-        for path in (build.path, build.key_dir / REPORTS / str(build.name)):
+        doomed = [build.path, build.key_dir / REPORTS / str(build.name)]
+        doomed += [op.path for op in self._window(build)]
+        for path in doomed:
             if path.is_dir():
                 shutil.rmtree(path)
                 deleted.append(path.relative_to(self.root).as_posix())

@@ -163,8 +163,10 @@ def test_prune_by_key_and_by_age(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert store.keys() == [fresh]
 
 
-def test_prune_a_build_with_its_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """--build deletes one build and its report; the rest of the key stays."""
+def test_prune_a_build_with_its_report_and_tests(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--build deletes one build, its report and its test run; the rest of the key stays."""
     store, first, _ = _store(tmp_path)
     build = store.resolve(first["build"].split("/")[-1])
     report = build.key_dir / REPORTS / str(build.name)
@@ -174,9 +176,12 @@ def test_prune_a_build_with_its_report(tmp_path: Path, capsys: pytest.CaptureFix
     assert capsys.readouterr().out.splitlines() == [
         first["build"],
         f"{_key(first['build'])}/{REPORTS}/{build.name}",
+        first["test"],
     ]
     assert not build.path.exists() and not report.exists()
-    assert [op.id for op in store.operations()][:2] == [first["configure"], first["test"]]
+    assert [op.id for op in store.operations() if op.key == _key(first["build"])] == [
+        first["configure"]
+    ]
 
 
 def test_prune_resolves_every_reference_before_deleting(

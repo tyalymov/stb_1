@@ -25,12 +25,11 @@ def load_object(path: Path) -> Json:
 
     Raises:
         FileNotFoundError: ``path`` does not exist.
-        FieldError: The content is not JSON or not a JSON object.
+        FieldError: The content is not UTF-8, not JSON or not a JSON object.
     """
-    text = path.read_text(encoding="utf-8")
     try:
-        document: object = json.loads(text)
-    except json.JSONDecodeError as exc:
+        document: object = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise FieldError(f"not JSON: {exc}") from exc
     if not isinstance(document, dict):
         raise FieldError("not a JSON object")

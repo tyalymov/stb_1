@@ -17,7 +17,7 @@ configure generated lie under it.
 │   ├── build/<op time>/              one build each: manifest.json, snippets,
 │   │                                 compile-trace/, ctest.json, trace/
 │   ├── test/<op time>/               one ctest run each
-│   ├── install/<op time>/            one install each
+│   ├── install/<op time>/            one `cmake --install` each
 │   └── other/<op time>/              snippets of a role this longpole does not know
 └── runs/<run id>/                    what assemble, enrich and analyze write (docs/run-format.md)
 ```
@@ -61,7 +61,7 @@ arrive with the next hook of any kind. Each snippet goes by its `role`:
 | `ctest` | a new `test/<op time>/` |
 | `test` | the test run that holds its `timeStart` |
 | `cmakeInstall` | a new `install/<op time>/` |
-| `install` | the install that holds its `timeStart` |
+| `install` | the build or install that holds its `timeStart`: `cmake --build --target install` and `ninja install` write it inside the build, `cmake --install` writes none |
 | anything else | one `other/<op time>/` per key and index, with a warning |
 
 The key of an operation comes from the `cmakeContent` of its snippets. Every
@@ -75,14 +75,21 @@ These are left out, with a warning on standard error:
   finished before an interrupted `cmake --build` on CMake 4.3 and 4.4;
 - every snippet of a tree that was configured before recording started: it
   names no content file, so there is no key. Configure the tree once more;
-- a snippet that is not a JSON object or lacks `role`, `timeStart` or
-  `duration`.
+- a configure whose generate step failed. CMake fires no hook for it, and its
+  `configure` and `generate` snippets name the content file of the configure
+  before it. They arrive with the next hook, and storing them would put a
+  failed configure under the key of a good one;
+- a snippet that is not UTF-8, not a JSON object, or lacks `role`, `timeStart`
+  or `duration`. The other snippets of the index are stored.
 
 The store is written one operation at a time, each whole or not at all: the
 callback fills a staging folder inside the key and renames it into place.
 A folder without `manifest.json` is not complete, and readers skip it, as they
-skip names that start with a dot. When a snippet the index lists cannot be
-copied, nothing of the index is stored and the callback exits 1.
+skip names that start with a dot. Every snippet the index lists is read before
+anything is written, so when one is already gone, nothing of the index is
+stored and the callback exits 1. An error after that, such as a snippet that
+vanishes while it is copied or a full disk, also exits 1, and the operations
+stored before it stay.
 
 ## tree.json
 
@@ -163,13 +170,27 @@ copy. A test whose program was not built yet has no `command` in the configure's
 listing, so the build's is the complete one. When `ctest` cannot be found or
 fails, the file is absent and the manifest's `warnings` say why.
 
+## Order
+
+Readers list operations by start: `longpole store`, and `latest` and `latest~N`
+in a reference. The configure is the exception: it comes first in its key. Its
+time is the end of its generate step, and a `cmake --build` that re-runs CMake
+starts before that, so by start alone the build would come before the
+configure it ran on. For this order, the configure takes the start of the first
+operation of its key.
+
 ## Reading a pass
 
 `longpole assemble` reads one pass: a build and the `configure/` of its key.
 With them come the newest test run and install of the key that started after
-the build started and before the next build of the key started. The window opens at the build's
-start, not its end: a plain `ninja` build's snippet ends after the next command
-has started. A `ctest -N` run lists tests and runs none; it is passed over.
+the build started and before the next build of the key started. The window
+opens at the build's start, not its end: a plain `ninja` build's snippet ends
+after the next command has started. A `ctest -N` run lists tests and runs
+none; it is passed over.
+
+`longpole store prune --build` deletes the test runs and installs of the
+build's window with it. They belong to its pass, and without the build they
+would fall into the window of the build before it.
 
 Runs refer to files in the store (`docs/run-format.md`), so they are only as
 durable as the operations they were made from.

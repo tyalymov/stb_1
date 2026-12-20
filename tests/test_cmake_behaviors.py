@@ -104,27 +104,79 @@ def test_post_generate_indexes_configure_and_generate(tmp_path: Path, cmake_bina
     assert captured[0].roles() == {"configure": 1, "generate": 1}
 
 
-def test_cmake_install_records_one_cmake_install_snippet(
+def test_the_install_step_comes_from_the_install_target_not_from_cmake_install(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """`cmake --install` fires postCMakeInstall with a cmakeInstall snippet and nothing else.
+    """`cmake --install` writes one cmakeInstall snippet; an `install` snippet comes from a build.
 
-    The per-script `install` role the manual lists did not appear for this
-    project's single install rule.
+    `cmake --build --target install` runs the install script as a step of the
+    build: its `install` snippet starts inside the cmakeBuild interval, and no
+    cmakeInstall is written. `cmake --install` fires postCMakeInstall with a
+    single cmakeInstall snippet and no `install` step.
     """
-    project = make_project("chain", tmp_path, cmake_binary)
+    project = make_project("workflow", tmp_path, cmake_binary)
     project.write_query(
         InstrumentationQuery(
             hooks=("postCMakeBuild", "postCMakeInstall"), callbacks=(project.callback,)
         )
     )
-    project.configure()
+    project.configure(f"-DCMAKE_INSTALL_PREFIX={tmp_path / 'prefix'}")
     project.build()
+    project.build("--target", "install")
     project.install(tmp_path / "prefix")
 
-    captured = project.captured()
-    assert [capture.hook for capture in captured] == ["postCMakeBuild", "postCMakeInstall"]
-    assert captured[1].roles() == {"cmakeInstall": 1}
+    _, target, installed = project.captured()
+    assert (target.hook, installed.hook) == ("postCMakeBuild", "postCMakeInstall")
+    assert target.roles() == {"cmakeBuild": 1, "install": 1}
+    (build,) = target.with_role("cmakeBuild")
+    (step,) = target.with_role("install")
+    assert build["timeStart"] <= step["timeStart"] <= end_of(build)
+    assert installed.roles() == {"cmakeInstall": 1}
+
+
+def test_a_failed_generate_fires_no_hook_and_names_the_configure_before_it(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """A generate error writes a configure and a generate snippet, and no hook fires.
+
+    Both snippets name the content file of the configure before, the last one
+    that generated, and the generate's result is not 0. They wait in the data
+    dir and arrive with the next hook, here the postGenerate of the configure
+    that fixes the error, next to that configure's own pair.
+    """
+    project = inline_project(
+        tmp_path, cmake_binary, "project(failing C)\nadd_executable(app main.c)\n"
+    )
+    project.write_query(
+        InstrumentationQuery(hooks=("postGenerate",), callbacks=(project.callback,))
+    )
+    project.configure()
+    (before,) = {snippet["cmakeContent"] for snippet in project.captured()[0].snippets}
+
+    cmakelists = project.source_dir / "CMakeLists.txt"
+    good = cmakelists.read_text(encoding="utf-8")
+    cmakelists.write_text(good + "add_executable(bad missing.c)\n", encoding="utf-8")
+    with pytest.raises(subprocess.CalledProcessError):
+        project.configure()
+    assert len(project.captured()) == 1
+    waiting = [json.loads(path.read_text(encoding="utf-8")) for path in project.snippet_files()]
+    assert sorted(snippet["role"] for snippet in waiting) == ["configure", "generate"]
+
+    cmakelists.write_text(good, encoding="utf-8")
+    project.configure()
+    swept = project.captured()[-1]
+    assert swept.hook == "postGenerate"
+    failed = sorted(
+        (snippet["role"], snippet["result"] != 0)
+        for snippet in swept.snippets
+        if snippet["cmakeContent"] == before
+    )
+    assert failed == [("configure", False), ("generate", True)]
+    fixed = [snippet for snippet in swept.snippets if snippet["cmakeContent"] != before]
+    assert sorted((snippet["role"], snippet["result"]) for snippet in fixed) == [
+        ("configure", 0),
+        ("generate", 0),
+    ]
 
 
 def test_workflow_fires_each_step_hook_then_an_empty_workflow_index(
@@ -174,8 +226,8 @@ def test_a_plain_build_tool_run_arrives_with_the_next_hook(
         )
     )
     project.configure()
-    run_build_tool(project)
-    waited_snippet(project, "build")
+    project.run_build_tool()
+    project.waited_snippet("build")
 
     assert [capture.hook for capture in project.captured()] == ["postGenerate"]
     waiting = [json.loads(path.read_text(encoding="utf-8")) for path in project.snippet_files()]
@@ -205,9 +257,9 @@ def test_a_plain_ninja_run_ends_after_ninja_has_returned(
     # No hook, so nothing indexes the snippet away before the test reads it.
     project.write_query(InstrumentationQuery(options=("dynamicSystemInformation",)))
     project.configure()
-    run_build_tool(project)
+    project.run_build_tool()
     returned = time.time() * 1000
-    assert end_of(waited_snippet(project, "build")) > returned
+    assert end_of(project.waited_snippet("build")) > returned
 
 
 def test_each_snippet_but_a_test_names_the_content_file_of_its_configure(
@@ -540,12 +592,6 @@ def inline_project(tmp_path: Path, cmake: Path, body: str) -> CMakeProject:
     )
 
 
-def run_build_tool(project: CMakeProject) -> None:
-    """Build with ninja or make directly, the way a user does without ``cmake --build``."""
-    tool = "ninja" if project.generator == "Ninja" else "make"
-    subprocess.run([tool, "-C", str(project.build_dir)], capture_output=True, check=True)
-
-
 def interrupt_build(project: CMakeProject, *, target: str, marker: Path) -> None:
     """Start ``cmake --build`` for ``target`` and press Ctrl-C once ``marker`` appears.
 
@@ -565,27 +611,6 @@ def interrupt_build(project: CMakeProject, *, target: str, marker: Path) -> None
     time.sleep(0.3)
     os.killpg(process.pid, signal.SIGINT)
     process.wait(timeout=10)
-
-
-def waited_snippet(project: CMakeProject, role: str) -> Json:
-    """The one snippet of ``role`` in the data dir, waiting up to ten seconds for it.
-
-    The ``build`` snippet of a ninja or make run is written by a helper
-    process after the tool has exited, so it may not be there yet.
-    """
-    deadline = time.monotonic() + 10
-    while True:
-        found = [
-            snippet
-            for snippet in (
-                json.loads(path.read_text(encoding="utf-8")) for path in project.snippet_files()
-            )
-            if snippet["role"] == role
-        ]
-        if found or time.monotonic() > deadline:
-            (snippet,) = found
-            return snippet
-        time.sleep(0.05)
 
 
 def end_of(snippet: Json) -> int:
