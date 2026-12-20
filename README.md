@@ -293,9 +293,6 @@ longpole store show latest             # one operation: hook, host, labels, warn
 longpole store prune --keep 5          # drop all but the 5 newest configure keys
 longpole store prune --build latest~1  # drop one build, its report, tests and installs
 longpole assemble --build latest~1     # a run of the build before the last
-longpole runs                          # every run, with the stages it has reached
-longpole runs show latest              # one run
-longpole runs prune --keep 5           # drop old runs, keep what CMake recorded
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
 longpole export --markdown run.md      # a snapshot for a CI job summary
 longpole analyze --output-format json  # the report as JSON

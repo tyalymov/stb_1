@@ -44,7 +44,7 @@ from longpole.errors import (
     UsageError,
 )
 from longpole.jsonfields import FieldError, load_dataclass, load_object
-from longpole.model import STORE_FORMAT_VERSION, Manifest, Tree, capture_time
+from longpole.model import STORE_FORMAT_VERSION, Manifest, Tree
 from longpole.report import Report
 from longpole.run import Run
 
@@ -209,27 +209,18 @@ class Pass:
 
 @dataclass(frozen=True, kw_only=True)
 class RunSummary:
-    """What listing and resolving need from a run, read from the header of its ``run.json``.
+    """What resolving a ``label:`` reference needs from a run, read from its ``run.json``.
 
     Attributes:
         run_id: Store id of the run, the name of its directory.
         labels: The run's labels.
-        build_dir: Build tree of the run, or ``None`` for a run without a build.
-        stages: The stages that have written their file: ``assemble``, ``enrich``, ``analyze``.
         problem: Why the ``run.json`` cannot be read, or ``None`` when it was fine; the
-            labels and the build tree are then empty.
+            labels are then empty.
     """
 
     run_id: str
     labels: tuple[str, ...]
-    build_dir: str | None
-    stages: tuple[str, ...]
     problem: str | None = None
-
-    @property
-    def created_at(self) -> datetime:
-        """Assemble time, read from the id."""
-        return capture_time(self.run_id)
 
 
 def _pick(
@@ -720,34 +711,10 @@ class Store:
             try:
                 header = runfile.read_run(path).run
             except RunFormatError as exc:
-                summaries.append(
-                    RunSummary(
-                        run_id=path.name,
-                        labels=(),
-                        build_dir=None,
-                        stages=self.run_stages(path),
-                        problem=str(exc),
-                    )
-                )
+                summaries.append(RunSummary(run_id=path.name, labels=(), problem=str(exc)))
                 continue
-            summaries.append(
-                RunSummary(
-                    run_id=path.name,
-                    labels=header.labels,
-                    build_dir=header.build_dir,
-                    stages=self.run_stages(path),
-                )
-            )
+            summaries.append(RunSummary(run_id=path.name, labels=header.labels))
         return summaries
-
-    def run_stages(self, directory: Path) -> tuple[str, ...]:
-        """The stages that have written their file into a run directory, in pipeline order."""
-        stages = ["assemble"]
-        if (directory / enrichedfile.ENRICHED_FILE).is_file():
-            stages.append("enrich")
-        if (directory / reportfile.REPORT_FILE).is_file():
-            stages.append("analyze")
-        return tuple(stages)
 
     def resolve_stored_run(self, ref: str) -> Path:
         """Like :meth:`resolve_run`, but a directory must be one of this store's runs.
@@ -793,29 +760,6 @@ class Store:
             RunFormatError: The ``run.json`` cannot be read.
         """
         return runfile.read_run(self.resolve_run(ref))
-
-    def prune_runs(
-        self, *, keep: int | None = None, older_than: timedelta | None = None
-    ) -> list[str]:
-        """Delete runs beyond the ``keep`` newest or older than ``older_than``.
-
-        What CMake recorded is left alone: a run can be assembled from it again.
-        Returns the deleted ids, sorted.
-
-        Raises:
-            ValueError: ``keep`` is negative.
-        """
-        _check_keep(keep)
-        ids = [path.name for path in self._run_dirs()]
-        doomed: set[str] = set()
-        if keep is not None and keep < len(ids):
-            doomed.update(ids[: len(ids) - keep])
-        if older_than is not None:
-            floor = datetime.now(UTC) - older_than
-            doomed.update(entry for entry in ids if capture_time(entry) < floor)
-        for entry in doomed:
-            shutil.rmtree(self.runs_dir / entry, ignore_errors=True)
-        return sorted(doomed)
 
     def _run_dirs(self) -> list[Path]:
         """Run directories under ``runs/``, ignoring staging leftovers."""

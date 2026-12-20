@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import secrets
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Final, Literal
 
 STORE_FORMAT_VERSION: Final = 5
@@ -129,11 +129,6 @@ def new_capture_id(now: datetime) -> str:
     """
     stamp = now.strftime("%Y%m%dT%H%M%S") + f".{now.microsecond // 1000:03d}Z"
     return f"{stamp}-{secrets.token_hex(3)}"
-
-
-def capture_time(capture_id: str) -> datetime:
-    """Read the time back from an id made by :func:`new_capture_id`."""
-    return datetime.strptime(capture_id[:19], "%Y%m%dT%H%M%S.%f").replace(tzinfo=UTC)
 
 
 PluginState = Literal["ok", "failed", "skipped"]

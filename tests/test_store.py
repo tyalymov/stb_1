@@ -384,12 +384,12 @@ def test_unresolvable_run_references_say_why(tmp_path: Path) -> None:
 
 
 def test_run_summaries_come_from_the_header_oldest_first(tmp_path: Path) -> None:
-    """The listing needs id, labels and build dir, and nothing from the staging leftovers."""
+    """Label references need id and labels, and nothing from the staging leftovers."""
     store = Store(tmp_path / "store")
     runs = _three_runs(store)
     (store.runs_dir / ".tmp-leftover").mkdir()
-    assert [(s.run_id, s.labels, s.build_dir) for s in store.run_summaries()] == [
-        (run.run.id, run.run.labels, run.run.build_dir) for run in runs
+    assert [(s.run_id, s.labels) for s in store.run_summaries()] == [
+        (run.run.id, run.run.labels) for run in runs
     ]
     assert Store(tmp_path / "empty").run_summaries() == []
 
@@ -418,7 +418,7 @@ def test_a_failed_run_write_leaves_nothing_and_a_repeat_is_refused(tmp_path: Pat
 
 
 def test_a_broken_run_file_is_summarised_with_a_problem(tmp_path: Path) -> None:
-    """Listing marks the broken run and still reads the others."""
+    """The broken run is marked, and the others are still read."""
     store = Store(tmp_path / "store")
     _three_runs(store)
     broken = "20261031T120100.000Z-000002"
@@ -444,8 +444,6 @@ def test_id_prefix_and_latest_references_do_not_read_run_files(tmp_path: Path) -
 def test_prune_refuses_a_negative_keep(tmp_path: Path) -> None:
     """The store guards the count itself, whoever calls it."""
     store = Store(tmp_path / "store")
-    with pytest.raises(ValueError, match="keep must not be negative"):
-        store.prune_runs(keep=-1)
     with pytest.raises(ValueError, match="keep must not be negative"):
         store.prune_keys(keep=-1)
 
