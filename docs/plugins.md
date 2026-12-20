@@ -163,8 +163,11 @@ Enrich reads `run.json` and builds the execution graph. `EnrichContext` has:
 
 Analyze reads the enriched graph and writes `report.json`. `AnalyzeContext` has:
 
-- `enriched`: the enriched run. `top`: how many entries a "slowest ..." list
-  should hold (`--top`).
+- `run`: the run, read-only, as enrich saw it: sessions, targets, commands,
+  tests and `ext`. `top`: how many entries a "slowest ..." list should hold
+  (`--top`).
+- `enriched`: the enriched run, with the status of each enrich plugin in
+  `plugins`.
 - `node(id)`, `nodes(type)`, `edges(...)`, `ext(element)` and `command(id)`:
   read the graph and the commands. The graph is read-only here.
 - `section(plugin_id)`: the section an earlier analyzer wrote, or `None`.

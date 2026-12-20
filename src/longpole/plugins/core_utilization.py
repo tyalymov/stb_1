@@ -94,10 +94,10 @@ class CoreUtilization:
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Sweep the leaf commands of each session."""
         found: list[SessionUtilization] = []
-        for session in ctx.enriched.sessions:
+        for session in ctx.run.sessions:
             leaves = [
                 c
-                for c in ctx.enriched.commands
+                for c in ctx.run.commands
                 if c.session == session.kind and c.role not in WRAPPER_ROLES and c.duration_ms > 0
             ]
             if session.kind != "configure" and leaves:

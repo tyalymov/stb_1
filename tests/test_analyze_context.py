@@ -84,7 +84,7 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
 
 
 def test_the_context_reads_the_graph_and_the_run() -> None:
-    """Nodes, edges, ext and commands are those enrich left."""
+    """Nodes, edges, ext, commands and the run are those enrich left."""
     seen: dict[str, object] = {}
 
     def enrich(ctx: EnrichContext) -> None:
@@ -104,6 +104,7 @@ def test_the_context_reads_the_graph_and_the_run() -> None:
         seen["belongs"] = [e.target for e in ctx.edges("belongs_to", source=link.id)]
         seen["command"] = ctx.command("build:2").role
         seen["top"] = ctx.top
+        seen["run"] = ([c.id for c in ctx.run.commands], [t.name for t in ctx.run.targets.nodes])
         with pytest.raises(KeyError):
             ctx.command("build:99")
         with pytest.raises(KeyError):
@@ -121,6 +122,7 @@ def test_the_context_reads_the_graph_and_the_run() -> None:
     assert seen["node"] is not None and seen["missing"] is None
     assert seen["belongs"] == ["target:a::@1"]
     assert (seen["command"], seen["top"]) == ("link", 7)
+    assert seen["run"] == (["build:1", "build:2"], ["a"])
 
 
 def test_setting_a_section_twice_is_refused() -> None:

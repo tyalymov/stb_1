@@ -257,7 +257,7 @@ class EnrichContext:
 
 @dataclass(frozen=True, kw_only=True)
 class AnalyzeContext:
-    """What an analyze plugin gets: the enriched run, read-only, and one section to write.
+    """What an analyze plugin gets: the run and its graph, read-only, and one section to write.
 
     Plugins run one after another; the section of an earlier one can be read,
     and a plugin that needs it requires that plugin. If a plugin fails, its
@@ -265,7 +265,7 @@ class AnalyzeContext:
 
     Attributes:
         plugin_id: The plugin this context was made for.
-        enriched: The enriched run being analyzed.
+        enriched: The enriched run being analyzed, with the enrich stage's statuses.
         top: How many entries a "slowest ..." list should hold.
     """
 
@@ -274,6 +274,11 @@ class AnalyzeContext:
     top: int
     _graph: ExecutionGraph
     _draft: ReportDraft
+
+    @property
+    def run(self) -> Run:
+        """The run being analyzed: its sessions, targets, commands, tests and ``ext``."""
+        return self._graph.run
 
     def node(self, id: str) -> Node | None:
         """The node with this id, or ``None``."""

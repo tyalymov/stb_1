@@ -156,9 +156,9 @@ class CoreTests:
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add up the test actions and list the tests that never ran."""
-        enriched = ctx.enriched
-        commands = {c.id: c for c in enriched.commands}
-        names = {t.id: t.name for t in enriched.targets.nodes}
+        run = ctx.run
+        commands = {c.id: c for c in run.commands}
+        names = {t.id: t.name for t in run.targets.nodes}
         owners: dict[str, str] = {}
         for edge in ctx.edges("belongs_to"):
             node = ctx.node(edge.target)
@@ -185,8 +185,8 @@ class CoreTests:
             )
         results.sort(key=lambda r: (-r.total_ms, r.name))
         ran = {r.name for r in results}
-        has_session = any(s.kind == "test" for s in enriched.sessions)
-        missing = sorted({t.name for t in enriched.tests} - ran) if has_session else []
+        has_session = any(s.kind == "test" for s in run.sessions)
+        missing = sorted({t.name for t in run.tests} - ran) if has_session else []
         ctx.set_section(
             TestsData(
                 count=len(results),

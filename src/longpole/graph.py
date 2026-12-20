@@ -101,6 +101,11 @@ class ExecutionGraph:
             graph._put_edge(edge_entry.edge, edge_entry.by, dict(edge_entry.ext))
         return graph
 
+    @property
+    def run(self) -> Run:
+        """The run the graph is about; facts in reasons point into it."""
+        return self._run
+
     def command(self, command_id: str) -> Command:
         """The command with this id.
 

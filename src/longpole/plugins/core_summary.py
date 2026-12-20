@@ -162,13 +162,13 @@ class CoreSummary:
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add up the run's sessions, commands and actions."""
-        enriched = ctx.enriched
-        commands = {command.id: command for command in enriched.commands}
+        run = ctx.run
+        commands = {command.id: command for command in run.commands}
         actions = [a for a in ctx.nodes("action") if isinstance(a, ActionNode)]
         ctx.set_section(
             SummaryData(
-                sessions=tuple(_totals(s, enriched.commands) for s in enriched.sessions),
-                phases=_phases(c for c in enriched.commands if c.role not in WRAPPER_ROLES),
+                sessions=tuple(_totals(s, run.commands) for s in run.sessions),
+                phases=_phases(c for c in run.commands if c.role not in WRAPPER_ROLES),
                 slowest_sources=_slowest(
                     (a for a in actions if a.kind == "compile" and a.source is not None),
                     commands,
@@ -185,8 +185,8 @@ class CoreSummary:
                     detail=_result_detail,
                     top=ctx.top,
                 ),
-                hints=_hints(enriched.sessions),
-                ext=dict(enriched.ext),
+                hints=_hints(run.sessions),
+                ext=dict(run.ext),
             ),
             version=SECTION_VERSION,
         )
@@ -233,7 +233,7 @@ def _slowest_targets(
     ctx: AnalyzeContext, actions: list[ActionNode], commands: dict[str, Command]
 ) -> tuple[Entry, ...]:
     """Targets ranked by the commands of the build actions that belong to them."""
-    names = {t.id: t.name for t in ctx.enriched.targets.nodes}
+    names = {t.id: t.name for t in ctx.run.targets.nodes}
     by_id = {a.id: a for a in actions if a.kind != "test"}
     owned: dict[str, list[Command]] = {}
     for edge in ctx.edges("belongs_to"):

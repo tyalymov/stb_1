@@ -169,8 +169,8 @@ def _artifacts(ctx: AnalyzeContext) -> list[Artifact]:
         action = ctx.node(edge.source)
         if isinstance(action, ActionNode):
             writers[edge.target] = action
-    names = {t.id: t.name for t in ctx.enriched.targets.nodes}
-    types = {t.id: t.type for t in ctx.enriched.targets.nodes}
+    names = {t.id: t.name for t in ctx.run.targets.nodes}
+    types = {t.id: t.type for t in ctx.run.targets.nodes}
     owners: dict[str, str] = {}
     for edge in ctx.edges("belongs_to"):
         node = ctx.node(edge.target)

@@ -159,18 +159,18 @@ class CoreCriticalPath:
         Raises:
             graphlib.CycleError: The ``waited_for`` edges of a session form a cycle.
         """
-        enriched = ctx.enriched
-        commands = {c.id: c for c in enriched.commands}
+        run = ctx.run
+        commands = {c.id: c for c in run.commands}
         actions = [a for a in ctx.nodes("action") if isinstance(a, ActionNode)]
         targets = _target_names(ctx)
         chains: list[Chain] = []
         no_graph = False
-        for session in enriched.sessions:
+        for session in run.sessions:
             own = {a.id: a for a in actions if a.session == session.kind}
             if not own:
                 continue
             # Only a build waits on the target graph; tests and installs have their own edges.
-            if session.kind == "build" and not enriched.targets.nodes:
+            if session.kind == "build" and not run.targets.nodes:
                 no_graph = True
                 continue
             reasons = {
@@ -293,7 +293,7 @@ def describe(action: ActionNode, commands: Mapping[str, Command]) -> tuple[str, 
 
 def _target_names(ctx: AnalyzeContext) -> dict[str, str]:
     """The target name of each action that belongs to one."""
-    names = {t.id: t.name for t in ctx.enriched.targets.nodes}
+    names = {t.id: t.name for t in ctx.run.targets.nodes}
     found: dict[str, str] = {}
     for edge in ctx.edges("belongs_to"):
         node = ctx.node(edge.target)

@@ -141,9 +141,9 @@ class CoreTimeline:
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Project the commands, actions and waits of every session."""
-        enriched = ctx.enriched
-        commands = {c.id: c for c in enriched.commands}
-        names = {t.id: t.name for t in enriched.targets.nodes}
+        run = ctx.run
+        commands = {c.id: c for c in run.commands}
+        names = {t.id: t.name for t in run.targets.nodes}
         owners: dict[str, str] = {}
         for edge in ctx.edges("belongs_to"):
             node = ctx.node(edge.target)
@@ -159,15 +159,15 @@ class CoreTimeline:
         ]
         ctx.set_section(
             TimelineData(
-                targets=tuple(t.name for t in enriched.targets.nodes if not t.imported),
+                targets=tuple(t.name for t in run.targets.nodes if not t.imported),
                 sessions=tuple(
                     _session(
                         s,
-                        enriched.commands,
+                        run.commands,
                         [timed[a.id] for a in actions if a.session == s.kind],
                         [w for w in waits if kinds[w.waiter] == s.kind],
                     )
-                    for s in enriched.sessions
+                    for s in run.sessions
                 ),
             ),
             version=SECTION_VERSION,
