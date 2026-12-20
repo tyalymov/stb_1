@@ -108,25 +108,25 @@ def make_project(
 
 
 @pytest.fixture
-def chain(tmp_path: Path, cmake_binary: Path, generator: str) -> CMakeProject:
+def chain(tmp_path: Path, cmake_on_path: Path, generator: str) -> CMakeProject:
     """The ``chain`` fixture project: three targets in a strict dependency chain."""
-    return make_project("chain", tmp_path, cmake_binary, generator)
+    return make_project("chain", tmp_path, cmake_on_path, generator)
 
 
 @pytest.fixture
-def fanout(tmp_path: Path, cmake_binary: Path, generator: str) -> CMakeProject:
+def fanout(tmp_path: Path, cmake_on_path: Path, generator: str) -> CMakeProject:
     """The ``fanout`` fixture project: eight independent generated sources, one executable."""
-    return make_project("fanout", tmp_path, cmake_binary, generator)
+    return make_project("fanout", tmp_path, cmake_on_path, generator)
 
 
 @pytest.fixture
-def with_tests(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
+def with_tests(tmp_path: Path, cmake_on_path: Path) -> CMakeProject:
     """The ``with_tests`` fixture project: four ctest tests, one failing, nothing to compile.
 
     Uses Ninja only; the generator does not matter for a project with no
     languages, and ctest writes test snippets itself.
     """
-    return make_project("with_tests", tmp_path, cmake_binary)
+    return make_project("with_tests", tmp_path, cmake_on_path)
 
 
 @dataclass(frozen=True, kw_only=True)
