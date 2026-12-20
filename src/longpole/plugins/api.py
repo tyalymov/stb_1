@@ -16,10 +16,11 @@ from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, run
 
 from longpole.enriched import ActionNode, Edge, Enriched, Node, Origin, PluginNode, Reason
 from longpole.errors import PluginError
-from longpole.model import Manifest
+from longpole.model import Manifest, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
 from longpole.run import Attachment, Command, Run, RunDraft, RunRecords, SessionKind
+from longpole.store import MANIFEST, Operation
 
 if TYPE_CHECKING:
     from longpole.export import ExportDraft
@@ -37,42 +38,43 @@ Stage = Literal["assemble", "enrich", "analyze", "export"]
 
 @dataclass(frozen=True, kw_only=True)
 class CaptureInput:
-    """One selected capture, as an assemble plugin sees it.
+    """One stored operation of the pass, as an assemble plugin sees it.
 
     Attributes:
-        kind: Session kind the capture makes.
-        capture_id: Store id of the capture.
-        manifest: The capture's manifest.
-        raw_dir: ``raw/core.cmake/`` of the capture, CMake's files as the
-            callback stored them.
+        kind: Session kind the operation makes.
+        operation: Where it lies: its snippets, unchanged, at the top of
+            ``operation.path``, the files they name below, and the content file
+            of its configure under ``operation.key_dir``.
+        manifest: The operation's manifest.
     """
 
     kind: SessionKind
-    capture_id: str
+    operation: Operation
     manifest: Manifest
-    raw_dir: Path
 
 
 @dataclass(frozen=True, kw_only=True)
 class AssembleContext:
-    """What an assemble plugin gets: the selected captures and a narrow way to write the run.
+    """What an assemble plugin gets: the operations of one pass and a narrow way to write the run.
 
     A plugin writes only its own ``ext`` entry and attachments, so plugins have
     equal rights whatever their origin. The records (sessions, targets, commands,
-    tests) come from the one plugin that understands the captures, ``core.cmake``;
+    tests) come from the one plugin that understands CMake's files, ``core.cmake``;
     a plugin that needs command ids requires it and reads :meth:`records`.
 
     Attributes:
         plugin_id: The plugin this context was made for.
         run_id: Id the run will have.
         store_root: The store; attachment paths are relative to it.
-        captures: The selected captures in pipeline order.
+        tree: The build tree of the pass, or ``None`` when its ``tree.json`` is missing.
+        captures: The operations of the pass in pipeline order.
         roots: Path roots, fixed before any plugin runs.
     """
 
     plugin_id: str
     run_id: str
     store_root: Path
+    tree: Tree | None
     captures: tuple[CaptureInput, ...]
     roots: PathRoots
     _draft: RunDraft
@@ -105,18 +107,25 @@ class AssembleContext:
         self._draft.set_ext(self.plugin_id, cast(dict[str, object], json.loads(text)))
 
     def attach(self, file: Path, *, kind: str, command: str | None = None) -> str:
-        """Point the run at a file in the ``raw_dir`` of a selected capture.
+        """Point the run at a file CMake wrote for an operation of the pass.
 
-        Nothing is copied; the run keeps the path relative to the store.
-        Returns the attachment id, ``<plugin id>/<n>``.
+        That is a file in an operation's folder, or the content file of its
+        configure under the key's ``content/``. Nothing is copied; the run keeps
+        the path relative to the store. Returns the attachment id, ``<plugin id>/<n>``.
 
         Raises:
-            ValueError: The file is outside the raw directories of the selected
-                captures, or ``command`` is not a command of the records.
+            ValueError: The file is elsewhere, it is a manifest, or ``command`` is not a
+                command of the records.
         """
         resolved = file.resolve()
-        if not any(resolved.is_relative_to(c.raw_dir.resolve()) for c in self.captures):
-            raise ValueError(f"{file} is outside the raw directories of the selected captures")
+        allowed = [
+            root.resolve()
+            for c in self.captures
+            for root in (c.operation.path, c.operation.key_dir / "content")
+        ]
+        inside = any(resolved.is_relative_to(root) for root in allowed)
+        if not inside or resolved.name == MANIFEST:
+            raise ValueError(f"{file} is not a file CMake wrote for an operation of the pass")
         if command is not None:
             records = self._draft.records()
             if records is None or command not in {c.id for c in records.commands}:

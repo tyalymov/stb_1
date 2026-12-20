@@ -13,9 +13,9 @@ build does not change. There is no wrapper around it.
 
 It works through CMake's instrumentation API. CMake calls `longpole capture`
 after each configure, build, install and test run, and the callback copies
-what CMake recorded into a capture before CMake deletes it. Four more stages
-turn captures into a report: `assemble`, `enrich`, `analyze` and `export`.
-Each stage is made of plugins.
+what CMake recorded into the store before CMake deletes it. Four more stages
+turn what is stored into a report: `assemble`, `enrich`, `analyze` and
+`export`. Each stage is made of plugins.
 
 ## Install
 
@@ -63,24 +63,23 @@ enabled: build/.cmake/instrumentation/v1/query/longpole.json
 - Captures go to the store given with `--store`. It defaults to `.longpole`
   in the current directory, so run the later commands from the same place
   and add `.longpole/` to your `.gitignore`.
-- A tree that was configured before `enable` records only the outer build
-  step, and no target graph, until you run `cmake` on it again. The report
-  says so when that happens.
+- A tree that was configured before `enable` records nothing until you run
+  `cmake` on it again. The callback says so after each build.
 - The query is written for the CMake that configured the tree. If you
   configure the tree later with another CMake, run `longpole enable` again.
 - The callback is a bare `longpole capture`, found on the `PATH` of whatever
   runs `cmake`. An IDE or a runner with its own environment may not have it.
   CMake then prints only `no such file or directory` and records nothing.
 
-A CI job states once where captures go and how they are tagged:
+A CI job states once where the store is and which labels to add:
 
 ```sh
 longpole enable build --store "$RUNNER_TEMP/longpole" \
   --label "sha:$GITHUB_SHA" --label "ci:$GITHUB_RUN_ID"
 ```
 
-The store, made absolute, the labels and the plugin masks are written into
-the callback, so it never has to work out where to write.
+The store, made absolute, and the labels are written into the callback, so
+it never has to work out where to write.
 
 ### With the CMake module
 
@@ -100,7 +99,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(longpole OPTIONAL)
 ```
 
-CMake prints where the captures go:
+CMake prints where the store is:
 
 ```
 -- longpole: recording into /tmp/lpd/build/.longpole
@@ -117,8 +116,8 @@ Without `--store`, `assemble` in the source directory makes an empty run,
 and says so:
 
 ```
-WARNING: no capture to assemble
-longpole: run 20261217T111202.779Z-5f61ea from no captures in .longpole; 1 warning
+WARNING: no build recorded in .longpole
+longpole: run 20261217T111202.779Z-5f61ea from no build in .longpole; 1 warning
 ```
 
 That run lands in `./.longpole` in the source directory. Delete that stray
@@ -130,7 +129,7 @@ These cache variables change what the module does:
 |----------|---------|---------|
 | `LONGPOLE` | Record this tree. | `ON` |
 | `LONGPOLE_STORE` | The store. A relative path is taken from the build directory. | `.longpole` there |
-| `LONGPOLE_LABELS` | Labels for every capture, a list: `"sha:abc;ci:42"`. | none |
+| `LONGPOLE_LABELS` | Labels for everything recorded, a list: `"sha:abc;ci:42"`. | none |
 | `LONGPOLE_EXECUTABLE` | The longpole program. | found on `PATH` |
 
 A project sets its defaults with `set(... CACHE ...)` before the `include`.
@@ -154,20 +153,24 @@ longpole. Write the module again after you upgrade longpole. Because the
 module uses the path of the program it found, the `PATH` caveat of `enable`
 does not apply.
 
-## From captures to a report
+## From the store to a report
 
 Each configure and build prints one line on standard error when it finishes:
 
 ```
-longpole: postCMakeBuild recorded as 20261217T111149.356Z-41f2ad: 10 snippets (longpole assemble)
+longpole: postCMakeBuild: recorded 2026-12-17_11-11-47.0685_5c1d2e/build/2026-12-17_11-11-49.204 (10 snippets)
 ```
+
+The store keeps one folder per configure of the tree, named by the configure's
+time, and under it the configure, each build, each test run and each install,
+named by the time they started.
 
 The pipeline is `enable`, `capture`, `assemble`, `enrich`, `analyze` and
 `export`. CMake runs `capture`. You run the other four, and each one reads
 the file the one before wrote. None of them runs another:
 
 ```sh
-longpole assemble   # captures of one tree -> runs/<id>/run.json
+longpole assemble   # a build and its pass  -> runs/<id>/run.json
 longpole enrich     # run.json             -> enriched.json: actions, files, waits
 longpole analyze    # enriched.json        -> report.json, and prints it
 longpole export     # report.json          -> terminal, Markdown or Perfetto
@@ -179,14 +182,15 @@ With the CMake module, add `--store build/.longpole` to each of them.
 prints the report. Each of the three prints one status line on standard error:
 
 ```
-longpole: run 20261217T111149.453Z-38ab2c from configure 20261217T111147.685Z-d726a3, build 20261217T111149.356Z-41f2ad; 0 warnings
+longpole: run 20261217T111149.453Z-38ab2c from configure 2026-12-17_11-11-47.0685_5c1d2e/configure, build 2026-12-17_11-11-47.0685_5c1d2e/build/2026-12-17_11-11-49.204; 0 warnings
 longpole: enriched 20261217T111149.453Z-38ab2c: 9 actions, 9 files, 15 waits, 0 warnings
 longpole: report for run 20261217T111149.453Z-38ab2c: 6 sections, 0 plugins not ok
 ```
 
-Each command takes the newest run by default. `assemble` picks the newest
-configure capture of the tree and the build captures after it. That configure
-supplies the target graph. Here is the `chain` fixture of this repository,
+Each command takes the newest run by default. `assemble` takes the newest
+build in the store, the configure that generated its build system, which
+supplies the target graph, and the test run and install that followed the
+build. Here is the `chain` fixture of this repository,
 three targets that link one after another, each with a custom command that
 generates its source (shortened). On macOS the tool prints `/tmp` as its real
 path under `/private`; the output below shows `/tmp/lpd`:
@@ -283,12 +287,10 @@ it. [docs/plugins.md](docs/plugins.md) says how to write one.
 ## Other commands
 
 ```sh
-longpole captures                      # every capture, oldest first
-longpole captures show latest~1        # the manifest of the capture before the last
-longpole captures prune --keep 20      # drop old captures
+longpole assemble --build latest~1     # a run of the build before the last
 longpole runs                          # every run, with the stages it has reached
 longpole runs show latest              # one run
-longpole runs prune --keep 5           # drop old runs, keep their captures
+longpole runs prune --keep 5           # drop old runs, keep what CMake recorded
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
 longpole export --markdown run.md      # a snapshot for a CI job summary
 longpole analyze --output-format json  # the report as JSON
@@ -297,19 +299,21 @@ longpole cmake-module --protocol       # the module protocol this longpole speak
 ```
 
 A run reference is an id or a prefix of one, `latest`, `latest~N`,
-`label:<name>`, or the path of a run directory. Captures take the same forms.
+`label:<name>`, or the path of a run directory. `--build` takes a build the
+same way, by a prefix of its name, without the path form.
 
-## What a capture holds
+## What the store holds
 
-The files CMake wrote, unchanged: the index, one snippet per launched step,
-the compile traces CMake 4.4 and later copy, and, after a configure, the
-File API reply the target graph comes from. Next to them are the list of the
-tree's tests (from `ctest`) and a manifest with what is only knowable at
-capture time: the hook, the tree, the CMake version and generator, your
-labels and warnings about files that could not be copied. The
-callback copies and stops. Parsing happens later, in `assemble`. The layout
-is described in [docs/dump-format.md](docs/dump-format.md). The files the
-later stages write are in [docs/run-format.md](docs/run-format.md),
+The files CMake wrote, unchanged, sorted by configure: the snippets of each
+configure, build, test run and install, the compile traces CMake 4.4 and later
+copy, the configure's content file and, after a configure, the File API reply
+the target graph comes from. Next to them are the list of the tree's tests
+(from `ctest`) and, per operation, a manifest with what is only knowable at
+capture time: the hook, the machine, your labels and warnings about files that
+could not be copied. The callback copies and stops. Parsing happens later, in
+`assemble`. The layout is described in
+[docs/store-format.md](docs/store-format.md). The files the later stages write
+are in [docs/run-format.md](docs/run-format.md),
 [docs/enriched-format.md](docs/enriched-format.md) and
 [docs/report-format.md](docs/report-format.md).
 
@@ -324,8 +328,8 @@ later stages write are in [docs/run-format.md](docs/run-format.md),
   off.
 - With a multi-config generator, longpole reads the first configuration and
   warns about it.
-- A tree configured before you ran `enable` records only the outer build
-  step, and no target graph, until you run `cmake` on it again.
+- A tree configured before you ran `enable` records nothing until you run
+  `cmake` on it again.
 - The critical path is a lower bound. Waits are modeled on Ninja. These are
   not modeled: the `DEPENDS` of a custom command, objects that come from an
   `OBJECT` library, and the `DEPENDS` and `FIXTURES` of a test. Makefiles

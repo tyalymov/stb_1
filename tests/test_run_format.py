@@ -165,7 +165,10 @@ def full_run() -> Run:
                 id="core.cmake/0",
                 kind="cmake-compile-trace",
                 plugin="core.cmake",
-                path="captures/x/raw/core.cmake/data/compile-trace/a.json",
+                path=(
+                    "2026-12-01_00-00-00.0000_aaaaaa/build/2026-12-01_00-00-01.000"
+                    "/compile-trace/a.json"
+                ),
                 command="build:3",
             ),
         ),

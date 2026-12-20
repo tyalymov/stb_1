@@ -123,21 +123,24 @@ can come back as an extension of the plugin API.
 
 ### Assemble
 
-Assemble reads the selected captures and writes `run.json`. `AssembleContext`
-has:
+Assemble reads the operations of one pass from the store and writes
+`run.json`. `AssembleContext` has:
 
-- `captures`: a tuple of `CaptureInput`, each with `kind`, `capture_id`,
-  `manifest` and `raw_dir`. The `raw_dir` is `raw/core.cmake/` of that
-  capture: CMake's files as the callback stored them.
+- `captures`: a tuple of `CaptureInput`, one per operation of the pass, each
+  with `kind`, `operation` and `manifest`. `operation.path` is the operation's
+  folder, with CMake's snippets at the top as the callback stored them, and
+  `operation.key_dir` is the folder of its configure key, which holds the
+  content file (`docs/store-format.md`).
+- `tree`: the build directory, CMake version and generator of the pass.
 - `roots`: the path roots, fixed before any plugin runs.
 - `records()`: the sessions, targets, commands and tests. Only `core.cmake` sets
   them. A plugin that needs command ids requires `core.cmake` and reads them
   here. It returns `None` if no plugin set them.
 - `set_ext(data)`: write this plugin's entry under `ext` in `run.json`.
 - `attach(file, kind=..., command=...)`: point the run at a file in the
-  `raw_dir` of a selected capture. Nothing is copied. It returns the
-  attachment id, `<plugin id>/<n>`. A file outside those directories, or an
-  unknown command, is a `ValueError`.
+  folder of an operation of the pass, or the content file of its key. Nothing
+  is copied. It returns the attachment id, `<plugin id>/<n>`. Any other file,
+  a manifest, or an unknown command is a `ValueError`.
 
 ### Enrich
 
@@ -382,7 +385,7 @@ too.
 
 - [plugins/clang.md](plugins/clang.md): a plugin from this repository, with its
   section documented.
-- [dump-format.md](dump-format.md) and [run-format.md](run-format.md): what
+- [store-format.md](store-format.md) and [run-format.md](run-format.md): what
   capture and assemble write.
 - [enriched-format.md](enriched-format.md): the graph, its ids, and the edge rules.
 - [report-format.md](report-format.md): the report envelope and its sections.

@@ -7,12 +7,14 @@ from pathlib import Path
 import pytest
 
 from longpole.errors import PluginError
-from longpole.model import Environment, Manifest, PluginStatus
+from longpole.model import Manifest, PluginStatus, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins.api import AssembleContext, CaptureInput
 from longpole.run import Command, RunDraft, RunHeader, RunRecords
+from longpole.store import Operation
 
-CAPTURE = "20261201T000001.000Z-aaa001"
+KEY = "2026-12-01_00-00-00.0000_aaaaaa"
+BUILD = "2026-12-01_00-00-01.000"
 
 
 def _command(command_id: str) -> Command:
@@ -39,26 +41,21 @@ def _command(command_id: str) -> Command:
 
 
 def _contexts(store: Path, draft: RunDraft, *plugin_ids: str) -> list[AssembleContext]:
-    directory = store / "captures" / CAPTURE
-    manifest = Manifest(
-        tool_version="test",
-        hook="postCMakeBuild",
-        build_dir="/b",
-        environment=Environment(cmake_version=None, generator=None),
+    operation = Operation(
+        key=KEY,
+        kind="build",
+        name=BUILD,
+        path=store / KEY / "build" / BUILD,
+        key_dir=store / KEY,
     )
+    manifest = Manifest(tool_version="test", hook="postCMakeBuild")
     return [
         AssembleContext(
             plugin_id=plugin_id,
             run_id="run1",
             store_root=store,
-            captures=(
-                CaptureInput(
-                    kind="build",
-                    capture_id=CAPTURE,
-                    manifest=manifest,
-                    raw_dir=directory / "raw" / "core.cmake",
-                ),
-            ),
+            tree=Tree(build_dir="/b", cmake_version=None, generator=None),
+            captures=(CaptureInput(kind="build", operation=operation, manifest=manifest),),
             roots=PathRoots.of(build_dir="/b", source_root="/s"),
             _draft=draft,
         )
@@ -67,7 +64,7 @@ def _contexts(store: Path, draft: RunDraft, *plugin_ids: str) -> list[AssembleCo
 
 
 def _file(store: Path, name: str = "x.json") -> Path:
-    path = store / "captures" / CAPTURE / "raw" / "core.cmake" / name
+    path = store / KEY / "build" / BUILD / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}")
     return path
@@ -103,20 +100,24 @@ def test_attach_gives_ids_and_store_relative_paths(tmp_path: Path) -> None:
     second = ctx.attach(_file(tmp_path, "y.json"), kind="trace")
     run = draft.finish(_header(), _ok("acme.a"), ())
     assert (first, second) == ("acme.a/0", "acme.a/1")
-    assert run.attachments[0].path == f"captures/{CAPTURE}/raw/core.cmake/x.json"
+    assert run.attachments[0].path == f"{KEY}/build/{BUILD}/x.json"
     assert run.attachments[0].command == "build:0"
     assert run.attachments[1].command is None
 
 
-def test_attach_outside_the_raw_directories_raises(tmp_path: Path) -> None:
-    """Only CMake's files in a selected capture can be attached, not its manifest or others."""
-    (ctx,) = _contexts(tmp_path, RunDraft(), "acme.a")
-    manifest = tmp_path / "captures" / CAPTURE / "manifest.json"
-    manifest.parent.mkdir(parents=True)
-    manifest.write_text("{}")
-    with pytest.raises(ValueError, match="outside"):
-        ctx.attach(manifest, kind="trace")
-    with pytest.raises(ValueError, match="outside"):
+def test_attach_takes_only_files_cmake_wrote_for_the_pass(tmp_path: Path) -> None:
+    """An operation's files and its key's content file, not a manifest or anything else."""
+    draft = RunDraft()
+    (ctx,) = _contexts(tmp_path, draft, "acme.a")
+    content = tmp_path / KEY / "content" / "cmake-1.json"
+    content.parent.mkdir(parents=True)
+    content.write_text("{}")
+    assert ctx.attach(content, kind="content") == "acme.a/0"
+    for refused in (_file(tmp_path, "manifest.json"), tmp_path / KEY / "tree.json"):
+        refused.write_text("{}")
+        with pytest.raises(ValueError, match="not a file CMake wrote"):
+            ctx.attach(refused, kind="trace")
+    with pytest.raises(ValueError, match="not a file CMake wrote"):
         ctx.attach(tmp_path / "elsewhere.json", kind="trace")
 
 

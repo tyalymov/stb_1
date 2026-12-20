@@ -1,7 +1,7 @@
-"""A run: what ``longpole assemble`` makes out of the captures of one build tree.
+"""A run: what ``longpole assemble`` makes out of one pass over a build tree.
 
-A run is the unit every later stage reads. It holds sessions (one per kind of
-capture), the target graph, one command per snippet, the test listing, files
+A run is the unit every later stage reads. It holds sessions (one per stored
+operation of the pass), the target graph, one command per snippet, the test listing, files
 that plugins attached, plugin output under ``ext`` and the warnings raised
 while assembling. ``docs/run-format.md`` describes the file; the dataclasses
 here mirror it field for field, and :func:`write_run` and :func:`read_run`
@@ -72,11 +72,11 @@ class RunHeader:
     """Identity of a run.
 
     Attributes:
-        id: Run id, made like a capture id at assemble time.
-        labels: Union of the labels of the selected captures.
+        id: Run id, made from the time of assemble.
+        labels: Union of the labels of the operations of the pass.
         tool_version: longpole version that assembled the run.
-        build_dir: The build tree, or ``None`` for a run without captures.
-        source_dir: Top source dir of the project, or ``None`` without a configure capture.
+        build_dir: The build tree, or ``None`` for a run without a build.
+        source_dir: Top source dir of the project, or ``None`` without a configure.
         source_root: What ``source`` paths are relative to: the repo root if given, else
             ``source_dir``.
         source_spellings: Every spelling of the source root known at assemble:
@@ -132,16 +132,16 @@ class Host:
 
 @dataclass(frozen=True, kw_only=True)
 class Session:
-    """One capture of the run: configure, build, test or install.
+    """One stored operation of the run: configure, build, test or install.
 
     Attributes:
         kind: Which stage of the pipeline it records.
-        capture: Id of the capture it came from.
-        hook: CMake hook that produced the capture, e.g. ``postCMakeBuild``.
+        capture: Id of the operation it came from, ``<key>/<kind>/<name>``.
+        hook: CMake hook whose index delivered the operation, e.g. ``postCMakeBuild``.
         data_version: Version of CMake's instrumentation data.
         start_ms: Earliest start among its commands.
         duration_ms: From that start to the latest end among its commands.
-        environment: CMake version and generator of the capture.
+        environment: CMake version and generator of the tree.
         host: The machine, when the index described it.
     """
 
@@ -250,7 +250,7 @@ class Command:
     """One command CMake launched and timed: one instrumentation snippet.
 
     Attributes:
-        id: ``<session>:<n>``, ``n`` being the position in the capture's index.
+        id: ``<session>:<n>``, ``n`` counting the session's commands in start order.
         session: Kind of the session it belongs to.
         role: What kind of command it was, as the snippet says.
         command_line: The command line exactly as CMake wrote it; ``None`` for the
@@ -342,10 +342,10 @@ class Attachment:
 
 @dataclass(frozen=True, kw_only=True)
 class RunRecords:
-    """What the plugin that understands the captures hands over: the core of a run.
+    """What the plugin that understands CMake's files hands over: the core of a run.
 
     Attributes:
-        sessions: One per selected capture, in pipeline order.
+        sessions: One per operation of the pass, in pipeline order.
         targets: The target graph.
         commands: One per snippet.
         tests: The test listing.

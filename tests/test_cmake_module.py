@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from longpole.capture import reply_dir
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.cmake.tooling import data_version_for_line
@@ -62,12 +61,15 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
     assert not store.exists()
 
 
-def test_capture_from_a_module_of_this_protocol_stores_the_capture(tmp_path: Path) -> None:
+def test_capture_from_a_module_of_this_protocol_stores_the_build(tmp_path: Path) -> None:
     """The check passes the matching protocol on to the usual capture."""
     build = tmp_path / "build"
     data = build / ".cmake" / "instrumentation" / "v1" / "data"
-    data.mkdir(parents=True)
-    (data / "snippet.json").write_text("{}", encoding="utf-8")
+    (data / "content").mkdir(parents=True)
+    content = "content/cmake-2026-12-01T00-00-00-0000.json"
+    (data / content).write_text("{}", encoding="utf-8")
+    snippet = {"role": "cmakeBuild", "timeStart": 1, "duration": 1, "cmakeContent": content}
+    (data / "snippet.json").write_text(json.dumps(snippet), encoding="utf-8")
     index = data / "index.json"
     index.write_text(
         json.dumps(
@@ -85,7 +87,7 @@ def test_capture_from_a_module_of_this_protocol_stores_the_capture(tmp_path: Pat
 
     args = ["capture", str(index), "--store", str(store), "--module-protocol", str(MODULE_PROTOCOL)]
     assert main(args) == 0
-    assert [summary.hook for summary in Store(store).summaries()] == ["postCMakeBuild"]
+    assert [op.kind for op in Store(store).operations()] == ["build"]
 
 
 @pytest.fixture
@@ -172,11 +174,10 @@ def test_module_registers_the_query_and_the_build_is_recorded(
 
     module_project.build()
     store = Store(module_project.build_dir / ".longpole")
-    summaries = store.summaries()
-    assert [summary.hook for summary in summaries] == ["postGenerate", "postCMakeBuild"]
-    assert {summary.labels for summary in summaries} == {("sha:1", "ci:a b")}
-    raw = store.resolve(summaries[0].capture_id) / "raw" / "core.cmake"
-    assert fileapi.read_reply(reply_dir(raw)) is not None
+    operations = store.operations()
+    assert [store.manifest(op).hook for op in operations] == ["postGenerate", "postCMakeBuild"]
+    assert {store.manifest(op).labels for op in operations} == {("sha:1", "ci:a b")}
+    assert fileapi.read_reply(operations[0].path / "fileapi") is not None
 
 
 def _disabled(project: CMakeProject, *args: str, executable: Path | None = LONGPOLE) -> str:
@@ -277,7 +278,7 @@ def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
 
     module_project.build()
     store = Store(module_project.build_dir / ".longpole")
-    assert {summary.labels for summary in store.summaries()} == {("a", "-x", "b")}
+    assert {store.manifest(op).labels for op in store.operations()} == {("a", "-x", "b")}
 
 
 @pytest.mark.cmake
@@ -322,7 +323,7 @@ def test_module_records_with_spaces_in_the_executable_and_the_store(
 
     _configure(module_project, f"-DLONGPOLE_STORE={store}", executable=wrapper)
     module_project.build()
-    assert [s.hook for s in Store(store).summaries()] == ["postGenerate", "postCMakeBuild"]
+    assert [op.kind for op in Store(store).operations()] == ["configure", "build"]
 
 
 def _write_copy(source: Path) -> None:

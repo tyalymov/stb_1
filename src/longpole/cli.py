@@ -6,10 +6,8 @@ hook delivers, and shows what actually gated it.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
 │ analyze       Analyze an enriched run: totals, critical path, parallelism, sizes, tests.         │
-│ assemble      Assemble the captures of one pass over a build tree into a run.                    │
-│ capture       Store the capture an instrumentation index describes; CMake runs this at each      │
-│               hook.                                                                              │
-│ captures      List captures; 'captures show' prints one, 'captures prune' deletes old ones.      │
+│ assemble      Assemble a build and the operations that belong with it into a run.                │
+│ capture       Store what an instrumentation index delivers; CMake runs this at each hook.        │
 │ cmake-module  Print the CMake module that records a build tree through include(longpole).        │
 │ disable       Switch CMake instrumentation off for a build tree.                                 │
 │ enable        Switch CMake instrumentation on for a build tree.                                  │
@@ -39,7 +37,6 @@ from longpole.commands import (
     analyze,
     assemble,
     capture,
-    captures,
     cmake_module,
     disable,
     enable,
@@ -73,7 +70,6 @@ app.command(assemble.assemble)
 app.command(enrich.enrich)
 app.command(analyze.analyze)
 app.command(export.export)
-app.command(captures.app)
 app.command(runs.app)
 app.command(cmake_module.cmake_module)
 

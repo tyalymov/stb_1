@@ -1,23 +1,45 @@
-"""`longpole capture`, the callback, and the copy it makes of what CMake wrote for an index."""
+"""`longpole capture`, the callback, and how it stores what an index delivers."""
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import re
 import shutil
+import subprocess
 import sys
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from longpole import capture, dump
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.jsonfields import Fields
-from longpole.store import Store
-from tests.conftest import cmake_version_of, make_project
+from longpole.store import Operation, Store, operation_name
+from tests.conftest import FIXTURES, cmake_version_of, make_project
+from tests.support.captures import (
+    CONTENT,
+    START_MS,
+    IndexSpec,
+    fake_tree,
+    record_index,
+    sample_steps,
+)
 from tests.support.cmake import CMakeProject, InstrumentationQuery, instrumentation_options
 
 CHAIN_BUILD_ROLES = {"custom": 3, "compile": 3, "link": 3, "cmakeBuild": 1}
+KEY = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d{4}_([0-9a-f]{6})$")
+EVERY_HOOK = (
+    "postGenerate",
+    "postCMakeBuild",
+    "postCMakeInstall",
+    "postCMakeWorkflow",
+    "postCTest",
+)
+"""Every hook `enable` requests."""
 
 
 def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | None = None) -> None:
@@ -34,136 +56,443 @@ def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | No
     )
 
 
-def _newest(store: Store, hook: str) -> Path:
-    """The dump directory of the newest capture of a hook."""
-    summary = [s for s in store.summaries() if s.hook == hook][-1]
-    return store.resolve(summary.capture_id)
-
-
-def _snippet_roles(directory: Path) -> list[str]:
-    """The role of every snippet the dump's index lists, read from the raw files."""
-    return [
-        json.loads(path.read_text("utf-8"))["role"]
-        for path in dump.read_index(directory).snippet_paths
-    ]
-
-
-def _roles(store: Store, hook: str) -> dict[str, int]:
-    """Count snippets per role in the newest capture of a hook."""
+def _roles(operation: Operation) -> dict[str, int]:
+    """Count the snippets of an operation by role."""
     counts: dict[str, int] = {}
-    for role in _snippet_roles(_newest(store, hook)):
+    for path in operation.snippet_paths():
+        role = json.loads(path.read_text("utf-8"))["role"]
         counts[role] = counts.get(role, 0) + 1
     return counts
 
 
-def _target_names(directory: Path) -> list[str] | None:
-    """Names of the targets in the File API reply a dump holds, or None without one."""
-    reply_dir = dump.reply_dir(directory)
-    if not reply_dir.is_dir():
-        return None
-    reply = fileapi.read_reply(reply_dir)
+def _kinds(store: Store) -> list[str]:
+    """The kinds of the stored operations, oldest first."""
+    return [op.kind for op in store.operations()]
+
+
+def _target_names(operation: Operation) -> list[str]:
+    """Names of the targets in the File API reply a configure holds."""
+    reply = fileapi.read_reply(operation.path / "fileapi")
     assert reply is not None
     (configuration,) = Fields(reply.codemodel).objects("configurations")
     return sorted(target.string("name") for target in configuration.objects("targets"))
 
 
+def _head_start(operation: Operation, role: str) -> int:
+    """The ``timeStart`` of the operation's snippet of a role."""
+    for path in operation.snippet_paths():
+        snippet = json.loads(path.read_text("utf-8"))
+        if snippet["role"] == role:
+            return int(snippet["timeStart"])
+    raise AssertionError(f"no {role} snippet in {operation.id}")
+
+
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
-    tmp_path: Path, cmake_binary: Path
-) -> None:
-    """Configure, build and ctest each leave one run; the build run carries everything."""
-    project = make_project("chain", tmp_path, cmake_binary)
+def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary: Path) -> None:
+    """Configure, build, ctest and install give one key with all four and the tree's files."""
+    project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, "postGenerate", "postCMakeBuild", "postCTest", label="nightly")
+    _instrument(project, store_dir, *EVERY_HOOK, label="nightly")
     fileapi.write_query(project.build_dir)
     project.configure()
     built = project.build()
     project.run_ctest()
-    assert "longpole: postCMakeBuild recorded as " in built.stderr
-    assert built.stderr.rstrip().endswith("snippets (longpole assemble)")
+    project.install(tmp_path / "prefix")
 
     store = Store(store_dir)
-    assert [summary.hook for summary in store.summaries()] == [
+    (key,) = store.keys()
+    match = KEY.match(key)
+    assert match is not None
+    resolved = project.build_dir.resolve()
+    assert match[1] == hashlib.sha256(os.fsencode(resolved)).hexdigest()[:6]
+    assert _kinds(store) == ["configure", "build", "test", "install"]
+    configure, build, test, install = store.operations()
+    assert f"longpole: postCMakeBuild: recorded {build.id} (3 snippets)" in built.stderr
+
+    tree = store.tree(key)
+    assert tree is not None
+    assert tree.build_dir == str(resolved)
+    assert tree.generator == "Ninja"
+    assert tree.cmake_version == ".".join(map(str, cmake_version_of(cmake_binary)))
+
+    assert _roles(configure) == {"configure": 1, "generate": 1}
+    assert _target_names(configure) == ["hello"]
+    assert (configure.path / "ctest.json").is_file()
+    assert _roles(build) == {"cmakeBuild": 1, "compile": 1, "link": 1}
+    assert (build.path / "ctest.json").is_file()
+    assert not (build.path / "fileapi").exists(), "only a configure keeps the reply"
+    assert build.name == operation_name(_head_start(build, "cmakeBuild"))
+    assert _roles(test) == {"ctest": 1, "test": 1}
+    assert test.name == operation_name(_head_start(test, "ctest"))
+    assert _roles(install) == {"cmakeInstall": 1}
+    assert list((store_dir / key / "content").glob("cmake-*.json"))
+
+    for operation, hook in zip(
+        (configure, build, test, install),
+        ("postGenerate", "postCMakeBuild", "postCTest", "postCMakeInstall"),
+        strict=True,
+    ):
+        manifest = store.manifest(operation)
+        assert manifest.hook == hook
+        assert manifest.labels == ("nightly",)
+        assert manifest.warnings == ()
+        assert manifest.host is not None
+        # The index's own trace goes with the operation of its hook.
+        assert len(list((operation.path / "trace").glob("trace-*.json"))) == 1
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_reconfigure_starts_a_new_key(tmp_path: Path, cmake_binary: Path) -> None:
+    """Each configure writes a new content file, also when nothing changed."""
+    project = make_project("workflow", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, *EVERY_HOOK)
+    project.configure()
+    project.build()
+    project.configure()
+    project.build()
+
+    store = Store(store_dir)
+    first, second = store.keys()
+    assert [(op.key, op.kind) for op in store.operations()] == [
+        (first, "configure"),
+        (first, "build"),
+        (second, "configure"),
+        (second, "build"),
+    ]
+    assert first[-6:] == second[-6:], "one tree, one hash"
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_plain_build_tool_run_is_stored_with_the_next_hook(
+    tmp_path: Path, cmake_binary: Path, generator: str
+) -> None:
+    """``ninja`` or ``make`` fires no hook; its build arrives with ctest's and keeps its key."""
+    project = make_project("workflow", tmp_path, cmake_binary, generator)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, *EVERY_HOOK)
+    project.configure()
+    tool = "ninja" if generator == "Ninja" else "make"
+    subprocess.run([tool, "-C", str(project.build_dir)], check=True, capture_output=True)
+    assert _kinds(Store(store_dir)) == ["configure"]
+    project.run_ctest()
+
+    store = Store(store_dir)
+    (key,) = store.keys()
+    _, build, test = store.operations()
+    assert (build.key, build.kind, test.kind) == (key, "build", "test")
+    assert store.manifest(build).hook == "postCTest"
+    assert _roles(build) == {"build": 1, "compile": 1, "link": 1}
+    assert build.name == operation_name(_head_start(build, "build"))
+    assert store.pass_for(build).test == test
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_workflow_stores_its_steps_and_not_the_empty_workflow_index(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """`cmake --workflow` fires the per-step hooks; its own index is empty and stores nothing."""
+    project = make_project("workflow", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, *EVERY_HOOK)
+    said = project.workflow("all")
+
+    store = Store(store_dir)
+    assert _kinds(store) == ["configure", "build", "test"]
+    assert [store.manifest(op).hook for op in store.operations()] == [
         "postGenerate",
         "postCMakeBuild",
         "postCTest",
     ]
-    assert _roles(store, "postGenerate") == {"configure": 1, "generate": 1}
-    assert _roles(store, "postCMakeBuild") == CHAIN_BUILD_ROLES
-    assert _roles(store, "postCTest") == {"ctest": 1}
-
-    dump_dir = _newest(store, "postCMakeBuild")
-    manifest = dump.read_manifest(dump_dir)
-    assert manifest.labels == ("nightly",)
-    assert dump.read_manifest(store.resolve("label:nightly")).hook == "postCTest", (
-        "label: picks the newest"
-    )
-    assert manifest.build_dir == str(project.build_dir.resolve())
-    index = dump.read_index(dump_dir)
-    cmake_version = cmake_version_of(cmake_binary)
-    expected_minor = {3: 0, 4: 1, 5: 2}[cmake_version[1]]
-    assert index.version.minor == expected_minor
-    assert _target_names(_newest(store, "postGenerate")) == ["a", "b", "c"]
-    assert _target_names(dump_dir) is None, "only a configure copies the reply"
-    assert manifest.environment.generator == "Ninja"
-    assert manifest.environment.cmake_version == ".".join(map(str, cmake_version))
-    assert index.system is not None
-
-    raw = dump_dir / "raw" / "core.cmake"
-    assert (raw / "index.json").is_file()
-    assert len(list((raw / "data").glob("*.json"))) == sum(CHAIN_BUILD_ROLES.values())
-    assert not (raw / "fileapi").exists(), "only a configure copies the reply"
-    configure_dir = _newest(store, "postGenerate")
-    assert (configure_dir / "raw" / "core.cmake" / "fileapi").is_dir()
-    assert list((configure_dir / "raw" / "core.cmake" / "data" / "content").glob("cmake-*.json"))
+    assert "longpole: postCMakeWorkflow: empty index, nothing recorded" in said.stderr
 
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_workflow_records_the_steps_but_not_the_empty_workflow_index(
+def test_a_tree_configured_before_the_query_records_nothing_until_configured_again(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """`cmake --workflow` fires the per-step hooks; its own empty index records nothing."""
-    project = make_project("workflow", tmp_path, cmake_binary)
-    store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *capture_hooks())
-    project.workflow("all")
-
-    hooks = [summary.hook for summary in Store(store_dir).summaries()]
-    assert hooks == ["postGenerate", "postCMakeBuild", "postCTest"]
-
-
-def capture_hooks() -> tuple[str, ...]:
-    """Every hook `enable` requests, so the workflow test sees the same set."""
-    return ("postGenerate", "postCMakeBuild", "postCMakeInstall", "postCMakeWorkflow", "postCTest")
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_tree_generated_before_the_query_records_only_the_wrapper_until_reconfigured(
-    tmp_path: Path, cmake_binary: Path
-) -> None:
-    """A late query records only cmakeBuild and no graph; the next configure makes it whole."""
+    """Its snippets name no content file, so there is no key; the warning says what to do."""
     project = make_project("chain", tmp_path, cmake_binary)
     project.configure()
     store_dir = tmp_path / "store"
     _instrument(project, store_dir, "postGenerate", "postCMakeBuild")
-    fileapi.write_query(project.build_dir)
-    project.build()
+    built = project.build()
 
-    store = Store(store_dir)
-    half = store.resolve("latest")
-    assert _snippet_roles(half) == ["cmakeBuild"]
-    assert _target_names(half) is None
+    assert Store(store_dir).keys() == []
+    assert "configure it once more" in built.stderr
+    assert "longpole: postCMakeBuild: nothing recorded" in built.stderr
 
     project.configure()
     project.build()
-    assert _target_names(_newest(store, "postGenerate")) is not None
-    assert _roles(store, "postCMakeBuild") == CHAIN_BUILD_ROLES
+    store = Store(store_dir)
+    assert _kinds(store) == ["configure", "build"]
+    assert _roles(store.operations()[1]) == CHAIN_BUILD_ROLES
 
 
-def test_empty_index_records_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_build_tree_with_a_space_in_its_path_is_recorded(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """CMake hands the index path to the callback intact even when the path has a space."""
+    root = tmp_path / "with space"
+    source = root / "src"
+    shutil.copytree(FIXTURES / "chain", source)
+    project = CMakeProject(
+        source_dir=source,
+        build_dir=root / "build dir",
+        cmake=cmake_binary,
+        generator="Ninja",
+        capture_root=root / "capture",
+    )
+    store_dir = root / "store"
+    _instrument(project, store_dir, "postCMakeBuild")
+    fileapi.write_query(project.build_dir)
+    project.configure()
+    project.build()
+
+    store = Store(store_dir)
+    # Only the build hook is registered, so the configure arrives in its index too.
+    configure, build = store.operations()
+    assert (configure.kind, build.kind) == ("configure", "build")
+    assert _roles(build) == CHAIN_BUILD_ROLES
+    assert _target_names(configure) == ["a", "b", "c"], "the reply goes with the configure"
+    tree = store.tree(build.key)
+    assert tree is not None
+    assert tree.build_dir == str(project.build_dir.resolve())
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_compile_traces_are_stored_with_their_build(tmp_path: Path, cmake_binary: Path) -> None:
+    """With -ftime-trace and compileTrace, each compile's trace lies in its build's folder."""
+    if cmake_version_of(cmake_binary)[:2] < (4, 4):
+        pytest.skip("compileTrace needs CMake 4.4")
+    project = make_project("chain", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, "postGenerate", "postCMakeBuild")
+    configured = project.configure("-DCMAKE_C_FLAGS=-ftime-trace")
+    if "Clang" not in configured.stdout:
+        pytest.skip("-ftime-trace is a Clang flag")
+    project.build()
+
+    (build,) = Store(store_dir).operations(("build",))
+    assert len(list((build.path / "compile-trace").glob("*.json"))) == 3
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path) -> None:
+    """The configure of a project with tests holds ctest's listing for the tree."""
+    project = make_project("with_tests", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, "postGenerate")
+    project.configure()
+
+    store = Store(store_dir)
+    (configure,) = store.operations()
+    listing = json.loads((configure.path / "ctest.json").read_text())
+    tests = listing["tests"]
+    assert sorted(test["name"] for test in tests) == ["failing", "fast", "medium", "slow"]
+    build = str(project.build_dir.resolve())
+    for test in tests:
+        (working_dir,) = (
+            p["value"] for p in test["properties"] if p["name"] == "WORKING_DIRECTORY"
+        )
+        assert working_dir == build
+    assert store.manifest(configure).warnings == ()
+
+
+def test_a_sample_pass_is_stored_with_its_files_and_manifests(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each index stores its operation; the key keeps one tree.json and one content file."""
+    build_dir = fake_tree(tmp_path / "build")
+    store = Store(tmp_path / "store")
+    configure = record_index(
+        store,
+        build_dir,
+        IndexSpec(
+            hook="postGenerate",
+            steps=sample_steps("configure", build_dir),
+            trace="trace/trace-1.json",
+        ),
+        labels=("ci",),
+    )
+    fileapi.reply_dir(build_dir).mkdir(parents=True)
+    (fileapi.reply_dir(build_dir) / "index-1.json").write_text("{}")
+    build = record_index(
+        store,
+        build_dir,
+        IndexSpec(
+            hook="postCMakeBuild",
+            steps=sample_steps("build", build_dir, start_ms=START_MS + 5000),
+            trace="trace/trace-2.json",
+        ),
+    )
+
+    (key,) = store.keys()
+    key_dir = store.root / key
+    assert sorted(path.name for path in key_dir.iterdir()) == [
+        "build",
+        "configure",
+        "content",
+        "tree.json",
+    ]
+    assert json.loads((key_dir / "tree.json").read_text()) == {
+        "build_dir": str(build_dir),
+        "cmake_version": "4.5.0",
+        "generator": "Ninja",
+    }
+    assert [path.name for path in (key_dir / "content").iterdir()] == [Path(CONTENT).name]
+
+    (stored_configure,) = configure.stored
+    assert stored_configure.path == key_dir / "configure"
+    assert (stored_configure.path / "trace" / "trace-1.json").is_file()
+    manifest = json.loads((stored_configure.path / "manifest.json").read_text())
+    assert manifest == {
+        "format_version": 5,
+        "tool_version": manifest["tool_version"],
+        "hook": "postGenerate",
+        "labels": ["ci"],
+        "host": manifest["host"],
+        "warnings": ["tests not listed: the build cache names no ctest"],
+    }
+    assert manifest["host"]["numberOfLogicalCPU"] == 12
+
+    (stored_build,) = build.stored
+    assert stored_build.name == operation_name(START_MS + 5000)
+    assert len(stored_build.snippet_paths()) == len(sample_steps("build", build_dir))
+    assert (stored_build.path / "trace" / "trace-2.json").is_file()
+    assert not (stored_build.path / "fileapi").exists()
+    assert build.warnings == ("tests not listed: the build cache names no ctest",)
+
+
+def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_keeps_the_trace(
+    tmp_path: Path,
+) -> None:
+    """CMake 4.5 delivers an interrupted build with the next one; each keeps its own steps."""
+    build_dir = fake_tree(tmp_path / "build")
+    store = Store(tmp_path / "store")
+    first = sample_steps("build", build_dir)
+    second = sample_steps("build", build_dir, start_ms=START_MS + 5000)
+    recording = record_index(
+        store,
+        build_dir,
+        IndexSpec(hook="postCMakeBuild", steps=(*first, *second), trace="trace/trace-1.json"),
+    )
+    older, newer = recording.stored
+    assert (older.name, newer.name) == (operation_name(START_MS), operation_name(START_MS + 5000))
+    assert len(older.snippet_paths()) == len(first)
+    assert len(newer.snippet_paths()) == len(second)
+    assert not (older.path / "trace").exists()
+    assert (newer.path / "trace" / "trace-1.json").is_file()
+    assert store.manifest(older).warnings == ()
+    assert store.manifest(newer).warnings == ("tests not listed: the build cache names no ctest",)
+
+
+def test_a_second_build_that_starts_in_the_same_millisecond_gets_a_suffix(tmp_path: Path) -> None:
+    """The name of the folder is taken, so the second gets ``-2``."""
+    build_dir = fake_tree(tmp_path / "build")
+    store = Store(tmp_path / "store")
+    for _ in range(2):
+        record_index(
+            store,
+            build_dir,
+            IndexSpec(hook="postCMakeBuild", steps=sample_steps("build", build_dir)),
+        )
+    assert [op.name for op in store.operations()] == [
+        operation_name(START_MS),
+        f"{operation_name(START_MS)}-2",
+    ]
+
+
+def test_a_configure_that_is_stored_already_is_kept_and_the_second_warns(tmp_path: Path) -> None:
+    """One key has one configure; the first one stays."""
+    build_dir = fake_tree(tmp_path / "build")
+    store = Store(tmp_path / "store")
+    spec = IndexSpec(hook="postGenerate", steps=sample_steps("configure", build_dir))
+    record_index(store, build_dir, spec, labels=("first",))
+    again = record_index(store, build_dir, spec, labels=("second",))
+    assert again.stored == ()
+    assert any("is stored already" in warning for warning in again.warnings)
+    (configure,) = store.operations()
+    assert store.manifest(configure).labels == ("first",)
+
+
+def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) -> None:
+    """Trace files keep their data-relative paths; a missing or outside one only warns."""
+    build_dir = fake_tree(tmp_path / "build")
+    data = build_dir / ".cmake" / "instrumentation" / "v1" / "data"
+    (data / "compile-trace").mkdir(parents=True)
+    (data / "compile-trace" / "a.c-1.json").write_text("{}")
+    (tmp_path / "outside.json").write_text("{}")
+    head, *steps = sample_steps("build", build_dir)
+    traced = [
+        replace(step, trace_file=trace)
+        for step, trace in zip(
+            steps[:4],
+            (
+                "compile-trace/a.c-1.json",
+                "compile-trace/gone-1.json",
+                str(tmp_path / "outside.json"),
+                "../../../../../outside.json",
+            ),
+            strict=True,
+        )
+    ]
+    recording = record_index(
+        Store(tmp_path / "store"),
+        build_dir,
+        IndexSpec(hook="postCTest", steps=(head, *traced, *steps[4:])),
+    )
+
+    (build,) = recording.stored
+    assert sorted(p.relative_to(build.path).as_posix() for p in build.path.rglob("*/*.json")) == [
+        "compile-trace/a.c-1.json"
+    ]
+    assert recording.warnings == (
+        "compile-trace/gone-1.json: referenced but missing, not copied",
+        f"{tmp_path / 'outside.json'}: not inside the data directory, not copied",
+        "../../../../../outside.json: not inside the data directory, not copied",
+    )
+
+
+def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
+    """Without the name of a CMake content file there is no configure key to store under."""
+    build_dir = fake_tree(tmp_path / "build")
+    odd = sample_steps("build", build_dir, content="content/odd.json")
+    recording = record_index(
+        Store(tmp_path / "store"), build_dir, IndexSpec(hook="postCTest", steps=odd)
+    )
+    assert recording.stored == ()
+    assert recording.warnings == (
+        "build not recorded: 'content/odd.json' is not the name of a CMake content file",
+    )
+
+
+def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> None:
+    """A snippet without a start cannot be split; the rest of the index is stored."""
+    build_dir = fake_tree(tmp_path / "build")
+    head, *steps = sample_steps("build", build_dir)
+    broken = replace(steps[0], extra={"timeStart": "soon"})
+    recording = record_index(
+        Store(tmp_path / "store"),
+        build_dir,
+        IndexSpec(hook="postCTest", steps=(head, broken, *steps[1:])),
+    )
+    (build,) = recording.stored
+    assert len(build.snippet_paths()) == len(steps)
+    (warning,) = recording.warnings
+    assert warning.startswith("compile-001.json: not recorded, it cannot be read:")
+
+
+def test_an_empty_index_records_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """An index without snippets, as postCMakeWorkflow produces, leaves the store untouched."""
     index = tmp_path / "index-1.json"
     index.write_text(
@@ -185,252 +514,117 @@ def test_empty_index_records_nothing(tmp_path: Path, capsys: pytest.CaptureFixtu
     ]
 
 
-def test_index_of_a_newer_data_version_is_stored(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Data the vendored schema does not know is copied anyway and reads back."""
-    build = tmp_path / "build"
+def _index(build: Path, *snippets: tuple[str, Mapping[str, object]], minor: int = 2) -> Path:
+    """Write snippets and an index naming them into ``build``'s data directory."""
     data = build / ".cmake" / "instrumentation" / "v1" / "data"
-    data.mkdir(parents=True)
-    snippet = data / "configure-1.json"
-    snippet.write_text(
-        json.dumps(
-            {
-                "version": {"major": 1, "minor": 3},
-                "role": "configure",
-                "command": "cmake -S . -B build",
-                "workingDir": str(build),
-                "result": 0,
-                "timeStart": 1_700_000_000_000,
-                "duration": 10,
-                "fieldFromTheFuture": True,
-            }
-        ),
-        encoding="utf-8",
-    )
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "content").mkdir(exist_ok=True)
+    (data / CONTENT).write_text("{}", encoding="utf-8")
+    for name, document in snippets:
+        (data / name).write_text(json.dumps(document), encoding="utf-8")
     index = data / "index-1.json"
     index.write_text(
         json.dumps(
             {
-                "version": {"major": 1, "minor": 3},
+                "version": {"major": 1, "minor": minor},
                 "buildDir": str(build),
                 "dataDir": str(data),
                 "hook": "postGenerate",
-                "snippets": [snippet.name],
+                "snippets": [name for name, _ in snippets],
             }
         ),
         encoding="utf-8",
     )
+    return index
+
+
+def test_a_newer_data_version_is_stored_unchanged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Data the vendored schema does not know is copied anyway, byte for byte."""
+    build = tmp_path / "build"
+    snippet: dict[str, object] = {
+        "version": {"major": 1, "minor": 3},
+        "role": "configure",
+        "command": "cmake -S . -B build",
+        "workingDir": str(build),
+        "result": 0,
+        "timeStart": START_MS,
+        "duration": 10,
+        "cmakeContent": CONTENT,
+        "fieldFromTheFuture": True,
+    }
+    index = _index(build, ("configure-1.json", snippet), minor=3)
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
-    assert "recorded as" in capsys.readouterr().err
+    assert "longpole: postGenerate: recorded " in capsys.readouterr().err
 
-    directory = Store(store_dir).resolve("latest")
-    assert dump.read_index(directory).version.minor == 3
-    assert _snippet_roles(directory) == ["configure"]
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_compile_traces_are_copied_when_the_project_asks_the_compiler_for_them(
-    tmp_path: Path, cmake_binary: Path
-) -> None:
-    """With -ftime-trace and compileTrace, each compile's trace file lands under data/."""
-    if cmake_version_of(cmake_binary)[:2] < (4, 4):
-        pytest.skip("compileTrace needs CMake 4.4")
-    project = make_project("chain", tmp_path, cmake_binary)
-    store_dir = tmp_path / "store"
-    _instrument(project, store_dir, "postCMakeBuild")
-    configured = project.configure("-DCMAKE_C_FLAGS=-ftime-trace")
-    if "Clang" not in configured.stdout:
-        pytest.skip("-ftime-trace is a Clang flag")
-    project.build()
-
-    (summary,) = Store(store_dir).summaries()
-    data = Store(store_dir).captures_dir / summary.capture_id / "raw" / "core.cmake" / "data"
-    assert len(list((data / "compile-trace").glob("*.json"))) == 3
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path) -> None:
-    """The postGenerate capture of a project with tests holds ctest's listing for the tree."""
-    project = make_project("with_tests", tmp_path, cmake_binary)
-    store_dir = tmp_path / "store"
-    _instrument(project, store_dir, "postGenerate")
-    project.configure()
-
-    store = Store(store_dir)
-    (summary,) = store.summaries()
-    directory = store.captures_dir / summary.capture_id
-    listing = json.loads((directory / "raw" / "core.cmake" / "ctest.json").read_text())
-    tests = listing["tests"]
-    assert sorted(test["name"] for test in tests) == ["failing", "fast", "medium", "slow"]
-    build = str(project.build_dir.resolve())
-    for test in tests:
-        (working_dir,) = (
-            p["value"] for p in test["properties"] if p["name"] == "WORKING_DIRECTORY"
-        )
-        assert working_dir == build
-    assert dump.read_manifest(directory).warnings == ()
+    (configure,) = Store(store_dir).operations()
+    (path,) = configure.snippet_paths()
+    assert json.loads(path.read_text()) == snippet
 
 
 def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Without a usable ctest the capture is still stored; the manifest says what is missing."""
+    """Without a usable ctest the configure is still stored; the manifest says what is missing."""
     build = tmp_path / "build"
-    data = build / ".cmake" / "instrumentation" / "v1" / "data"
-    data.mkdir(parents=True)
     failing = shutil.which("false")
     assert failing is not None
+    configure = {"role": "configure", "timeStart": START_MS, "duration": 1, "cmakeContent": CONTENT}
+    index = _index(build, ("configure-1.json", configure))
     (build / "CMakeCache.txt").write_text(f"CMAKE_CTEST_COMMAND:INTERNAL={failing}\n")
-    (data / "generate-1.json").write_text("{}", encoding="utf-8")
-    index = data / "index-1.json"
-    index.write_text(
-        json.dumps(
-            {
-                "version": {"major": 1, "minor": 2},
-                "buildDir": str(build),
-                "dataDir": str(data),
-                "hook": "postGenerate",
-                "snippets": ["generate-1.json"],
-            }
-        ),
-        encoding="utf-8",
-    )
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
-    assert "WARNING: tests not listed: ctest --show-only failed" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "WARNING: postGenerate: tests not listed: ctest --show-only failed" in err
 
     store = Store(store_dir)
-    (summary,) = store.summaries()
-    directory = store.captures_dir / summary.capture_id
-    (warning,) = dump.read_manifest(directory).warnings
+    (stored,) = store.operations()
+    (warning,) = store.manifest(stored).warnings
     assert warning.startswith("tests not listed: ctest --show-only failed")
-    assert not (directory / "raw" / "core.cmake" / "ctest.json").exists()
+    assert not (stored.path / "ctest.json").exists()
 
 
 def test_a_missing_snippet_stores_nothing_and_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The callback exits 1 and names the file; no half capture is left in the store."""
-    data = tmp_path / "data"
-    data.mkdir()
-    index = data / "index-1.json"
-    index.write_text(
-        json.dumps(
-            {
-                "version": {"major": 1, "minor": 2},
-                "buildDir": str(tmp_path / "build"),
-                "dataDir": str(data),
-                "hook": "postCMakeBuild",
-                "snippets": ["ghost-1.json"],
-            }
-        ),
-        encoding="utf-8",
-    )
+    """The callback exits 1 and names the file; nothing is left in the store."""
+    configure = {"role": "configure", "timeStart": START_MS, "duration": 1, "cmakeContent": CONTENT}
+    index = _index(tmp_path / "build", ("configure-1.json", configure))
+    document = json.loads(index.read_text())
+    document["snippets"].append("ghost-1.json")
+    index.write_text(json.dumps(document))
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 1
     assert "ghost-1.json" in capsys.readouterr().err
-    assert Store(store_dir).summaries() == []
+    assert not store_dir.exists()
 
 
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_build_tree_with_a_space_in_its_path_records_its_runs(
-    tmp_path: Path, cmake_binary: Path
+def test_a_content_file_that_is_gone_is_a_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """CMake hands the index path to the callback intact even when the path has a space."""
-    from tests.conftest import FIXTURES
-
-    root = tmp_path / "with space"
-    source = root / "src"
-    shutil.copytree(FIXTURES / "chain", source)
-    project = CMakeProject(
-        source_dir=source,
-        build_dir=root / "build dir",
-        cmake=cmake_binary,
-        generator="Ninja",
-        capture_root=root / "capture",
+    """CMake deletes the content files of older configures; the build is stored without it."""
+    gone = "content/cmake-2026-11-30T00-00-00-0000.json"
+    build = {"role": "cmakeBuild", "timeStart": START_MS, "duration": 1, "cmakeContent": gone}
+    index = _index(tmp_path / "build", ("cmakeBuild-1.json", build))
+    assert main(["capture", str(index), "--store", str(tmp_path / "store")]) == 0
+    assert f"WARNING: postGenerate: {gone}: referenced but missing, not stored" in (
+        capsys.readouterr().err
     )
-    store_dir = root / "store"
-    _instrument(project, store_dir, "postCMakeBuild")
-    project.configure()
-    project.build()
-
-    store = Store(store_dir)
-    # Only the build hook is registered, so configure and generate land in its index too.
-    assert _roles(store, "postCMakeBuild") == {**CHAIN_BUILD_ROLES, "configure": 1, "generate": 1}
-    assert dump.read_manifest(_newest(store, "postCMakeBuild")).build_dir == str(
-        project.build_dir.resolve()
-    )
-
-
-def _write(path: Path, document: object = None) -> None:
-    """Write a JSON file, creating its directory."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(document if document is not None else {}), encoding="utf-8")
-
-
-def test_every_referenced_file_is_mirrored_once_and_the_odd_ones_warn(tmp_path: Path) -> None:
-    """Content and trace files keep their data-relative paths; bad references only warn."""
-    data = tmp_path / "data"
-    _write(data / "content" / "cmake-1.json")
-    _write(data / "compile-trace" / "a.c-1.json")
-    _write(data / "trace" / "trace-1.json")
-    _write(data / "configure-1.json", {"cmakeContent": "content/cmake-1.json"})
-    _write(data / "generate-1.json", {"cmakeContent": "content/cmake-1.json"})
-    _write(
-        data / "compile-1.json",
-        {"traceFile": "compile-trace/a.c-1.json", "cmakeContent": None},
-    )
-    _write(data / "compile-2.json", {"traceFile": "compile-trace/gone-1.json"})
-    _write(data / "compile-3.json", {"traceFile": "/etc/hostname"})
-    _write(data / "compile-4.json", {"traceFile": "../outside.json"})
-    _write(
-        data / "index-1.json",
-        {
-            "snippets": [f"{stem}.json" for stem in sorted(p.stem for p in data.glob("*-?.json"))],
-            "trace": "trace/trace-1.json",
-        },
-    )
-    _write(tmp_path / "outside.json")
-
-    raw = tmp_path / "raw"
-    names = tuple(json.loads((data / "index-1.json").read_text())["snippets"])
-    warnings = capture.copy_index(data / "index-1.json", data, raw, snippets=names)
-
-    mirrored = sorted(
-        str(path.relative_to(capture.data_dir(raw)))
-        for path in capture.data_dir(raw).rglob("*.json")
-    )
-    assert mirrored == [
-        "compile-1.json",
-        "compile-2.json",
-        "compile-3.json",
-        "compile-4.json",
-        "compile-trace/a.c-1.json",
-        "configure-1.json",
-        "content/cmake-1.json",
-        "generate-1.json",
-        "trace/trace-1.json",
-    ]
-    assert capture.index_path(raw).is_file()
-    assert warnings == (
-        "compile-trace/gone-1.json: referenced but missing, not copied",
-        "/etc/hostname: not inside the data directory, not copied",
-        "../outside.json: not inside the data directory, not copied",
-    )
-    assert not (tmp_path / "raw" / "outside.json").exists()
+    store = Store(tmp_path / "store")
+    (stored,) = store.operations()
+    assert store.manifest(stored).warnings == (f"{gone}: referenced but missing, not stored",)
+    assert not (stored.key_dir / "content").exists()
 
 
 def test_a_snippet_name_outside_the_data_directory_is_refused(tmp_path: Path) -> None:
-    """The index's own snippet list gets the same check as the files the snippets name."""
-    data = tmp_path / "data"
-    _write(tmp_path / "outside.json")
+    """The index's snippet list gets the same check as the files the snippets name."""
+    (tmp_path / "outside.json").write_text("{}")
     for name in ("../outside.json", str(tmp_path / "outside.json")):
-        _write(data / "index-1.json", {"snippets": [name]})
-        with pytest.raises(ValueError, match="not inside the data directory"):
-            capture.copy_index(data / "index-1.json", data, tmp_path / "raw", snippets=(name,))
-    assert not (tmp_path / "raw" / "outside.json").exists()
+        index = _index(tmp_path / "build")
+        document = json.loads(index.read_text())
+        document["snippets"] = [name]
+        index.write_text(json.dumps(document))
+        assert main(["capture", str(index), "--store", str(tmp_path / "store")]) == 1
+    assert not (tmp_path / "store").exists()

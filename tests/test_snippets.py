@@ -1,4 +1,4 @@
-"""Indexes and snippets become run commands, with every data version and edge case covered."""
+"""Snippets become run commands, with every data version and edge case covered."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ import pytest
 from longpole.cmake.snippets import (
     MAPPED_FIELDS,
     command_from_snippet,
-    read_index,
+    data_version,
     read_show_only,
 )
-from longpole.errors import IndexFormatError, SnippetFormatError
+from longpole.errors import SnippetFormatError
 from longpole.jsonfields import Json
 from longpole.model import DataVersion, HostLoad, ProcessMetrics
 from longpole.paths import PathRoots, RootedPath
@@ -44,44 +44,11 @@ def _compile_snippet(minor: int = 0, **overrides: object) -> Json:
     return snippet
 
 
-def _write_index(directory: Path, snippets: list[str], **overrides: object) -> Path:
-    """Write a minimal index file into ``directory``."""
-    index: Json = {
-        "version": {"major": 1, "minor": 0},
-        "buildDir": str(directory / "build"),
-        "dataDir": str(directory),
-        "hook": "postCMakeBuild",
-        "snippets": snippets,
-    }
-    index.update(overrides)
-    path = directory / "index.json"
-    path.write_text(json.dumps(index), encoding="utf-8")
-    return path
-
-
-def test_empty_index_lists_no_snippets(tmp_path: Path) -> None:
-    """``postCMakeWorkflow`` hands over an index with no snippets; that reads as zero."""
-    index = read_index(_write_index(tmp_path, [], hook="postCMakeWorkflow"))
-    assert index.hook == "postCMakeWorkflow"
-    assert index.snippet_paths == ()
-
-
-def test_index_resolves_snippets_against_data_dir(tmp_path: Path) -> None:
-    """Snippet paths are joined to the recorded dataDir, or to an override for relocated copies."""
-    (tmp_path / "compile-1.json").write_text(json.dumps(_compile_snippet()), encoding="utf-8")
-    path = _write_index(tmp_path, ["compile-1.json"])
-
-    index = read_index(path)
-    assert index.snippet_paths == (tmp_path / "compile-1.json",)
-    assert index.version == DataVersion(major=1, minor=0)
-    assert index.build_dir == tmp_path / "build"
-    assert index.system is None
-    assert index.trace_path is None
-
-    elsewhere = tmp_path / "copy"
-    elsewhere.mkdir()
-    relocated = read_index(path, data_dir=elsewhere)
-    assert relocated.snippet_paths == (elsewhere / "compile-1.json",)
+def test_the_data_version_is_read_from_the_snippet() -> None:
+    """Each snippet carries the version it was written in; one without it is malformed."""
+    assert data_version(_compile_snippet(minor=2)) == DataVersion(major=1, minor=2)
+    with pytest.raises(SnippetFormatError, match="version"):
+        data_version({"role": "compile"})
 
 
 def test_show_only_is_read_from_the_snippet(tmp_path: Path) -> None:
@@ -103,38 +70,6 @@ def test_a_missing_or_mistyped_snippet_is_an_error_when_asking_show_only(tmp_pat
     bad.write_text(json.dumps(_compile_snippet(showOnly="yes")), encoding="utf-8")
     with pytest.raises(SnippetFormatError, match="showOnly"):
         read_show_only(bad)
-
-
-def test_non_json_index_is_a_format_error(tmp_path: Path) -> None:
-    """Garbage in the index file is named as such."""
-    path = tmp_path / "index.json"
-    path.write_text("not json", encoding="utf-8")
-    with pytest.raises(IndexFormatError, match="not JSON"):
-        read_index(path)
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_real_indexes_read_back_with_every_snippet(built_chain: BuiltChain) -> None:
-    """What CMake wrote for the chain fixture reads back with roles that match the raw counts."""
-    expected_minor = {3: 0, 4: 1, 5: 2}[built_chain.version[1]]
-    for capture in built_chain.captures:
-        index = read_index(
-            capture.directory / "index.json", data_dir=capture.directory / "snippets"
-        )
-
-        assert index.version == DataVersion(major=1, minor=expected_minor)
-        assert index.hook == capture.hook
-        assert index.build_dir == built_chain.project.build_dir
-        roles: dict[str, int] = {}
-        for path in index.snippet_paths:
-            role = json.loads(path.read_text(encoding="utf-8"))["role"]
-            roles[role] = roles.get(role, 0) + 1
-        assert roles == capture.roles()
-
-        assert index.system is not None
-        assert index.system.logical_cpus is not None
-        assert index.system.logical_cpus > 0
 
 
 ROOTS = PathRoots.of(build_dir="/build", source_root="/src")
@@ -276,12 +211,12 @@ def test_real_build_snippets_become_commands_without_losing_a_field(
 ) -> None:
     """On a real build every snippet maps, and what the model has no slot for is in extra."""
     capture = built_chain.build_capture
-    index = read_index(capture.directory / "index.json", data_dir=capture.directory / "snippets")
     project = built_chain.project
     roots = PathRoots.of(build_dir=str(project.build_dir), source_root=str(project.source_dir))
+    expected_minor = {3: 0, 4: 1, 5: 2}[built_chain.version[1]]
     commands: list[Command] = []
-    for number, path in enumerate(index.snippet_paths):
-        document = json.loads(path.read_text(encoding="utf-8"))
+    for number, document in enumerate(capture.snippets):
+        assert data_version(document) == DataVersion(major=1, minor=expected_minor)
         command, warnings = command_from_snippet(
             document, id=f"build:{number}", session="build", roots=roots
         )

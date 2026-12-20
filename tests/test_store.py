@@ -1,4 +1,4 @@
-"""Runs round-trip through the dump format, and the store finds them again by reference."""
+"""The store keeps operations by configure key and runs, and finds them again by reference."""
 
 from __future__ import annotations
 
@@ -10,318 +10,248 @@ from pathlib import Path
 
 import pytest
 
-from longpole import capture, dump
-from longpole.cmake import fileapi, snippets
-from longpole.errors import (
-    DumpFormatError,
-    UnknownReferenceError,
-)
-from longpole.model import DataVersion, Environment, Manifest, new_capture_id
+from longpole.errors import StoreFormatError, UnknownReferenceError
+from longpole.model import Manifest, Tree
 from longpole.run import Run, RunHeader, TargetGraph
 from longpole.store import (
-    CaptureSummary,
+    Operation,
+    OperationKind,
     Store,
     configure_key,
     key_time,
     operation_name,
     operation_time,
 )
-from tests.conftest import BuiltChain
-from tests.support.captures import (
-    CaptureSpec,
-    sample_capture,
-    write_capture,
-    write_dump,
-)
+
+CONTENT_A = "content/cmake-2026-12-01T00-00-00-0000.json"
+CONTENT_B = "content/cmake-2026-12-01T01-00-00-0000.json"
+KEY_A = configure_key(CONTENT_A, Path("/a/build"))
+KEY_B = configure_key(CONTENT_B, Path("/b/build"))
+START = 1_796_083_201_000
+"""One second after the configure of :data:`KEY_A`."""
 
 
-def _dump(run: CaptureSpec, tmp_path: Path) -> Path:
-    """Write a capture's dump under ``tmp_path/<capture_id>`` from synthesised raw files."""
-    return write_dump(tmp_path / run.capture_id, run)
+def _write(
+    store: Store,
+    key: str,
+    kind: OperationKind,
+    start_ms: int,
+    *,
+    labels: tuple[str, ...] = (),
+    show_only: bool = False,
+) -> Operation:
+    """Store an operation of one snippet the way the callback does."""
+
+    def fill(staging: Path) -> Manifest:
+        snippet = {"role": kind, "timeStart": start_ms, "duration": 1}
+        if show_only:
+            snippet["showOnly"] = True
+        (staging / f"{kind}-1.json").write_text(json.dumps(snippet), encoding="utf-8")
+        return Manifest(tool_version="test", hook="manual", labels=labels)
+
+    name = None if kind == "configure" else operation_name(start_ms)
+    return store.write_operation(key, kind, name, fill)
 
 
-def test_a_dump_reads_back_its_manifest_and_index(tmp_path: Path) -> None:
-    """Raw files written for a capture read back as its manifest and its index."""
-    run = sample_capture()
-    directory = _dump(run, tmp_path)
-    assert dump.read_manifest(directory) == run.manifest
-    index = dump.read_index(directory)
-    assert index.version == run.data_version
-    assert len(index.snippet_paths) == len(run.steps)
-    assert all(path.is_file() for path in index.snippet_paths)
-
-
-def test_dump_layout_matches_the_documented_format(tmp_path: Path) -> None:
-    """The files docs/dump-format.md lists are there: a manifest and CMake's own files."""
-    run = sample_capture(labels=("ci:42",))
-    directory = _dump(run, tmp_path)
-
-    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["format_version"] == 5
-    assert manifest["labels"] == ["ci:42"]
-    assert manifest["environment"]["generator"] == "Ninja"
-    assert sorted(path.name for path in directory.iterdir()) == ["manifest.json", "raw"]
-    raw = directory / "raw" / "core.cmake"
-    assert (raw / "index.json").is_file()
-    assert len(list((raw / "data").iterdir())) == len(run.steps)
-    assert (raw / "fileapi" / "codemodel-v2.json").is_file()
-
-
-def test_a_capture_without_a_reply_has_no_fileapi_directory(tmp_path: Path) -> None:
-    """Only a configure copies the File API reply into its dump."""
-    directory = _dump(sample_capture(with_graph=False, with_system=False), tmp_path)
-    assert not (directory / "raw" / "core.cmake" / "fileapi").exists()
-    assert not dump.reply_dir(directory).is_dir()
-
-
-def test_format_4_capture_is_refused(tmp_path: Path) -> None:
-    """A capture of the older layout says so instead of failing on a missing field."""
-    directory = _dump(sample_capture(), tmp_path)
-    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    manifest["format_version"] = 4
-    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(DumpFormatError, match="is format 4; this longpole reads format 5"):
-        dump.read_manifest(directory)
-
-
-def test_warnings_survive_the_manifest(tmp_path: Path) -> None:
-    """What the copy could not store reads back as written."""
-    run = sample_capture()
-    manifest = dump.read_manifest(_dump(run, tmp_path))
-    assert manifest.warnings == ("tests not listed: no ctest",)
-
-
-def test_a_capture_with_an_unreadable_index_is_a_problem_not_a_crash(tmp_path: Path) -> None:
-    """One capture's index is gone: it lists with the reason, and the others still list."""
+def test_an_operation_is_written_whole_with_its_manifest_last(tmp_path: Path) -> None:
+    """The folder holds the snippets and the manifest; nothing of the staging stays."""
     store = Store(tmp_path / "store")
-    broken = write_capture(store, sample_capture(capture_id="20261031T120000.000Z-bad001"))
-    write_capture(store, sample_capture(capture_id="20261031T120001.000Z-good01"))
-    (broken / "raw" / "core.cmake" / "index.json").unlink()
-    bad, good = store.summaries()
-    assert bad.problem is not None
-    assert "index or snippets unreadable" in bad.problem
-    assert bad.step_count == 0
-    assert good.problem is None
-    assert good.step_count > 0
+    build = _write(store, KEY_A, "build", START, labels=("ci",))
+    assert build.id == f"{KEY_A}/build/{operation_name(START)}"
+    assert build.path == store.root / KEY_A / "build" / operation_name(START)
+    assert sorted(path.name for path in build.path.iterdir()) == ["build-1.json", "manifest.json"]
+    assert [path.name for path in build.snippet_paths()] == ["build-1.json"]
+    assert store.manifest(build) == Manifest(tool_version="test", hook="manual", labels=("ci",))
+    assert sorted(path.name for path in (store.root / KEY_A).iterdir()) == ["build"]
 
 
-def test_a_fill_that_raises_leaves_no_staging_directory(tmp_path: Path) -> None:
-    """A crash while filling is passed on, and nothing half-written stays under captures/."""
+def test_a_fill_that_raises_leaves_nothing(tmp_path: Path) -> None:
+    """A crash while filling is passed on, and neither the folder nor the staging stays."""
     store = Store(tmp_path / "store")
 
-    def fill(directory: Path) -> Manifest:
-        (directory / "raw").mkdir()
+    def fill(staging: Path) -> Manifest:
+        (staging / "build-1.json").write_text("{}")
         raise OSError("disk full")
 
     with pytest.raises(OSError, match="disk full"):
-        store.write("20261031T120000.000Z-abc123", fill)
-    assert list(store.captures_dir.iterdir()) == []
+        store.write_operation(KEY_A, "build", operation_name(START), fill)
+    assert list((store.root / KEY_A).iterdir()) == []
+    assert store.operations() == []
 
 
-def test_broken_manifest_is_a_dump_format_error(tmp_path: Path) -> None:
-    """A manifest with a wrong field type is reported as a dump problem with the location."""
-    directory = _dump(sample_capture(), tmp_path)
-    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    manifest["hook"] = 7
-    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(DumpFormatError, match="hook"):
-        dump.read_manifest(directory)
-
-
-def test_run_ids_sort_by_time() -> None:
-    """Ids embed the capture time, so lexical order is capture order."""
-    earlier = new_capture_id(datetime(2026, 10, 31, 12, 0, 0, 100_000, tzinfo=UTC))
-    later = new_capture_id(datetime(2026, 10, 31, 12, 0, 0, 900_000, tzinfo=UTC))
-    assert earlier.startswith("20261031T120000.100Z-")
-    assert len(earlier) == len("20261031T120000.100Z-") + 6
-    assert earlier < later, "milliseconds order two runs of the same second"
-
-
-def _three_captures(store: Store) -> list[CaptureSpec]:
-    """Store three runs with distinct ids, commits and labels."""
-    runs = [
-        sample_capture(
-            capture_id="20261031T120000.000Z-000001",
-            labels=("first",),
-        ),
-        sample_capture(
-            capture_id="20261031T120100.000Z-000002",
-            labels=("ci:7",),
-            build_dir="/elsewhere/build",
-        ),
-        sample_capture(
-            capture_id="20261031T120200.000Z-000003",
-            labels=(),
-        ),
-    ]
-    for run in runs:
-        write_capture(store, run)
-    return runs
-
-
-def test_store_lists_oldest_first_and_the_last_name_is_the_latest(tmp_path: Path) -> None:
-    """Summaries come out in name order, which is capture order; the store holds runs only."""
-    store = Store(tmp_path / "store")
-    runs = _three_captures(store)
-    assert [s.capture_id for s in store.summaries()] == [r.capture_id for r in runs]
-    first = CaptureSummary.read(store.captures_dir / runs[0].capture_id)
-    assert store.summaries()[0] == first
-    assert first.step_count == len(runs[0].steps)
-    assert store.resolve("latest") == store.captures_dir / runs[2].capture_id
-    assert [path.name for path in (tmp_path / "store").iterdir()] == ["captures"]
-
-
-def test_references_resolve_to_the_right_run(tmp_path: Path) -> None:
-    """latest, latest~N, id prefixes and label: all find their run; a path is itself."""
-    store = Store(tmp_path / "store")
-    first, second, third = _three_captures(store)
-    directory = store.captures_dir
-    assert store.resolve("latest") == directory / third.capture_id
-    assert store.resolve("latest~1") == directory / second.capture_id
-    assert store.resolve("latest~2") == directory / first.capture_id
-    assert store.resolve("20261031T120000") == directory / first.capture_id
-    assert store.resolve("label:ci:7") == directory / second.capture_id
-    assert store.resolve(str(directory / second.capture_id)) == directory / second.capture_id
-
-
-def test_unresolvable_references_say_why(tmp_path: Path) -> None:
-    """Nothing found, too far back, and an ambiguous prefix are distinct messages."""
-    store = Store(tmp_path / "store")
-    _three_captures(store)
-    with pytest.raises(UnknownReferenceError, match="no capture matches"):
-        store.resolve("zzz")
-    with pytest.raises(UnknownReferenceError, match="only 3"):
-        store.resolve("latest~3")
-    with pytest.raises(UnknownReferenceError, match="ambiguous"):
-        store.resolve("20261031T12")
-    with pytest.raises(UnknownReferenceError, match="labelled"):
-        store.resolve("label:nope")
-
-
-def test_empty_store_has_no_latest(tmp_path: Path) -> None:
-    """A store that was never written to is empty, not broken."""
-    store = Store(tmp_path / "store")
-    assert store.summaries() == []
-    with pytest.raises(UnknownReferenceError):
-        store.resolve("latest")
-
-
-def test_list_filters_by_build_dir_and_label(tmp_path: Path) -> None:
-    """Filters narrow the listing without changing its order."""
-    store = Store(tmp_path / "store")
-    first, second, third = _three_captures(store)
-    assert [s.capture_id for s in store.list(build_dir=Path("/work/project/build"))] == [
-        first.capture_id,
-        third.capture_id,
-    ]
-    assert [s.capture_id for s in store.list(label="ci:7")] == [second.capture_id]
-    since = datetime(2026, 10, 31, 12, 1, 0, tzinfo=UTC)
-    assert [s.capture_id for s in store.list(since=since)] == [
-        second.capture_id,
-        third.capture_id,
-    ]
-
-
-def test_writing_the_same_id_twice_is_refused(tmp_path: Path) -> None:
-    """Run ids are unique; a second write with the same id is an error, not an overwrite."""
-    store = Store(tmp_path / "store")
-    write_capture(store, sample_capture())
-    with pytest.raises(FileExistsError):
-        write_capture(store, sample_capture())
-
-
-def test_prune_keeps_the_newest_and_fixes_latest(tmp_path: Path) -> None:
-    """Pruning by count removes the oldest runs and leaves the index consistent."""
-    store = Store(tmp_path / "store")
-    first, second, third = _three_captures(store)
-    removed = store.prune(keep=1)
-    assert removed == [first.capture_id, second.capture_id]
-    assert [s.capture_id for s in store.summaries()] == [third.capture_id]
-    assert not (store.captures_dir / first.capture_id).exists()
-    assert store.resolve("latest") == store.captures_dir / third.capture_id
-
-
-def test_prune_by_age_uses_the_capture_time(tmp_path: Path) -> None:
-    """Runs captured before the window go; a run from last year is gone, today's stays."""
-    store = Store(tmp_path / "store")
-    old = sample_capture(capture_id="20250101T000000.000Z-000001")
-    recent = sample_capture(capture_id=new_capture_id(datetime.now(UTC)))
-    write_capture(store, old)
-    write_capture(store, recent)
-    assert store.prune(older_than=timedelta(days=30)) == [old.capture_id]
-    assert store.resolve("latest") == store.captures_dir / recent.capture_id
-
-    assert store.prune(older_than=timedelta(seconds=-60)) == [recent.capture_id]
-    assert store.summaries() == []
-
-
-def _copy_real_capture(
-    directory: Path, index: snippets.Index, built_chain: BuiltChain, manifest: Manifest
-) -> Manifest:
-    """What the callback does with a real index: copy it, its snippets and the reply."""
-    capture.copy_index(
-        index.path,
-        index.path.parent / "snippets",
-        capture.raw_dir(directory),
-        snippets=tuple(path.name for path in index.snippet_paths),
-    )
-    capture.copy_reply(fileapi.reply_dir(built_chain.project.build_dir), capture.raw_dir(directory))
-    return manifest
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_a_real_capture_round_trips_through_the_store(
-    built_chain: BuiltChain, tmp_path: Path
+def test_a_second_configure_of_a_key_is_refused_before_anything_is_written(
+    tmp_path: Path,
 ) -> None:
-    """What the callback copies from a real build lists with its steps and reads back as copied."""
-    recorded = built_chain.build_capture
-    index = snippets.read_index(
-        recorded.directory / "index.json", data_dir=recorded.directory / "snippets"
-    )
-    capture_id = new_capture_id(datetime.now(UTC))
-    manifest = Manifest(
-        tool_version="test",
-        hook=index.hook,
-        build_dir=str(index.build_dir),
-        environment=Environment(
-            cmake_version=".".join(map(str, built_chain.version)), generator="Ninja"
-        ),
-        labels=("test",),
-    )
+    """A key has one configure; ``fill`` does not even run."""
     store = Store(tmp_path / "store")
-    store.write(
-        capture_id,
-        lambda directory: _copy_real_capture(directory, index, built_chain, manifest),
+    _write(store, KEY_A, "configure", START)
+
+    def fill(staging: Path) -> Manifest:
+        raise AssertionError("fill ran")
+
+    with pytest.raises(FileExistsError, match="configure"):
+        store.write_operation(KEY_A, "configure", None, fill)
+
+
+def test_a_taken_name_gets_a_suffix(tmp_path: Path) -> None:
+    """Two builds that start in one millisecond keep both."""
+    store = Store(tmp_path / "store")
+    first = _write(store, KEY_A, "build", START)
+    second = _write(store, KEY_A, "build", START)
+    third = _write(store, KEY_A, "build", START)
+    name = operation_name(START)
+    assert [first.name, second.name, third.name] == [name, f"{name}-2", f"{name}-3"]
+    assert second.started == first.started
+
+
+def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
+    """The first capture of a key wins; a missing content file is reported, not raised."""
+    store = Store(tmp_path / "store")
+    store.keep_tree(KEY_A, Tree(build_dir="/a/build", cmake_version="4.4.4", generator="Ninja"))
+    store.keep_tree(KEY_A, Tree(build_dir="/a/build", cmake_version="4.5.1", generator="Ninja"))
+    assert store.tree(KEY_A) == Tree(build_dir="/a/build", cmake_version="4.4.4", generator="Ninja")
+    assert store.tree(KEY_B) is None
+
+    source = tmp_path / "data" / CONTENT_A
+    source.parent.mkdir(parents=True)
+    source.write_text('{"first": true}')
+    assert store.keep_content(KEY_A, source)
+    source.write_text('{"first": false}')
+    assert store.keep_content(KEY_A, source)
+    assert json.loads((store.root / KEY_A / CONTENT_A).read_text()) == {"first": True}
+    assert not store.keep_content(KEY_B, tmp_path / "data" / CONTENT_B)
+    assert not (store.root / KEY_B / "content").exists()
+
+
+def test_operations_come_oldest_first_across_keys(tmp_path: Path) -> None:
+    """Times order them, not names; runs, staging leftovers and unfinished folders are not read."""
+    store = Store(tmp_path / "store")
+    a_configure = _write(store, KEY_A, "configure", START)
+    a_build = _write(store, KEY_A, "build", START + 1000)
+    b_configure = _write(store, KEY_B, "configure", START)
+    b_build = _write(store, KEY_B, "build", START + 3_600_000)
+    a_test = _write(store, KEY_A, "test", START + 3_700_000)
+    store.write_run(_run("20261031T120000.000Z-000001"))
+    (store.root / KEY_A / ".staging-x").mkdir()
+    (store.root / KEY_A / "build" / operation_name(START + 2000)).mkdir()
+    (store.root / "notes").mkdir()
+
+    assert store.keys() == [KEY_A, KEY_B]
+    assert store.operations() == [a_configure, a_build, b_configure, b_build, a_test]
+    assert store.operations(("build",)) == [a_build, b_build]
+    assert Store(tmp_path / "nothing").operations() == []
+
+
+def test_references_find_operations(tmp_path: Path) -> None:
+    """latest, latest~N, a name or its prefix, a key for its configure, and label:."""
+    store = Store(tmp_path / "store")
+    configure = _write(store, KEY_A, "configure", START)
+    first = _write(store, KEY_A, "build", START + 1000, labels=("ci:7",))
+    second = _write(store, KEY_A, "build", START + 1000)
+    test = _write(store, KEY_A, "test", START + 5000)
+    assert store.resolve("latest") == test
+    assert store.resolve("latest", ("build",)) == second
+    assert store.resolve("latest~1", ("build",)) == first
+    assert store.resolve(operation_name(START + 1000)) == first, "a whole name is no prefix"
+    assert store.resolve(f"{operation_name(START + 1000)}-2") == second
+    assert store.resolve(KEY_A[:-3]) == configure
+    assert store.resolve("label:ci:7") == first
+    assert store.resolve_key("latest") == KEY_A
+
+
+def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
+    """Nothing found, too far back, no such label and an ambiguous prefix are distinct."""
+    store = Store(tmp_path / "store")
+    _write(store, KEY_A, "build", START)
+    _write(store, KEY_A, "build", START + 1000)
+    with pytest.raises(UnknownReferenceError, match="no operation matches 'zzz'"):
+        store.resolve("zzz")
+    with pytest.raises(UnknownReferenceError, match="only 2 operation"):
+        store.resolve("latest~2")
+    with pytest.raises(UnknownReferenceError, match="no operation labelled 'nope'"):
+        store.resolve("label:nope")
+    with pytest.raises(UnknownReferenceError, match="ambiguous"):
+        store.resolve(operation_name(START)[:10])
+    with pytest.raises(UnknownReferenceError, match="only 0 operation"):
+        store.resolve("latest", ("test",))
+    with pytest.raises(UnknownReferenceError, match="no configure key matches"):
+        store.resolve_key("1999")
+
+
+def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> None:
+    """The store reads its own format only and names the operation."""
+    store = Store(tmp_path / "store")
+    build = _write(store, KEY_A, "build", START)
+    path = build.path / "manifest.json"
+    document = json.loads(path.read_text())
+    path.write_text(json.dumps({**document, "format_version": 4}))
+    with pytest.raises(StoreFormatError, match="is store format 4; this longpole reads format 5"):
+        store.manifest(build)
+    path.write_text(json.dumps({**document, "hook": 7}))
+    with pytest.raises(StoreFormatError, match="hook"):
+        store.manifest(build)
+
+
+def test_a_pass_takes_the_tests_and_install_between_its_build_and_the_next(
+    tmp_path: Path,
+) -> None:
+    """A test that starts before the build's snippet ends still counts; the newest one wins."""
+    store = Store(tmp_path / "store")
+    configure = _write(store, KEY_A, "configure", START)
+    build = _write(store, KEY_A, "build", START + 1000)
+    _write(store, KEY_A, "test", START + 1500)
+    test = _write(store, KEY_A, "test", START + 2000)
+    install = _write(store, KEY_A, "install", START + 3000)
+    later = _write(store, KEY_A, "build", START + 9000)
+    _write(store, KEY_A, "test", START + 9500)
+    _write(store, KEY_B, "test", START + 4000)
+    found = store.pass_for(build)
+    assert (found.build, found.configure, found.test, found.install) == (
+        build,
+        configure,
+        test,
+        install,
     )
-
-    directory = store.resolve("latest")
-    assert directory.name == capture_id
-    assert dump.read_manifest(directory) == manifest
-    (summary,) = store.summaries()
-    assert summary.problem is None
-    assert summary.step_count == len(index.snippet_paths)
-    copied = dump.read_index(directory)
-    assert copied.system == index.system
-    assert copied.version == DataVersion(major=1, minor={3: 0, 4: 1, 5: 2}[built_chain.version[1]])
-    raw = directory / "raw" / "core.cmake"
-    assert len(list((raw / "data").iterdir())) == summary.step_count
-    assert (raw / "fileapi").is_dir()
+    after = store.pass_for(later)
+    assert after.test is not None and after.test.name == operation_name(START + 9500)
+    assert after.install is None
 
 
-def test_runs_captured_within_one_second_keep_capture_order(tmp_path: Path) -> None:
-    """A build and the ctest run after it share a second; the milliseconds in the id order them."""
-    store = Store(tmp_path)
-    later = sample_capture(capture_id="20261031T120000.900Z-aaaaaa")
-    earlier = sample_capture(capture_id="20261031T120000.100Z-zzzzzz")
-    write_capture(store, later)
-    write_capture(store, earlier)
-    assert [summary.capture_id for summary in store.summaries()] == [
-        "20261031T120000.100Z-zzzzzz",
-        "20261031T120000.900Z-aaaaaa",
+def test_a_pass_skips_a_test_listing_and_may_lack_a_configure(tmp_path: Path) -> None:
+    """``ctest -N`` ran no test; a build whose configure was lost has none."""
+    store = Store(tmp_path / "store")
+    build = _write(store, KEY_A, "build", START + 1000)
+    test = _write(store, KEY_A, "test", START + 2000)
+    _write(store, KEY_A, "test", START + 3000, show_only=True)
+    found = store.pass_for(build)
+    assert found.configure is None
+    assert found.test == test
+
+
+def test_pruning_keys_by_count_age_and_name(tmp_path: Path) -> None:
+    """A key is as old as its newest operation; a pruned key goes whole."""
+    store = Store(tmp_path / "store")
+    _write(store, KEY_A, "build", START + 7_200_000)  # newer than everything of KEY_B
+    _write(store, KEY_B, "build", START + 3_600_500)
+    assert store.prune_keys(keep=1) == [KEY_B]
+    assert store.keys() == [KEY_A]
+    assert store.prune_keys(older_than=timedelta(days=36500)) == []
+    assert store.prune_keys(keys=[KEY_A]) == [KEY_A]
+    assert store.keys() == []
+
+
+def test_pruning_a_build_takes_its_report(tmp_path: Path) -> None:
+    """The build's folder and ``reports/<name>`` go; the rest of the key stays."""
+    store = Store(tmp_path / "store")
+    configure = _write(store, KEY_A, "configure", START)
+    build = _write(store, KEY_A, "build", START + 1000)
+    report = store.root / KEY_A / "reports" / str(build.name)
+    report.mkdir(parents=True)
+    assert store.prune_build(build) == [
+        f"{KEY_A}/build/{build.name}",
+        f"{KEY_A}/reports/{build.name}",
     ]
-    assert store.resolve("latest") == store.captures_dir / "20261031T120000.900Z-aaaaaa"
-    assert store.resolve("latest~1") == store.captures_dir / "20261031T120000.100Z-zzzzzz"
+    assert store.operations() == [configure]
 
 
 def _run(run_id: str, *, labels: tuple[str, ...] = (), build_dir: str | None = "/b") -> Run:
@@ -358,7 +288,7 @@ def _three_runs(store: Store) -> list[Run]:
     return runs
 
 
-def test_run_references_resolve_like_capture_references(tmp_path: Path) -> None:
+def test_run_references_resolve_by_id_label_and_path(tmp_path: Path) -> None:
     """latest, latest~N, id prefixes, label: and a path all find their run."""
     store = Store(tmp_path / "store")
     first, second, third = _three_runs(store)
@@ -397,14 +327,14 @@ def test_run_summaries_come_from_the_header_oldest_first(tmp_path: Path) -> None
     assert Store(tmp_path / "empty").run_summaries() == []
 
 
-def test_runs_and_captures_live_side_by_side(tmp_path: Path) -> None:
-    """A run in the store does not show up as a capture, and the other way round."""
+def test_runs_and_keys_live_side_by_side(tmp_path: Path) -> None:
+    """``runs/`` is not a key, and a key holds no run."""
     store = Store(tmp_path / "store")
-    _three_captures(store)
+    _write(store, KEY_A, "build", START)
     _three_runs(store)
-    assert len(store.summaries()) == 3
+    assert store.keys() == [KEY_A]
     assert len(store.run_summaries()) == 3
-    assert sorted(path.name for path in (tmp_path / "store").iterdir()) == ["captures", "runs"]
+    assert sorted(path.name for path in store.root.iterdir()) == sorted([KEY_A, "runs"])
 
 
 def test_a_failed_run_write_leaves_nothing_and_a_repeat_is_refused(tmp_path: Path) -> None:
@@ -450,7 +380,7 @@ def test_prune_refuses_a_negative_keep(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="keep must not be negative"):
         store.prune_runs(keep=-1)
     with pytest.raises(ValueError, match="keep must not be negative"):
-        store.prune(keep=-1)
+        store.prune_keys(keep=-1)
 
 
 def test_a_configure_key_is_cmakes_utc_time_and_a_hash_of_the_build_dir() -> None:

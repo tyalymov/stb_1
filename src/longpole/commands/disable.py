@@ -1,8 +1,8 @@
 """``longpole disable``: switch the recording off again.
 
 Deletes the query files ``longpole enable`` wrote, so CMake stops writing
-snippets and calling the callback. The capture store is left alone: it holds
-the captures, which stay readable.
+snippets and calling the callback. The store is left alone: what it holds
+stays readable.
 """
 
 from __future__ import annotations

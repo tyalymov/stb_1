@@ -104,7 +104,7 @@ The rules behind that shape:
   annotations give the types, the defaults make them optional, and the
   `Args:` section of its docstring is the help text, with the docstring's
   first paragraphs as the command's description. A command with actions of
-  its own (`captures show`/`prune`, `runs show`/`prune`) is a cyclopts `App` whose default
+  its own (`runs show`/`prune`) is a cyclopts `App` whose default
   function handles the bare command. Options several commands share, such
   as `--store` and `--output-format`, are `Annotated` aliases in
   `commands/options.py`, so their names and help text are written once and
@@ -176,8 +176,9 @@ These are the rules for plugins in this repository.
   schema and the page in the same commit. A reader refuses another version.
 - The `version` of a core section changes on its own, when the shape of that
   section's `data` changes. `report.schema.json` changes with it.
-- The capture layout is described in `docs/dump-format.md`. Its version is
-  `DUMP_FORMAT_VERSION` in `longpole/model.py`.
+- The store layout is described in `docs/store-format.md`. Its version is
+  `STORE_FORMAT_VERSION` in `longpole/model.py`; `longpole/store.py` is the
+  only module that knows the layout.
 - The vendored CMake schemas in `src/longpole/cmake/schemas/` are refreshed
   with `scripts/refresh-schemas.sh`, which also records the CMake tag.
 
@@ -210,7 +211,8 @@ Helpers in `tests/support/`:
 
 - `cmake.py`: runs a fixture project through a given CMake and collects what
   it recorded.
-- `captures.py`: ready-made captures, and the raw files a store needs for one.
+- `captures.py`: a fake build tree and the CMake files of an index, stored
+  through the real callback code; `sample_pass` records a whole pass.
 - `runs.py`: hand-made runs for the stages after assemble.
 - `reports.py`: a hand-made run taken through enrich and analyze.
 - `plugins.py`: installs a test plugin package onto `sys.path`.

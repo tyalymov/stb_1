@@ -77,7 +77,7 @@ def prune(
     older_than: Age = None,
     output_format: Output = "text",
 ) -> int:
-    """Delete old runs by count or by age; captures stay.
+    """Delete old runs by count or by age; what CMake recorded stays.
 
     Args:
         store: Store to prune.

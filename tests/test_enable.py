@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from longpole import dump
 from longpole.cli import main
 from longpole.cmake import fileapi, tooling
 from longpole.commands import enable
@@ -198,8 +197,8 @@ def test_enable_with_label_and_store_records_there_with_the_label(
     project.build()
 
     store = Store(store_dir)
-    assert [summary.hook for summary in store.summaries()] == ["postGenerate", "postCMakeBuild"]
-    assert dump.read_manifest(store.resolve("latest")).labels == ("nightly",)
+    assert [op.kind for op in store.operations()] == ["configure", "build"]
+    assert {store.manifest(op).labels for op in store.operations()} == {("nightly",)}
 
 
 def test_missing_cmake_is_a_warning_not_a_refusal(
@@ -350,4 +349,4 @@ def test_enable_asks_the_cmake_that_configured_the_tree(
     assert document["options"] == enable.query_options(expected)
 
     with_tests.configure()
-    assert [summary.hook for summary in Store(store).summaries()] == ["postGenerate"]
+    assert [op.kind for op in Store(store).operations()] == ["configure"]

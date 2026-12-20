@@ -1,7 +1,8 @@
-"""The ``core.cmake`` plugin: reads CMake's files in a capture into the records of a run.
+"""The ``core.cmake`` plugin: reads CMake's files of a pass into the records of a run.
 
-The callback stores CMake's files (:mod:`longpole.capture`); at assemble this
-plugin reads them back into the sessions and commands of the run.
+The callback stores CMake's files (:mod:`longpole.capture`) by operation; at
+assemble this plugin reads those of one pass back into the sessions and commands
+of the run.
 """
 
 from __future__ import annotations
@@ -9,13 +10,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from longpole import __version__
-from longpole.capture import ctest_path, data_dir, index_path, reply_dir
 from longpole.cmake import ctest, fileapi, snippets
 from longpole.errors import SnippetFormatError
-from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import capture_time
+from longpole.jsonfields import FieldError, Fields, Json, load_object
+from longpole.model import Environment
 from longpole.plugins.api import PLUGIN_API_VERSION, AssembleContext, CaptureInput
 from longpole.run import Command, Host, RunRecords, Session, TargetGraph, TestDefinition
+from longpole.store import CTEST, FILEAPI
 
 ID = "core.cmake"
 
@@ -35,9 +36,9 @@ _HOST_FIELDS = frozenset(
 
 
 class CMakeReader:
-    """Plugin that turns CMake's files in the selected captures into the records of a run.
+    """Plugin that turns CMake's files of a pass into the records of a run.
 
-    It makes one session per selected capture and one command per snippet,
+    It makes one session per operation of the pass and one command per snippet,
     and hands them over as the run's records.
 
     Attributes:
@@ -53,12 +54,11 @@ class CMakeReader:
     requires: tuple[str, ...] = ()
 
     def assemble(self, ctx: AssembleContext) -> tuple[str, ...]:
-        """Hand over the sessions and commands of the selected captures as the run's records.
+        """Hand over the sessions and commands of the pass as the run's records.
 
         Raises:
-            FileNotFoundError: An index or a snippet of a capture is missing.
-            IndexFormatError: An index is not v1 data.
             SnippetFormatError: A snippet is not v1 data.
+            IndexFormatError: The host in a manifest has a field of the wrong type.
         """
         sessions: list[Session] = []
         commands: list[Command] = []
@@ -86,23 +86,24 @@ class CMakeReader:
 def _session(
     capture: CaptureInput, ctx: AssembleContext
 ) -> tuple[Session, tuple[Command, ...], tuple[str, ...]]:
-    """Read one capture into its session, its commands and their warnings.
+    """Read one operation into its session, its commands and their warnings.
+
+    Commands are numbered in the order they started, the file name breaking ties.
 
     Raises:
-        FileNotFoundError: The index or a snippet is missing.
-        IndexFormatError: The index is not v1 data.
         SnippetFormatError: A snippet is not v1 data.
+        IndexFormatError: The host in the manifest has a field of the wrong type.
     """
-    index = snippets.read_index(
-        index_path(capture.raw_dir), data_dir=data_dir(capture.raw_dir), validate_schema=False
-    )
-    commands: list[Command] = []
-    warnings: list[str] = []
-    for position, path in enumerate(index.snippet_paths):
+    documents: list[Json] = []
+    for path in capture.operation.snippet_paths():
         try:
-            document = load_object(path)
+            documents.append(load_object(path))
         except FieldError as exc:
             raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
+    documents.sort(key=_start)
+    commands: list[Command] = []
+    warnings: list[str] = []
+    for position, document in enumerate(documents):
         command, found = snippets.command_from_snippet(
             document,
             id=f"{capture.kind}:{position}",
@@ -111,15 +112,11 @@ def _session(
         )
         commands.append(command)
         warnings.extend(found)
-    if commands:
-        start = min(c.start_ms for c in commands)
-        end = max(c.start_ms + c.duration_ms for c in commands)
-    else:  # an index can list nothing; the capture time is the best guess left
-        start = round(capture_time(capture.capture_id).timestamp() * 1000)
-        end = start
+    start = min(c.start_ms for c in commands)
+    end = max(c.start_ms + c.duration_ms for c in commands)
     host = None
-    if index.system is not None:
-        system = index.system
+    if capture.manifest.host is not None:
+        system = snippets.system_info_from_static(capture.manifest.host)
         host = Host(
             os_name=system.os_name,
             os_version=system.os_version,
@@ -130,26 +127,41 @@ def _session(
             total_memory_mib=system.total_memory_mib,
             extra={k: v for k, v in system.raw.items() if k not in _HOST_FIELDS},
         )
+    tree = ctx.tree
     session = Session(
         kind=capture.kind,
-        capture=capture.capture_id,
+        capture=capture.operation.id,
         hook=capture.manifest.hook,
-        data_version=index.version,
+        data_version=snippets.data_version(documents[0]),
         start_ms=start,
         duration_ms=end - start,
-        environment=capture.manifest.environment,
+        environment=Environment(
+            cmake_version=tree.cmake_version if tree else None,
+            generator=tree.generator if tree else None,
+        ),
         host=host,
     )
     return session, tuple(commands), tuple(warnings)
 
 
+def _start(document: Json) -> int:
+    """A snippet's ``timeStart``, or 0 when it has none; the command then fails with the field.
+
+    Sorting must not raise, so a snippet without a start sorts first and the
+    error comes from :func:`~longpole.cmake.snippets.command_from_snippet`, which
+    names the snippet.
+    """
+    start = document.get("timeStart")
+    return start if isinstance(start, int) else 0
+
+
 def _capture_of(ctx: AssembleContext, kind: str) -> CaptureInput | None:
-    """The selected capture of a kind, if there is one."""
+    """The operation of a kind in the pass, if there is one."""
     return next((capture for capture in ctx.captures if capture.kind == kind), None)
 
 
 def _targets(ctx: AssembleContext, commands: list[Command]) -> tuple[TargetGraph, tuple[str, ...]]:
-    """The target graph of the configure capture's File API reply, labels included.
+    """The target graph of the configure's File API reply, labels included.
 
     Raises:
         FileApiError: The reply lacks a field the File API promises.
@@ -157,11 +169,9 @@ def _targets(ctx: AssembleContext, commands: list[Command]) -> tuple[TargetGraph
     configure = _capture_of(ctx, "configure")
     if configure is None:
         return TargetGraph(), ()
-    reply = fileapi.read_reply(reply_dir(configure.raw_dir))
+    reply = fileapi.read_reply(configure.operation.path / FILEAPI)
     if reply is None:
-        return TargetGraph(), (
-            f"configure capture {configure.capture_id} has no File API reply: no targets",
-        )
+        return TargetGraph(), (f"{configure.operation.id} has no File API reply: no targets",)
     source_dir, build_dir = fileapi.codemodel_paths(reply)
     labels, notes = _labels(configure, commands)
     graph, found = fileapi.target_graph(
@@ -171,12 +181,12 @@ def _targets(ctx: AssembleContext, commands: list[Command]) -> tuple[TargetGraph
 
 
 def _content_files(capture: CaptureInput, commands: list[Command]) -> list[Path]:
-    """The CMake content files the capture's configure and generate snippets point at."""
+    """The CMake content files the operation's snippets point at, in its key's folder."""
     paths: list[Path] = []
     for command in commands:
         name = command.extra.get("cmakeContent")
         if command.session == capture.kind and isinstance(name, str):
-            path = data_dir(capture.raw_dir) / name
+            path = capture.operation.key_dir / name
             if path not in paths:
                 paths.append(path)
     return paths
@@ -199,18 +209,19 @@ def _labels(
 
 
 def _tests(ctx: AssembleContext) -> tuple[TestDefinition, ...]:
-    """The test listing of the newest selected configure or build capture that has one.
-
-    Newest means the latest capture id, whatever the pipeline order is.
+    """The test listing of the configure or the build of the pass, the build's when both have one.
 
     Raises:
         CMakeToolError: The listing lacks a field ``ctest`` promises.
     """
-    for capture in sorted(ctx.captures, key=lambda c: c.capture_id, reverse=True):
-        listing = ctest_path(capture.raw_dir)
-        if capture.kind in ("configure", "build") and listing.is_file():
+    for kind in ("build", "configure"):
+        capture = _capture_of(ctx, kind)
+        if capture is None or ctx.tree is None:
+            continue
+        listing = capture.operation.path / CTEST
+        if listing.is_file():
             return ctest.tests_from_listing(
-                load_object(listing), ctx.roots, build_dir=capture.manifest.build_dir
+                load_object(listing), ctx.roots, build_dir=ctx.tree.build_dir
             )
     return ()
 
@@ -223,11 +234,11 @@ def _attach(ctx: AssembleContext, commands: list[Command]) -> list[str]:
         capture = _capture_of(ctx, command.session)
         if not isinstance(name, str) or capture is None:
             continue
-        file = data_dir(capture.raw_dir) / name
+        file = capture.operation.path / name
         if file.is_file():
             ctx.attach(file, kind="cmake-compile-trace", command=command.id)
         else:
-            warnings.append(f"{command.id}: trace file {name} is not in the capture")
+            warnings.append(f"{command.id}: trace file {name} is not in {capture.operation.id}")
     configure = _capture_of(ctx, "configure")
     if configure is not None:
         for file in _content_files(configure, commands):

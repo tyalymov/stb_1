@@ -1,4 +1,4 @@
-"""``longpole assemble`` over captures of real CMake builds."""
+"""``longpole assemble`` over what real CMake builds recorded."""
 
 from __future__ import annotations
 
@@ -95,11 +95,11 @@ def test_a_ctest_listing_does_not_replace_the_test_run(
     project.run_ctest("-N")
     capsys.readouterr()
 
-    summaries = [s for s in Store(store).summaries() if s.hook == "postCTest"]
-    assert [s.show_only for s in summaries] == [False, True]
+    ran, listed = Store(store).operations(("test",))
     assert main(["assemble", "--store", str(store)]) == 0
     run = read_run(store / "runs" / capsys.readouterr().out.strip())
-    assert [s.capture for s in run.sessions if s.kind == "test"] == [summaries[0].capture_id]
+    assert [s.capture for s in run.sessions if s.kind == "test"] == [ran.id]
+    assert listed.id not in [s.capture for s in run.sessions]
     assert run.warnings == ()
 
 

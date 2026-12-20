@@ -14,7 +14,7 @@ class LongpoleError(Exception):
 
 
 class UsageError(LongpoleError):
-    """The arguments parsed but make no sense together, e.g. ``captures prune`` with no limit."""
+    """The arguments parsed but make no sense together, e.g. ``runs prune`` with no limit."""
 
 
 class SchemaError(LongpoleError):
@@ -57,18 +57,18 @@ class FileApiError(LongpoleError):
     """
 
 
-class DumpFormatError(LongpoleError):
-    """A capture on disk does not have the layout ``docs/dump-format.md`` describes.
+class StoreFormatError(LongpoleError):
+    """A file of the store does not have the layout ``docs/store-format.md`` describes.
 
-    Raised for a missing or malformed ``manifest.json`` or ``steps.jsonl``,
-    or a field of the wrong type.
+    Raised for a ``manifest.json`` or ``tree.json`` that is not JSON, has a field
+    of the wrong type or a missing one, or a manifest of another ``format_version``.
     """
 
 
 class UnknownReferenceError(LongpoleError):
-    """A capture reference does not name exactly one stored capture.
+    """A reference does not name exactly one stored operation or run.
 
-    Raised for an id prefix that matches nothing or several captures, a
+    Raised for a prefix that matches nothing or several of them, a
     ``label:`` with no match, or ``latest`` in an empty store.
     """
 

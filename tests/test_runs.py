@@ -13,7 +13,7 @@ from longpole.cli import main
 from longpole.model import new_capture_id
 from longpole.run import Run
 from longpole.store import Store
-from tests.support.captures import sample_capture, write_capture
+from tests.support.captures import sample_pass
 from tests.support.runs import run_of
 
 OLD = "20261031T120000.000Z-000001"
@@ -164,16 +164,16 @@ def test_prune_deletes_old_runs_and_needs_a_limit(
     assert [e["run_id"] for e in json.loads(capsys.readouterr().out)] == [NEW]
 
 
-def test_prune_by_age_and_leaves_captures_alone(
+def test_prune_by_age_and_leaves_what_cmake_recorded_alone(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """--older-than drops the old runs; captures stay in the store."""
+    """--older-than drops the old runs; the operations stay in the store."""
     store = Store(tmp_path / "store")
-    write_capture(store, sample_capture(capture_id="20200101T000000.000Z-000001"))
+    ids = sample_pass(store, tmp_path / "build", kinds=("build",))
     store.write_run(run_of(run_id="20200101T000000.000Z-000002"))
     assert main(["runs", "prune", "--older-than", "1d", "--store", str(store.root)]) == 0
     assert capsys.readouterr().out.strip() == "20200101T000000.000Z-000002"
-    assert [s.capture_id for s in store.summaries()] == ["20200101T000000.000Z-000001"]
+    assert [op.id for op in store.operations()] == [ids["build"]]
     assert store.run_summaries() == []
 
 

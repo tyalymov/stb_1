@@ -1,35 +1,41 @@
-"""Storing what CMake wrote for one index, before CMake deletes it.
+"""Storing what CMake delivers with one index, before CMake deletes it.
 
-Everything goes under ``<capture>/raw/core.cmake/``: the index, every
-snippet it listed (mirroring CMake's data directory, with the content and
-trace files they point at), after a configure the File API reply, and after
-a configure or a build the test listing. The helpers here name those places,
-so the writer and the readers cannot disagree about the layout.
-
-:func:`split` decides which operation each snippet of an index belongs to: a
-configure, a build, a test run, an install, or ``other`` for a role longpole
-does not know.
+CMake calls the callback once per hook with an index of every snippet that
+piled up in its data directory since the last hook. :func:`split` groups those
+snippets into operations: a configure, a build, a test run, an install, or
+``other`` for a role longpole does not know. :func:`record` stores each one
+under its configure key (:mod:`longpole.store`): the snippets unchanged, the
+compile traces they name, the configure's content file, the index's own trace,
+the File API reply and the test listing. Nothing is parsed beyond what the
+split needs, so data of a CMake newer than longpole is stored all the same.
 """
 
 from __future__ import annotations
 
+import logging
 import shutil
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
+from longpole import __version__
 from longpole.cmake import fileapi, tooling
-from longpole.errors import CMakeToolError
-from longpole.jsonfields import FieldError, Fields, load_object
+from longpole.errors import CMakeToolError, IndexFormatError
+from longpole.jsonfields import FieldError, Fields, Json, load_object
+from longpole.model import Manifest, Tree
+from longpole.store import (
+    CTEST,
+    FILEAPI,
+    Operation,
+    OperationKind,
+    Store,
+    configure_key,
+    operation_name,
+)
 
-if TYPE_CHECKING:
-    # store imports dump, which imports this module: a runtime import would be circular.
-    from longpole.store import OperationKind
-
-_LISTING_HOOKS = ("postGenerate", "postCMakeBuild")
-"""Hooks after which the tests can be listed: once configured, and once built."""
+log = logging.getLogger(__name__)
 
 _HEAD_KIND: Final[Mapping[str, OperationKind]] = {
     "cmakeBuild": "build",
@@ -178,120 +184,232 @@ def _count_roles(snippets: Sequence[Snippet]) -> str:
     return ", ".join(f"{counts[role]} {role}" for role in sorted(counts))
 
 
-def raw_dir(capture: Path) -> Path:
-    """Where a capture directory keeps CMake's files."""
-    return capture / "raw" / "core.cmake"
+HOOK_KIND: Final[Mapping[str, OperationKind]] = {
+    "postGenerate": "configure",
+    "postCMakeBuild": "build",
+    "postCTest": "test",
+    "postCMakeInstall": "install",
+}
+"""The operation each hook fires after; the index's own trace goes with the newest of that kind."""
+
+_LISTING_KIND: Final[Mapping[str, OperationKind]] = {
+    "postGenerate": "configure",
+    "postCMakeBuild": "build",
+}
+"""Hooks after which the tests are listed, and the operation that keeps the listing.
+
+A test whose program does not exist yet has no command in the listing, so it is
+taken once configured and again once built.
+"""
 
 
-def index_path(raw: Path) -> Path:
-    """The copy of CMake's index."""
-    return raw / "index.json"
+@dataclass(frozen=True, kw_only=True)
+class Recording:
+    """What :func:`record` did with one index.
+
+    Attributes:
+        hook: The hook that fired.
+        listed: How many snippets the index listed.
+        stored: The operations stored, by start.
+        warnings: What was not stored, or stored incomplete; a warning about one
+            operation is in its manifest too.
+    """
+
+    hook: str
+    listed: int
+    stored: tuple[Operation, ...]
+    warnings: tuple[str, ...]
 
 
-def data_dir(raw: Path) -> Path:
-    """The copy of CMake's data directory: the snippets, at the paths the index names."""
-    return raw / "data"
+@dataclass(frozen=True, kw_only=True)
+class _Index:
+    """What :func:`record` reads from an index; the vendored schema is not consulted."""
+
+    hook: str
+    build_dir: Path
+    data_dir: Path
+    snippets: tuple[str, ...]
+    trace: str | None
+    host: Json | None
 
 
-def reply_dir(raw: Path) -> Path:
-    """The copy of the File API reply, existing or not."""
-    return raw / "fileapi"
+@dataclass(frozen=True, kw_only=True)
+class _Owners:
+    """The operations of an index that keep the files the index has once."""
+
+    trace: NewOperation | None
+    reply: NewOperation | None
+    listing: NewOperation | None
 
 
-def ctest_path(raw: Path) -> Path:
-    """The test listing ``ctest --show-only`` gave, existing or not."""
-    return raw / "ctest.json"
+def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
+    """Store the operations an index delivers, each under its configure key.
 
-
-def store_files(
-    index: Path,
-    raw: Path,
-    *,
-    hook: str,
-    build_dir: Path,
-    source_data: Path,
-    snippets: tuple[str, ...],
-) -> tuple[str, ...]:
-    """Copy an index and its files into ``raw``; at ``postGenerate`` the File API reply too.
-
-    After a configure and after a build the tests are listed as well, into
-    ``ctest.json``. Returns warnings: a referenced file that is missing or
-    points outside the data directory, or a listing ``ctest`` could not
-    give. The capture is usable without them.
+    The snippets are read before anything is written, so a bad index or a missing
+    snippet stores nothing. Each operation is then written whole or not at all, one
+    after another; an error part way leaves the earlier ones stored. A snippet that
+    cannot be split, an operation without a configure key and a configure stored
+    before are left out with a warning.
 
     Raises:
-        FileNotFoundError: The index or a snippet it lists is missing.
-        FieldError: The index is not a JSON object or its ``trace`` is not a string.
+        IndexFormatError: The index lacks a field the copy needs.
+        FileNotFoundError: The index or a snippet it lists is already gone.
         ValueError: A snippet name is absolute or climbs out with ``..``.
-        OSError: A file cannot be copied.
+        OSError: The store cannot be written.
     """
-    # The reply is rewritten by every generate, so the copy taken right after
-    # one describes the tree every build until the next configure runs on.
-    reply = fileapi.reply_dir(build_dir)
-    warnings = copy_index(index, source_data, raw, snippets=snippets)
-    if hook == "postGenerate" and reply.is_dir():
-        copy_reply(reply, raw)
-    if hook in _LISTING_HOOKS:
-        warnings += _list_tests(build_dir, raw)
-    return warnings
+    source = _read_index(index)
+    found, warnings = _read_snippets(source)
+    operations, notes = split(found)
+    warnings += notes
+    if not operations:
+        return Recording(
+            hook=source.hook, listed=len(source.snippets), stored=(), warnings=tuple(warnings)
+        )
+
+    cache = tooling.read_cache(source.build_dir)
+    tree = Tree(
+        build_dir=str(source.build_dir),
+        cmake_version=cache.cmake_version,
+        generator=cache.generator,
+    )
+    owners = _Owners(
+        trace=_newest(operations, HOOK_KIND.get(source.hook)),
+        # The reply is rewritten by every generate, so the copy taken now belongs to the
+        # newest configure: the one every build until the next configure runs on.
+        reply=_newest(operations, "configure"),
+        listing=_newest(operations, _LISTING_KIND.get(source.hook)),
+    )
+    if source.trace is not None and owners.trace is None:
+        log.debug("%s: the index's trace is not stored, no operation of the hook", source.hook)
+    stored: list[Operation] = []
+    for operation in operations:
+        written, notes = _store_operation(store, operation, source, tree, labels, owners)
+        warnings += notes
+        if written is not None:
+            stored.append(written)
+    return Recording(
+        hook=source.hook,
+        listed=len(source.snippets),
+        stored=tuple(stored),
+        warnings=tuple(warnings),
+    )
 
 
-def copy_index(
-    index: Path, source_data: Path, raw: Path, *, snippets: tuple[str, ...]
-) -> tuple[str, ...]:
-    """Copy an index and what it lists into ``raw``.
-
-    What it lists is the ``snippets`` named, then each file the snippets or the index
-    point at: ``cmakeContent`` and ``traceFile`` of a snippet, ``trace`` of
-    the index. They are copied once each, to the same relative path under
-    ``data/``. ``source_data`` is CMake's data directory, the place all those
-    paths are relative to; ``raw`` is created if needed. Files are copied,
-    not moved: CMake deletes the originals itself once the callback returns.
-    Returns warnings, one per referenced file that is missing or points
-    outside the data directory; the capture is usable without it.
+def _read_index(index: Path) -> _Index:
+    """Read the fields of an index that storing needs.
 
     Raises:
-        FileNotFoundError: The index or a snippet is missing.
-        FieldError: The index is not a JSON object or its ``trace`` is not a string.
-        ValueError: A snippet name is absolute or climbs out with ``..``.
-        OSError: A file cannot be copied.
+        FileNotFoundError: The index is gone.
+        IndexFormatError: A field is missing or has the wrong type.
     """
-    trace = Fields(load_object(index)).optional_string("trace")
-    target = data_dir(raw)
-    target.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(index, index_path(raw))
+    try:
+        fields = Fields(load_object(index))
+        return _Index(
+            hook=fields.string("hook"),
+            build_dir=Path(fields.string("buildDir")).resolve(),
+            data_dir=Path(fields.string("dataDir")),
+            snippets=fields.strings("snippets"),
+            trace=fields.optional_string("trace"),
+            host=fields.optional_object("staticSystemInformation"),
+        )
+    except FieldError as exc:
+        raise IndexFormatError(f"index file {index}: {exc}; nothing recorded") from exc
+
+
+def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
+    """Read what splitting needs from each snippet; one that cannot be read is a warning.
+
+    Raises:
+        ValueError: A name is absolute or climbs out with ``..``.
+        FileNotFoundError: A snippet is gone.
+    """
+    found: list[Snippet] = []
     warnings: list[str] = []
-    referenced: dict[str, None] = {}  # ordered set: one copy per file, warnings stay in order
-    for name in snippets:
+    for name in index.snippets:
         if not _inside_data_dir(name):
             raise ValueError(f"snippet {name!r} is not inside the data directory")
-        destination = target / name
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source_data / name, destination)
         try:
-            snippet = Fields(load_object(destination))
-            for key in ("cmakeContent", "traceFile"):
-                path = snippet.optional_string(key)
-                if path is not None:
-                    referenced[path] = None
+            fields = Fields(load_object(index.data_dir / name))
+            found.append(
+                Snippet(
+                    name=name,
+                    role=fields.string("role"),
+                    start_ms=fields.integer("timeStart"),
+                    duration_ms=fields.integer("duration"),
+                    content=fields.optional_string("cmakeContent"),
+                    trace_file=fields.optional_string("traceFile"),
+                )
+            )
         except FieldError as exc:
-            warnings.append(f"{name}: cannot look for the files it references: {exc}")
-    if trace is not None:
-        referenced[trace] = None
-    for path in referenced:
-        warning = _copy_referenced(source_data, target, path)
-        if warning is not None:
-            warnings.append(warning)
-    return tuple(warnings)
+            warnings.append(f"{name}: not recorded, it cannot be read: {exc}")
+    return found, warnings
 
 
-def copy_reply(source_reply: Path, raw: Path) -> None:
-    """Copy a File API reply directory into ``raw``.
+def _newest(operations: Sequence[NewOperation], kind: OperationKind | None) -> NewOperation | None:
+    """The operation of a kind that started last, or ``None``."""
+    return max(
+        (operation for operation in operations if operation.kind == kind),
+        key=lambda operation: operation.start_ms,
+        default=None,
+    )
+
+
+def _store_operation(
+    store: Store,
+    operation: NewOperation,
+    index: _Index,
+    tree: Tree,
+    labels: tuple[str, ...],
+    owners: _Owners,
+) -> tuple[Operation | None, list[str]]:
+    """Store one operation with its key's tree and content file; returns it and its warnings.
 
     Raises:
-        OSError: A file cannot be copied.
+        FileNotFoundError: A snippet vanished since it was read.
+        OSError: The store cannot be written.
     """
-    shutil.copytree(source_reply, reply_dir(raw), dirs_exist_ok=True)
+    try:
+        key = configure_key(operation.content, index.build_dir)
+    except ValueError as exc:
+        return None, [f"{operation.kind} not recorded: {exc}"]
+    store.keep_tree(key, tree)
+    notes: list[str] = []
+    if not store.keep_content(key, index.data_dir / operation.content):
+        notes.append(f"{operation.content}: referenced but missing, not stored")
+    if operation.kind == "other":
+        roles = sorted({snippet.role for snippet in operation.snippets})
+        notes.append(f"roles this longpole does not know: {', '.join(roles)}")
+
+    def fill(staging: Path) -> Manifest:
+        for snippet in operation.snippets:
+            shutil.copy2(index.data_dir / snippet.name, staging / snippet.name)
+        referenced = [s.trace_file for s in operation.snippets if s.trace_file is not None]
+        if operation is owners.trace and index.trace is not None:
+            referenced.append(index.trace)
+        for path in referenced:
+            warning = _copy_referenced(index.data_dir, staging, path)
+            if warning is not None:
+                notes.append(warning)
+        reply = fileapi.reply_dir(index.build_dir)
+        if operation is owners.reply and reply.is_dir():
+            shutil.copytree(reply, staging / FILEAPI)
+        if operation is owners.listing:
+            notes.extend(_list_tests(index.build_dir, staging))
+        return Manifest(
+            tool_version=__version__,
+            hook=index.hook,
+            labels=labels,
+            host=index.host,
+            warnings=tuple(notes),
+        )
+
+    name = None if operation.kind == "configure" else operation_name(operation.start_ms)
+    try:
+        written = store.write_operation(key, operation.kind, name, fill)
+    except FileExistsError:
+        # A failed configure writes no snippet, so this was never seen; the first one stays.
+        return None, [f"the configure of {key} is stored already; this one was not"]
+    return written, notes
 
 
 def _inside_data_dir(path: str) -> bool:
@@ -317,12 +435,8 @@ def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
     return None
 
 
-def _list_tests(build_dir: Path, raw: Path) -> tuple[str, ...]:
-    """Write ``ctest.json`` for the build tree; the warning says why it is missing.
-
-    Before a build, a test whose executable does not exist yet has no
-    command in the listing, so the listing is taken again after the build.
-    """
+def _list_tests(build_dir: Path, target: Path) -> tuple[str, ...]:
+    """Write ``ctest.json`` for the build tree into ``target``; the warning says why not."""
     ctest = tooling.read_cache(build_dir).ctest_command
     if ctest is None:
         return ("tests not listed: the build cache names no ctest",)
@@ -330,5 +444,5 @@ def _list_tests(build_dir: Path, raw: Path) -> tuple[str, ...]:
         listing = tooling.ctest_show_only(ctest, build_dir)
     except CMakeToolError as exc:
         return (f"tests not listed: ctest --show-only failed: {exc}",)
-    ctest_path(raw).write_text(listing, encoding="utf-8")
+    (target / CTEST).write_text(listing, encoding="utf-8")
     return ()

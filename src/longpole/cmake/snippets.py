@@ -1,13 +1,9 @@
-"""Read CMake's instrumentation index and snippet files.
+"""Read CMake's instrumentation snippet files and the host description of an index.
 
-CMake hands a callback the path of an index file. The index names the build
-tree, the hook that fired and the snippet files written since the previous
-index, all relative to its data directory. Once every callback has returned,
-CMake deletes the index and the snippets, so whoever reads them has to do it
-right then or work from a copy.
-
-:func:`read_index` reads the index and validates it against the vendored
-schema. :func:`command_from_snippet` turns one snippet into a run command, and
+The callback stores CMake's files unchanged (:mod:`longpole.capture`); this module
+reads them back. :func:`command_from_snippet` turns one snippet into a run command,
+:func:`data_version` says which data version it was written in,
+:func:`system_info_from_static` reads the host an index describes, and
 :func:`read_show_only` answers the one question the store asks of a snippet
 without parsing it whole.
 """
@@ -15,10 +11,8 @@ without parsing it whole.
 from __future__ import annotations
 
 import shlex
-from dataclasses import dataclass
 from pathlib import Path
 
-from longpole.cmake.schema import validate
 from longpole.errors import IndexFormatError, SnippetFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import DataVersion, HostLoad, ProcessMetrics, SystemInfo
@@ -51,70 +45,6 @@ Every other snippet field goes to ``Command.extra``. ``cmakeContent`` and
 ``traceFile`` must stay there: ``core.cmake`` reads them from ``extra`` to
 attach the files they name.
 """
-
-
-@dataclass(frozen=True, kw_only=True)
-class Index:
-    """One parsed index file.
-
-    Attributes:
-        path: Where the index was read from.
-        version: Data version of the index and its snippets.
-        build_dir: Build tree the data belongs to, as CMake wrote it.
-        data_dir: Directory the snippet paths are relative to. Usually the
-            ``dataDir`` CMake wrote; a relocated copy may say otherwise.
-        hook: Hook that triggered the indexing, or ``manual``.
-        snippet_paths: Absolute paths of the listed snippets, in index order.
-        system: Static host information, when the query asked for it.
-        trace_path: Google Trace Event file CMake wrote, when the query asked
-            for the ``trace`` option.
-    """
-
-    path: Path
-    version: DataVersion
-    build_dir: Path
-    data_dir: Path
-    hook: str
-    snippet_paths: tuple[Path, ...]
-    system: SystemInfo | None
-    trace_path: Path | None
-
-
-def read_index(path: Path, *, data_dir: Path | None = None, validate_schema: bool = True) -> Index:
-    """Read an index file.
-
-    Nothing on disk is modified. The returned snippet paths are not checked
-    for existence.
-
-    Raises:
-        FileNotFoundError: ``path`` does not exist. CMake deletes the index
-            once callbacks finish, so a late read is a real failure.
-        IndexFormatError: The file is not a JSON object or a field has the
-            wrong type.
-        SchemaError: ``validate_schema`` is on and the document violates the
-            index schema.
-    """
-    try:
-        document = load_object(path)
-        if validate_schema:
-            validate("index", document, source=str(path))
-        fields = Fields(document)
-        recorded_data_dir = Path(fields.string("dataDir"))
-        resolved_data_dir = data_dir if data_dir is not None else recorded_data_dir
-        static = fields.optional_object("staticSystemInformation")
-        trace = fields.optional_string("trace")
-        return Index(
-            path=path,
-            version=_data_version(fields),
-            build_dir=Path(fields.string("buildDir")),
-            data_dir=resolved_data_dir,
-            hook=fields.string("hook"),
-            snippet_paths=tuple(resolved_data_dir / name for name in fields.strings("snippets")),
-            system=system_info_from_static(static) if static is not None else None,
-            trace_path=resolved_data_dir / trace if trace is not None else None,
-        )
-    except FieldError as exc:
-        raise IndexFormatError(f"index file {path}: {exc}") from exc
 
 
 def read_show_only(path: Path) -> bool:
@@ -241,6 +171,18 @@ def _system_info(static: Json) -> SystemInfo:
         total_memory_mib=fields.optional_int("totalPhysicalMemory"),
         raw=dict(static),
     )
+
+
+def data_version(snippet: Json) -> DataVersion:
+    """The data version a snippet was written in, from its ``version`` object.
+
+    Raises:
+        SnippetFormatError: ``version`` is missing or malformed.
+    """
+    try:
+        return _data_version(Fields(snippet))
+    except FieldError as exc:
+        raise SnippetFormatError(f"snippet version: {exc}") from exc
 
 
 def _data_version(fields: Fields) -> DataVersion:

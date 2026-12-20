@@ -1,9 +1,10 @@
-"""Value types the capture dump and the run share.
+"""Value types the store and the run share.
 
 The CMake data version, the per-command metrics, the static host description
-from an index, the environment of a capture, the plugin statuses of the
-stages and the manifest that says where, when and how a capture was taken.
-The run, the enriched graph and the report have modules of their own.
+from an index, the environment of a session, the plugin statuses of the
+stages, and the two files the store keeps beside CMake's: the manifest of an
+operation and the tree of a configure key. The run, the enriched graph and the
+report have modules of their own.
 
 Times are integer milliseconds, as CMake writes them. Fields that only newer
 data versions carry are ``None`` when the data predates them.
@@ -16,8 +17,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Final, Literal
 
-DUMP_FORMAT_VERSION: Final = 5
-"""Version of the on-disk capture layout described in ``docs/dump-format.md``."""
+STORE_FORMAT_VERSION: Final = 5
+"""Version of the store layout described in ``docs/store-format.md``."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -108,7 +109,7 @@ class SystemInfo:
 
 @dataclass(frozen=True, kw_only=True)
 class Environment:
-    """The tree's CMake and generator, from its cache at capture time; not in CMake's data.
+    """The tree's CMake and generator, from its ``tree.json``; not in CMake's data.
 
     Attributes:
         cmake_version: Version of the CMake that configured the tree.
@@ -120,18 +121,18 @@ class Environment:
 
 
 def new_capture_id(now: datetime) -> str:
-    """Make a capture id that sorts by capture time: ``20261031T140557.123Z-5d3136``.
+    """Make a run id that sorts by time: ``20261031T140557.123Z-5d3136``.
 
-    The id is the UTC capture time to the millisecond, then six random hex
-    digits. Milliseconds matter: a build and the ctest run right after it are
-    often captured within the same second, and the name alone has to order them.
+    The id is the UTC time to the millisecond, then six random hex digits.
+    Milliseconds matter: two runs assembled within one second are still ordered
+    by their names.
     """
     stamp = now.strftime("%Y%m%dT%H%M%S") + f".{now.microsecond // 1000:03d}Z"
     return f"{stamp}-{secrets.token_hex(3)}"
 
 
 def capture_time(capture_id: str) -> datetime:
-    """Read the capture time back from an id made by :func:`new_capture_id`."""
+    """Read the time back from an id made by :func:`new_capture_id`."""
     return datetime.strptime(capture_id[:19], "%Y%m%dT%H%M%S.%f").replace(tzinfo=UTC)
 
 
@@ -161,26 +162,43 @@ class PluginStatus:
 
 @dataclass(frozen=True, kw_only=True)
 class Manifest:
-    """What the callback knew at capture time, as ``manifest.json`` holds it.
+    """What the callback knew when it stored an operation, as its ``manifest.json`` holds it.
 
     Attributes:
-        format_version: Dump layout version, :data:`DUMP_FORMAT_VERSION`.
-        tool_version: longpole version that wrote the dump.
-        hook: Hook that produced the index: ``postCMakeBuild``, ``postCTest``,
-            ``manual`` and so on.
-        build_dir: Build tree the data came from, with symlinks resolved so
-            two spellings of one directory compare equal (``/var`` and
-            ``/private/var`` on macOS).
-        environment: Machine and checkout state.
+        format_version: Store layout version, :data:`STORE_FORMAT_VERSION`.
+        tool_version: longpole version that stored the operation.
+        hook: Hook whose index delivered the operation: ``postCMakeBuild``,
+            ``postCTest`` and so on. A plain ``ninja`` run has no hook of its own
+            and arrives with the next one of any kind.
         labels: Free-form tags the caller passed, e.g. ``sha:<commit>``.
+        host: The index's ``staticSystemInformation`` as CMake wrote it, or
+            ``None`` when the query did not ask for it.
         warnings: What could not be stored, such as a missing trace file or the
-            test listing, while the rest of the capture is usable.
+            test listing, while the rest of the operation is usable.
     """
 
-    format_version: int = DUMP_FORMAT_VERSION
+    format_version: int = STORE_FORMAT_VERSION
     tool_version: str
     hook: str
-    build_dir: str
-    environment: Environment
     labels: tuple[str, ...] = ()
+    host: dict[str, object] | None = None
     warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tree:
+    """The build tree a configure key belongs to, as its ``tree.json`` holds it.
+
+    Written by the first capture of the key, from the tree's ``CMakeCache.txt``.
+
+    Attributes:
+        build_dir: Build tree from the index, with symlinks resolved so two
+            spellings of one directory compare equal (``/var`` and
+            ``/private/var`` on macOS).
+        cmake_version: Version of the CMake that configured the tree.
+        generator: CMake generator of the tree, e.g. ``Ninja``.
+    """
+
+    build_dir: str
+    cmake_version: str | None
+    generator: str | None
