@@ -78,6 +78,10 @@ def enable(
     callback, so every capture it records goes there and carries them.
     Nothing in the project changes. 'longpole disable' undoes it.
 
+    The query is written for the CMake that configured the tree, or for the
+    cmake on PATH when the tree is not configured yet. Run enable again after
+    configuring the tree with another CMake.
+
     Args:
         build_dir: Build tree to instrument; may not exist yet.
         store: Store the callback writes to.
@@ -112,18 +116,20 @@ def write_query(
 ) -> EnableResult:
     """Write the query file for a build tree.
 
-    The ``cmake`` on PATH is asked which data version it writes, so the query
+    The CMake that configured the tree (``CMAKE_COMMAND`` in its
+    ``CMakeCache.txt``) is asked which data version it writes, so the query
     asks for exactly that (a newer minor than the reader knows is ignored
-    whole). No ``cmake``, or one older than 4.3, is a warning, not an error:
-    the file is written for data version 1.0 and starts working as soon as a
-    CMake that knows the API builds the tree. Writing the same file again is
-    harmless. The File API query is planted as well.
+    whole). A tree with no cache yet is asked of the ``cmake`` on PATH. A
+    cmake that cannot run, or one older than 4.3, is a warning, not an
+    error: the file is written for data version 1.0 and starts working as
+    soon as a CMake that knows the API builds the tree. Writing the same
+    file again is harmless. The File API query is planted as well.
 
     Raises:
         UsageError: The store path or a label has a quote or a backslash in it.
         OSError: A directory cannot be created or a file written.
     """
-    data_version = _requested_data_version()
+    data_version = _requested_data_version(build_dir)
     callback = callback_command(store=store, plugins=plugins, labels=labels)
     query = query_location(build_dir)
     query.parent.mkdir(parents=True, exist_ok=True)
@@ -135,23 +141,29 @@ def write_query(
     return EnableResult(query=query, callback=callback, file_api_query=file_api_query)
 
 
-def _requested_data_version() -> DataVersion:
-    """The data version to ask for: what ``cmake`` writes, or 1.0 when it cannot say.
+def _requested_data_version(build_dir: Path) -> DataVersion:
+    """The data version to ask for: what the tree's CMake writes, or 1.0 when it cannot say.
 
-    ``cmake`` is the one on PATH, the one that will most likely run the
-    build. Not having it, or having one older than 4.3, is a warning, not an
-    error: the query is written anyway and starts working as soon as a CMake
-    that knows the API builds the tree.
+    The CMake that configured the tree reads the query. It ignores a query
+    for a newer minor than it knows, so that CMake is the one asked. A tree
+    with no cache yet is asked of the ``cmake`` on PATH, which most likely
+    configures it. A cmake that cannot run, or one older than 4.3, is
+    a warning, not an error: the query is written anyway and starts working
+    as soon as a CMake that knows the API builds the tree.
     """
+    # A cache whose cmake is gone gets 1.0, which every CMake from 4.3 reads;
+    # asking the cmake on PATH instead could pick a minor the tree's CMake ignores.
+    cmake = tooling.read_cache(build_dir).cmake_command or Path("cmake")
     try:
-        info = tooling.describe(Path("cmake"))
+        info = tooling.describe(cmake)
     except CMakeToolError as exc:
         log.warning("%s; the query asks for data version 1.0 and its options only", exc)
         return DataVersion(major=1, minor=0)
     if info.data_version is None:
         log.warning(
-            "cmake is %s, older than 4.3: it has no instrumentation API and will record "
+            "%s is %s, older than 4.3: it has no instrumentation API and will record "
             "nothing; the query waits for a newer cmake",
+            cmake,
             info.version,
         )
         return DataVersion(major=1, minor=0)

@@ -31,7 +31,8 @@ pip install git+https://github.com/tyalymov/longpole
 ```
 
 You need Python 3.11 or newer and CMake 4.3 or newer on the machine that
-builds; `longpole enable` warns when the CMake on PATH is older.
+builds; `longpole enable` warns when the CMake that configured the tree (for
+a tree not configured yet, the one on PATH) is older.
 
 Plugins from other packages go into the same environment. For example:
 `uv tool install git+https://github.com/tyalymov/longpole --with acme-longpole`.

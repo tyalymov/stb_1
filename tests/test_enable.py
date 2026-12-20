@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,7 @@ from longpole.commands import enable
 from longpole.model import DataVersion
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
+from tests.support.cmake import CMakeProject
 from tests.support.plugins import install_plugin, plugin_source
 
 CAPTURE_HOOKS = [
@@ -281,3 +284,117 @@ def test_old_cmake_is_a_warning_not_a_refusal(
     captured = capsys.readouterr()
     assert "WARNING: cmake is 3.31.9, older than 4.3" in captured.err
     assert captured.out.startswith("enabled: ")
+
+
+def _cmake_stub(directory: Path, version: tuple[int, int, int], data_minor: int | None) -> Path:
+    """A ``cmake`` that only answers ``-E capabilities``; ``None`` leaves out the data version.
+
+    4.3 and 4.4 do not report the data version, so a stub without it stands in for them.
+    """
+    major, minor, patch = version
+    capabilities: dict[str, object] = {
+        "version": {
+            "string": f"{major}.{minor}.{patch}",
+            "major": major,
+            "minor": minor,
+            "patch": patch,
+        }
+    }
+    if data_minor is not None:
+        capabilities["instrumentation"] = {"dataVersion": {"major": 1, "minor": data_minor}}
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "cmake"
+    path.write_text(f"#!/bin/sh\necho '{json.dumps(capabilities)}'\n", encoding="utf-8")
+    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+    return path
+
+
+def _newer_cmake_first_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Put a 9.9.0 ``cmake`` that writes data version 1.99 first on PATH.
+
+    Every real CMake ignores a query for minor 99 whole, so a query asked of this one records
+    nothing. The rest of PATH stays, so the callback still finds ``longpole``.
+    """
+    stub = _cmake_stub(tmp_path / "newer", (9, 9, 0), data_minor=99)
+    monkeypatch.setenv("PATH", f"{stub.parent}{os.pathsep}{os.environ.get('PATH', '')}")
+
+
+def _cache_naming(build: Path, cmake: Path) -> None:
+    """A ``CMakeCache.txt`` that says ``cmake`` configured the tree, and nothing else."""
+    build.mkdir(parents=True, exist_ok=True)
+    (build / "CMakeCache.txt").write_text(f"CMAKE_COMMAND:INTERNAL={cmake}\n", encoding="utf-8")
+
+
+def _query(build: Path) -> dict[str, object]:
+    """The query file `enable` wrote into the tree."""
+    path = build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json"
+    document: dict[str, object] = json.loads(path.read_text(encoding="utf-8"))
+    return document
+
+
+def test_a_configured_tree_is_asked_of_the_cmake_in_its_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A tree configured with 4.3 gets a 1.0 query even when a newer cmake is first on PATH."""
+    _newer_cmake_first_on_path(tmp_path, monkeypatch)
+    build = tmp_path / "build"
+    _cache_naming(build, _cmake_stub(tmp_path / "old", (4, 3, 4), data_minor=None))
+    assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
+    assert "WARNING" not in capsys.readouterr().err
+    document = _query(build)
+    assert document["version"] == {"major": 1, "minor": 0}
+    assert document["options"] == BASE_OPTIONS
+
+
+def test_a_tree_not_configured_yet_is_asked_of_the_cmake_on_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no cache there is no other CMake to ask; the one on PATH most likely configures it."""
+    _newer_cmake_first_on_path(tmp_path, monkeypatch)
+    build = tmp_path / "build"
+    assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
+    assert _query(build)["version"] == {"major": 1, "minor": 99}
+
+
+def test_a_cache_naming_a_cmake_that_is_gone_is_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The query falls back to 1.0, which every CMake from 4.3 reads, not to the cmake on PATH."""
+    _newer_cmake_first_on_path(tmp_path, monkeypatch)
+    build = tmp_path / "build"
+    gone = tmp_path / "gone" / "cmake"
+    _cache_naming(build, gone)
+    assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
+    assert f"WARNING: cannot run {gone}" in capsys.readouterr().err
+    document = _query(build)
+    assert document["version"] == {"major": 1, "minor": 0}
+    assert document["options"] == BASE_OPTIONS
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_enable_asks_the_cmake_that_configured_the_tree(
+    with_tests: CMakeProject,
+    cmake_binary: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The query fits the session CMake that configured the tree, so its next configure records.
+
+    The cmake first on PATH writes a minor no real CMake knows; a query asked of it would
+    record nothing.
+    """
+    with_tests.configure()
+    _newer_cmake_first_on_path(tmp_path, monkeypatch)
+    store = tmp_path / "store"
+    assert main(["enable", str(with_tests.build_dir), "--store", str(store)]) == 0
+
+    # describe, not data_version_for_line: CMake 4.5 and later report the minor themselves.
+    expected = tooling.describe(cmake_binary).data_version
+    assert expected is not None
+    document = _query(with_tests.build_dir)
+    assert document["version"] == {"major": 1, "minor": expected.minor}
+    assert document["options"] == enable.query_options(expected)
+
+    with_tests.configure()
+    assert [summary.hook for summary in Store(store).summaries()] == ["postGenerate"]
