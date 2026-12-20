@@ -5,8 +5,8 @@ on what; the File API does. A client drops a query file into
 ``<build>/.cmake/api/v1/query/<client>/`` and CMake answers at generate time
 under ``.cmake/api/v1/reply/``. longpole reads ``codemodel`` version 2
 (targets, their dependencies, sources and artifacts). The query also asks for
-``toolchains`` version 1, so that a capture keeps which compiler serves which
-language; no stage reads it.
+``toolchains`` version 1, so that a stored configure keeps which compiler
+serves which language; no stage reads it.
 
 The reply exists only for a tree generated after the query was written. A
 missing reply is a normal state, reported as ``None``, so that the caller can
@@ -34,7 +34,7 @@ QUERY: Json = {
         {"kind": "toolchains", "version": 1},
     ]
 }
-"""Shared stateful query: codemodel for the graph, toolchains for the capture's record."""
+"""Shared stateful query: codemodel for the graph, toolchains for the record."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -77,7 +77,7 @@ def read_reply(reply_dir: Path) -> Reply | None:
     """Load the newest reply to our query from a reply directory, if CMake answered it.
 
     The directory is either the tree's own (:func:`reply_dir`) or a copy of
-    it, as a capture keeps.
+    it, as a stored configure keeps.
 
     Raises:
         FileApiError: A reply file exists but is not the JSON the File API

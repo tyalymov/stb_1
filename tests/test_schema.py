@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from longpole.cmake.schema import validate
-from longpole.errors import SchemaError
 from longpole.jsonfields import Json
 from tests.conftest import BuiltChain
 from tests.support.cmake import InstrumentationQuery
+from tests.support.schemas import cmake_violation
 
 
 def _snippet(**overrides: object) -> Json:
@@ -34,21 +33,20 @@ def _snippet(**overrides: object) -> Json:
 
 def test_minimal_snippet_is_valid() -> None:
     """The smallest compile snippet the schema allows passes."""
-    validate("snippet", _snippet())
+    assert cmake_violation("snippet", _snippet()) is None
 
 
 def test_missing_required_field_is_reported_with_its_name() -> None:
     """A snippet without ``duration`` fails, and the message says which field is missing."""
     snippet = _snippet()
     del snippet["duration"]
-    with pytest.raises(SchemaError, match="duration"):
-        validate("snippet", snippet, source="snippet-x.json")
+    assert "duration" in (cmake_violation("snippet", snippet) or "")
 
 
 def test_error_message_points_into_the_document() -> None:
     """A bad nested value is located by its JSON path."""
-    with pytest.raises(SchemaError, match=r"at version/minor"):
-        validate("snippet", _snippet(version={"major": 1, "minor": "two"}))
+    violation = cmake_violation("snippet", _snippet(version={"major": 1, "minor": "two"}))
+    assert (violation or "").startswith("at version/minor:")
 
 
 def test_index_minor_version_outside_v1_is_rejected() -> None:
@@ -60,8 +58,7 @@ def test_index_minor_version_outside_v1_is_rejected() -> None:
         "hook": "postCMakeBuild",
         "snippets": [],
     }
-    with pytest.raises(SchemaError):
-        validate("index", index)
+    assert cmake_violation("index", index) is not None
 
 
 def test_query_we_write_is_valid() -> None:
@@ -69,7 +66,7 @@ def test_query_we_write_is_valid() -> None:
     query = InstrumentationQuery(
         hooks=("postCMakeBuild",), callbacks=("longpole capture",), options=("processMetrics",)
     )
-    validate("query", query.to_json())
+    assert cmake_violation("query", query.to_json()) is None
 
 
 @pytest.mark.cmake
@@ -77,6 +74,6 @@ def test_query_we_write_is_valid() -> None:
 def test_everything_cmake_writes_passes_its_own_schema(built_chain: BuiltChain) -> None:
     """Indexes and snippets from every installed CMake conform to the vendored schemas."""
     for capture in built_chain.captures:
-        validate("index", capture.index, source=str(capture.directory / "index.json"))
+        assert cmake_violation("index", capture.index) is None, capture.directory
         for position, snippet in enumerate(capture.snippets):
-            validate("snippet", snippet, source=f"{capture.directory}/snippets/{position}")
+            assert cmake_violation("snippet", snippet) is None, (capture.directory, position)

@@ -20,7 +20,7 @@ from longpole.model import Manifest, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
 from longpole.run import Attachment, Command, Run, RunDraft, RunRecords, SessionKind
-from longpole.store import MANIFEST, Operation
+from longpole.store import CONTENT, MANIFEST, Operation
 
 if TYPE_CHECKING:
     from longpole.export import ExportDraft
@@ -121,7 +121,7 @@ class AssembleContext:
         allowed = [
             root.resolve()
             for c in self.captures
-            for root in (c.operation.path, c.operation.key_dir / "content")
+            for root in (c.operation.path, c.operation.key_dir / CONTENT)
         ]
         inside = any(resolved.is_relative_to(root) for root in allowed)
         if not inside or resolved.name == MANIFEST:

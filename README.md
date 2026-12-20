@@ -60,9 +60,10 @@ enabled: build/.cmake/instrumentation/v1/query/longpole.json
 
 `longpole disable build` undoes it.
 
-- Captures go to the store given with `--store`. It defaults to `.longpole`
-  in the current directory, so run the later commands from the same place
-  and add `.longpole/` to your `.gitignore`.
+- The callback stores what CMake records in the store given with
+  `--store`. It defaults to `.longpole` in the current directory, so run the
+  later commands from the same place and add `.longpole/` to your
+  `.gitignore`.
 - A tree that was configured before `enable` records nothing until you run
   `cmake` on it again. The callback says so after each build.
 - The query is written for the CMake that configured the tree. If you

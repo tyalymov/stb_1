@@ -5,14 +5,15 @@ open. This page records what CMake actually does, as pinned by
 `tests/test_cmake_behaviors.py` and the fixture tests. When a new release
 changes one of these, the test fails and this table gets a new row.
 
-Observed on 2026-10-31, macOS 26 (arm64), Ninja generator, CMake 4.3.6,
-4.4.4, 4.4.5 and 4.5.0-rc2. All rows held on every version unless noted.
-On 2026-12-17 the behaviour tests also passed on CMake 4.5.1.
-Rows 14 to 16 were observed on 2026-12-16 on the same machine with CMake 4.3.4,
-4.4.4 and 4.5.1. Row 17 was observed on 2026-12-17 with the same three.
-Rows 18 to 22 were observed on 2026-12-20 with CMake 4.3.4, 4.4.4 and 4.5.1 and
-the Ninja generator; rows 18 and 22 also with Unix Makefiles. Row 9 was checked
-again that day on the same three versions, row 10 was corrected and row 23 added.
+All rows were observed on macOS 26 (arm64) with the Ninja generator, and
+held on every version listed unless a row says otherwise:
+
+- Rows 1 to 13, 2026-10-31: CMake 4.3.6, 4.4.4, 4.4.5, 4.5.0-rc2; the
+  behaviour tests passed again on 4.5.1 on 2026-12-17.
+- Rows 14 to 16, 2026-12-16: CMake 4.3.4, 4.4.4, 4.5.1.
+- Row 17, 2026-12-17: the same three.
+- Rows 18 to 23, 2026-12-20: the same three; rows 18 and 22 also with Unix
+  Makefiles. Row 9 was checked again and row 10 corrected.
 
 | # | Question | Observation | What longpole does about it |
 |---|----------|-------------|-----------------------------|

@@ -262,9 +262,9 @@ is not selected.
 
 longpole imports every selected plugin, even in a stage where it has no
 hook. At module level import only the standard library,
-`longpole.plugins.api` and the model modules. Import `rich`, `networkx`,
-`jsonschema` and your own heavy dependencies inside the hook, as `clang`
-imports its renderer inside `export`. A plugin must not import another
+`longpole.plugins.api` and the model modules. Import `rich`, `networkx` and
+your own heavy dependencies inside the hook, as `clang` imports its renderer
+inside `export`. A plugin must not import another
 plugin.
 
 The helper modules the built-in plugins share, `longpole.tables`,
@@ -275,7 +275,7 @@ A test can check the import in a fresh interpreter, as
 `tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` does:
 
 ```console
-$ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'jsonschema', 'rich'} & set(sys.modules) else 0)"
+$ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & set(sys.modules) else 0)"
 ```
 
 ## A complete example

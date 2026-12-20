@@ -12,9 +12,9 @@
 # the include, a build overrides them with -D:
 #
 #   LONGPOLE             record this tree (ON)
-#   LONGPOLE_STORE       capture store; a relative path is taken from the build
+#   LONGPOLE_STORE       the store; a relative path is taken from the build
 #                        directory, empty means .longpole there
-#   LONGPOLE_LABELS      labels for every capture, a list ("sha:abc;ci:42")
+#   LONGPOLE_LABELS      labels for everything recorded, a list ("sha:abc;ci:42")
 #   LONGPOLE_EXECUTABLE  the longpole program (found on PATH)
 #
 # Only the top-level project records: a copy of the module included by a
@@ -27,8 +27,8 @@
 # warning and registers nothing.
 
 option(LONGPOLE "Record this build tree with longpole" ON)
-set(LONGPOLE_STORE "" CACHE STRING "Store longpole writes captures to; relative to the build directory")
-set(LONGPOLE_LABELS "" CACHE STRING "Labels for every capture, a list")
+set(LONGPOLE_STORE "" CACHE STRING "Store longpole writes to; relative to the build directory")
+set(LONGPOLE_LABELS "" CACHE STRING "Labels for everything recorded, a list")
 
 function(_longpole_register)
   # The same number as MODULE_PROTOCOL in longpole; `longpole cmake-module --protocol` prints it.

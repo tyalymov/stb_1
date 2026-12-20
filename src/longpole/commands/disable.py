@@ -23,7 +23,7 @@ def disable(build_dir: Path, /, *, output_format: Output = "text") -> int:
     """Switch CMake instrumentation off for a build tree.
 
     Delete the query files 'longpole enable' wrote, the instrumentation one
-    and the File API one. Captures stay in the store. Nothing happens, and the
+    and the File API one. What is stored stays in the store. Nothing happens, and the
     exit code is 0, when the files are already gone. A tree that the CMake
     module records has no such file: the module registers again at every
     configure, so the command refuses and says how to switch it off.

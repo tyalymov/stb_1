@@ -29,7 +29,7 @@ def cmake_module(*, protocol: bool = False) -> int:
     Save the output into the project and include it after project(), and every
     configure, build, install and test run of the tree is recorded with no
     'longpole enable' step. Keep the copy in the repository and write it again
-    after upgrading longpole; a capture refuses a module of another protocol.
+    after upgrading longpole; the callback refuses a module of another protocol.
 
         longpole cmake-module > cmake/longpole.cmake
 

@@ -18,7 +18,8 @@ configure generated lie under it.
 │   │                                 compile-trace/, ctest.json, trace/
 │   ├── test/<op time>/               one ctest run each
 │   ├── install/<op time>/            one `cmake --install` each
-│   └── other/<op time>/              snippets of a role this longpole does not know
+│   ├── other/<op time>/              snippets of a role this longpole does not know
+│   └── reports/<build op time>/      what `analyze` writes for one build of the key
 └── runs/<run id>/                    what assemble, enrich and analyze write (docs/run-format.md)
 ```
 
@@ -120,7 +121,7 @@ One per operation, written last.
 | `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`, ...). A plain `ninja` build arrives with the next hook. |
 | `labels` | array of strings | What `enable --label` or `LONGPOLE_LABELS` gave the callback. |
 | `host` | object or null | The index's `staticSystemInformation` as CMake wrote it: OS, host name, processor, `numberOfLogicalCPU`, memory. |
-| `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. |
+| `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. In `other/`, also the roles this longpole does not know. |
 
 ## The files of an operation
 
@@ -188,8 +189,8 @@ opens at the build's start, not its end: a plain `ninja` build's snippet ends
 after the next command has started. A `ctest -N` run lists tests and runs
 none; it is passed over.
 
-`longpole store prune --build` deletes the test runs and installs of the
-build's window with it. They belong to its pass, and without the build they
+`longpole store prune --build` deletes the build's report and the test runs
+and installs of the build's window with it. They belong to its pass, and without the build they
 would fall into the window of the build before it.
 
 Runs refer to files in the store (`docs/run-format.md`), so they are only as

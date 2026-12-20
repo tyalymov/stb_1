@@ -125,7 +125,6 @@ name = "longpole"
 source = { editable = "." }
 dependencies = [
     { name = "cyclopts" },
-    { name = "jsonschema" },
     { name = "networkx", version = "3.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "networkx", version = "3.7", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "rich" },
@@ -133,6 +132,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "jsonschema" },
     { name = "ninja" },
     { name = "pre-commit" },
     { name = "pyright" },
@@ -144,13 +144,13 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cyclopts", specifier = ">=5.3" },
-    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "networkx", specifier = ">=3.6.1" },
     { name = "rich", specifier = ">=15.0.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "ninja", specifier = ">=1.13.2" },
     { name = "pre-commit", specifier = ">=4.7.0" },
     { name = "pyright", specifier = ">=1.1.414" },

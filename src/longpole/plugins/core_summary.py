@@ -49,8 +49,8 @@ NO_CAPTURES_HINT = (
 )
 
 NO_CONFIGURE_HINT = (
-    "This run has no configure: the tree was configured before recording started. Run cmake "
-    "on the tree once; later runs come with the target graph."
+    "This run has no configure: the configure of its key was not stored. Run cmake on the "
+    "tree once more; later runs come with the target graph."
 )
 
 

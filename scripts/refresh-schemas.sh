@@ -5,7 +5,7 @@
 #
 # Fetches query/index/snippet-v1-schema.json for the given CMake tag (default:
 # the one recorded in src/longpole/cmake/schemas/VERSION) and records the tag.
-# Commit the result; the validator loads the vendored copies, never the network.
+# Commit the result; the tests load the vendored copies, never the network.
 set -eu
 
 schemas_dir="$(cd "$(dirname "$0")/.." && pwd)/src/longpole/cmake/schemas"

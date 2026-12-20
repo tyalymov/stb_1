@@ -114,7 +114,7 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
     configures; each carries its own content file. A configure whose ``generate`` failed is
     dropped: it names the content file of the configure before it. Returns the operations and
     one warning for each kind of loss: members no head holds, operations that name no content
-    file, a failed configure, unknown roles.
+    file, a failed configure.
     """
     heads = [snippet for snippet in snippets if snippet.role in _HEAD_KIND]
     by_head: list[list[Snippet]] = [[head] for head in heads]
@@ -168,13 +168,6 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
             f"not recorded, they name no configure: {_count_roles(unkeyed)}; "
             "the tree was configured before recording started, configure it once more"
         )
-    unknown = sorted(
-        {snippet.role for op in operations if op.kind == "other" for snippet in op.snippets}
-    )
-    if unknown:
-        warnings.append(
-            f"stored under other/, roles this longpole does not know: {', '.join(unknown)}"
-        )
     return tuple(operations), tuple(warnings)
 
 
@@ -213,19 +206,16 @@ def _count_roles(snippets: Sequence[Snippet]) -> str:
     return ", ".join(f"{counts[role]} {role}" for role in sorted(counts))
 
 
-HOOK_KIND: Final[Mapping[str, OperationKind]] = {
+_HOOK_KIND: Final[Mapping[str, OperationKind]] = {
     "postGenerate": "configure",
     "postCMakeBuild": "build",
     "postCTest": "test",
     "postCMakeInstall": "install",
 }
-"""The operation each hook fires after; the index's own trace goes with the newest of that kind."""
+"""The operation each hook fires after; the newest of that kind keeps the index's own trace."""
 
-_LISTING_KIND: Final[Mapping[str, OperationKind]] = {
-    "postGenerate": "configure",
-    "postCMakeBuild": "build",
-}
-"""Hooks after which the tests are listed, and the operation that keeps the listing.
+_LISTING_HOOKS: Final = frozenset({"postGenerate", "postCMakeBuild"})
+"""Hooks after which the tests are listed; the operation that keeps the trace keeps the listing.
 
 A test whose program does not exist yet has no command in the listing, so it is
 taken once configured and again once built.
@@ -262,15 +252,6 @@ class _Index:
     host: Json | None
 
 
-@dataclass(frozen=True, kw_only=True)
-class _Owners:
-    """The operations of an index that keep the files the index has once."""
-
-    trace: NewOperation | None
-    reply: NewOperation | None
-    listing: NewOperation | None
-
-
 def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
     """Store the operations an index delivers, each under its configure key.
 
@@ -296,23 +277,17 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
         )
 
     cache = tooling.read_cache(source.build_dir)
-    tree = Tree(
-        build_dir=str(source.build_dir),
-        cmake_version=cache.cmake_version,
-        generator=cache.generator,
-    )
-    owners = _Owners(
-        trace=_newest(operations, HOOK_KIND.get(source.hook)),
-        # The reply is rewritten by every generate, so the copy taken now belongs to the
-        # newest configure: the one every build until the next configure runs on.
-        reply=_newest(operations, "configure"),
-        listing=_newest(operations, _LISTING_KIND.get(source.hook)),
-    )
-    if source.trace is not None and owners.trace is None:
+    of_hook = _newest(operations, _HOOK_KIND.get(source.hook))
+    # The reply is rewritten by every generate, so the copy taken now belongs to the newest
+    # configure: the one every build until the next configure runs on.
+    newest_configure = _newest(operations, "configure")
+    if source.trace is not None and of_hook is None:
         log.debug("%s: the index's trace is not stored, no operation of the hook", source.hook)
     stored: list[Operation] = []
     for operation in operations:
-        written, notes = _store_operation(store, operation, source, tree, labels, owners)
+        written, notes = _store_operation(
+            store, operation, source, cache, labels, of_hook, newest_configure
+        )
         warnings += notes
         if written is not None:
             stored.append(written)
@@ -388,11 +363,15 @@ def _store_operation(
     store: Store,
     operation: NewOperation,
     index: _Index,
-    tree: Tree,
+    cache: tooling.CacheInfo,
     labels: tuple[str, ...],
-    owners: _Owners,
+    of_hook: NewOperation | None,
+    newest_configure: NewOperation | None,
 ) -> tuple[Operation | None, list[str]]:
     """Store one operation with its key's tree and content file; returns it and its warnings.
+
+    ``of_hook`` keeps the index's trace and, after a configure or a build, the test listing;
+    ``newest_configure`` keeps the File API reply.
 
     Raises:
         FileNotFoundError: A snippet vanished since it was read.
@@ -402,6 +381,9 @@ def _store_operation(
         key = configure_key(operation.content, index.build_dir)
     except ValueError as exc:
         return None, [f"{operation.kind} not recorded: {exc}"]
+    tree = Tree(
+        build_dir=str(index.build_dir), cmake_version=cache.cmake_version, generator=cache.generator
+    )
     store.keep_tree(key, tree)
     notes: list[str] = []
     if not store.keep_content(key, index.data_dir / operation.content):
@@ -414,17 +396,17 @@ def _store_operation(
         for snippet in operation.snippets:
             shutil.copy2(index.data_dir / snippet.name, staging / snippet.name)
         referenced = [s.trace_file for s in operation.snippets if s.trace_file is not None]
-        if operation is owners.trace and index.trace is not None:
+        if operation is of_hook and index.trace is not None:
             referenced.append(index.trace)
         for path in referenced:
             warning = _copy_referenced(index.data_dir, staging, path)
             if warning is not None:
                 notes.append(warning)
         reply = fileapi.reply_dir(index.build_dir)
-        if operation is owners.reply and reply.is_dir():
+        if operation is newest_configure and reply.is_dir():
             shutil.copytree(reply, staging / FILEAPI)
-        if operation is owners.listing:
-            notes.extend(_list_tests(index.build_dir, staging))
+        if operation is of_hook and index.hook in _LISTING_HOOKS:
+            notes.extend(_list_tests(cache.ctest_command, index.build_dir, staging))
         return Manifest(
             tool_version=__version__,
             hook=index.hook,
@@ -453,7 +435,7 @@ def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
     """Copy one file a snippet or the index points at; the warning says why not.
 
     Paths in CMake's data are relative to its data directory. An absolute
-    path or one climbing out of it is not copied: the capture must not read
+    path or one climbing out of it is not copied: the callback must not read
     from or write to places the data directory does not own.
     """
     if not _inside_data_dir(path):
@@ -466,9 +448,8 @@ def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
     return None
 
 
-def _list_tests(build_dir: Path, target: Path) -> tuple[str, ...]:
+def _list_tests(ctest: Path | None, build_dir: Path, target: Path) -> tuple[str, ...]:
     """Write ``ctest.json`` for the build tree into ``target``; the warning says why not."""
-    ctest = tooling.read_cache(build_dir).ctest_command
     if ctest is None:
         return ("tests not listed: the build cache names no ctest",)
     try:

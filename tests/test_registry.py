@@ -238,8 +238,7 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
         "import longpole.plugins.core_perfetto\n"
         "import longpole.plugins.core_terminal\n"
         "import longpole.cli\n"
-        "heavy = [m for m in ('networkx', 'jsonschema') if m in sys.modules]\n"
-        "assert not heavy, heavy\n"
+        "assert 'networkx' not in sys.modules\n"
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr

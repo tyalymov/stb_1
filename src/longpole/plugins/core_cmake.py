@@ -58,7 +58,7 @@ class CMakeReader:
 
         Raises:
             SnippetFormatError: A snippet is not v1 data.
-            IndexFormatError: The host in a manifest has a field of the wrong type.
+            StoreFormatError: The host in a manifest has a field of the wrong type.
         """
         sessions: list[Session] = []
         commands: list[Command] = []
@@ -92,7 +92,7 @@ def _session(
 
     Raises:
         SnippetFormatError: A snippet is not v1 data.
-        IndexFormatError: The host in the manifest has a field of the wrong type.
+        StoreFormatError: The host in the manifest has a field of the wrong type.
     """
     documents: list[Json] = []
     for path in capture.operation.snippet_paths():

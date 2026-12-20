@@ -5,14 +5,13 @@ CMake records a build when a query file sits in
 file there, naming ``longpole capture`` as the callback, and nothing else:
 no change to the project, no wrapper around the build. CMake calls the
 callback after each configure, build, install, workflow and ctest run, and
-the callback stores the capture.
+the callback stores what that run recorded.
 
 The command also plants a File API query, so the next configure answers
 with the target graph the critical path needs. A tree that was configured
-before the query existed has
-to be configured once more, since the launcher that records each step is
-written into the build system at generate time; ``analyze`` says so when
-it meets such a capture.
+before the query existed has to be configured once more, since the launcher
+that records each step is written into the build system at generate time.
+Until then the callback stores nothing and warns after each build.
 """
 
 from __future__ import annotations

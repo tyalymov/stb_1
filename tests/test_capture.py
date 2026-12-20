@@ -554,8 +554,24 @@ def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
     )
 
 
+def test_an_unknown_role_is_stored_under_other_with_one_warning(tmp_path: Path) -> None:
+    """The warning is in the manifest of the ``other`` operation and once in the recording."""
+    build_dir = fake_tree(tmp_path / "build")
+    (install,) = sample_steps("install", build_dir)
+    store = Store(tmp_path / "store")
+    recording = record_index(
+        store,
+        build_dir,
+        IndexSpec(hook="postCMakeInstall", steps=(replace(install, role="cpack"),)),
+    )
+    (other,) = recording.stored
+    assert other.kind == "other"
+    assert recording.warnings == ("roles this longpole does not know: cpack",)
+    assert store.manifest(other).warnings == recording.warnings
+
+
 def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> None:
-    """A snippet without a start cannot be split; the rest of the index is stored."""
+    """A snippet without a start cannot be read; the rest of the index is stored."""
     build_dir = fake_tree(tmp_path / "build")
     head, *steps = sample_steps("build", build_dir)
     broken = replace(steps[0], extra={"timeStart": "soon"})

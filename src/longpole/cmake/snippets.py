@@ -13,7 +13,7 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
-from longpole.errors import IndexFormatError, SnippetFormatError
+from longpole.errors import SnippetFormatError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import DataVersion, HostLoad, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
@@ -140,18 +140,18 @@ def _command(
 
 
 def system_info_from_static(static: Json) -> SystemInfo:
-    """Pick the typed subset out of an index's ``staticSystemInformation``.
+    """Pick the typed subset out of the ``staticSystemInformation`` a manifest keeps as ``host``.
 
     Every value may be ``null`` on a platform CMake cannot query, so nothing
     here is required. The whole object is kept in ``raw``.
 
     Raises:
-        IndexFormatError: A field has the wrong type.
+        StoreFormatError: A field has the wrong type.
     """
     try:
         return _system_info(static)
     except FieldError as exc:
-        raise IndexFormatError(f"staticSystemInformation: {exc}") from exc
+        raise StoreFormatError(f"the host in a manifest: {exc}") from exc
 
 
 def _system_info(static: Json) -> SystemInfo:

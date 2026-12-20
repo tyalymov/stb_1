@@ -212,7 +212,6 @@ def test_unknown_roles_go_to_one_other_operation_per_content_file() -> None:
     assert warnings == (
         "not recorded, they name no configure: 1 lost; "
         "the tree was configured before recording started, configure it once more",
-        "stored under other/, roles this longpole does not know: cpack, scan",
     )
 
 

@@ -62,6 +62,12 @@ CTEST: Final = "ctest.json"
 FILEAPI: Final = "fileapi"
 """The copy of the File API reply, in a configure."""
 
+CONTENT: Final = "content"
+"""A key's folder with its configure's content file; a snippet's ``cmakeContent`` starts with it."""
+
+COMPILE_TRACE: Final = "compile-trace"
+"""The folder CMake writes compile traces to; an operation keeps CMake's path."""
+
 REPORTS: Final = "reports"
 """A key's reports, one folder per build."""
 
@@ -163,9 +169,9 @@ class Operation:
     @property
     def id(self) -> str:
         """``<key>/<kind>/<name>``, or ``<key>/configure``: its path in the store."""
-        return (
-            f"{self.key}/configure" if self.name is None else f"{self.key}/{self.kind}/{self.name}"
-        )
+        if self.name is None:
+            return f"{self.key}/{self.kind}"
+        return f"{self.key}/{self.kind}/{self.name}"
 
     @property
     def started(self) -> datetime:
@@ -365,7 +371,8 @@ class Store:
             OSError: A file cannot be written.
         """
         key_dir = self.root / key
-        if name is None and (key_dir / "configure").exists():
+        folder = key_dir / kind
+        if name is None and folder.exists():
             raise FileExistsError(f"the configure of {key} is already stored")
         key_dir.mkdir(parents=True, exist_ok=True)
         # Not mkdtemp: its folder is private (0700), and the rename would keep that mode.
@@ -375,14 +382,14 @@ class Store:
             manifest = fill(staging)
             _write_json(staging / MANIFEST, asdict(manifest))
             if name is None:
-                final = key_dir / "configure"
+                final = folder
             else:
-                (key_dir / kind).mkdir(exist_ok=True)
-                final = key_dir / kind / name
+                folder.mkdir(exist_ok=True)
+                final = folder / name
                 repeat = 1
                 while final.exists():
                     repeat += 1
-                    final = key_dir / kind / f"{name}-{repeat}"
+                    final = folder / f"{name}-{repeat}"
             staging.rename(final)
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
@@ -410,7 +417,7 @@ class Store:
         Raises:
             OSError: The file cannot be copied.
         """
-        target = self.root / key / "content" / source.name
+        target = self.root / key / CONTENT / source.name
         if target.is_file():
             return True
         if not source.is_file():
@@ -446,18 +453,18 @@ class Store:
         key_dir = self.root / key
         found: list[Operation] = []
         for kind in kinds:
+            folder = key_dir / kind
             if kind == "configure":
-                folder = key_dir / "configure"
                 if (folder / MANIFEST).is_file():
                     found.append(
                         Operation(key=key, kind=kind, name=None, path=folder, key_dir=key_dir)
                     )
                 continue
-            if not (key_dir / kind).is_dir():
+            if not folder.is_dir():
                 continue
             found.extend(
                 Operation(key=key, kind=kind, name=path.name, path=path, key_dir=key_dir)
-                for path in (key_dir / kind).iterdir()
+                for path in folder.iterdir()
                 if _OPERATION_NAME.match(path.name) and (path / MANIFEST).is_file()
             )
         return found

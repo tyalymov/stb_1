@@ -154,13 +154,13 @@ These are the rules for plugins in this repository.
   never imports another plugin. Drawing code that several plugins share goes
   into `longpole/tables.py` or `longpole/markdown.py`.
 - Keep imports cheap. A selected plugin is imported in every stage, even one
-  where it has no hook. Do not import `networkx`, `jsonschema` or `rich` at
-  module level in a plugin. Only `longpole/graph.py` imports `networkx`, and
-  only `enrich.py` and `analyze.py` import that module (by convention).
+  where it has no hook. Do not import `networkx` or `rich` at module level in
+  a plugin. Only `longpole/graph.py` imports `networkx`, and only `enrich.py`
+  and `analyze.py` import that module (by convention).
   `tests/test_registry.py::test_choosing_the_built_ins_imports_no_heavy_module`
-  checks the built-ins for `networkx` and `jsonschema`, and
+  checks the built-ins for `networkx`, and
   `tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` checks
-  `clang` for those two and for `rich`.
+  `clang` for `networkx` and `rich`.
 
 ## File formats
 
@@ -216,7 +216,8 @@ Helpers in `tests/support/`:
 - `runs.py`: hand-made runs for the stages after assemble.
 - `reports.py`: a hand-made run taken through enrich and analyze.
 - `plugins.py`: installs a test plugin package onto `sys.path`.
-- `schemas.py`: checks a document against the published schemas.
+- `schemas.py`: checks a document against the published schemas and the
+  vendored CMake ones.
 - `clang.py`: traces and runs for the `clang` plugin tests.
 - `capture_stub.py`: a callback that copies an index and its snippets aside.
 

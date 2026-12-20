@@ -17,13 +17,10 @@ from longpole import output
 from longpole.commands.options import DEFAULT_STORE, Age, Output, StorePath
 from longpole.errors import UsageError
 from longpole.model import Manifest, Tree
-from longpole.store import CTEST, FILEAPI, Operation, Store
+from longpole.store import COMPILE_TRACE, CTEST, FILEAPI, Operation, Store
 from longpole.tables import render, table
 
 log = logging.getLogger(__name__)
-
-_COMPILE_TRACES = "compile-trace"
-"""The folder CMake writes compile traces to; an operation keeps CMake's path."""
 
 _NAME_WIDTH = len("2026-12-20_19-46-45.103")
 """Width of the name column, so the operations of every key line up."""
@@ -110,7 +107,7 @@ def show(
     snippets = len(op.snippet_paths())
     fileapi = (op.path / FILEAPI).is_dir()
     listing = (op.path / CTEST).is_file()
-    traces = sum(1 for path in (op.path / _COMPILE_TRACES).rglob("*") if path.is_file())
+    traces = sum(1 for path in (op.path / COMPILE_TRACE).rglob("*") if path.is_file())
     rows = [("operation", op.id), ("started", op.started.isoformat()), ("hook", manifest.hook)]
     if tree is not None:
         rows += [

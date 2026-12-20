@@ -72,7 +72,6 @@ class StepSpec:
     trace_file: str | None = None
     stdout: str | None = None
     stderr: str | None = None
-    interrupt_signal: int | None = None
     process_metrics: ProcessMetrics | None = None
     host_load: HostLoad | None = None
     extra: dict[str, object] = field(default_factory=dict[str, object])
@@ -107,7 +106,6 @@ class IndexSpec:
         hook: The hook that fired.
         steps: One snippet each, in index order.
         data_version: Version the index and snippets claim.
-        system: The index's ``staticSystemInformation``, or ``None``.
         trace: The index's ``trace`` file name, written empty, or ``None``.
         targets: Targets of the File API reply to write first, or ``None`` for none.
         edges: ``(dependent_id, dependency_id)`` pairs over the target ids.
@@ -117,7 +115,6 @@ class IndexSpec:
     hook: str
     steps: tuple[StepSpec, ...]
     data_version: DataVersion = field(default_factory=lambda: DataVersion(major=1, minor=2))
-    system: dict[str, object] | None = field(default_factory=lambda: dict(SYSTEM))
     trace: str | None = None
     targets: tuple[TargetSpec, ...] | None = None
     edges: tuple[tuple[str, str], ...] = ()
@@ -168,9 +165,8 @@ def record_index(
         "dataDir": str(data),
         "hook": spec.hook,
         "snippets": names,
+        "staticSystemInformation": dict(SYSTEM),
     }
-    if spec.system is not None:
-        index["staticSystemInformation"] = dict(spec.system)
     if spec.trace is not None:
         (data / spec.trace).parent.mkdir(parents=True, exist_ok=True)
         (data / spec.trace).write_text("{}", encoding="utf-8")
@@ -208,7 +204,6 @@ def _snippet(step: StepSpec, version: DataVersion) -> Json:
         "traceFile": step.trace_file,
         "stdout": step.stdout,
         "stderr": step.stderr,
-        "interruptSignal": step.interrupt_signal,
     }
     document.update({key: value for key, value in optional.items() if value is not None})
     if step.target_labels:

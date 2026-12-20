@@ -113,10 +113,10 @@ def test_clang_is_installed_but_not_built_in() -> None:
 
 
 def test_importing_the_plugin_stays_cheap() -> None:
-    """A fresh interpreter loads it without networkx, jsonschema or rich."""
+    """A fresh interpreter loads it without networkx or rich."""
     code = (
         "import sys, longpole.plugins.clang as c; "
-        "heavy = {'networkx', 'jsonschema', 'rich'} & set(sys.modules); "
+        "heavy = {'networkx', 'rich'} & set(sys.modules); "
         "sys.exit(1 if heavy else 0)"
     )
     assert subprocess.run([sys.executable, "-I", "-c", code], check=False).returncode == 0

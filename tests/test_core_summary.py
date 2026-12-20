@@ -155,7 +155,7 @@ def test_an_empty_run_gives_zeros_and_the_no_captures_hint() -> None:
 
 
 def test_a_build_without_configure_gets_the_configure_hint() -> None:
-    """The tree was configured before recording; later builds get the target graph."""
+    """The configure of the build's key was not stored; the hint asks for another one."""
     data = _data(without_session(sample_run(), "configure"))
     assert data.hints == (core_summary.NO_CONFIGURE_HINT,)
     assert [s.kind for s in data.sessions] == ["build", "test"]

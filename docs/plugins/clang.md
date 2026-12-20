@@ -9,7 +9,7 @@ longpole but not built in, so you select it.
 ## Turn it on
 
 1. Use CMake 4.4 or newer. `longpole enable` and the CMake module ask
-   CMake for `compileTrace`, and CMake copies each compile's trace into the capture.
+   CMake for `compileTrace`, and the callback stores each compile's trace with its build.
    Older CMake writes no trace file, and the section says so in a hint.
 2. Pass `-ftime-trace` to Clang yourself, for example
    `-DCMAKE_CXX_FLAGS=-ftime-trace`. CMake never adds the flag. AppleClang
