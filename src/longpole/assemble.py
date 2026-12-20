@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Final
 
 from longpole import __version__, dump
+from longpole.capture import raw_dir
 from longpole.cmake import fileapi
 from longpole.errors import FileApiError, UsageError
 from longpole.model import PluginStatus, new_capture_id
@@ -284,16 +285,17 @@ def assemble_run(
     }
     draft = RunDraft()
 
-    def invoke(plugin: AssembleHook) -> tuple[str, ...]:
-        captures = tuple(
-            CaptureInput(
-                kind=kind,
-                capture_id=summary.capture_id,
-                manifest=manifests[summary.capture_id],
-                raw_dir=store.captures_dir / summary.capture_id / "raw" / plugin.id,
-            )
-            for kind, summary in selection.captures
+    captures = tuple(
+        CaptureInput(
+            kind=kind,
+            capture_id=summary.capture_id,
+            manifest=manifests[summary.capture_id],
+            raw_dir=raw_dir(store.captures_dir / summary.capture_id),
         )
+        for kind, summary in selection.captures
+    )
+
+    def invoke(plugin: AssembleHook) -> tuple[str, ...]:
         context = AssembleContext(
             plugin_id=plugin.id,
             run_id=run_id,

@@ -149,8 +149,8 @@ class CaptureSummary:
         build_dir: Build tree the capture came from.
         labels: The capture's labels.
         step_count: Number of snippets the index listed; 0 when there are no usable files.
-        problem: Why the capture has no usable files (``core.cmake`` failed, or its
-            index or snippets cannot be read), or ``None`` when it was fine.
+        problem: Why the capture has no usable files (its index or snippets
+            cannot be read), or ``None`` when it was fine.
         show_only: A ``postCTest`` capture of ``ctest -N``, which lists tests and runs none.
     """
 
@@ -171,26 +171,24 @@ class CaptureSummary:
     def read(cls, directory: Path) -> CaptureSummary:
         """Summarise a dump on disk.
 
-        A dump whose manifest says ``core.cmake`` was fine but whose index or
-        snippets cannot be read is summarised with a ``problem``, so one broken
-        capture does not hide the others.
+        A dump whose index or snippets cannot be read is summarised with a
+        ``problem``, so one broken capture does not hide the others.
 
         Raises:
             DumpFormatError: The manifest is malformed.
         """
         manifest = dump.read_manifest(directory)
-        step_count = 0  # no usable files, or core.cmake did not store the index
+        step_count = 0
         show_only = False
-        problem = dump.core_cmake_problem(manifest)
-        if problem is None:
-            try:
-                paths = dump.read_index(directory).snippet_paths
-                step_count = len(paths)
-                if manifest.hook == "postCTest":
-                    show_only = any(snippets.read_show_only(path) for path in paths)
-            except (OSError, IndexFormatError, SnippetFormatError) as exc:
-                problem = f"index or snippets unreadable: {exc}"
-                step_count = 0
+        problem: str | None = None
+        try:
+            paths = dump.read_index(directory).snippet_paths
+            step_count = len(paths)
+            if manifest.hook == "postCTest":
+                show_only = any(snippets.read_show_only(path) for path in paths)
+        except (OSError, IndexFormatError, SnippetFormatError) as exc:
+            problem = f"index or snippets unreadable: {exc}"
+            step_count = 0
         return cls(
             capture_id=directory.name,
             hook=manifest.hook,

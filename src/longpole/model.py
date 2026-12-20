@@ -1,9 +1,9 @@
 """Value types the capture dump and the run share.
 
 The CMake data version, the per-command metrics, the static host description
-from an index, the environment of a capture, the plugin statuses and the
-manifest that says where, when and how a capture was taken. The run, the
-enriched graph and the report have modules of their own.
+from an index, the environment of a capture, the plugin statuses of the
+stages and the manifest that says where, when and how a capture was taken.
+The run, the enriched graph and the report have modules of their own.
 
 Times are integer milliseconds, as CMake writes them. Fields that only newer
 data versions carry are ``None`` when the data predates them.
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Final, Literal
 
-DUMP_FORMAT_VERSION: Final = 4
+DUMP_FORMAT_VERSION: Final = 5
 """Version of the on-disk capture layout described in ``docs/dump-format.md``."""
 
 
@@ -144,7 +144,7 @@ PluginState = Literal["ok", "failed", "skipped"]
 
 @dataclass(frozen=True, kw_only=True)
 class PluginStatus:
-    """What one capture plugin did, as ``manifest.json`` records it.
+    """What one plugin did in a stage, as the file the stage writes records it.
 
     Attributes:
         id: Plugin id, e.g. ``core.cmake``.
@@ -177,7 +177,8 @@ class Manifest:
             ``/private/var`` on macOS).
         environment: Machine and checkout state.
         labels: Free-form tags the caller passed, e.g. ``sha:<commit>``.
-        plugins: What each capture plugin did, in the order they ran.
+        warnings: What could not be stored, such as a missing trace file or the
+            test listing, while the rest of the capture is usable.
     """
 
     format_version: int = DUMP_FORMAT_VERSION
@@ -186,4 +187,4 @@ class Manifest:
     build_dir: str
     environment: Environment
     labels: tuple[str, ...] = ()
-    plugins: tuple[PluginStatus, ...] = ()
+    warnings: tuple[str, ...] = ()

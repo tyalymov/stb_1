@@ -56,7 +56,7 @@ def _contexts(store: Path, draft: RunDraft, *plugin_ids: str) -> list[AssembleCo
                     kind="build",
                     capture_id=CAPTURE,
                     manifest=manifest,
-                    raw_dir=directory / "raw" / plugin_id,
+                    raw_dir=directory / "raw" / "core.cmake",
                 ),
             ),
             roots=PathRoots.of(build_dir="/b", source_root="/s"),
@@ -66,8 +66,8 @@ def _contexts(store: Path, draft: RunDraft, *plugin_ids: str) -> list[AssembleCo
     ]
 
 
-def _file(store: Path, plugin_id: str, name: str = "x.json") -> Path:
-    path = store / "captures" / CAPTURE / "raw" / plugin_id / name
+def _file(store: Path, name: str = "x.json") -> Path:
+    path = store / "captures" / CAPTURE / "raw" / "core.cmake" / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}")
     return path
@@ -99,20 +99,23 @@ def test_attach_gives_ids_and_store_relative_paths(tmp_path: Path) -> None:
     draft = RunDraft()
     (ctx,) = _contexts(tmp_path, draft, "acme.a")
     ctx.set_records(RunRecords(commands=(_command("build:0"),)))
-    first = ctx.attach(_file(tmp_path, "acme.a"), kind="trace", command="build:0")
-    second = ctx.attach(_file(tmp_path, "acme.a", "y.json"), kind="trace")
+    first = ctx.attach(_file(tmp_path), kind="trace", command="build:0")
+    second = ctx.attach(_file(tmp_path, "y.json"), kind="trace")
     run = draft.finish(_header(), _ok("acme.a"), ())
     assert (first, second) == ("acme.a/0", "acme.a/1")
-    assert run.attachments[0].path == f"captures/{CAPTURE}/raw/acme.a/x.json"
+    assert run.attachments[0].path == f"captures/{CAPTURE}/raw/core.cmake/x.json"
     assert run.attachments[0].command == "build:0"
     assert run.attachments[1].command is None
 
 
-def test_attach_outside_the_plugins_raw_directory_raises(tmp_path: Path) -> None:
-    """Another plugin's files and files outside raw/ cannot be attached."""
+def test_attach_outside_the_raw_directories_raises(tmp_path: Path) -> None:
+    """Only CMake's files in a selected capture can be attached, not its manifest or others."""
     (ctx,) = _contexts(tmp_path, RunDraft(), "acme.a")
+    manifest = tmp_path / "captures" / CAPTURE / "manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("{}")
     with pytest.raises(ValueError, match="outside"):
-        ctx.attach(_file(tmp_path, "acme.b"), kind="trace")
+        ctx.attach(manifest, kind="trace")
     with pytest.raises(ValueError, match="outside"):
         ctx.attach(tmp_path / "elsewhere.json", kind="trace")
 
@@ -121,7 +124,7 @@ def test_attach_to_an_unknown_command_raises(tmp_path: Path) -> None:
     """A command id must exist in the records."""
     draft = RunDraft()
     (ctx,) = _contexts(tmp_path, draft, "acme.a")
-    file = _file(tmp_path, "acme.a")
+    file = _file(tmp_path)
     with pytest.raises(ValueError, match="unknown command"):
         ctx.attach(file, kind="trace", command="build:0")
     ctx.set_records(RunRecords(commands=(_command("build:0"),)))
@@ -145,9 +148,9 @@ def test_finish_drops_what_a_failed_plugin_wrote(tmp_path: Path) -> None:
     core, bad, good = _contexts(tmp_path, draft, "core.cmake", "acme.bad", "acme.good")
     core.set_records(RunRecords(commands=(_command("build:0"),)))
     bad.set_ext({"x": 1})
-    bad.attach(_file(tmp_path, "acme.bad"), kind="k")
+    bad.attach(_file(tmp_path), kind="k")
     good.set_ext({"y": 2})
-    good.attach(_file(tmp_path, "acme.good"), kind="k", command="build:0")
+    good.attach(_file(tmp_path), kind="k", command="build:0")
     statuses = (
         *_ok("core.cmake"),
         PluginStatus(id="acme.bad", version="1", status="failed", elapsed_ms=0, message="boom"),
@@ -168,8 +171,8 @@ def test_finish_without_the_records_owner_gives_empty_records_and_drops_their_at
     draft = RunDraft()
     core, good = _contexts(tmp_path, draft, "core.cmake", "acme.good")
     core.set_records(RunRecords(commands=(_command("build:0"),)))
-    good.attach(_file(tmp_path, "acme.good"), kind="k", command="build:0")
-    good.attach(_file(tmp_path, "acme.good", "z.json"), kind="k")
+    good.attach(_file(tmp_path), kind="k", command="build:0")
+    good.attach(_file(tmp_path, "z.json"), kind="k")
     statuses = (
         PluginStatus(id="core.cmake", version="1", status="failed", elapsed_ms=0),
         *_ok("acme.good"),

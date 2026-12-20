@@ -105,8 +105,8 @@ The assemble stage runs the plugins `--plugins` selects (default `core.*`) in
 dependency order. `core.cmake` hands over the records: sessions, targets,
 commands and tests. Other plugins have equal rights, whatever their origin,
 through a narrow context: each writes only its own `ext` key and its own
-attachments, and a file may be attached only from the plugin's own `raw/<id>/`
-directory of a selected capture. A plugin that needs command ids requires
+attachments, and a file may be attached only from `raw/core.cmake/` of a
+selected capture. A plugin that needs command ids requires
 `core.cmake` and reads the records. `plugins` lists how each ended. When one
 fails, or is skipped, the run is still written without what that plugin put
 in it, and the exit code is 1.

@@ -11,7 +11,7 @@ import pytest
 
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import engine, registry
-from longpole.plugins.api import CAPTURE
+from longpole.plugins.api import ASSEMBLE
 from tests.support.plugins import install_plugin, plugin_source
 
 
@@ -29,7 +29,7 @@ def _install(
 
 
 def _ids(masks: str) -> list[str]:
-    return [plugin.id for plugin in engine.select(masks, CAPTURE)]
+    return [plugin.id for plugin in engine.select(masks, ASSEMBLE)]
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(
@@ -188,13 +188,13 @@ def test_requirements_are_checked_over_the_selection(
 def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Selecting only plugins for other stages (or none) cannot run capture."""
+    """Selecting only plugins for other stages (or none) cannot run assemble."""
     _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
     with pytest.raises(
-        UsageError, match=r"selects no capture plugin; known plugins: .*acme\.later.*core\.cmake"
+        UsageError, match=r"selects no assemble plugin; known plugins: .*acme\.later.*core\.cmake"
     ):
         _ids("acme.later")
-    with pytest.raises(UsageError, match="selects no capture plugin"):
+    with pytest.raises(UsageError, match="selects no assemble plugin"):
         _ids("core.*,-core.*")
     assert _ids("acme.later,core.cmake") == ["acme.later", "core.cmake"]
 
@@ -219,13 +219,13 @@ def test_a_plugin_module_that_exits_on_import_is_refused(
 
 
 def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
-    """Capture runs on every build; the registry and core.* must not pull in the big libraries."""
+    """Every command loads plugins; the registry and core.* must not pull in the big libraries."""
     code = (
         "import sys\n"
         "import longpole.plugins.registry\n"
         "assert 'longpole.plugins.core_cmake' not in sys.modules\n"
         "from longpole.plugins import api, engine\n"
-        "engine.select('core.*', api.CAPTURE)\n"
+        "engine.select('core.*', api.ASSEMBLE)\n"
         "engine.select('core.*', api.ENRICH)\n"
         "engine.select('core.*', api.ANALYZE)\n"
         "engine.select('core.*', api.EXPORT)\n"

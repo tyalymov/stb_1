@@ -13,7 +13,7 @@ import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from longpole import dump
+from longpole import capture, dump
 from longpole.cmake import fileapi
 from longpole.jsonfields import Json
 from longpole.model import (
@@ -21,10 +21,8 @@ from longpole.model import (
     Environment,
     HostLoad,
     Manifest,
-    PluginStatus,
     ProcessMetrics,
 )
-from longpole.plugins import core_cmake
 from longpole.store import Store
 
 
@@ -105,7 +103,7 @@ class CaptureSpec:
 
 @dataclass(frozen=True, kw_only=True)
 class RawFiles:
-    """What :func:`raw_files` wrote: what ``core_cmake.copy_index`` takes.
+    """What :func:`raw_files` wrote: what ``capture.copy_index`` takes.
 
     Attributes:
         index: The index file.
@@ -166,15 +164,15 @@ def _fill(directory: Path, run: CaptureSpec) -> Manifest:
     """Copy a run's synthesised raw files into a dump directory and return its manifest."""
     with tempfile.TemporaryDirectory() as scratch:
         files = raw_files(run, Path(scratch))
-        raw = core_cmake.raw_dir(directory)
-        core_cmake.copy_index(
+        raw = capture.raw_dir(directory)
+        capture.copy_index(
             files.index,
             files.data_dir,
             raw,
             snippets=tuple(path.name for path in files.snippets),
         )
         if files.reply_dir is not None:
-            core_cmake.copy_reply(files.reply_dir, raw)
+            capture.copy_reply(files.reply_dir, raw)
     return run.manifest
 
 
@@ -395,15 +393,7 @@ def sample_capture(
             ccache={"cache_hit_direct": "12"},
         ),
         labels=labels,
-        plugins=(
-            PluginStatus(
-                id="core.cmake",
-                version="0.0.1.dev0",
-                status="ok",
-                elapsed_ms=37,
-                warnings=("tests not listed: no ctest",),
-            ),
-        ),
+        warnings=("tests not listed: no ctest",),
     )
     return CaptureSpec(
         capture_id=capture_id,

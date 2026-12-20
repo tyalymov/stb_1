@@ -3,7 +3,7 @@
 Built-in plugins and the ones other packages register under the
 ``longpole.plugins`` entry point group are all described by entry points.
 Nothing is imported until a plugin is chosen and loaded, because a package
-that is merely installed must not be able to slow down or break a capture.
+that is merely installed must not be able to slow down or break a command.
 """
 
 from __future__ import annotations

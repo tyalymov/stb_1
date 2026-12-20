@@ -1,4 +1,4 @@
-"""`longpole capture`, the callback: from a CMake index to a stored run."""
+"""`longpole capture`, the callback, and the copy it makes of what CMake wrote for an index."""
 
 from __future__ import annotations
 
@@ -9,14 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from longpole import dump
+from longpole import capture, dump
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.jsonfields import Fields
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, InstrumentationQuery, instrumentation_options
-from tests.support.plugins import install_plugin, plugin_source
 
 CHAIN_BUILD_ROLES = {"custom": 3, "compile": 3, "link": 3, "cmakeBuild": 1}
 
@@ -225,8 +224,6 @@ def test_index_of_a_newer_data_version_is_stored(
     assert "recorded as" in capsys.readouterr().err
 
     directory = Store(store_dir).resolve("latest")
-    manifest = dump.read_manifest(directory)
-    assert [(plugin.id, plugin.status) for plugin in manifest.plugins] == [("core.cmake", "ok")]
     assert dump.read_index(directory).version.minor == 3
     assert _snippet_roles(directory) == ["configure"]
 
@@ -273,13 +270,13 @@ def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path)
             p["value"] for p in test["properties"] if p["name"] == "WORKING_DIRECTORY"
         )
         assert working_dir == build
-    assert dump.read_manifest(directory).plugins[0].warnings == ()
+    assert dump.read_manifest(directory).warnings == ()
 
 
 def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Without a usable ctest the capture is still ok; the manifest says what is missing."""
+    """Without a usable ctest the capture is still stored; the manifest says what is missing."""
     build = tmp_path / "build"
     data = build / ".cmake" / "instrumentation" / "v1" / "data"
     data.mkdir(parents=True)
@@ -302,31 +299,22 @@ def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     )
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
-    assert (
-        "WARNING: core.cmake: tests not listed: ctest --show-only failed" in capsys.readouterr().err
-    )
+    assert "WARNING: tests not listed: ctest --show-only failed" in capsys.readouterr().err
 
     store = Store(store_dir)
     (summary,) = store.summaries()
     directory = store.captures_dir / summary.capture_id
-    (plugin,) = dump.read_manifest(directory).plugins
-    assert plugin.status == "ok"
-    assert plugin.warnings[0].startswith("tests not listed: ctest --show-only failed")
+    (warning,) = dump.read_manifest(directory).warnings
+    assert warning.startswith("tests not listed: ctest --show-only failed")
     assert not (directory / "raw" / "core.cmake" / "ctest.json").exists()
 
 
-def _stored_index(
-    tmp_path: Path,
-    *,
-    hook: str = "postGenerate",
-    snippet: str = "generate-1.json",
-    exists: bool = True,
-) -> Path:
-    """A one-snippet index in a made-up data directory; the snippet file may be left out."""
+def test_a_missing_snippet_stores_nothing_and_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The callback exits 1 and names the file; no half capture is left in the store."""
     data = tmp_path / "data"
     data.mkdir()
-    if exists:
-        (data / snippet).write_text("{}", encoding="utf-8")
     index = data / "index-1.json"
     index.write_text(
         json.dumps(
@@ -334,185 +322,16 @@ def _stored_index(
                 "version": {"major": 1, "minor": 2},
                 "buildDir": str(tmp_path / "build"),
                 "dataDir": str(data),
-                "hook": hook,
-                "snippets": [snippet],
+                "hook": "postCMakeBuild",
+                "snippets": ["ghost-1.json"],
             }
         ),
         encoding="utf-8",
     )
-    return index
-
-
-def test_masks_that_select_no_plugin_store_nothing_and_fail(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """`--plugins -core.*` leaves nothing to run: exit 1, no store, and the message says why."""
-    index = _stored_index(tmp_path)
-    store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=-core.*"]) == 1
-    assert "selects no capture plugin" in capsys.readouterr().err
-    assert not store_dir.exists()
-
-
-def test_a_mask_for_an_unknown_plugin_is_not_a_warning(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A callback written for a later longpole still records with the plugins this one has."""
-    index = _stored_index(tmp_path)
-    store_dir = tmp_path / "store"
-    assert (
-        main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.later"]) == 0
-    )
-    assert "matches no capture plugin" not in capsys.readouterr().err
-    (summary,) = Store(store_dir).summaries()
-    manifest = dump.read_manifest(Store(store_dir).captures_dir / summary.capture_id)
-    assert [plugin.id for plugin in manifest.plugins] == ["core.cmake"]
-
-
-def test_an_installed_plugin_writes_its_own_raw_directory_after_the_one_it_needs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The manifest lists core.cmake first because acme.probe requires it."""
-    install_plugin(
-        tmp_path / "site",
-        monkeypatch,
-        plugin_id="acme.probe",
-        source=plugin_source("acme.probe", requires=("core.cmake",)),
-    )
-    index = _stored_index(tmp_path)
-    store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.*"]) == 0
-    (summary,) = Store(store_dir).summaries()
-    directory = Store(store_dir).captures_dir / summary.capture_id
-    assert [(p.id, p.status) for p in dump.read_manifest(directory).plugins] == [
-        ("core.cmake", "ok"),
-        ("acme.probe", "ok"),
-    ]
-    assert (directory / "raw" / "acme.probe" / "probe.txt").read_text() == "probe"
-
-
-def test_an_installed_plugin_that_raises_fails_alone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Exit 1 and the capture is stored; core.cmake still says ok."""
-    source = plugin_source("acme.probe").replace(
-        '(ctx.raw_dir / "probe.txt").write_text("probe", encoding="utf-8")',
-        'raise RuntimeError("probe broke")',
-    )
-    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=source)
-    index = _stored_index(tmp_path)
-    store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.*"]) == 1
-    assert "acme.probe failed" in capsys.readouterr().err
-    (summary,) = Store(store_dir).summaries()
-    directory = Store(store_dir).captures_dir / summary.capture_id
-    plugins = {p.id: p for p in dump.read_manifest(directory).plugins}
-    assert plugins["core.cmake"].status == "ok"
-    assert plugins["acme.probe"].status == "failed"
-    assert plugins["acme.probe"].message == "RuntimeError: probe broke"
-
-
-def test_an_installed_plugin_that_returns_no_warnings_tuple_fails_alone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A hook returning None is a failed plugin; the capture and core.cmake are fine."""
-    source = plugin_source("acme.probe").replace("return ()", "return None")
-    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=source)
-    index = _stored_index(tmp_path)
-    store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.*"]) == 1
-    (summary,) = Store(store_dir).summaries()
-    directory = Store(store_dir).captures_dir / summary.capture_id
-    plugins = {p.id: p for p in dump.read_manifest(directory).plugins}
-    assert plugins["core.cmake"].status == "ok"
-    assert plugins["acme.probe"].status == "failed"
-    assert plugins["acme.probe"].message is not None
-    assert "not a tuple of warnings" in plugins["acme.probe"].message
-
-
-def test_a_plugin_that_needs_a_failed_one_is_skipped_and_the_capture_still_exits_1(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A missing snippet fails core.cmake; the plugin that requires it never runs."""
-    install_plugin(
-        tmp_path / "site",
-        monkeypatch,
-        plugin_id="acme.probe",
-        source=plugin_source("acme.probe", requires=("core.cmake",)),
-    )
-    index = _stored_index(tmp_path, snippet="ghost-1.json", exists=False)
-    store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=core.*,acme.*"]) == 1
-    assert "core.cmake failed, acme.probe skipped" in capsys.readouterr().err
-    (summary,) = Store(store_dir).summaries()
-    directory = Store(store_dir).captures_dir / summary.capture_id
-    plugins = {p.id: p for p in dump.read_manifest(directory).plugins}
-    assert plugins["acme.probe"].status == "skipped"
-    assert plugins["acme.probe"].message == "needs core.cmake, which failed"
-    assert not (directory / "raw" / "acme.probe").exists()
-
-
-def test_a_selection_whose_plugins_lack_the_capture_hook_stores_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Capture refuses it, and so does enable."""
-    install_plugin(
-        tmp_path / "site",
-        monkeypatch,
-        plugin_id="acme.later",
-        source=plugin_source("acme.later", hook=False),
-    )
-    index = _stored_index(tmp_path)
-    store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir), "--plugins=acme.later"]) == 1
-    assert "selects no capture plugin" in capsys.readouterr().err
-    assert not store_dir.exists()
-    build = tmp_path / "build"
-    assert main(["enable", str(build), "--store", str(store_dir), "--plugins=acme.later"]) == 1
-    assert "selects no capture plugin" in capsys.readouterr().err
-    assert not build.exists()
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_enable_then_build_records_the_plugin_in_the_manifest(
-    tmp_path: Path, cmake_binary: Path
-) -> None:
-    """The real callback, written by `enable --plugins`, runs core.cmake and says so."""
-    project = make_project("chain", tmp_path, cmake_binary)
-    store_dir = tmp_path / "store"
-    assert (
-        main(
-            ["enable", str(project.build_dir), "--store", str(store_dir), "--plugins=-none,core.*"]
-        )
-        == 0
-    )
-    project.configure()
-    project.build()
-
-    store = Store(store_dir)
-    for summary in store.summaries():
-        manifest = dump.read_manifest(store.captures_dir / summary.capture_id)
-        assert [(p.id, p.status) for p in manifest.plugins] == [("core.cmake", "ok")]
-
-
-def test_a_missing_snippet_fails_the_plugin_but_the_capture_is_stored(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The callback exits 1 and names the file, yet the capture is listed with the failure."""
-    index = _stored_index(tmp_path, hook="postCMakeBuild", snippet="ghost-1.json", exists=False)
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 1
-    assert "core.cmake failed" in capsys.readouterr().err
-
-    assert main(["captures", "--store", str(store_dir)]) == 0
-    (summary,) = Store(store_dir).summaries()
-    manifest = dump.read_manifest(Store(store_dir).captures_dir / summary.capture_id)
-    (plugin,) = manifest.plugins
-    assert plugin.id == "core.cmake"
-    assert plugin.status == "failed"
-    assert plugin.message is not None
-    assert "ghost-1.json" in plugin.message
+    assert "ghost-1.json" in capsys.readouterr().err
+    assert Store(store_dir).summaries() == []
 
 
 @pytest.mark.cmake
@@ -544,3 +363,72 @@ def test_build_tree_with_a_space_in_its_path_records_its_runs(
     assert dump.read_manifest(_newest(store, "postCMakeBuild")).build_dir == str(
         project.build_dir.resolve()
     )
+
+
+def _write(path: Path, document: object = None) -> None:
+    """Write a JSON file, creating its directory."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document if document is not None else {}), encoding="utf-8")
+
+
+def test_every_referenced_file_is_mirrored_once_and_the_odd_ones_warn(tmp_path: Path) -> None:
+    """Content and trace files keep their data-relative paths; bad references only warn."""
+    data = tmp_path / "data"
+    _write(data / "content" / "cmake-1.json")
+    _write(data / "compile-trace" / "a.c-1.json")
+    _write(data / "trace" / "trace-1.json")
+    _write(data / "configure-1.json", {"cmakeContent": "content/cmake-1.json"})
+    _write(data / "generate-1.json", {"cmakeContent": "content/cmake-1.json"})
+    _write(
+        data / "compile-1.json",
+        {"traceFile": "compile-trace/a.c-1.json", "cmakeContent": None},
+    )
+    _write(data / "compile-2.json", {"traceFile": "compile-trace/gone-1.json"})
+    _write(data / "compile-3.json", {"traceFile": "/etc/hostname"})
+    _write(data / "compile-4.json", {"traceFile": "../outside.json"})
+    _write(
+        data / "index-1.json",
+        {
+            "snippets": [f"{stem}.json" for stem in sorted(p.stem for p in data.glob("*-?.json"))],
+            "trace": "trace/trace-1.json",
+        },
+    )
+    _write(tmp_path / "outside.json")
+
+    raw = tmp_path / "raw"
+    names = tuple(json.loads((data / "index-1.json").read_text())["snippets"])
+    warnings = capture.copy_index(data / "index-1.json", data, raw, snippets=names)
+
+    mirrored = sorted(
+        str(path.relative_to(capture.data_dir(raw)))
+        for path in capture.data_dir(raw).rglob("*.json")
+    )
+    assert mirrored == [
+        "compile-1.json",
+        "compile-2.json",
+        "compile-3.json",
+        "compile-4.json",
+        "compile-trace/a.c-1.json",
+        "configure-1.json",
+        "content/cmake-1.json",
+        "generate-1.json",
+        "trace/trace-1.json",
+    ]
+    assert capture.index_path(raw).is_file()
+    assert warnings == (
+        "compile-trace/gone-1.json: referenced but missing, not copied",
+        "/etc/hostname: not inside the data directory, not copied",
+        "../outside.json: not inside the data directory, not copied",
+    )
+    assert not (tmp_path / "raw" / "outside.json").exists()
+
+
+def test_a_snippet_name_outside_the_data_directory_is_refused(tmp_path: Path) -> None:
+    """The index's own snippet list gets the same check as the files the snippets name."""
+    data = tmp_path / "data"
+    _write(tmp_path / "outside.json")
+    for name in ("../outside.json", str(tmp_path / "outside.json")):
+        _write(data / "index-1.json", {"snippets": [name]})
+        with pytest.raises(ValueError, match="not inside the data directory"):
+            capture.copy_index(data / "index-1.json", data, tmp_path / "raw", snippets=(name,))
+    assert not (tmp_path / "raw" / "outside.json").exists()

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from longpole import dump
+from longpole import capture, dump
 from longpole.cmake import fileapi, snippets
 from longpole.env import collect
 from longpole.errors import (
@@ -17,7 +17,6 @@ from longpole.errors import (
     UnknownReferenceError,
 )
 from longpole.model import DataVersion, Manifest, new_capture_id
-from longpole.plugins import core_cmake
 from longpole.run import Run, RunHeader, TargetGraph
 from longpole.store import CaptureSummary, Store
 from tests.conftest import BuiltChain
@@ -51,7 +50,7 @@ def test_dump_layout_matches_the_documented_format(tmp_path: Path) -> None:
     directory = _dump(run, tmp_path)
 
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["format_version"] == 4
+    assert manifest["format_version"] == 5
     assert manifest["labels"] == ["ci:42"]
     assert manifest["environment"]["generator"] == "Ninja"
     assert sorted(path.name for path in directory.iterdir()) == ["manifest.json", "raw"]
@@ -68,44 +67,25 @@ def test_a_capture_without_a_reply_has_no_fileapi_directory(tmp_path: Path) -> N
     assert not dump.reply_dir(directory).is_dir()
 
 
-def test_format_3_capture_is_refused(tmp_path: Path) -> None:
-    """A capture of the older layout says so instead of failing on a missing file."""
+def test_format_4_capture_is_refused(tmp_path: Path) -> None:
+    """A capture of the older layout says so instead of failing on a missing field."""
     directory = _dump(sample_capture(), tmp_path)
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    manifest["format_version"] = 3
+    manifest["format_version"] = 4
     (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(DumpFormatError, match="is format 3; this longpole reads format 4"):
+    with pytest.raises(DumpFormatError, match="is format 4; this longpole reads format 5"):
         dump.read_manifest(directory)
 
 
-def test_plugin_statuses_survive_the_manifest(tmp_path: Path) -> None:
-    """Every field of a plugin's status, warnings included, reads back as written."""
+def test_warnings_survive_the_manifest(tmp_path: Path) -> None:
+    """What the copy could not store reads back as written."""
     run = sample_capture()
     manifest = dump.read_manifest(_dump(run, tmp_path))
-    assert manifest.plugins == run.manifest.plugins
-    assert manifest.plugins[0].warnings == ("tests not listed: no ctest",)
-
-
-def _failed_core_cmake(run: CaptureSpec) -> CaptureSpec:
-    """The same run with core.cmake marked failed, as a callback that crashed leaves it."""
-    failed = replace(
-        run.manifest.plugins[0], status="failed", message="FileNotFoundError: ghost-1.json"
-    )
-    return replace(run, manifest=replace(run.manifest, plugins=(failed,)))
-
-
-def test_a_capture_whose_core_cmake_failed_lists_with_the_reason(tmp_path: Path) -> None:
-    """It lists with no steps and says what failed instead of a missing file."""
-    store = Store(tmp_path / "store")
-    directory = write_capture(store, _failed_core_cmake(sample_capture()))
-    (directory / "raw" / "core.cmake" / "index.json").unlink()
-    assert [summary.step_count for summary in store.summaries()] == [0]
-    (summary,) = store.summaries()
-    assert summary.problem == "core.cmake failed: FileNotFoundError: ghost-1.json"
+    assert manifest.warnings == ("tests not listed: no ctest",)
 
 
 def test_a_capture_with_an_unreadable_index_is_a_problem_not_a_crash(tmp_path: Path) -> None:
-    """The manifest says core.cmake was fine but the index is gone: the others still list."""
+    """One capture's index is gone: it lists with the reason, and the others still list."""
     store = Store(tmp_path / "store")
     broken = write_capture(store, sample_capture(capture_id="20261031T120000.000Z-bad001"))
     write_capture(store, sample_capture(capture_id="20261031T120001.000Z-good01"))
@@ -272,15 +252,13 @@ def _copy_real_capture(
     directory: Path, index: snippets.Index, built_chain: BuiltChain, manifest: Manifest
 ) -> Manifest:
     """What the callback does with a real index: copy it, its snippets and the reply."""
-    core_cmake.copy_index(
+    capture.copy_index(
         index.path,
         index.path.parent / "snippets",
-        core_cmake.raw_dir(directory),
+        capture.raw_dir(directory),
         snippets=tuple(path.name for path in index.snippet_paths),
     )
-    core_cmake.copy_reply(
-        fileapi.reply_dir(built_chain.project.build_dir), core_cmake.raw_dir(directory)
-    )
+    capture.copy_reply(fileapi.reply_dir(built_chain.project.build_dir), capture.raw_dir(directory))
     return manifest
 
 
@@ -290,9 +268,9 @@ def test_a_real_capture_round_trips_through_the_store(
     built_chain: BuiltChain, tmp_path: Path
 ) -> None:
     """What the callback copies from a real build lists with its steps and reads back as copied."""
-    capture = built_chain.build_capture
+    recorded = built_chain.build_capture
     index = snippets.read_index(
-        capture.directory / "index.json", data_dir=capture.directory / "snippets"
+        recorded.directory / "index.json", data_dir=recorded.directory / "snippets"
     )
     capture_id = new_capture_id(datetime.now(UTC))
     manifest = Manifest(

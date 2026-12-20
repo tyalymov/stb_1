@@ -17,7 +17,6 @@ from longpole.model import DataVersion
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject
-from tests.support.plugins import install_plugin, plugin_source
 
 CAPTURE_HOOKS = [
     "postGenerate",
@@ -63,52 +62,8 @@ def test_labels_and_store_go_into_the_callback() -> None:
     """The callback gets nothing from the enabling shell, so labels and the store ride along."""
     command = enable.callback_command(store=Path("/opt/runs/my store"), labels=("nightly", "ci:42"))
     assert command == (
-        'longpole capture --store "/opt/runs/my store" --plugins=core.* '
-        '--label "nightly" --label "ci:42"'
+        'longpole capture --store "/opt/runs/my store" --label "nightly" --label "ci:42"'
     )
-
-
-def test_plugin_masks_go_into_the_callback() -> None:
-    """The masks are written into the callback as given."""
-    command = enable.callback_command(store=Path("/s"), plugins="core.*,-core.ctest")
-    assert command == 'longpole capture --store "/s" --plugins=core.*,-core.ctest'
-
-
-def test_a_list_starting_with_minus_reaches_the_callback_through_main(
-    tmp_path: Path,
-) -> None:
-    """`--plugins=-x,core.*` is accepted and written as given."""
-    build = tmp_path / "build"
-    assert main(["enable", str(build), "--store", str(tmp_path / "s"), "--plugins=-x,core.*"]) == 0
-    query = build / ".cmake" / "instrumentation" / "v1" / "query" / "longpole.json"
-    assert "--plugins=-x,core.* " in json.loads(query.read_text())["callbacks"][0] + " "
-
-
-def test_masks_that_select_no_capture_plugin_are_refused_by_enable(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A callback that could never capture anything is not written."""
-    build = tmp_path / "build"
-    assert main(["enable", str(build), "--store", str(tmp_path / "s"), "--plugins=-core.*"]) == 1
-    assert "selects no capture plugin" in capsys.readouterr().err
-    assert not build.exists()
-
-
-def test_a_selected_plugin_for_another_api_is_refused_by_enable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Enable loads the plugins it selects, so the mismatch shows now and no query is written."""
-    install_plugin(
-        tmp_path / "site",
-        monkeypatch,
-        plugin_id="acme.probe",
-        source=plugin_source("acme.probe", api_version=2),
-    )
-    build = tmp_path / "build"
-    args = ["enable", str(build), "--store", str(tmp_path / "s"), "--plugins=core.*,acme.probe"]
-    assert main(args) == 1
-    assert "acme.probe was written for plugin API 2" in capsys.readouterr().err
-    assert not build.exists()
 
 
 @pytest.mark.parametrize("bad", ['"', "\\"], ids=["quote", "backslash"])
@@ -124,16 +79,6 @@ def test_a_quote_or_backslash_in_a_label_or_the_store_is_refused(
     )
     assert main(["enable", str(build), *arguments]) == 1
     assert "quote or a backslash" in capsys.readouterr().err
-    assert not build.exists()
-
-
-def test_malformed_plugin_masks_are_refused_before_anything_is_written(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """`--plugins ,,` is a usage error: exit 1, no query file."""
-    build = tmp_path / "build"
-    assert main(["enable", str(build), "--store", str(tmp_path / "s"), "--plugins", ",,"]) == 1
-    assert "--plugins" in capsys.readouterr().err
     assert not build.exists()
 
 
@@ -195,7 +140,7 @@ def _module_query(build: Path) -> None:
     """A generated query as the CMake module leaves it."""
     generated = build / ".cmake" / "instrumentation" / "v1" / "query" / "generated"
     generated.mkdir(parents=True)
-    callback = "/x/longpole capture --module-protocol 1 --store /s --plugins=core.*"
+    callback = "/x/longpole capture --module-protocol 1 --store /s"
     (generated / "abc.json").write_text(json.dumps({"callbacks": [callback]}), encoding="utf-8")
 
 

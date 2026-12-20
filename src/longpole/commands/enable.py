@@ -24,17 +24,9 @@ from pathlib import Path
 
 from longpole import output
 from longpole.cmake import fileapi, tooling
-from longpole.commands.options import (
-    DEFAULT_PLUGIN_MASKS,
-    DEFAULT_STORE,
-    Output,
-    PluginMasks,
-    StorePath,
-)
+from longpole.commands.options import DEFAULT_STORE, Output, StorePath
 from longpole.errors import CMakeToolError, UsageError
 from longpole.model import DataVersion
-from longpole.plugins import engine
-from longpole.plugins.api import CAPTURE
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +58,6 @@ def enable(
     /,
     *,
     store: StorePath = DEFAULT_STORE,
-    plugins: PluginMasks = DEFAULT_PLUGIN_MASKS,
     label: tuple[str, ...] = (),
     output_format: Output = "text",
 ) -> int:
@@ -74,8 +65,8 @@ def enable(
 
     Write the query file that makes CMake record every step and call
     'longpole capture' afterwards, and ask the File API for the target
-    graph. The store, the plugin masks and any labels are written into the
-    callback, so every capture it records goes there and carries them.
+    graph. The store and any labels are written into the callback, so every
+    capture it records goes there and carries them.
     Nothing in the project changes. 'longpole disable' undoes it.
 
     The query is written for the CMake that configured the tree, or for the
@@ -85,24 +76,20 @@ def enable(
     Args:
         build_dir: Build tree to instrument; may not exist yet.
         store: Store the callback writes to.
-        plugins: Plugins the callback runs, as comma-separated glob masks.
         label: Label every recorded capture; may be repeated.
         output_format: text, or json for a program.
 
     Raises:
-        UsageError: A plugin mask is malformed or selects no capture plugin, or a
-            label or the store path has a quote or a backslash in it, or the CMake module
-            records the tree already.
-        PluginError: A selected plugin cannot be loaded, or its requirements are not met.
+        UsageError: A label or the store path has a quote or a backslash in it, or the
+            CMake module records the tree already.
         OSError: A query directory cannot be created or written.
     """
-    engine.select(plugins, CAPTURE)
     if module_records(build_dir):
         raise UsageError(
             f"the CMake module records {build_dir}; a second callback would store every hook "
             "twice. Configure with -DLONGPOLE=OFF to use 'longpole enable' instead"
         )
-    result = write_query(build_dir, labels=label, store=store, plugins=plugins)
+    result = write_query(build_dir, labels=label, store=store)
     output.result(result, output_format, text=lambda r: f"enabled: {r.query}")
     return 0
 
@@ -111,7 +98,6 @@ def write_query(
     build_dir: Path,
     *,
     store: Path,
-    plugins: str = DEFAULT_PLUGIN_MASKS,
     labels: tuple[str, ...] = (),
 ) -> EnableResult:
     """Write the query file for a build tree.
@@ -130,7 +116,7 @@ def write_query(
         OSError: A directory cannot be created or a file written.
     """
     data_version = _requested_data_version(build_dir)
-    callback = callback_command(store=store, plugins=plugins, labels=labels)
+    callback = callback_command(store=store, labels=labels)
     query = query_location(build_dir)
     query.parent.mkdir(parents=True, exist_ok=True)
     document = query_document(data_version, callback)
@@ -224,21 +210,17 @@ def query_document(data_version: DataVersion, callback: str) -> dict[str, object
     }
 
 
-def callback_command(
-    *, store: Path, plugins: str = DEFAULT_PLUGIN_MASKS, labels: tuple[str, ...] = ()
-) -> str:
+def callback_command(*, store: Path, labels: tuple[str, ...] = ()) -> str:
     """The command line CMake runs at each hook.
 
     The command is ``longpole capture``, resolved on the PATH of whatever
     runs ``cmake``; an IDE or runner whose PATH lacks it gets a bare ``no
-    such file or directory`` from CMake and records nothing. The store, the
-    plugin masks and the labels go on the command line, since the callback
-    gets nothing else from the shell that enabled recording; the store is
-    made absolute for the same reason. The masks are joined with ``=``
-    because a list may start with ``-``, which the parser would otherwise
-    take for an option; they need no quotes, since a mask has no space or
-    quote in it. A quote in the store path or a label would end the quoting
-    early, so it is refused; so is a backslash, which CMake drops from the line.
+    such file or directory`` from CMake and records nothing. The store and
+    the labels go on the command line, since the callback gets nothing else
+    from the shell that enabled recording; the store is made absolute for
+    the same reason. A quote in the store path or a label would end the
+    quoting early, so it is refused; so is a backslash, which CMake drops
+    from the line.
 
     Raises:
         UsageError: The store path or a label has a quote or a backslash in it.
@@ -248,7 +230,7 @@ def callback_command(
             raise UsageError(
                 f"{value!r}: a quote or a backslash cannot go into the callback command line"
             )
-    command = f'longpole capture --store "{store.resolve()}" --plugins={plugins}'
+    command = f'longpole capture --store "{store.resolve()}"'
     for label in labels:
         command += f' --label "{label}"'
     return command

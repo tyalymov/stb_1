@@ -22,7 +22,7 @@ longpole but not built in, so you select it.
    $ longpole export  --plugins "core.*,clang"
    ```
 
-`assemble` and `enable` need no mask, since `clang` has no capture hook.
+`assemble` needs no mask, since `clang` has no assemble hook.
 
 In `export`, `--plugins=clang` alone draws only the `clang` section. Its
 requirement on `core.actions` is checked against what `enrich` recorded, which

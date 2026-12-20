@@ -1,12 +1,12 @@
 """Write a capture and read its manifest and index, in the layout ``docs/dump-format.md`` fixes.
 
 A dump is a directory named after the capture id with two things in it:
-``manifest.json``, what the callback knew at capture time, and ``raw/``,
-what each capture plugin stored. CMake's own files, the index, every
-snippet it listed and, after a configure, the File API reply, are
-``raw/core.cmake/``. ``assemble`` parses them, so the callback never parses
-anything that could fail while CMake is about to delete the originals, and a
-dump written today reads with whatever a later longpole knows about the data.
+``manifest.json``, what the callback knew at capture time, and
+``raw/core.cmake/``, CMake's own files: the index, every snippet it listed
+and, after a configure, the File API reply (:mod:`longpole.capture` writes
+them). ``assemble`` parses them, so the callback never parses anything that
+could fail while CMake is about to delete the originals, and a dump written
+today reads with whatever a later longpole knows about the data.
 """
 
 from __future__ import annotations
@@ -16,21 +16,14 @@ import shutil
 import tarfile
 from dataclasses import asdict
 from pathlib import Path
-from typing import cast, get_args
 
 import zstandard
 
+from longpole import capture
 from longpole.cmake import snippets
 from longpole.errors import DumpFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import (
-    DUMP_FORMAT_VERSION,
-    Environment,
-    Manifest,
-    PluginState,
-    PluginStatus,
-)
-from longpole.plugins import core_cmake
+from longpole.model import DUMP_FORMAT_VERSION, Environment, Manifest
 
 MANIFEST = "manifest.json"
 
@@ -75,28 +68,15 @@ def read_index(directory: Path) -> snippets.Index:
         FileNotFoundError: ``raw/core.cmake/index.json`` is missing.
         IndexFormatError: The index is not v1 data.
     """
-    raw = core_cmake.raw_dir(directory)
+    raw = capture.raw_dir(directory)
     return snippets.read_index(
-        core_cmake.index_path(raw), data_dir=core_cmake.data_dir(raw), validate_schema=False
+        capture.index_path(raw), data_dir=capture.data_dir(raw), validate_schema=False
     )
-
-
-def core_cmake_problem(manifest: Manifest) -> str | None:
-    """Why the capture has no usable CMake files, or ``None`` when ``core.cmake`` was fine.
-
-    A manifest with no ``core.cmake`` entry is taken as fine: the entry is
-    what says otherwise.
-    """
-    for plugin in manifest.plugins:
-        if plugin.id == core_cmake.ID and plugin.status != "ok":
-            detail = f": {plugin.message}" if plugin.message else ""
-            return f"{plugin.id} {plugin.status}{detail}"
-    return None
 
 
 def reply_dir(directory: Path) -> Path:
     """Where a dump keeps its copy of the File API reply, existing or not."""
-    return core_cmake.reply_dir(core_cmake.raw_dir(directory))
+    return capture.reply_dir(capture.raw_dir(directory))
 
 
 def _write_json(path: Path, document: object) -> None:
@@ -117,25 +97,6 @@ def _manifest(fields: Fields) -> Manifest:
         build_dir=fields.string("build_dir"),
         environment=_environment(fields.object("environment")),
         labels=fields.strings("labels"),
-        plugins=tuple(_plugin_status(item) for item in fields.objects("plugins")),
-    )
-
-
-def _plugin_status(fields: Fields) -> PluginStatus:
-    """Rebuild a :class:`~longpole.model.PluginStatus`.
-
-    Raises:
-        FieldError: A field is missing or has the wrong type or value.
-    """
-    status = fields.string("status")
-    if status not in get_args(PluginState):
-        raise FieldError(f"field 'status' must be one of {get_args(PluginState)}, got {status!r}")
-    return PluginStatus(
-        id=fields.string("id"),
-        version=fields.string("version"),
-        status=cast(PluginState, status),
-        elapsed_ms=fields.integer("elapsed_ms"),
-        message=fields.optional_string("message"),
         warnings=fields.strings("warnings"),
     )
 

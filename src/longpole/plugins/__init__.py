@@ -1,1 +1,1 @@
-"""Plugins: what longpole stores at capture time, and how a capture plugin is chosen."""
+"""Plugins: what they are, how they are found and chosen, and how a stage runs them."""

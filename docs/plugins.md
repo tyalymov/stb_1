@@ -1,10 +1,12 @@
 # Writing a plugin
 
-longpole is a pipeline of five stages: capture, assemble, enrich, analyze and
-export. Every piece of work in it is done by a plugin. The built-in plugins
-(`core.*`) and the plugins other packages install have the same rights and go
-through the same checks. The `clang` plugin is a worked example that lives in
-this repository: see [plugins/clang.md](plugins/clang.md).
+longpole records what CMake writes with `longpole capture`, the callback,
+which is core code. What it recorded goes through a pipeline of four stages:
+assemble, enrich, analyze and export. Every piece of work in them is done by
+a plugin. The built-in plugins (`core.*`) and the plugins other packages
+install have the same rights and go through the same checks. The `clang`
+plugin is a worked example that lives in this repository: see
+[plugins/clang.md](plugins/clang.md).
 
 The project is pre-alpha. The only API this page promises is what
 `longpole.plugins.api` defines, and the model types it names:
@@ -25,7 +27,7 @@ A plugin is an object, not a class, with these attributes:
 | `requires` | A tuple of ids of plugins that must be selected with this one and run before it. It can be empty. |
 
 A plugin takes part in a stage by having a method with the name of the stage:
-`capture`, `assemble`, `enrich`, `analyze` or `export`. All hooks are optional;
+`assemble`, `enrich`, `analyze` or `export`. All hooks are optional;
 use the ones you need. A hook gets one context object and returns a tuple of
 warning strings, empty if there are none.
 
@@ -58,12 +60,12 @@ $ pipx inject longpole acme-longpole
 
 ## Select plugins
 
-Every stage command (`enable`, `capture`, `assemble`, `enrich`, `analyze`,
-`export`) takes `--plugins`, a comma-separated list of glob masks. The
-masks are read from left to right. A mask adds the plugins it matches. A mask
-that starts with `-` removes the plugins it matches from what was added so far.
-The default is `core.*`. For example, `core.*,-core.sizes,acme.*` selects the
-built-ins except `core.sizes`, and every `acme.` plugin.
+Every stage command (`assemble`, `enrich`, `analyze`, `export`) takes
+`--plugins`, a comma-separated list of glob masks. The masks are read from
+left to right. A mask adds the plugins it matches. A mask that starts with
+`-` removes the plugins it matches from what was added so far. The default
+is `core.*`. For example, `core.*,-core.sizes,acme.*` selects the built-ins
+except `core.sizes`, and every `acme.` plugin.
 
 longpole imports only the plugins that a mask selects. A package that is
 installed and not selected costs nothing.
@@ -110,24 +112,14 @@ Each hook gets a frozen context object. The context knows which plugin it was
 made for, so a plugin cannot write as another plugin. Every context class is in
 `longpole.plugins.api`, with a docstring for each field and method.
 
-### Capture
+### No capture hook
 
 CMake calls `longpole capture` after each configure, build, install, workflow
-and ctest run. The capture stage copies what CMake wrote into the store.
-`CaptureContext` has:
-
-- `index`: CMake's index file. CMake deletes it when the callbacks return.
-- `hook`: the CMake hook that produced the index.
-- `build_dir`: the build tree, with symlinks resolved.
-- `data_dir`: CMake's data directory. The snippet names are relative to it.
-- `snippets`: the snippet names the index lists.
-- `raw_dir`: an empty directory, `raw/<plugin id>/` of the capture. Write your
-  files here.
-
-The capture masks are fixed when you switch recording on: `longpole enable
---plugins=...` bakes them into the callback, and the CMake module reads
-`LONGPOLE_PLUGINS`. A capture plugin runs, and is imported, on every build, so
-keep it small.
+and ctest run, and it copies what CMake wrote into the store. That is core
+code, and no plugin runs there; a plugin reads what was stored from assemble
+on. When a plugin needs to store something CMake does not write, such as
+Ninja's `.ninja_log` or the statistics of a distributed build, a capture hook
+can come back as an extension of the plugin API.
 
 ### Assemble
 
@@ -135,17 +127,17 @@ Assemble reads the selected captures and writes `run.json`. `AssembleContext`
 has:
 
 - `captures`: a tuple of `CaptureInput`, each with `kind`, `capture_id`,
-  `manifest` and `raw_dir`. The `raw_dir` is this plugin's own directory in that
-  capture; it may not exist.
+  `manifest` and `raw_dir`. The `raw_dir` is `raw/core.cmake/` of that
+  capture: CMake's files as the callback stored them.
 - `roots`: the path roots, fixed before any plugin runs.
 - `records()`: the sessions, targets, commands and tests. Only `core.cmake` sets
   them. A plugin that needs command ids requires `core.cmake` and reads them
   here. It returns `None` if no plugin set them.
 - `set_ext(data)`: write this plugin's entry under `ext` in `run.json`.
 - `attach(file, kind=..., command=...)`: point the run at a file in the
-  plugin's own `raw/<id>/` directory. Nothing is copied. It returns the
-  attachment id, `<plugin id>/<n>`. A file outside the plugin's raw
-  directories, or an unknown command, is a `ValueError`.
+  `raw_dir` of a selected capture. Nothing is copied. It returns the
+  attachment id, `<plugin id>/<n>`. A file outside those directories, or an
+  unknown command, is a `ValueError`.
 
 ### Enrich
 
@@ -258,9 +250,6 @@ A plugin that failed, was skipped, or did not run in an earlier stage makes the
 plugins that require it skipped in the later stages. Its own enrich failure
 does not block its own analyze.
 
-A capture plugin that fails still leaves the capture, and the exit code is 1.
-CMake ignores the exit code of the callback.
-
 Some errors stop the whole command before anything is written: a plugin that
 cannot be imported, a wrong `api_version`, a missing attribute, a class where an
 object belongs, an `id` that is not the entry point name, or a requirement that
@@ -268,11 +257,11 @@ is not selected.
 
 ## Keep imports cheap
 
-longpole imports every selected plugin, even in a stage where it has no hook,
-and capture runs on every build. At module level import only the standard
-library, `longpole.plugins.api` and the model modules. Import `rich`,
-`networkx`, `jsonschema` and your own heavy dependencies inside the hook, as
-`clang` imports its renderer inside `export`. A plugin must not import another
+longpole imports every selected plugin, even in a stage where it has no
+hook. At module level import only the standard library,
+`longpole.plugins.api` and the model modules. Import `rich`, `networkx`,
+`jsonschema` and your own heavy dependencies inside the hook, as `clang`
+imports its renderer inside `export`. A plugin must not import another
 plugin.
 
 The helper modules the built-in plugins share, `longpole.tables`,
@@ -375,7 +364,7 @@ correct.
 In this repository, `tests/support/plugins.py` has `install_plugin(root,
 monkeypatch, plugin_id=..., source=...)`. It writes a module and a `dist-info`
 directory onto `sys.path`, so `importlib.metadata` finds the entry point the
-way it finds an installed package. `plugin_source()` makes a small capture
+way it finds an installed package. `plugin_source()` makes a small assemble
 plugin for probes.
 
 Then drive the command line through `longpole.cli.main([...])` with `tmp_path`

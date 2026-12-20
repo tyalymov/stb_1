@@ -1,12 +1,11 @@
-# Capture format, version 4
+# Capture format, version 5
 
 A capture is what `longpole capture` writes for one CMake instrumentation
 index and what `longpole assemble` reads; `longpole captures` lists and
-shows it. It is a directory (or a `.tar.zst`
-of that directory) holding a manifest and the files CMake wrote, unchanged,
-kept under the name of the part of longpole that stored them, `core.cmake`.
-Nothing is normalised at capture time: the callback runs while CMake is about
-to delete its data, so it copies and stops. `longpole assemble` parses
+shows it. It is a directory (or a `.tar.zst` of that directory) holding a
+manifest and the files CMake wrote, unchanged, under `raw/core.cmake/`.
+Nothing is normalised at capture time: the callback runs while CMake is
+about to delete its data, so it copies and stops. `longpole assemble` parses
 `raw/core.cmake/` once into `run.json` (`docs/run-format.md`), and no later
 stage reads `raw/`.
 
@@ -32,30 +31,18 @@ newest capture.
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `format_version` | integer | `4` for this layout. A reader refuses any other number. |
+| `format_version` | integer | `5` for this layout. A reader refuses any other number. |
 | `tool_version` | string | longpole version that wrote the dump. |
 | `hook` | string | CMake hook that produced the index (`postGenerate`, `postCMakeBuild`, `postCTest`, ...). |
 | `build_dir` | string | Build tree from the index, with symlinks resolved (`/private/var/...` rather than `/var/...` on macOS). |
 | `environment` | object | See below. |
 | `labels` | array of strings | What `enable --label` or `LONGPOLE_LABELS` gave the callback. |
-| `plugins` | array of objects | What each capture plugin did, in the order they ran (a plugin needed by another runs first). See below. |
+| `warnings` | array of strings | What the callback could not store while the rest is usable: a referenced file that is missing, or the test listing. |
 
-Each entry of `plugins`:
-
-| Field | Type | Meaning |
-|-------|------|---------|
-| `id` | string | Plugin id; its files are in `raw/<id>/`. `core.cmake` is built in; other plugins come from installed packages that register under the `longpole.plugins` entry point group. |
-| `version` | string | Plugin version that ran. |
-| `status` | string | `ok`, `failed` or `skipped`. |
-| `elapsed_ms` | integer | Wall time the plugin took. |
-| `message` | string or null | Why it failed, or why it was skipped, e.g. `needs core.cmake, which failed`. |
-| `warnings` | array of strings | Things it could not do that leave its files usable. |
-
-A plugin that fails does not lose the capture, and neither does one that is
-skipped because a plugin it needs failed (it has no `raw/<id>/`): the manifest is still written,
-with that plugin marked `failed` or `skipped`, and the callback exits 1. A capture whose
-`core.cmake` failed may lack `raw/core.cmake/index.json`; it lists with no steps.
-`assemble` skips such a capture with a warning, and refuses it when it is
+The callback stores a capture whole or not at all. When the index or a
+snippet it lists cannot be copied, nothing is stored and the callback exits 1.
+A capture whose `raw/core.cmake/index.json` cannot be read all the same lists
+with no steps; `assemble` skips it with a warning, and refuses it when it is
 named with `--capture`.
 
 `environment` holds what is true only at capture time:
@@ -97,7 +84,7 @@ callback waits forever on CMake's instrumentation lock; working directories
 in it name the build tree, not the copy. A test whose program was not built
 yet has no `command` in the `postGenerate` listing, so the one after a build is
 the complete one. When `ctest` cannot be found or fails, the file is absent and
-the plugin's `warnings` in the manifest say why.
+the `warnings` in the manifest say why.
 
 ## raw/core.cmake/fileapi/
 

@@ -15,13 +15,12 @@
 #   LONGPOLE_STORE       capture store; a relative path is taken from the build
 #                        directory, empty means .longpole there
 #   LONGPOLE_LABELS      labels for every capture, a list ("sha:abc;ci:42")
-#   LONGPOLE_PLUGINS     capture plugins, comma-separated masks (core.*)
 #   LONGPOLE_EXECUTABLE  the longpole program (found on PATH)
 #
 # Only the top-level project records: a copy of the module included by a
 # dependency (add_subdirectory, FetchContent) returns without a word, so a
 # consumer who does not use longpole sees nothing and one who does is recorded
-# once. A store, masks or labels value with a quote, a backslash or a tab or
+# once. A store or labels value with a quote, a backslash or a tab or
 # newline in it cannot go into the callback, so the module refuses it.
 #
 # The module cannot break the build: when it cannot record, it says why in one
@@ -30,7 +29,6 @@
 option(LONGPOLE "Record this build tree with longpole" ON)
 set(LONGPOLE_STORE "" CACHE STRING "Store longpole writes captures to; relative to the build directory")
 set(LONGPOLE_LABELS "" CACHE STRING "Labels for every capture, a list")
-set(LONGPOLE_PLUGINS "core.*" CACHE STRING "Capture plugins, comma-separated glob masks")
 
 function(_longpole_register)
   # The same number as MODULE_PROTOCOL in longpole; `longpole cmake-module --protocol` prints it.
@@ -80,16 +78,15 @@ function(_longpole_register)
 
   # CMake quotes an argument with a space in it; a quote inside one would end that early,
   # a backslash is dropped, and a tab or newline splits the argument.
-  foreach(value IN ITEMS "${executable}" "${store}" "${LONGPOLE_PLUGINS}" ${LONGPOLE_LABELS})
+  foreach(value IN ITEMS "${executable}" "${store}" ${LONGPOLE_LABELS})
     if(value MATCHES "[\"\\\\\t\r\n]")
       message(WARNING "longpole: disabled: ${value} has a quote, a backslash or a whitespace other than a space in it, which cannot go into the callback")
       return()
     endif()
   endforeach()
 
-  # The probe also checks the masks, so a bad one is said once here, not at every hook.
   execute_process(
-    COMMAND "${executable}" cmake-module --protocol "--plugins=${LONGPOLE_PLUGINS}"
+    COMMAND "${executable}" cmake-module --protocol
     RESULT_VARIABLE result OUTPUT_VARIABLE answer ERROR_VARIABLE complaint
     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_STRIP_TRAILING_WHITESPACE TIMEOUT 30)
   if(NOT result EQUAL 0 OR NOT answer MATCHES "^[0-9]+$")
@@ -115,8 +112,7 @@ function(_longpole_register)
   endif()
 
   # --label=VALUE, so a value that starts with a dash is still a value.
-  set(callback "${executable}" capture --module-protocol ${protocol}
-    --store "${store}" "--plugins=${LONGPOLE_PLUGINS}")
+  set(callback "${executable}" capture --module-protocol ${protocol} --store "${store}")
   foreach(label IN LISTS LONGPOLE_LABELS)
     if(NOT label STREQUAL "")
       list(APPEND callback "--label=${label}")

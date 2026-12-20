@@ -1,9 +1,9 @@
 """What a plugin is, and what each stage gives it.
 
-A plugin module is imported whenever the plugin is selected, and capture runs
-on every build, so keep the import cheap: no ``networkx`` or other heavy
-imports at module level. The enrich and analyze contexts reach the graph, which
-uses ``networkx``, only through its type, imported for the type checker alone.
+A plugin module is imported by every command that selects the plugin, so
+keep the import cheap: no ``networkx`` or other heavy imports at module
+level. The enrich and analyze contexts reach the graph, which uses
+``networkx``, only through its type, imported for the type checker alone.
 """
 
 from __future__ import annotations
@@ -31,29 +31,8 @@ PLUGIN_API_VERSION = 1
 ENTRY_POINT_GROUP = "longpole.plugins"
 """Entry point group an installed package registers its plugins in."""
 
-Stage = Literal["capture", "assemble", "enrich", "analyze", "export"]
-"""The stages of the pipeline, in the order they run."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class CaptureContext:
-    """What the callback tells a capture plugin about the index it was called for.
-
-    Attributes:
-        index: CMake's index file; CMake deletes it when the callbacks return.
-        hook: Hook that produced the index.
-        build_dir: Build tree, symlinks resolved.
-        data_dir: CMake's data directory, which the index's snippet names are relative to.
-        snippets: Snippet names the index lists.
-        raw_dir: Empty directory the plugin writes its files into.
-    """
-
-    index: Path
-    hook: str
-    build_dir: Path
-    data_dir: Path
-    snippets: tuple[str, ...]
-    raw_dir: Path
+Stage = Literal["assemble", "enrich", "analyze", "export"]
+"""The stages plugins take part in, in the order they run."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -64,8 +43,8 @@ class CaptureInput:
         kind: Session kind the capture makes.
         capture_id: Store id of the capture.
         manifest: The capture's manifest.
-        raw_dir: ``raw/<plugin id>/`` of the capture, for the plugin the context
-            belongs to; may not exist.
+        raw_dir: ``raw/core.cmake/`` of the capture, CMake's files as the
+            callback stored them.
     """
 
     kind: SessionKind
@@ -126,18 +105,18 @@ class AssembleContext:
         self._draft.set_ext(self.plugin_id, cast(dict[str, object], json.loads(text)))
 
     def attach(self, file: Path, *, kind: str, command: str | None = None) -> str:
-        """Point the run at a file in this plugin's ``raw/`` directory of a selected capture.
+        """Point the run at a file in the ``raw_dir`` of a selected capture.
 
         Nothing is copied; the run keeps the path relative to the store.
         Returns the attachment id, ``<plugin id>/<n>``.
 
         Raises:
-            ValueError: The file is outside the plugin's own raw directories,
-                or ``command`` is not a command of the records.
+            ValueError: The file is outside the raw directories of the selected
+                captures, or ``command`` is not a command of the records.
         """
         resolved = file.resolve()
         if not any(resolved.is_relative_to(c.raw_dir.resolve()) for c in self.captures):
-            raise ValueError(f"{file} is outside the raw directories of plugin {self.plugin_id}")
+            raise ValueError(f"{file} is outside the raw directories of the selected captures")
         if command is not None:
             records = self._draft.records()
             if records is None or command not in {c.id for c in records.commands}:
@@ -392,9 +371,8 @@ class ExportContext:
 class Plugin(Protocol):
     """A part of longpole that takes part in one or more stages.
 
-    ``id`` names the plugin; for a capture plugin it is also the directory
-    under ``raw/``. ``api_version`` is the plugin API the plugin was written
-    for. ``requires`` lists ids of plugins that must be selected with it and
+    ``id`` names the plugin. ``api_version`` is the plugin API the plugin was
+    written for. ``requires`` lists ids of plugins that must be selected with it and
     run before it. A plugin takes part in a stage by having the stage's hook,
     a method named after the stage; the hooks are optional.
     """
@@ -403,19 +381,6 @@ class Plugin(Protocol):
     version: str
     api_version: int
     requires: tuple[str, ...]
-
-
-@runtime_checkable
-class CaptureHook(Plugin, Protocol):
-    """A plugin with the capture hook: store its files for one index.
-
-    ``capture`` writes into ``ctx.raw_dir`` and returns warnings; raising
-    means the plugin failed.
-    """
-
-    def capture(self, ctx: CaptureContext) -> tuple[str, ...]:
-        """Store this plugin's files for the index in ``ctx``."""
-        ...
 
 
 @runtime_checkable
@@ -489,10 +454,6 @@ class StageSpec(Generic[H]):
 
     name: Stage
     hook: type[H]
-
-
-CAPTURE = StageSpec(name="capture", hook=CaptureHook)
-"""The capture stage."""
 
 
 ASSEMBLE = StageSpec(name="assemble", hook=AssembleHook)

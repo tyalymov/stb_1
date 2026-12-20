@@ -129,7 +129,6 @@ These cache variables change what the module does:
 | `LONGPOLE` | Record this tree. | `ON` |
 | `LONGPOLE_STORE` | The store. A relative path is taken from the build directory. | `.longpole` there |
 | `LONGPOLE_LABELS` | Labels for every capture, a list: `"sha:abc;ci:42"`. | none |
-| `LONGPOLE_PLUGINS` | Capture plugins, comma-separated masks. | `core.*` |
 | `LONGPOLE_EXECUTABLE` | The longpole program. | found on `PATH` |
 
 A project sets its defaults with `set(... CACHE ...)` before the `include`.
@@ -241,21 +240,21 @@ still written, and the command exits with 1.
 
 ## Plugins
 
-Every stage runs plugins. The built-in ones:
+Every stage after capture runs plugins; capture itself is core code. The
+built-in plugins:
 
 | Stage | Plugins |
 |-------|---------|
-| capture, assemble | `core.cmake` |
+| assemble | `core.cmake` |
 | enrich | `core.actions`, `core.files`, `core.link_inputs`, `core.custom`, `core.tests`, `core.schedule` |
 | analyze | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
 | export | `core.terminal`, `core.markdown`, `core.perfetto` |
 
-Every stage command (`enable`, `capture`, `assemble`, `enrich`, `analyze`,
-`export`) takes `--plugins`, a comma-separated list of glob masks. A
-mask adds the plugins it matches, and `-mask` removes them. The default is
-`core.*`. Write `--plugins=MASKS` when the list starts with `-`. Each command
-has its own list, and capture masks are fixed when you run `enable` or
-set `LONGPOLE_PLUGINS`. Give every later stage the same list.
+Every stage command (`assemble`, `enrich`, `analyze`, `export`) takes
+`--plugins`, a comma-separated list of glob masks. A mask adds the plugins it
+matches, and `-mask` removes them. The default is `core.*`. Write
+`--plugins=MASKS` when the list starts with `-`. Each command has its own
+list. Give every stage the same list.
 
 ```sh
 longpole analyze --plugins "core.*,-core.sizes"    # a report without sizes
@@ -301,14 +300,14 @@ A run reference is an id or a prefix of one, `latest`, `latest~N`,
 ## What a capture holds
 
 The files CMake wrote, unchanged: the index, one snippet per launched step,
-the compile traces CMake 4.4 and later copy, and, after a configure, the File
-API reply the target graph comes from. Next to them are the list of the
+the compile traces CMake 4.4 and later copy, and, after a configure, the
+File API reply the target graph comes from. Next to them are the list of the
 tree's tests (from `ctest`) and a manifest with what is only knowable at
 capture time: the hook, the tree, the CMake version and generator, ccache's
-counters and your labels. The callback copies and stops. Parsing happens
-later, in `assemble`. The layout is described in
-[docs/dump-format.md](docs/dump-format.md). The files the later stages write
-are in [docs/run-format.md](docs/run-format.md),
+counters, your labels and warnings about files that could not be copied. The
+callback copies and stops. Parsing happens later, in `assemble`. The layout
+is described in [docs/dump-format.md](docs/dump-format.md). The files the
+later stages write are in [docs/run-format.md](docs/run-format.md),
 [docs/enriched-format.md](docs/enriched-format.md) and
 [docs/report-format.md](docs/report-format.md).
 

@@ -153,8 +153,8 @@ These are the rules for plugins in this repository.
 - A plugin talks to longpole only through its context. By convention a plugin
   never imports another plugin. Drawing code that several plugins share goes
   into `longpole/tables.py` or `longpole/markdown.py`.
-- Keep imports cheap. Capture runs on every build, and a selected plugin is
-  imported in every stage. Do not import `networkx`, `jsonschema` or `rich` at
+- Keep imports cheap. A selected plugin is imported in every stage, even one
+  where it has no hook. Do not import `networkx`, `jsonschema` or `rich` at
   module level in a plugin. Only `longpole/graph.py` imports `networkx`, and
   only `enrich.py` and `analyze.py` import that module (by convention).
   `tests/test_registry.py::test_choosing_the_built_ins_imports_no_heavy_module`

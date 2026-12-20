@@ -297,7 +297,7 @@ class Probe:
         records = ctx.records()
         first = records.commands[0]
         ctx.set_ext({"commands": len(records.commands), "captures": len(ctx.captures)})
-        ctx.attach(ctx.captures[0].raw_dir / "probe.txt", kind="probe", command=first.id)
+        ctx.attach(ctx.captures[0].raw_dir / "index.json", kind="probe", command=first.id)
         return ()
 
 PLUGIN = Probe()
@@ -312,7 +312,7 @@ class Thief:
 
     def assemble(self, ctx):
         ctx.set_ext({"stolen": True})
-        ctx.attach(ctx.captures[0].raw_dir.parent / "core.cmake" / "index.json", kind="x")
+        ctx.attach(ctx.captures[0].raw_dir.parent.parent / "manifest.json", kind="x")
         return ()
 
 PLUGIN = Thief()
@@ -334,13 +334,6 @@ PLUGIN = BadExt()
 """
 
 
-def _give_probe_file(store: Store, capture_id: str) -> None:
-    """What an ``acme.probe`` capture hook would have left in its raw directory."""
-    raw = store.captures_dir / capture_id / "raw" / "acme.probe"
-    raw.mkdir(parents=True)
-    (raw / "probe.txt").write_text("probe")
-
-
 def test_a_third_party_plugin_reads_the_records_and_writes_its_own_ext_and_attachment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -348,7 +341,6 @@ def test_a_third_party_plugin_reads_the_records_and_writes_its_own_ext_and_attac
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=_PROBE)
     store = Store(tmp_path / "store")
     ids = sample_pass(store, kinds=("configure", "build"))
-    _give_probe_file(store, ids["configure"])
     code = main(["assemble", "--store", str(store.root), "--plugins=core.*,acme.*"])
     run = read_run(store.runs_dir / capsys.readouterr().out.strip())
     assert code == 0
@@ -356,11 +348,11 @@ def test_a_third_party_plugin_reads_the_records_and_writes_its_own_ext_and_attac
     (attachment,) = [a for a in run.attachments if a.plugin == "acme.probe"]
     assert attachment.id == "acme.probe/0"
     assert attachment.command == run.commands[0].id
-    assert (store.root / attachment.path).read_text() == "probe"
+    assert attachment.path == f"captures/{ids['configure']}/raw/core.cmake/index.json"
     assert [(p.id, p.status) for p in run.plugins] == [("core.cmake", "ok"), ("acme.probe", "ok")]
 
 
-def test_a_plugin_attaching_a_file_of_another_plugin_fails_alone(
+def test_a_plugin_attaching_a_file_outside_cmakes_files_fails_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The run is written, exit is 1, core.cmake is ok and the thief leaves nothing behind."""

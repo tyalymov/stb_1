@@ -16,7 +16,7 @@ def plugin_source(
     requires: tuple[str, ...] = (),
     hook: bool = True,
 ) -> str:
-    """Source of a plugin module whose capture hook writes ``probe.txt`` into its raw directory."""
+    """Source of a plugin module whose assemble hook, if it has one, does nothing."""
     source = f"""
 class Probe:
     id = {plugin_id!r}
@@ -26,8 +26,7 @@ class Probe:
 """
     if hook:
         source += """
-    def capture(self, ctx):
-        (ctx.raw_dir / "probe.txt").write_text("probe", encoding="utf-8")
+    def assemble(self, ctx):
         return ()
 """
     return source + "\n\nPLUGIN = Probe()\n"

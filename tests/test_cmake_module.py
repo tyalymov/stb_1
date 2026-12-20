@@ -12,12 +12,12 @@ from pathlib import Path
 
 import pytest
 
+from longpole.capture import reply_dir
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.cmake.tooling import data_version_for_line
 from longpole.commands.cmake_module import MODULE_PROTOCOL, module_text
 from longpole.commands.enable import HOOKS, query_options
-from longpole.plugins import core_cmake
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
@@ -60,15 +60,6 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
     assert f"module protocol {other} in the callback" in err
     assert "write the module again with 'longpole cmake-module'" in err
     assert not store.exists()
-
-
-def test_protocol_query_checks_the_capture_masks(capsys: pytest.CaptureFixture[str]) -> None:
-    """The module passes its masks here at configure, so a bad one is said once."""
-    assert main(["cmake-module", "--protocol", "--plugins=core.*"]) == 0
-    assert capsys.readouterr().out == f"{MODULE_PROTOCOL}\n"
-
-    assert main(["cmake-module", "--protocol", "--plugins=nothing.*"]) == 1
-    assert "selects no capture plugin" in capsys.readouterr().err
 
 
 def test_capture_from_a_module_of_this_protocol_stores_the_capture(tmp_path: Path) -> None:
@@ -185,7 +176,7 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     assert [summary.hook for summary in summaries] == ["postGenerate", "postCMakeBuild"]
     assert {summary.labels for summary in summaries} == {("sha:1", "ci:a b")}
     raw = store.resolve(summaries[0].capture_id) / "raw" / "core.cmake"
-    assert fileapi.read_reply(core_cmake.reply_dir(raw)) is not None
+    assert fileapi.read_reply(reply_dir(raw)) is not None
 
 
 def _disabled(project: CMakeProject, *args: str, executable: Path | None = LONGPOLE) -> str:
@@ -275,14 +266,6 @@ def test_module_refuses_a_label_it_cannot_pass_to_the_callback(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_module_refuses_masks_that_could_never_record(module_project: CMakeProject) -> None:
-    """The probe validates the masks at configure; the reason is in the warning."""
-    said = _disabled(module_project, "-DLONGPOLE_PLUGINS=nothing.*")
-    assert "selects no capture plugin" in " ".join(said.split())  # CMake wraps the line
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
 def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
     module_project: CMakeProject,
 ) -> None:
@@ -306,7 +289,7 @@ def test_module_resolves_the_store_against_the_build_directory(
     """A relative path or an empty value lands under the build directory, never in the cwd."""
     _configure(module_project, f"-DLONGPOLE_STORE={value}")
     wanted = module_project.build_dir / (value or ".longpole")
-    assert f"--store {wanted} " in _callback(module_project)
+    assert _callback(module_project).endswith(f" --store {wanted}")
 
 
 @pytest.mark.cmake

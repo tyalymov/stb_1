@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -12,32 +11,26 @@ import pytest
 from longpole.errors import PluginError
 from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import CAPTURE, CaptureContext, CaptureHook, Plugin
+from longpole.plugins.api import ASSEMBLE, AssembleContext, AssembleHook, Plugin
 
-CTX = CaptureContext(
-    index=Path("index.json"),
-    hook="manual",
-    build_dir=Path("build"),
-    data_dir=Path("data"),
-    snippets=(),
-    raw_dir=Path("raw"),
-)
+CTX = cast(AssembleContext, object())
+"""A stand-in context; the engine hands it on and never looks inside."""
 
 
 def _run(plugins: Sequence[Plugin], **kwargs: Any) -> tuple[tuple[PluginStatus, ...], list[str]]:
-    """Run the capture stage; also give the ids whose hook was called, in order."""
+    """Run the assemble stage; also give the ids whose hook was called, in order."""
     calls: list[str] = []
 
-    def invoke(hook: CaptureHook) -> tuple[str, ...]:
+    def invoke(hook: AssembleHook) -> tuple[str, ...]:
         calls.append(hook.id)
-        return hook.capture(CTX)
+        return hook.assemble(CTX)
 
-    return engine.run_stage(CAPTURE, plugins, invoke, **kwargs), calls
+    return engine.run_stage(ASSEMBLE, plugins, invoke, **kwargs), calls
 
 
 @dataclass
 class Fake:
-    """A plugin with the capture hook."""
+    """A plugin with the assemble hook."""
 
     id: str
     requires: tuple[str, ...] = ()
@@ -45,7 +38,7 @@ class Fake:
     version: str = "1"
     api_version: int = 1
 
-    def capture(self, ctx: CaptureContext) -> tuple[str, ...]:
+    def assemble(self, ctx: AssembleContext) -> tuple[str, ...]:
         """Warn, or fail on request."""
         assert ctx is CTX
         if self.fail:
@@ -55,7 +48,7 @@ class Fake:
 
 @dataclass
 class NoHook:
-    """A plugin that takes no part in capture."""
+    """A plugin that takes no part in assemble."""
 
     id: str
     requires: tuple[str, ...] = ()
@@ -152,9 +145,9 @@ def test_a_failed_requirement_is_named_before_a_skipped_one() -> None:
 
 def test_a_hook_that_returns_no_warnings_tuple_has_failed() -> None:
     """A plugin returning None is a failure with a message, not a crash later on."""
-    statuses = engine.run_stage(CAPTURE, [Fake("a")], lambda _: cast(Any, None))
+    statuses = engine.run_stage(ASSEMBLE, [Fake("a")], lambda _: cast(Any, None))
     assert [(s.status, s.message) for s in statuses] == [
-        ("failed", "TypeError: capture hook returned NoneType, not a tuple of warnings")
+        ("failed", "TypeError: assemble hook returned NoneType, not a tuple of warnings")
     ]
 
 
@@ -162,9 +155,9 @@ def test_on_failure_runs_for_each_failed_plugin_before_the_next_one_starts() -> 
     """A raise and a wrong return type both count; ok and skipped plugins are not reported."""
     events: list[str] = []
 
-    def invoke(hook: CaptureHook) -> tuple[str, ...]:
+    def invoke(hook: AssembleHook) -> tuple[str, ...]:
         events.append(f"run {hook.id}")
-        return cast(Any, None) if hook.id == "wrong" else hook.capture(CTX)
+        return cast(Any, None) if hook.id == "wrong" else hook.assemble(CTX)
 
     plugins = [
         Fake("raises", fail=True),
@@ -172,17 +165,17 @@ def test_on_failure_runs_for_each_failed_plugin_before_the_next_one_starts() -> 
         Fake("fine"),
         Fake("needs", requires=("raises",)),
     ]
-    engine.run_stage(CAPTURE, plugins, invoke, on_failure=lambda i: events.append(f"undo {i}"))
+    engine.run_stage(ASSEMBLE, plugins, invoke, on_failure=lambda i: events.append(f"undo {i}"))
     assert events == ["run raises", "undo raises", "run wrong", "undo wrong", "run fine"]
 
 
 def test_a_plugin_that_exits_has_failed_too() -> None:
-    """SystemExit from plugin code must not end the callback."""
+    """SystemExit from plugin code must not end the command."""
 
-    def invoke(hook: CaptureHook) -> tuple[str, ...]:
+    def invoke(hook: AssembleHook) -> tuple[str, ...]:
         raise SystemExit(3)
 
-    statuses = engine.run_stage(CAPTURE, [Fake("a")], invoke)
+    statuses = engine.run_stage(ASSEMBLE, [Fake("a")], invoke)
     assert [(s.status, s.message) for s in statuses] == [("failed", "SystemExit: 3")]
 
 
