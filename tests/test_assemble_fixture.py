@@ -1,26 +1,34 @@
-"""``longpole assemble`` over what real CMake builds recorded."""
+"""The run of what real CMake builds recorded."""
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from longpole.assemble import assemble_run, select_pass
 from longpole.cli import main
 from longpole.paths import RootedPath
-from longpole.run import Run, read_run
+from longpole.plugins import core_cmake
+from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject
-from tests.support.schemas import schema_errors
+
+
+def _records(store: Path, repo_root: Path | None = None) -> Run:
+    """The run ``analyze`` would read for the newest build of the store."""
+    where = Store(store)
+    return assemble_run(
+        where, select_pass(where, "latest"), (core_cmake.PLUGIN,), repo_root=repo_root
+    )
 
 
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_full_pass_of_the_workflow_fixture_becomes_one_run(
-    tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cmake_on_path: Path
 ) -> None:
     """Configure, build, test and install give four sessions, the target and its test."""
     project = make_project("workflow", tmp_path, cmake_on_path)
@@ -30,14 +38,8 @@ def test_a_full_pass_of_the_workflow_fixture_becomes_one_run(
     project.build()
     project.run_ctest()
     project.install(tmp_path / "prefix")
-    capsys.readouterr()
 
-    assert main(["assemble", "--store", str(store)]) == 0
-    run_id = capsys.readouterr().out.strip()
-    path = store / "runs" / run_id / "run.json"
-    assert schema_errors(json.loads(path.read_text())) == []
-
-    run = read_run(path.parent)
+    run = _records(store)
     assert [s.kind for s in run.sessions] == ["configure", "build", "test", "install"]
     assert run.warnings == ()
     assert {c.session for c in run.commands} == {"configure", "build", "test", "install"}
@@ -57,7 +59,7 @@ def test_a_full_pass_of_the_workflow_fixture_becomes_one_run(
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_compile_traces_become_attachments_of_their_compile_commands(
-    tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cmake_on_path: Path
 ) -> None:
     """With -ftime-trace each trace file is attached to the compile command that wrote it."""
     if cmake_version_of(cmake_on_path)[:2] < (4, 4):
@@ -69,10 +71,8 @@ def test_compile_traces_become_attachments_of_their_compile_commands(
     if "Clang" not in configured.stdout:
         pytest.skip("-ftime-trace is a Clang flag")
     project.build()
-    capsys.readouterr()
 
-    assert main(["assemble", "--store", str(store)]) == 0
-    run = read_run(store / "runs" / capsys.readouterr().out.strip())
+    run = _records(store)
     traces = [a for a in run.attachments if a.kind == "cmake-compile-trace"]
     assert len(traces) == 3
     compile_ids = {c.id for c in run.commands if c.role == "compile"}
@@ -82,9 +82,7 @@ def test_compile_traces_become_attachments_of_their_compile_commands(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_a_ctest_listing_does_not_replace_the_test_run(
-    tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_on_path: Path) -> None:
     """``ctest -N`` after the real run is flagged by CMake's showOnly and left out."""
     project = make_project("workflow", tmp_path, cmake_on_path)
     store = tmp_path / "store"
@@ -93,26 +91,20 @@ def test_a_ctest_listing_does_not_replace_the_test_run(
     project.build()
     project.run_ctest()
     project.run_ctest("-N")
-    capsys.readouterr()
 
     ran, listed = Store(store).operations(("test",))
-    assert main(["assemble", "--store", str(store)]) == 0
-    run = read_run(store / "runs" / capsys.readouterr().out.strip())
+    run = _records(store)
     assert [s.capture for s in run.sessions if s.kind == "test"] == [ran.id]
     assert listed.id not in [s.capture for s in run.sessions]
     assert run.warnings == ()
 
 
-def _assembled(
-    project: CMakeProject, store: Path, capsys: pytest.CaptureFixture[str], *args: str
-) -> Run:
-    """Enable, configure and build ``project``, assemble it with ``args`` and read the run."""
+def _assembled(project: CMakeProject, store: Path, repo_root: Path | None = None) -> Run:
+    """Enable, configure and build ``project`` and read the run of the build."""
     assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
     project.configure()
     project.build()
-    capsys.readouterr()
-    assert main(["assemble", "--store", str(store), *args]) == 0
-    return read_run(store / "runs" / capsys.readouterr().out.strip())
+    return _records(store, repo_root)
 
 
 def _classified(run: Run) -> tuple[RootedPath, RootedPath, RootedPath]:
@@ -125,7 +117,7 @@ def _classified(run: Run) -> tuple[RootedPath, RootedPath, RootedPath]:
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
-    tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cmake_on_path: Path
 ) -> None:
     """-S and -B spelled through a symlink classify like the real directories."""
     real = tmp_path / "real"
@@ -135,7 +127,7 @@ def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
     linked = replace(
         project, source_dir=tmp_path / "link" / "source", build_dir=tmp_path / "link" / "build"
     )
-    run = _assembled(linked, tmp_path / "store", capsys)
+    run = _assembled(linked, tmp_path / "store")
     assert run.warnings == ()
     assert _classified(run) == (
         RootedPath(root="source", path="CMakeLists.txt"),
@@ -149,12 +141,12 @@ def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_build_directory_inside_the_source_tree_is_build(
-    tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cmake_on_path: Path
 ) -> None:
     """The longest root wins: files of ``<source>/build`` are build, the rest source."""
     project = make_project("workflow", tmp_path, cmake_on_path)
     inside = replace(project, build_dir=project.source_dir / "build")
-    run = _assembled(inside, tmp_path / "store", capsys)
+    run = _assembled(inside, tmp_path / "store")
     assert _classified(run) == (
         RootedPath(root="source", path="CMakeLists.txt"),
         RootedPath(root="build", path="hello"),
@@ -164,12 +156,10 @@ def test_a_build_directory_inside_the_source_tree_is_build(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_repo_root_moves_source_paths_of_a_real_build(
-    tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """With --repo-root above the project, source paths gain the project's directory name."""
+def test_repo_root_moves_source_paths_of_a_real_build(tmp_path: Path, cmake_on_path: Path) -> None:
+    """With a repo root above the project, source paths gain the project's directory name."""
     project = make_project("workflow", tmp_path, cmake_on_path)
-    run = _assembled(project, tmp_path / "store", capsys, "--repo-root", str(tmp_path))
+    run = _assembled(project, tmp_path / "store", tmp_path)
     assert run.run.source_root == str(tmp_path.resolve())
     assert _classified(run) == (
         RootedPath(root="source", path="source/CMakeLists.txt"),

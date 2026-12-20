@@ -9,10 +9,8 @@ from typing import cast
 
 import pytest
 
-from longpole.enrich import enrich_run
 from longpole.enriched import (
     ActionNode,
-    Enriched,
     FileNode,
     PluginNode,
     Reason,
@@ -35,6 +33,7 @@ from longpole.run import (
     TargetEdge,
     TargetGraph,
 )
+from tests.support.runs import Analysed, analysed
 
 OBJ = RootedPath(root="build", path="a.o")
 LIB = RootedPath(root="build", path="liba.a")
@@ -79,7 +78,6 @@ def _run() -> Run:
     )
     return Run(
         run=RunHeader(
-            id="r1",
             labels=(),
             tool_version="0",
             build_dir="/b",
@@ -145,8 +143,8 @@ def _nothing(ctx: EnrichContext) -> None:
 
 def _enrich(
     *plugins: Probe | Passive, run: Run | None = None, store: Path = Path("/nowhere")
-) -> Enriched:
-    return enrich_run(run or _run(), plugins, store_root=store)
+) -> Analysed:
+    return analysed(run or _run(), *plugins, store_root=store)
 
 
 def _reason(*facts: str) -> Reason:
@@ -170,16 +168,20 @@ def _link(ctx: EnrichContext) -> str:
     return action.id
 
 
-def _status(result: Enriched, plugin_id: str) -> PluginStatus:
-    return next(s for s in result.plugins if s.id == plugin_id)
+def _status(result: Analysed, plugin_id: str) -> PluginStatus:
+    return next(s for s in result.report.plugins if s.id == plugin_id)
 
 
-def test_the_run_is_carried_and_the_stages_are_told_apart() -> None:
-    """Assemble's plugins stay under ``assemble``; ``plugins`` is this stage's."""
-    result = _enrich(Probe("acme.a", _nothing))
-    assert result.commands == _run().commands
-    assert [s.id for s in result.assemble.plugins] == ["core.cmake"]
-    assert [s.id for s in result.plugins] == ["acme.a"]
+def test_a_plugin_reads_the_run_it_is_given_and_gets_one_status() -> None:
+    """The context holds the run; the report has a status for each plugin given, and no other."""
+    seen: list[Run] = []
+
+    def body(ctx: EnrichContext) -> None:
+        seen.append(ctx.run)
+
+    result = _enrich(Probe("acme.a", body))
+    assert seen == [_run()]
+    assert [s.id for s in result.report.plugins] == ["acme.a"]
 
 
 def test_file_and_target_nodes_are_derived_from_the_run_and_the_same_for_everyone() -> None:
@@ -455,7 +457,7 @@ def test_a_plugin_whose_requirement_failed_in_assemble_is_skipped() -> None:
 
 
 def test_a_requirement_absent_from_assemble_blocks_even_when_selected() -> None:
-    """A plugin without the enrich hook wrote nothing here; only run.json's record counts."""
+    """A plugin without the enrich hook wrote nothing here; only the run's record counts."""
     result = _enrich(
         Passive("core.cmake"),
         Probe("acme.a", _nothing, requires=("core.cmake",)),
@@ -466,12 +468,6 @@ def test_a_requirement_absent_from_assemble_blocks_even_when_selected() -> None:
         "skipped",
         "needs core.cmake, which has no record in an earlier stage",
     )
-
-
-def test_a_run_without_targets_but_with_commands_says_so() -> None:
-    """The graph can be built, but the report should know there is no target graph."""
-    result = _enrich(run=replace(_run(), targets=TargetGraph()))
-    assert result.warnings == ("run has no target graph",)
 
 
 def test_attachments_are_listed_and_resolved_against_the_store(tmp_path: Path) -> None:

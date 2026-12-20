@@ -9,13 +9,17 @@ from typing import Any
 
 import pytest
 
+from longpole.assemble import assemble_run, select_pass
 from longpole.cli import main
-from longpole.enriched import ActionNode, Enriched, read_enriched
+from longpole.enriched import ActionNode, Graph
+from longpole.plugins import engine
+from longpole.plugins.api import ANALYZE, ASSEMBLE, ENRICH
+from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject
 from tests.support.reports import validate_report
-from tests.support.runs import validate_enriched
+from tests.support.runs import analysed
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -28,11 +32,18 @@ def _is_compile(node: object) -> bool:
 
 @dataclass(frozen=True, kw_only=True)
 class Built:
-    """One run of the fixture, enriched and analyzed with ``clang``."""
+    """One build of the fixture, analyzed with ``clang``.
+
+    Attributes:
+        store: The store the build was recorded in.
+        run: The run of the build.
+        graph: The graph the plugins built over it, in memory.
+        report: The report ``analyze`` printed.
+    """
 
     store: Path
-    run_id: str
-    enriched: Enriched
+    run: Run
+    graph: Graph
     report: dict[str, Any]
 
     @property
@@ -54,10 +65,10 @@ def _build(
     *,
     default_granularity: bool = False,
 ) -> Built:
-    """Capture a build with ``-ftime-trace``, then enrich and analyze it with ``clang``.
+    """Capture a build with ``-ftime-trace``, then analyze it with ``clang``.
 
-    The graph is read from what ``enrich`` writes; the report comes from ``analyze``,
-    which builds the same graph again in memory.
+    The report comes from ``analyze``; the graph, which ``analyze`` keeps to itself,
+    is built again in memory the same way.
     """
     if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
@@ -73,17 +84,15 @@ def _build(
     if "Clang" not in configured.stdout:  # matches AppleClang too
         pytest.skip("-ftime-trace is a Clang flag")
     project.build()
-    assert main(["assemble", "--store", str(store)]) == 0
     capsys.readouterr()
-    assert main(["enrich", "--store", str(store), PLUGINS]) == 0
-    run_id = capsys.readouterr().out.strip()
-    directory = store / "runs" / run_id
-    validate_enriched(directory)
     assert main(["analyze", "--store", str(store), PLUGINS, "--output-format", "json"]) == 0
     report = json.loads(capsys.readouterr().out)
     where = Store(store)
     validate_report(where.report_path(where.find_build()))
-    return Built(store=store, run_id=run_id, enriched=read_enriched(directory), report=report)
+    plugins = engine.select(PLUGINS.removeprefix("--plugins="), ASSEMBLE, ENRICH, ANALYZE)
+    run = assemble_run(where, select_pass(where, "latest"), plugins, repo_root=None)
+    graph = analysed(run, *plugins, store_root=store).graph
+    return Built(store=store, run=run, graph=graph, report=report)
 
 
 @pytest.fixture
@@ -102,7 +111,7 @@ def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
     )
 
     def edges(run: Built) -> int:
-        return sum(1 for e in run.enriched.graph.edges if e.edge.type == "clang.includes")
+        return sum(1 for e in run.graph.edges if e.edge.type == "clang.includes")
 
     assert edges(coarse) < edges(built)
     assert coarse.header("include/heavy.hpp")["tus"] == 2
@@ -111,7 +120,7 @@ def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
 
 def test_every_compile_has_its_phases(built: Built) -> None:
     """Each of the three compiles carries the compiler time its trace holds."""
-    compiles = [e for e in built.enriched.graph.nodes if _is_compile(e.node)]
+    compiles = [e for e in built.graph.nodes if _is_compile(e.node)]
     assert len(compiles) == 3
     for entry in compiles:
         assert entry.ext["clang"]["compiler_us"] > 0  # type: ignore[index]
@@ -133,15 +142,13 @@ def test_the_heavy_header_ranks_first_and_both_are_in_two_compiles(built: Built)
 def test_a_compile_has_an_edge_only_to_the_headers_it_included(built: Built) -> None:
     """c.cpp includes light.hpp alone, so no edge leads from it to heavy.hpp."""
     edges = {
-        (e.edge.source, e.edge.target)
-        for e in built.enriched.graph.edges
-        if e.edge.type == "clang.includes"
+        (e.edge.source, e.edge.target) for e in built.graph.edges if e.edge.type == "clang.includes"
     }
     heavy = "clang.header:source:include/heavy.hpp"
     light = "clang.header:source:include/light.hpp"
     by_source = {
         e.node.source.path: e.node.id
-        for e in built.enriched.graph.nodes
+        for e in built.graph.nodes
         if isinstance(e.node, ActionNode) and e.node.kind == "compile" and e.node.source
     }
     assert by_source.keys() == {"a.cpp", "b.cpp", "c.cpp"}
@@ -155,8 +162,7 @@ def test_a_compile_has_an_edge_only_to_the_headers_it_included(built: Built) -> 
 
 def test_the_attachments_are_compile_traces(built: Built) -> None:
     """core.cmake files each trace under the kind the clang plugin reads."""
-    run = json.loads((built.store / "runs" / built.run_id / "run.json").read_text("utf-8"))
-    kinds = [a["kind"] for a in run["attachments"]]
+    kinds = [a.kind for a in built.run.attachments]
     assert kinds.count("cmake-compile-trace") == 3
 
 

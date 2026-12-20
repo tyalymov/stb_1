@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from longpole.analyze import analyze_run
-from longpole.enrich import enrich_run
-from longpole.graph import ExecutionGraph
 from longpole.jsonfields import load_dataclass
 from longpole.plugins import core_timeline as tl
 from longpole.plugins import engine
@@ -15,11 +12,10 @@ from longpole.run import Run
 from tests.support.reports import (
     ENRICHERS,
     analyzed,
-    enriched_of,
-    header_of,
     sample_run,
     validate_report,
 )
+from tests.support.runs import analysed
 
 
 def _read(report: Report) -> tl.TimelineData:
@@ -80,10 +76,7 @@ def test_waits_are_carried_with_their_reason_by_waiter_session() -> None:
 def test_a_run_without_schedule_still_has_a_timeline_without_waits() -> None:
     """Waits are optional; the commands are not."""
     plugins = [p for p in ENRICHERS if p.id != "core.schedule"]
-    enriched = enrich_run(sample_run(), engine.order(plugins), store_root=Path("/nowhere"))
-    report = analyze_run(
-        enriched, engine.order([*plugins, tl.PLUGIN]), top=10, header=header_of(enriched.run)
-    )
+    report = analysed(sample_run(), *engine.order([*plugins, tl.PLUGIN])).report
     build = _session(_read(report), "build")
     assert build.waits == ()
     assert len(build.commands) == 8
@@ -92,9 +85,8 @@ def test_a_run_without_schedule_still_has_a_timeline_without_waits() -> None:
 def test_ext_of_an_action_is_carried() -> None:
     """What another plugin wrote on an action rides along, by plugin id."""
     run = sample_run()
-    enriched = enriched_of(run)
-    graph = ExecutionGraph.load(enriched)
-    assert graph.ext("link:b::@1") == {}
+    graph = analysed(run, *engine.order(ENRICHERS)).graph
+    assert next(e.ext for e in graph.nodes if e.node.id == "link:b::@1") == {}
     assert _session(_data(run), "build").actions[0].ext == {}
 
 

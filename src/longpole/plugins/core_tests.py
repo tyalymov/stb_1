@@ -8,9 +8,8 @@ not looked at: ``program`` is what the listing says ``argv[0]`` is.
 
 The plugin also has an analyze hook that writes the ``core.tests`` section: how
 many tests ran, which failed, which were slowest and which the listing has but
-no session ran. The two hooks share an id because one id names one plugin. They
-do not depend on each other: if enrich failed, the section simply has no
-target and no ``defined_at`` for a test.
+no session ran. The two hooks share an id because one id names one plugin: when
+the enrich hook fails, the analyze hook does not run.
 """
 
 from __future__ import annotations

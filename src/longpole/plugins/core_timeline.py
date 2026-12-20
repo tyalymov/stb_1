@@ -32,7 +32,7 @@ class TimedCommand:
     """One command on the timeline.
 
     Attributes:
-        id: Command id, as in ``run.json``.
+        id: Command id, as in the run.
         role: Its role, wrapper roles included.
         start_ms: Start, epoch milliseconds.
         duration_ms: How long it ran.

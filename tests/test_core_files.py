@@ -2,22 +2,27 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from longpole.enrich import enrich_run
-from longpole.enriched import Enriched, FileNode
+from longpole.enriched import FileNode
 from longpole.plugins import core_actions, core_files
 from longpole.plugins.api import EnrichContext
 from longpole.run import Run
-from tests.support.runs import CMakeStandIn, command, listed_test, run_of, target
+from tests.support.runs import (
+    Analysed,
+    CMakeStandIn,
+    analysed,
+    command,
+    listed_test,
+    run_of,
+    target,
+)
 
 
-def _enrich(run: Run) -> Enriched:
+def _enrich(run: Run) -> Analysed:
     plugins = [CMakeStandIn(), core_actions.PLUGIN, core_files.PLUGIN]
-    return enrich_run(run, plugins, store_root=Path("/nowhere"))
+    return analysed(run, *plugins)
 
 
-def _edges(result: Enriched, type_: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
+def _edges(result: Analysed, type_: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
     return {
         (e.edge.source, e.edge.target): (e.edge.origin, e.edge.reason.facts)
         for e in result.graph.edges
@@ -25,7 +30,7 @@ def _edges(result: Enriched, type_: str) -> dict[tuple[str, str], tuple[str, tup
     }
 
 
-def _files(result: Enriched) -> dict[str, FileNode]:
+def _files(result: Analysed) -> dict[str, FileNode]:
     return {e.node.id: e.node for e in result.graph.nodes if isinstance(e.node, FileNode)}
 
 
@@ -87,7 +92,7 @@ def test_a_file_written_by_two_actions_warns_and_takes_its_size_from_the_later()
     second = command("build:2", "custom", start=50, outputs=("h.c", "shared.h"))
     result = _enrich(run_of(first, second))
     assert len(_edges(result, "writes")) == 4
-    warnings = next(s.warnings for s in result.plugins if s.id == "core.files")
+    warnings = next(s.warnings for s in result.report.plugins if s.id == "core.files")
     assert warnings == (
         "build:shared.h is written by "
         "custom:build:g.c,build:shared.h, custom:build:h.c,build:shared.h",
@@ -133,8 +138,9 @@ def test_a_failed_plugin_before_core_files_does_not_take_its_edges_with_it() -> 
         targets=[target("a::@1", "a")],
     )
     plugins = [CMakeStandIn(), core_actions.PLUGIN, _FailsAfterAddingFiles(), core_files.PLUGIN]
-    result = enrich_run(run, plugins, store_root=Path("/nowhere"))
-    assert {s.id: s.status for s in result.plugins} == {
+    result = analysed(run, *plugins)
+    assert {s.id: s.status for s in result.report.plugins} == {
+        "core.cmake": "ok",
         "core.actions": "ok",
         "acme.fails": "failed",
         "core.files": "ok",

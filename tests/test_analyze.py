@@ -16,6 +16,7 @@ from longpole.report import REPORT_FILE, read_report
 from longpole.store import Store
 from tests.support.captures import START_MS, sample_pass
 from tests.support.cmake import CMakeProject
+from tests.support.plugins import install_plugin
 from tests.support.reports import validate_report
 
 SECTIONS = {
@@ -211,6 +212,84 @@ def test_leaving_out_the_cmake_reader_is_refused(
     assert (code, out) == (1, "")
     assert "requires core.cmake, which is installed but not selected" in err
     assert not _report_path(store).exists()
+
+
+_PROBE = """
+from longpole.enriched import PluginNode
+
+class Probe:
+    id = "acme.probe"
+    version = "1.0"
+    api_version = 1
+    requires = ("core.actions",)
+
+    def enrich(self, ctx):
+        action = next(n for n in ctx.nodes("action") if n.kind == "compile")
+        ctx.set_ext(action.id, {"seen": True})
+        ctx.add_node(PluginNode(id="acme.probe.thing:1", type="acme.probe.thing", attrs={"n": 1}))
+        return ()
+
+    def analyze(self, ctx):
+        action = next(n for n in ctx.nodes("action") if n.kind == "compile")
+        ctx.set_section(
+            {
+                "ext": ctx.ext(action.id).get("acme.probe"),
+                "things": [n.id for n in ctx.nodes("acme.probe.thing")],
+                "bad": ctx.node("thing:1") is not None,
+            },
+            version=1,
+        )
+        return ()
+
+PLUGIN = Probe()
+"""
+
+_BAD_TYPE = """
+from longpole.enriched import PluginNode
+
+class Bad:
+    id = "acme.bad"
+    version = "1.0"
+    api_version = 1
+    requires = ("core.actions",)
+
+    def enrich(self, ctx):
+        action = next(n for n in ctx.nodes("action") if n.kind == "compile")
+        ctx.set_ext(action.id, {"seen": True})
+        ctx.add_node(PluginNode(id="thing:1", type="thing", attrs={}))
+        return ()
+
+    def analyze(self, ctx):
+        ctx.set_section({}, version=1)
+        return ()
+
+PLUGIN = Bad()
+"""
+
+
+def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A plugin's analyze reads what its enrich added; an unprefixed type fails only that plugin."""
+    site = tmp_path / "site"
+    install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
+    install_plugin(site, monkeypatch, plugin_id="acme.bad", source=_BAD_TYPE)
+    store = _store(tmp_path)
+    code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.*")
+    report = read_report(_report_path(store))
+    assert code == 1
+    assert "acme.bad failed" in err
+    assert {s.id: s.status for s in report.plugins if s.id.startswith("acme.")} == {
+        "acme.bad": "failed",
+        "acme.probe": "ok",
+    }
+    assert "acme.bad" not in report.sections
+    assert report.sections["acme.probe"].data == {
+        "ext": {"seen": True},
+        "things": ["acme.probe.thing:1"],
+        "bad": False,
+    }
+    assert set(report.sections) == SECTIONS | {"acme.probe"}
 
 
 def test_an_empty_store_gets_a_report_that_says_so_and_export_reads_it(

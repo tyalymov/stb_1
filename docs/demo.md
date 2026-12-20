@@ -1,8 +1,8 @@
 # Recording the demo
 
 `demo.tape` records the quickstart as `docs/demo.gif`: a project builds, the
-status line appears, and `assemble`, `enrich` and `analyze` turn it into a
-report that shows the critical path. The GIF is not kept in the repository.
+status line appears, and `analyze` turns it into a report that shows the
+critical path. The GIF is not kept in the repository.
 Make it for a README or a release page, and again when the output changes.
 
 ## What is recorded
@@ -10,8 +10,7 @@ Make it for a README or a release page, and again when the output changes.
 1. `longpole enable build` on a fresh tree of `tests/fixtures/chain`.
 2. `cmake -S src -B build -G Ninja` and `cmake --build build`; the status line
    from the callback ends the build output.
-3. `longpole assemble`, `longpole enrich` and `longpole analyze`, paused on the
-   critical path table.
+3. `longpole analyze`, paused on the critical path table.
 4. `longpole export --perfetto trace.json`, then the trace opened in
    https://ui.perfetto.dev (a screenshot, not part of the terminal recording).
 

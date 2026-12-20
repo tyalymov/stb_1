@@ -1,15 +1,18 @@
-"""Hand-made runs for tests of the stages after assemble."""
+"""Hand-made runs for tests of the stages after assemble, and a way to analyze one in memory."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from longpole.enriched import ENRICHED_FILE
-from longpole.model import PluginStatus
+from longpole.analyze import analyze_run
+from longpole.enriched import Graph
+from longpole.graph import ExecutionGraph
+from longpole.model import BuildHeader, PluginStatus, Tree
 from longpole.paths import RootedPath
+from longpole.plugins.api import Plugin
+from longpole.report import Report
 from longpole.run import (
     Command,
     EdgeKind,
@@ -24,7 +27,6 @@ from longpole.run import (
     TargetGraph,
     TestDefinition,
 )
-from tests.support.schemas import enriched_errors
 
 BUILD = RootedPath(root="build", path=".")
 
@@ -160,7 +162,6 @@ def run_of(
     edges: Sequence[TargetEdge] = (),
     tests: Sequence[TestDefinition] = (),
     plugins: Sequence[PluginStatus] | None = None,
-    run_id: str = "20261217T101500.123Z-a1b2c3",
 ) -> Run:
     """A run of the commands and targets, with an ok ``core.cmake`` unless ``plugins`` says else."""
     statuses = (
@@ -170,7 +171,6 @@ def run_of(
     )
     return Run(
         run=RunHeader(
-            id=run_id,
             labels=(),
             tool_version="0",
             build_dir="/b",
@@ -188,7 +188,38 @@ def run_of(
     )
 
 
-def validate_enriched(directory: Path) -> None:
-    """Assert that ``enriched.json`` in a run directory obeys the published schema."""
-    document = json.loads((directory / ENRICHED_FILE).read_text("utf-8"))
-    assert enriched_errors(document) == []
+def header_of(header: RunHeader) -> BuildHeader:
+    """The report header of a hand-made run: its roots, labels and build tree."""
+    return BuildHeader(
+        build="2026-12-17_10-15-00.123",
+        key="2026-12-17_10-14-00.0000_a1b2c3",
+        tree=None
+        if header.build_dir is None
+        else Tree(build_dir=header.build_dir, cmake_version="4.4.4", generator="Ninja"),
+        source_dir=header.source_dir,
+        source_root=header.source_root,
+        labels=header.labels,
+        tool_version=header.tool_version,
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Analysed:
+    """What an in-memory analyze left.
+
+    Attributes:
+        graph: The graph the enrich plugins built: nodes by id, edges by key.
+        report: The report, with one status per plugin.
+    """
+
+    graph: Graph
+    report: Report
+
+
+def analysed(
+    run: Run, *plugins: Plugin, top: int = 10, store_root: Path = Path("/nowhere")
+) -> Analysed:
+    """Run the plugins, in the order given, over the run in memory, as ``analyze`` does."""
+    graph = ExecutionGraph(run)
+    report = analyze_run(graph, plugins, top=top, header=header_of(run.run), store_root=store_root)
+    return Analysed(graph=graph.freeze(), report=report)

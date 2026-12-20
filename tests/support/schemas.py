@@ -12,7 +12,6 @@ from typing import Any, Literal, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError, best_match
-from referencing import Registry, Resource
 
 from longpole.jsonfields import Json
 
@@ -24,36 +23,9 @@ def _schema(name: str) -> Any:
     return json.loads(text)
 
 
-def schema_errors(document: object) -> list[str]:
-    """Violations of ``run.schema.json``, as messages."""
-    validator = Draft202012Validator(_schema("run.schema.json"))
-    return [error.message for error in validator.iter_errors(cast(Any, document))]
-
-
-def enriched_errors(document: object) -> list[str]:
-    """Violations of ``enriched.schema.json``, as messages."""
-    return _errors("enriched.schema.json", document)
-
-
 def report_errors(document: object) -> list[str]:
-    """Violations of ``report.schema.json``, as messages.
-
-    No other schema is registered: the report's schema must stand on its own.
-    """
+    """Violations of ``report.schema.json``, as messages."""
     validator = Draft202012Validator(_schema("report.schema.json"))
-    return [error.message for error in validator.iter_errors(cast(Any, document))]
-
-
-def _errors(name: str, document: object) -> list[str]:
-    """Violations of one schema that points into the other.
-
-    Both are registered under their ids so the references resolve.
-    """
-    schema = _schema(name)
-    registry: Registry[Any] = Registry().with_resources(
-        (each["$id"], Resource.from_contents(each)) for each in (_schema("run.schema.json"), schema)
-    )
-    validator = Draft202012Validator(schema, registry=registry)
     return [error.message for error in validator.iter_errors(cast(Any, document))]
 
 

@@ -1,50 +1,21 @@
-"""The enriched run: what ``longpole enrich`` makes out of a run.
+"""The types of the execution graph plugins build over a run.
 
-``enriched.json`` holds everything ``run.json`` holds, unchanged, and adds the
-execution graph: actions, files and targets as nodes, and edges that say how
-one led to another. Every edge records where its fact came from (measured,
-matched or modeled), why it exists, and which plugin added it. Analyze reads
-this file and nothing else. ``docs/enriched-format.md`` describes the file;
-the dataclasses here mirror it, and :func:`write_enriched` and
-:func:`read_enriched` are the only code that touches it.
+The graph has actions, files and targets as nodes, and edges that say how one
+led to another. Every edge records where its fact came from (measured, matched
+or modeled), why it exists, and which plugin added it. ``docs/graph.md``
+describes it; the graph itself lives in :mod:`longpole.graph`.
 
-This module has no graph library in it, so plugins and the capture callback
-can import it cheaply. The graph itself is built elsewhere.
+This module has no graph library in it, so plugins can import it cheaply.
 """
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
-from pathlib import Path
-from typing import Any, ClassVar, Final, Literal, cast, get_args
+from dataclasses import dataclass, field
+from typing import ClassVar, Final, Literal
 
-from longpole.errors import EnrichedFormatError
-from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import PluginStatus
 from longpole.paths import RootedPath
-from longpole.run import (
-    Attachment,
-    Backtrace,
-    Command,
-    RunHeader,
-    Session,
-    SessionKind,
-    TargetGraph,
-    TestDefinition,
-    parse_backtrace,
-    parse_plugin,
-    parse_rooted,
-    parse_run,
-    parse_session_kind,
-)
-
-ENRICHED_FORMAT_VERSION: Final = 2
-"""Version of the ``enriched.json`` layout in ``docs/enriched-format.md``."""
-
-ENRICHED_FILE: Final = "enriched.json"
-"""Name of the file inside ``runs/<id>/``."""
+from longpole.run import Backtrace, Command, SessionKind
 
 Origin = Literal["measured", "matched", "modeled"]
 """How an edge is known: read off a command, joined by CMake's facts, or derived by a rule."""
@@ -65,7 +36,7 @@ INSTALL_ID: Final = "install"
 
 @dataclass(frozen=True, kw_only=True)
 class Reason:
-    """Why an edge exists, in words and as pointers into the carried run data.
+    """Why an edge exists, in words and as pointers to facts in the run.
 
     Attributes:
         text: One sentence for a person.
@@ -217,7 +188,7 @@ class EdgeEntry:
 
 @dataclass(frozen=True, kw_only=True)
 class Graph:
-    """The execution graph.
+    """A snapshot of the execution graph, as :meth:`longpole.graph.ExecutionGraph.freeze` makes it.
 
     Attributes:
         nodes: Every node.
@@ -226,52 +197,6 @@ class Graph:
 
     nodes: tuple[NodeEntry, ...] = ()
     edges: tuple[EdgeEntry, ...] = ()
-
-
-@dataclass(frozen=True, kw_only=True)
-class StageLog:
-    """What one stage did.
-
-    Attributes:
-        plugins: How each of its plugins ended.
-        warnings: What the stage noticed and a report should show.
-    """
-
-    plugins: tuple[PluginStatus, ...] = ()
-    warnings: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, kw_only=True)
-class Enriched:
-    """The whole of ``enriched.json``.
-
-    Attributes:
-        format_version: :data:`ENRICHED_FORMAT_VERSION`.
-        run: Carried from ``run.json``: identity of the run.
-        sessions: Carried from ``run.json``.
-        targets: Carried from ``run.json``.
-        tests: Carried from ``run.json``.
-        commands: Carried from ``run.json``; actions point at them by id.
-        attachments: Carried from ``run.json``.
-        ext: Carried from ``run.json``: assemble plugins' output.
-        assemble: The assemble stage's plugin statuses and warnings, carried.
-        graph: What the enrich plugins built.
-        plugins: How each enrich plugin ended.
-        warnings: What enrich noticed and the report should show.
-    """
-
-    format_version: int = ENRICHED_FORMAT_VERSION
-    run: RunHeader
-    sessions: tuple[Session, ...]
-    targets: TargetGraph
-    tests: tuple[TestDefinition, ...]
-    commands: tuple[Command, ...]
-    attachments: tuple[Attachment, ...]
-    ext: dict[str, object]
-    assemble: StageLog
-    graph: Graph
-    plugins: tuple[PluginStatus, ...]
-    warnings: tuple[str, ...]
 
 
 def target_node_id(fileapi_id: str) -> str:
@@ -328,193 +253,4 @@ def action_span(action: ActionNode, commands: Mapping[str, Command]) -> tuple[in
     return (
         min(command.start_ms for command in found),
         max(command.start_ms + command.duration_ms for command in found),
-    )
-
-
-def write_enriched(directory: Path, enriched: Enriched) -> None:
-    """Write ``enriched.json`` into an existing directory.
-
-    Nodes are written sorted by id and edges by ``(type, source, target)``, so
-    the same graph always gives the same file.
-    """
-    text = json.dumps(_document(enriched), indent=2, sort_keys=True) + "\n"
-    (directory / ENRICHED_FILE).write_text(text, encoding="utf-8")
-
-
-def read_enriched(directory: Path) -> Enriched:
-    """Read ``enriched.json`` from a run directory.
-
-    Raises:
-        FileNotFoundError: The directory has no ``enriched.json``.
-        EnrichedFormatError: The file is not JSON, has another format version, or
-            has a missing field or a field of the wrong type.
-    """
-    path = directory / ENRICHED_FILE
-    try:
-        document = load_object(path)
-        fields = Fields(document)
-        version = fields.integer("format_version")
-        if version != ENRICHED_FORMAT_VERSION:
-            raise EnrichedFormatError(
-                f"{path}: format version {version}, this longpole reads {ENRICHED_FORMAT_VERSION}"
-            )
-        assemble = fields.object("assemble")
-        # The carried parts are read by the reader of run.json; it wants its own
-        # plugin and warning keys, which here belong to this stage.
-        carried = parse_run(Fields({**document, "plugins": [], "warnings": []}))
-        graph = fields.object("graph")
-        return Enriched(
-            format_version=version,
-            run=carried.run,
-            sessions=carried.sessions,
-            targets=carried.targets,
-            tests=carried.tests,
-            commands=carried.commands,
-            attachments=carried.attachments,
-            ext=carried.ext,
-            assemble=StageLog(
-                plugins=tuple(parse_plugin(item) for item in assemble.objects("plugins")),
-                warnings=assemble.strings("warnings"),
-            ),
-            graph=Graph(
-                nodes=tuple(_node_entry(item) for item in graph.objects("nodes")),
-                edges=tuple(_edge_entry(item) for item in graph.objects("edges")),
-            ),
-            plugins=tuple(parse_plugin(item) for item in fields.objects("plugins")),
-            warnings=fields.strings("warnings"),
-        )
-    except FieldError as exc:
-        raise EnrichedFormatError(f"{path}: {exc}") from exc
-
-
-def _document(enriched: Enriched) -> dict[str, Any]:
-    """The file's content as JSON-ready data."""
-    nodes = sorted(enriched.graph.nodes, key=lambda entry: entry.node.id)
-    edges = sorted(
-        enriched.graph.edges,
-        key=lambda entry: (entry.edge.type, entry.edge.source, entry.edge.target),
-    )
-    return {
-        "format_version": enriched.format_version,
-        "run": asdict(enriched.run),
-        "sessions": [asdict(item) for item in enriched.sessions],
-        "targets": asdict(enriched.targets),
-        "tests": [asdict(item) for item in enriched.tests],
-        "commands": [asdict(item) for item in enriched.commands],
-        "attachments": [asdict(item) for item in enriched.attachments],
-        "ext": enriched.ext,
-        "assemble": {
-            "plugins": [asdict(item) for item in enriched.assemble.plugins],
-            "warnings": enriched.assemble.warnings,
-        },
-        "graph": {
-            "nodes": [_node_document(entry) for entry in nodes],
-            "edges": [_edge_document(entry) for entry in edges],
-        },
-        "plugins": [asdict(item) for item in enriched.plugins],
-        "warnings": enriched.warnings,
-    }
-
-
-def _node_document(entry: NodeEntry) -> dict[str, Any]:
-    """A node, flat, with its type, author and ext."""
-    return {
-        **asdict(entry.node),
-        "type": entry.node.type,
-        "by": entry.by,
-        "ext": entry.ext,
-    }
-
-
-def _edge_document(entry: EdgeEntry) -> dict[str, Any]:
-    """An edge with its author and ext."""
-    return {**asdict(entry.edge), "by": entry.by, "ext": entry.ext}
-
-
-def _optional_rooted(fields: Fields, key: str) -> RootedPath | None:
-    """A rooted path under ``key``, or ``None`` when it is absent or null.
-
-    Raises:
-        FieldError: The value is not a rooted path.
-    """
-    nested = fields.optional_object(key)
-    return None if nested is None else parse_rooted(Fields(nested))
-
-
-def _node_entry(fields: Fields) -> NodeEntry:
-    """One entry of ``graph.nodes``; a type that is not a core one is a plugin's.
-
-    Raises:
-        FieldError: A field is missing or has the wrong type.
-    """
-    node: Node
-    type_ = fields.string("type")
-    if type_ == TargetNode.type:
-        node = TargetNode(id=fields.string("id"), target=fields.string("target"))
-    elif type_ == ActionNode.type:
-        node = _action(fields)
-    elif type_ == FileNode.type:
-        generated = fields.optional_bool("generated")
-        if generated is None:
-            raise FieldError("field 'generated' must be a boolean, got None")
-        node = FileNode(
-            id=fields.string("id"),
-            path=parse_rooted(fields.object("path")),
-            size=fields.optional_int("size"),
-            generated=generated,
-        )
-    else:
-        node = PluginNode(
-            id=fields.string("id"), type=type_, attrs=fields.optional_object("attrs") or {}
-        )
-    return NodeEntry(node=node, by=fields.string("by"), ext=fields.optional_object("ext") or {})
-
-
-def _action(fields: Fields) -> ActionNode:
-    """An ``action`` node.
-
-    Raises:
-        FieldError: The kind is unknown, or a field is missing or has the wrong type.
-    """
-    kind = fields.string("kind")
-    if kind not in get_args(ActionKind):
-        raise FieldError(f"field 'kind' must be one of {get_args(ActionKind)}, got {kind!r}")
-    return ActionNode(
-        id=fields.string("id"),
-        kind=cast(ActionKind, kind),
-        session=parse_session_kind(fields, "session"),
-        commands=fields.strings("commands"),
-        source=_optional_rooted(fields, "source"),
-        language=fields.optional_string("language"),
-        outputs=tuple(parse_rooted(item) for item in fields.objects("outputs")),
-        test=fields.optional_string("test"),
-        config=fields.optional_string("config"),
-        passed=fields.optional_bool("passed"),
-    )
-
-
-def _edge_entry(fields: Fields) -> EdgeEntry:
-    """One entry of ``graph.edges``.
-
-    Raises:
-        FieldError: The origin is unknown, or a field is missing or has the wrong type.
-    """
-    origin = fields.string("origin")
-    if origin not in get_args(Origin):
-        raise FieldError(f"field 'origin' must be one of {get_args(Origin)}, got {origin!r}")
-    reason = fields.object("reason")
-    return EdgeEntry(
-        edge=Edge(
-            type=fields.string("type"),
-            source=fields.string("source"),
-            target=fields.string("target"),
-            origin=cast(Origin, origin),
-            reason=Reason(
-                text=reason.string("text"),
-                facts=reason.strings("facts"),
-                at=parse_backtrace(reason, "at"),
-            ),
-        ),
-        by=fields.string("by"),
-        ext=fields.optional_object("ext") or {},
     )

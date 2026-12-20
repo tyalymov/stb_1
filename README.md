@@ -166,8 +166,8 @@ The store keeps one folder per configure of the tree, named by the configure's
 time, and under it the configure, each build, each test run and each install,
 named by the time they started.
 
-The pipeline is `enable`, `capture`, `analyze` and `export`. CMake runs
-`capture`. You run the other two:
+The pipeline is `enable → capture → analyze → export`. You run `enable`
+once, CMake runs `capture` at every hook, and you run the other two:
 
 ```sh
 longpole analyze    # the newest build -> <key>/reports/<build>/report.json, and prints it
@@ -293,7 +293,7 @@ longpole store prune --keep 5          # drop all but the 5 newest configure key
 longpole store prune --build latest~1  # drop one build, its report, tests and installs
 longpole analyze --build latest~1      # the report of the build before the last
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
-longpole export --markdown run.md      # a snapshot for a CI job summary
+longpole export --markdown report.md   # a snapshot for a CI job summary
 longpole analyze --output-format json  # the report as JSON
 longpole disable build                 # stop recording a tree set up with enable
 longpole cmake-module --protocol       # the module protocol this longpole speaks
@@ -314,10 +314,11 @@ the target graph comes from. Next to them are the list of the tree's tests
 capture time: the hook, the machine, your labels and warnings about files that
 could not be copied. The callback copies and stops. Parsing happens later, in
 `analyze`. The layout is described in
-[docs/store-format.md](docs/store-format.md). The files the later stages write
-are in [docs/run-format.md](docs/run-format.md),
-[docs/enriched-format.md](docs/enriched-format.md) and
-[docs/report-format.md](docs/report-format.md).
+[docs/store-format.md](docs/store-format.md). The one file longpole writes
+there itself is the report of each analyzed build, under its configure key:
+[docs/report-format.md](docs/report-format.md). What `analyze` reads out of
+a build, and the graph its plugins build, stay in memory; plugins see them
+as [docs/graph.md](docs/graph.md) describes.
 
 ## Limits
 

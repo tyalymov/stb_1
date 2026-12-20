@@ -9,19 +9,19 @@ from typing import Any
 
 import pytest
 
-from longpole.enriched import Enriched
 from longpole.plugins import registry
 from longpole.run import Attachment
-from tests.support.clang import attachment, enrich, pair, total, trace, two_traces
+from tests.support.clang import attachment, pair, total, trace, traced, two_traces
+from tests.support.runs import Analysed
 
 
-def _status(result: Enriched) -> str:
-    return next(p.status for p in result.plugins if p.id == "clang")
+def _status(result: Analysed) -> str:
+    return next(p.status for p in result.report.plugins if p.id == "clang")
 
 
 def test_two_traced_compiles_share_header_nodes_and_get_measured_edges(tmp_path: Path) -> None:
     """Each compile gets ext and an edge per header; a header seen twice is one node."""
-    result = enrich(
+    result = traced(
         tmp_path,
         two_traces(),
         [attachment(1, "build:1"), attachment(2, "build:2")],
@@ -59,7 +59,7 @@ def test_two_traced_compiles_share_header_nodes_and_get_measured_edges(tmp_path:
 def test_a_relative_header_path_is_joined_to_the_compile_directory(tmp_path: Path) -> None:
     """The working directory of the compile is the build tree, so the path is read from there."""
     text = trace(*pair("../inc/x.h", 0, 10))
-    result = enrich(tmp_path, {1: text}, [attachment(1, "build:1")])
+    result = traced(tmp_path, {1: text}, [attachment(1, "build:1")])
     assert "clang.header:external:/inc/x.h" in {e.node.id for e in result.graph.nodes}
 
 
@@ -78,19 +78,19 @@ def test_an_unusable_trace_is_a_warning_and_the_plugin_stays_ok(
     tmp_path: Path, traces: dict[int, str], attachments: list[Attachment], warning: str
 ) -> None:
     """A pruned file, bad JSON, another compiler's format and a stray trace are skipped."""
-    result = enrich(tmp_path, traces, attachments)
+    result = traced(tmp_path, traces, attachments)
     assert _status(result) == "ok"
-    (status,) = (p for p in result.plugins if p.id == "clang")
+    (status,) = (p for p in result.report.plugins if p.id == "clang")
     assert any(warning in w for w in status.warnings)
     assert not [e for e in result.graph.nodes if e.node.type == "clang.header"]
 
 
 def test_an_attachment_of_another_kind_is_ignored(tmp_path: Path) -> None:
     """Only ``cmake-compile-trace`` files are read; nothing is said about the others."""
-    result = enrich(
+    result = traced(
         tmp_path, {1: two_traces()[1]}, [attachment(1, "build:1", kind="cmake-content")]
     )
-    (status,) = (p for p in result.plugins if p.id == "clang")
+    (status,) = (p for p in result.report.plugins if p.id == "clang")
     assert status.warnings == ()
     assert not [e for e in result.graph.nodes if e.node.type == "clang.header"]
 
@@ -98,8 +98,8 @@ def test_an_attachment_of_another_kind_is_ignored(tmp_path: Path) -> None:
 def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
     """The first trace stays; the second one only adds a warning."""
     traces = two_traces()
-    result = enrich(tmp_path, traces, [attachment(1, "build:1"), attachment(2, "build:1")])
-    (status,) = (p for p in result.plugins if p.id == "clang")
+    result = traced(tmp_path, traces, [attachment(1, "build:1"), attachment(2, "build:1")])
+    (status,) = (p for p in result.report.plugins if p.id == "clang")
     assert any("more than one trace" in w for w in status.warnings)
     action = next(e for e in result.graph.nodes if e.node.id == "compile:app:source:a.cpp")
     assert action.ext["clang"]["attachment"] == "core.cmake/1"  # pyright: ignore[reportIndexIssue]
@@ -136,7 +136,7 @@ def test_core_selection_does_not_import_the_plugin() -> None:
 def test_all_phases_of_a_compile_are_stored(tmp_path: Path) -> None:
     """The cut belongs to the display, so the action keeps every phase."""
     text = trace(*(total(f"P{n:02d}", n + 1) for n in range(30)))
-    result = enrich(tmp_path, {1: text}, [attachment(1, "build:1")])
+    result = traced(tmp_path, {1: text}, [attachment(1, "build:1")])
     action = next(e for e in result.graph.nodes if e.node.id == "compile:app:source:a.cpp")
     clang_ext: dict[str, Any] = action.ext["clang"]  # pyright: ignore[reportAssignmentType]
     assert len(clang_ext["phases"]) == 30
@@ -154,9 +154,9 @@ def test_all_phases_of_a_compile_are_stored(tmp_path: Path) -> None:
 def test_an_odd_trace_is_a_warning_for_that_trace_only(tmp_path: Path, text: str) -> None:
     """A number or nesting that cannot be read does not fail the plugin or the other traces."""
     traces = {1: text, 2: two_traces()[2]}
-    result = enrich(tmp_path, traces, [attachment(1, "build:1"), attachment(2, "build:2")])
+    result = traced(tmp_path, traces, [attachment(1, "build:1"), attachment(2, "build:2")])
     assert _status(result) == "ok"
-    (status,) = (p for p in result.plugins if p.id == "clang")
+    (status,) = (p for p in result.report.plugins if p.id == "clang")
     assert len(status.warnings) <= 1
     assert "clang.header:source:include/heavy.hpp" in {e.node.id for e in result.graph.nodes}
 
@@ -169,7 +169,7 @@ def test_header_ids_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> N
     """
     link, real = tmp_path / "link", tmp_path / "real"
     spelled = trace(*pair(f"{link}/include/x.hpp", 0, 10))
-    result = enrich(
+    result = traced(
         tmp_path,
         {1: spelled},
         [attachment(1, "build:1")],
@@ -194,6 +194,6 @@ def test_enrich_never_asks_the_file_system_about_a_path(
 
     monkeypatch.setattr(os.path, "realpath", refuse)
     text = trace(*pair("/sdk/x/../y.h", 0, 10), *pair("/s/include/z.h", 0, 10))
-    result = enrich(tmp_path, {1: text}, [attachment(1, "build:1")])
+    result = traced(tmp_path, {1: text}, [attachment(1, "build:1")])
     ids = {e.node.id for e in result.graph.nodes if e.node.type == "clang.header"}
     assert ids == {"clang.header:external:/sdk/y.h", "clang.header:source:include/z.h"}

@@ -4,20 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import cast
 
 import pytest
 
-from longpole.analyze import analyze_run
-from longpole.enrich import enrich_run
-from longpole.enriched import ActionNode, Enriched
+from longpole.enriched import ActionNode
 from longpole.model import PluginStatus
 from longpole.plugins import engine
 from longpole.plugins.api import ENRICH, AnalyzeContext, EnrichContext, Plugin
 from longpole.report import Report
-from tests.support.reports import header_of
-from tests.support.runs import command, run_of, target
+from longpole.run import Run
+from tests.support.runs import analysed, command, header_of, run_of, target
 
 
 @dataclass
@@ -46,17 +43,16 @@ class Probe:
         return hook
 
 
-def _enriched(*plugins: Plugin) -> Enriched:
-    run = run_of(
+def _run() -> Run:
+    return run_of(
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
         command("build:2", "link", start=20, target="a", outputs=("liba.a",)),
         targets=[target("a::@1", "a")],
     )
-    return enrich_run(run, plugins, store_root=Path("/nowhere"))
 
 
-def _analyze(enriched: Enriched, *plugins: Plugin) -> Report:
-    return analyze_run(enriched, engine.order(plugins), top=5, header=header_of(enriched.run))
+def _analyze(*plugins: Plugin, top: int = 5) -> Report:
+    return analysed(_run(), *engine.order(plugins), top=top).report
 
 
 def _status(report: Report, plugin_id: str) -> PluginStatus:
@@ -76,16 +72,16 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
     def second(ctx: AnalyzeContext) -> None:
         ctx.set_section({"n": [1, None]}, version=1)
 
-    report = _analyze(_enriched(), Probe("acme.a", first), Probe("acme.b", second))
+    report = _analyze(Probe("acme.a", first), Probe("acme.b", second))
     assert report.sections["acme.a"].version == 2
     assert report.sections["acme.a"].data == {"names": ["a", "b"]}
     assert report.sections["acme.b"].data == {"n": [1, None]}
-    assert report.header == header_of(_enriched().run)
+    assert report.header == header_of(_run().run)
     assert [s.status for s in report.plugins] == ["ok", "ok"]
 
 
 def test_the_context_reads_the_graph_and_the_run() -> None:
-    """Nodes, edges, ext, commands and the run are those enrich left."""
+    """Nodes, edges, ext, commands and the run are those the enrich hooks left."""
     seen: dict[str, object] = {}
 
     def enrich(ctx: EnrichContext) -> None:
@@ -112,13 +108,8 @@ def test_the_context_reads_the_graph_and_the_run() -> None:
             ctx.ext("nope")
 
     core = engine.select("core.cmake,core.actions", ENRICH)
-    reader = Probe("acme.reader", on_enrich=enrich, requires=("core.actions",))
-    enriched = _enriched(*engine.order([*core, reader]))
-    # The analyzer sees what the file holds, so read it back the way analyze does.
-    reader.on_analyze = analyze
-    report = analyze_run(
-        enriched, engine.order([*core, reader]), top=7, header=header_of(enriched.run)
-    )
+    reader = Probe("acme.reader", analyze, on_enrich=enrich, requires=("core.actions",))
+    report = _analyze(*core, reader, top=7)
     assert _status(report, "acme.reader").status == "ok", _status(report, "acme.reader")
     assert seen["kinds"] == ["compile", "link"]
     assert seen["ext"] == {"acme.reader": {"hot": True}}
@@ -135,7 +126,7 @@ def test_setting_a_section_twice_is_refused() -> None:
         ctx.set_section({"a": 1}, version=1)
         ctx.set_section({"a": 2}, version=1)
 
-    report = _analyze(_enriched(), Probe("acme.a", twice))
+    report = _analyze(Probe("acme.a", twice))
     status = _status(report, "acme.a")
     assert status.status == "failed"
     assert "twice" in (status.message or "")
@@ -149,7 +140,7 @@ def test_data_that_is_not_json_fails_the_plugin(bad: object) -> None:
     def set_bad(ctx: AnalyzeContext) -> None:
         ctx.set_section(bad, version=1)
 
-    report = _analyze(_enriched(), Probe("acme.a", set_bad))
+    report = _analyze(Probe("acme.a", set_bad))
     status = _status(report, "acme.a")
     assert status.status == "failed"
     assert "not JSON" in (status.message or "")
@@ -162,7 +153,7 @@ def test_a_version_below_one_fails_the_plugin() -> None:
     def zero(ctx: AnalyzeContext) -> None:
         ctx.set_section({}, version=0)
 
-    assert _status(_analyze(_enriched(), Probe("acme.a", zero)), "acme.a").status == "failed"
+    assert _status(_analyze(Probe("acme.a", zero)), "acme.a").status == "failed"
 
 
 def test_a_failed_plugins_section_is_discarded_before_the_next_plugin_runs() -> None:
@@ -177,7 +168,7 @@ def test_a_failed_plugins_section_is_discarded_before_the_next_plugin_runs() -> 
         seen.append(ctx.section("acme.a"))
         ctx.set_section({}, version=1)
 
-    report = _analyze(_enriched(), Probe("acme.a", writes_then_fails), Probe("acme.b", reads))
+    report = _analyze(Probe("acme.a", writes_then_fails), Probe("acme.b", reads))
     assert seen == [None]
     assert sorted(report.sections) == ["acme.b"]
     assert _status(report, "acme.a").status == "failed"
@@ -195,12 +186,12 @@ def test_section_reads_what_an_earlier_analyzer_wrote() -> None:
         seen.append(None if found is None else (found.version, found.data))
         seen.append(None if ctx.section("acme.other") is None else (0, 0))
 
-    _analyze(_enriched(), Probe("acme.b", reads, requires=("acme.a",)), Probe("acme.a", writes))
+    _analyze(Probe("acme.b", reads, requires=("acme.a",)), Probe("acme.a", writes))
     assert seen == [(4, {"n": 3}), None]
 
 
 def test_a_plugin_that_failed_in_enrich_skips_its_dependent() -> None:
-    """The enrich file's statuses seed the skip rule."""
+    """A failure in the enrich hooks skips an analyzer that needs the plugin."""
 
     def boom(ctx: EnrichContext) -> None:
         raise RuntimeError("no graph")
@@ -210,32 +201,13 @@ def test_a_plugin_that_failed_in_enrich_skips_its_dependent() -> None:
 
     broken = Probe("acme.graph", on_enrich=boom)
     dependent = Probe("acme.use", never, requires=("acme.graph",))
-    report = _analyze(_enriched(broken), broken, dependent)
+    report = _analyze(broken, dependent)
     status = _status(report, "acme.use")
     assert (status.status, status.message) == (
         "skipped",
         "needs acme.graph, which failed in an earlier stage",
     )
     assert dependent.calls == []
-
-
-def test_a_plugin_that_enrich_did_not_run_skips_its_dependent() -> None:
-    """Enriched without a plugin, analyzed with it: what it would have added is missing."""
-
-    def add(ctx: EnrichContext) -> None:
-        assert ctx.plugin_id
-
-    def never(ctx: AnalyzeContext) -> None:
-        raise AssertionError("must not run")
-
-    absent = Probe("acme.graph", on_enrich=add)
-    dependent = Probe("acme.use", never, requires=("acme.graph",))
-    report = _analyze(_enriched(), absent, dependent)
-    status = _status(report, "acme.use")
-    assert (status.status, status.message) == (
-        "skipped",
-        "needs acme.graph, which has no record in an earlier stage",
-    )
 
 
 def test_a_plugins_own_enrich_failure_skips_its_analyze_hook_and_is_reported_once() -> None:
@@ -250,7 +222,7 @@ def test_a_plugins_own_enrich_failure_skips_its_analyze_hook_and_is_reported_onc
         ctx.set_section({}, version=1)
 
     both = Probe("acme.both", analyze, on_enrich=boom)
-    report = _analyze(_enriched(both), both)
+    report = _analyze(both)
     assert calls == []
     assert "acme.both" not in report.sections
     assert [(s.id, s.status, s.message) for s in report.plugins] == [
@@ -258,7 +230,7 @@ def test_a_plugins_own_enrich_failure_skips_its_analyze_hook_and_is_reported_onc
     ]
 
 
-def test_a_plugin_with_both_hooks_gets_its_times_added_and_its_warnings_joined() -> None:
+def test_a_plugin_with_both_hooks_gets_one_status_with_its_warnings_joined() -> None:
     """One status per plugin: ok in both stages is ok, with both stages' warnings in order."""
 
     def enrich(ctx: EnrichContext) -> tuple[str, ...]:
@@ -269,12 +241,8 @@ def test_a_plugin_with_both_hooks_gets_its_times_added_and_its_warnings_joined()
         return ("from analyze",)
 
     both = Probe("acme.both", analyze, on_enrich=enrich)
-    enriched = _enriched(both)
-    report = _analyze(enriched, both)
-    (status,) = report.plugins
-    (enriched_status,) = enriched.plugins
+    (status,) = _analyze(both).plugins
     assert (status.status, status.warnings) == ("ok", ("from enrich", "from analyze"))
-    assert status.elapsed_ms >= enriched_status.elapsed_ms
 
 
 def test_prior_states_take_the_worst_outcome_and_know_only_what_was_recorded() -> None:

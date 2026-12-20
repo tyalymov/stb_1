@@ -112,7 +112,8 @@ where it is selected. Give `analyze` and `export` the same list, for example
 
 Each hook gets a frozen context object. The context knows which plugin it was
 made for, so a plugin cannot write as another plugin. Every context class is in
-`longpole.plugins.api`, with a docstring for each field and method.
+`longpole.plugins.api`, with a docstring for each field and method. What the
+run and the graph hold is in [graph.md](graph.md).
 
 ### No capture hook
 
@@ -201,7 +202,7 @@ point at something in the run: `command:<id>`, `target:<id>`,
 `target_edge:<n>`, `test:<name>`, `session:<kind>` or `attachment:<id>`. There
 is one edge for each (type, source, target). longpole records which plugin
 made a node or edge in its `by` field. The tables and the rules for ids are in
-[enriched-format.md](enriched-format.md); they are not repeated here.
+[graph.md](graph.md); they are not repeated here.
 
 If a plugin adds something the graph refuses, such as a node type without the
 plugin's prefix, the plugin has failed.
@@ -382,7 +383,7 @@ hand-made run is in `tests/support/runs.py` (`run_of`, `command`, `target`),
 and a report in `tests/support/reports.py`.
 Use the `cmake` and `slow` marks for tests that run a real build. The pattern to
 copy is
-`tests/test_enrich.py::test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing`.
+`tests/test_analyze.py::test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing`.
 
 For a package outside this repository, install it into the same environment as
 longpole and call `main([...])` the same way. The `dist-info` trick works there
@@ -392,7 +393,6 @@ too.
 
 - [plugins/clang.md](plugins/clang.md): a plugin from this repository, with its
   section documented.
-- [store-format.md](store-format.md) and [run-format.md](run-format.md): what
-  capture and assemble write.
-- [enriched-format.md](enriched-format.md): the graph, its ids, and the edge rules.
+- [store-format.md](store-format.md): what capture writes.
+- [graph.md](graph.md): the run and the graph, their ids, and the edge rules.
 - [report-format.md](report-format.md): the report envelope and its sections.

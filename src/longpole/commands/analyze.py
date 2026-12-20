@@ -11,7 +11,6 @@ standard output; ``longpole export`` renders it again later.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from pathlib import Path
 
 from longpole import __version__, output
@@ -75,14 +74,15 @@ def analyze(
     chosen = engine.select(plugins, ASSEMBLE, ENRICH, ANALYZE)
     where = Store(store)
     selection = select_pass(where, build)
-    run = assemble_run(where, selection, chosen, repo_root=repo_root, now=datetime.now(UTC))
+    run = assemble_run(where, selection, chosen, repo_root=repo_root)
     # The graph library is heavy and capture runs on every build; only this command pays for it.
     from longpole.analyze import analyze_run
-    from longpole.enrich import enrich_run
     from longpole.export import export_report
+    from longpole.graph import ExecutionGraph
 
-    enriched = enrich_run(run, chosen, store_root=where.root)
-    report = analyze_run(enriched, chosen, top=top, header=_header(selection, run))
+    report = analyze_run(
+        ExecutionGraph(run), chosen, top=top, header=_header(selection, run), store_root=where.root
+    )
     path = where.write_report(selection.build, report)
     drawn: str | None = None
     drawn_by: tuple[PluginStatus, ...] = ()

@@ -1,4 +1,4 @@
-"""The store keeps operations by configure key and runs, and finds them again by reference."""
+"""The store keeps operations and reports by configure key, and finds them again by reference."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import json
 import os
 import stat
 import time
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -14,7 +13,6 @@ import pytest
 
 from longpole.errors import StoreFormatError, UnknownReferenceError
 from longpole.model import Manifest, Tree
-from longpole.run import Run, RunHeader, TargetGraph
 from longpole.store import (
     Operation,
     OperationKind,
@@ -139,14 +137,14 @@ def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
 
 
 def test_operations_come_oldest_first_across_keys(tmp_path: Path) -> None:
-    """Times order them, not names; runs, staging leftovers and unfinished folders are not read."""
+    """Times order them, not names; reports, staging and unfinished folders are not read."""
     store = Store(tmp_path / "store")
     a_configure = _write(store, KEY_A, "configure", START)
     a_build = _write(store, KEY_A, "build", START + 1000)
     b_configure = _write(store, KEY_B, "configure", START)
     b_build = _write(store, KEY_B, "build", START + 3_600_000)
     a_test = _write(store, KEY_A, "test", START + 3_700_000)
-    store.write_run(_run("20261031T120000.000Z-000001"))
+    (store.root / "reports" / "no-build").mkdir(parents=True)
     (store.root / KEY_A / ".staging-x").mkdir()
     (store.root / KEY_A / "build" / operation_name(START + 2000)).mkdir()
     (store.root / "notes").mkdir()
@@ -325,126 +323,6 @@ def test_pruning_a_build_takes_its_report_tests_and_installs(tmp_path: Path) -> 
     assert store.pass_for(first).test == first_test
 
 
-def _run(run_id: str, *, labels: tuple[str, ...] = (), build_dir: str | None = "/b") -> Run:
-    """An empty run with the given identity."""
-    return Run(
-        run=RunHeader(
-            id=run_id,
-            labels=labels,
-            tool_version="test",
-            build_dir=build_dir,
-            source_dir=None,
-            source_root=None,
-        ),
-        sessions=(),
-        targets=TargetGraph(),
-        commands=(),
-        tests=(),
-        attachments=(),
-        ext={},
-        plugins=(),
-        warnings=(),
-    )
-
-
-def _three_runs(store: Store) -> list[Run]:
-    """Store three runs with distinct ids and labels."""
-    runs = [
-        _run("20261031T120000.000Z-000001", labels=("first",)),
-        _run("20261031T120100.000Z-000002", labels=("ci:7",), build_dir="/elsewhere"),
-        _run("20261031T120200.000Z-000003", build_dir=None),
-    ]
-    for run in runs:
-        store.write_run(run)
-    return runs
-
-
-def test_run_references_resolve_by_id_label_and_path(tmp_path: Path) -> None:
-    """latest, latest~N, id prefixes, label: and a path all find their run."""
-    store = Store(tmp_path / "store")
-    first, second, third = _three_runs(store)
-    assert store.read_run("latest") == third
-    assert store.read_run("latest~1") == second
-    assert store.read_run("latest~2") == first
-    assert store.read_run("20261031T120000") == first
-    assert store.read_run("label:ci:7") == second
-    assert store.read_run(str(store.runs_dir / second.run.id)) == second
-
-
-def test_unresolvable_run_references_say_why(tmp_path: Path) -> None:
-    """Nothing found, too far back, no such label and an ambiguous prefix are distinct."""
-    store = Store(tmp_path / "store")
-    _three_runs(store)
-    with pytest.raises(UnknownReferenceError, match="no run matches"):
-        store.resolve_run("zzz")
-    with pytest.raises(UnknownReferenceError, match="only 3 run"):
-        store.resolve_run("latest~3")
-    with pytest.raises(UnknownReferenceError, match="no run labelled 'nope'"):
-        store.resolve_run("label:nope")
-    with pytest.raises(UnknownReferenceError, match="ambiguous"):
-        store.resolve_run("20261031T12")
-    with pytest.raises(UnknownReferenceError, match="only 0 run"):
-        Store(tmp_path / "empty").resolve_run("latest")
-
-
-def test_run_summaries_come_from_the_header_oldest_first(tmp_path: Path) -> None:
-    """Label references need id and labels, and nothing from the staging leftovers."""
-    store = Store(tmp_path / "store")
-    runs = _three_runs(store)
-    (store.runs_dir / ".tmp-leftover").mkdir()
-    assert [(s.run_id, s.labels) for s in store.run_summaries()] == [
-        (run.run.id, run.run.labels) for run in runs
-    ]
-    assert Store(tmp_path / "empty").run_summaries() == []
-
-
-def test_runs_and_keys_live_side_by_side(tmp_path: Path) -> None:
-    """``runs/`` is not a key, and a key holds no run."""
-    store = Store(tmp_path / "store")
-    _write(store, KEY_A, "build", START)
-    _three_runs(store)
-    assert store.keys() == [KEY_A]
-    assert len(store.run_summaries()) == 3
-    assert sorted(path.name for path in store.root.iterdir()) == sorted([KEY_A, "runs"])
-
-
-def test_a_failed_run_write_leaves_nothing_and_a_repeat_is_refused(tmp_path: Path) -> None:
-    """The run appears whole or not at all; an id is written once."""
-    store = Store(tmp_path / "store")
-    bad = replace(_run("20261031T120000.000Z-000001"), ext={"x": object()})
-    with pytest.raises(TypeError):
-        store.write_run(bad)
-    assert list(store.runs_dir.iterdir()) == []
-    good = _run("20261031T120000.000Z-000001")
-    store.write_run(good)
-    with pytest.raises(FileExistsError, match=r"run 20261031T120000\.000Z-000001 already exists"):
-        store.write_run(good)
-
-
-def test_a_broken_run_file_is_summarised_with_a_problem(tmp_path: Path) -> None:
-    """The broken run is marked, and the others are still read."""
-    store = Store(tmp_path / "store")
-    _three_runs(store)
-    broken = "20261031T120100.000Z-000002"
-    (store.runs_dir / broken / "run.json").write_text("{", encoding="utf-8")
-    summaries = store.run_summaries()
-    assert [s.problem is None for s in summaries] == [True, False, True]
-    assert "not JSON" in (summaries[1].problem or "")
-    assert summaries[1].run_id == broken
-
-
-def test_id_prefix_and_latest_references_do_not_read_run_files(tmp_path: Path) -> None:
-    """A broken run elsewhere blocks no reference; label: just does not find it."""
-    store = Store(tmp_path / "store")
-    runs = _three_runs(store)
-    (store.runs_dir / runs[0].run.id / "run.json").write_text("{", encoding="utf-8")
-    assert store.resolve_run("latest").name == runs[2].run.id
-    assert store.resolve_run("latest~1").name == runs[1].run.id
-    assert store.resolve_run(runs[1].run.id[:20]).name == runs[1].run.id
-    with pytest.raises(UnknownReferenceError, match="no run labelled"):
-        store.resolve_run("label:anything")
-
-
 def test_prune_refuses_a_negative_keep(tmp_path: Path) -> None:
     """The store guards the count itself, whoever calls it."""
     store = Store(tmp_path / "store")
@@ -519,7 +397,7 @@ def test_keys_and_operations_order_by_time_not_by_name() -> None:
     ["latest", "2026-12-20_19-46-44.911", "2026-12-20_19-46-44.0911_94398", "20261220T194644"],
 )
 def test_key_time_refuses_what_is_not_a_key(name: str) -> None:
-    """Run ids, operation names and short hashes are not keys."""
+    """Compact times, operation names and short hashes are not keys."""
     with pytest.raises(ValueError, match="not a configure key"):
         key_time(name)
 

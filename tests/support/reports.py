@@ -1,4 +1,4 @@
-"""A hand-made run, taken through enrich and analyze, for tests of analyzers and renderers."""
+"""A sample run taken through enrich and analyze in memory, for tests of analyzers and renderers."""
 
 from __future__ import annotations
 
@@ -7,10 +7,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from longpole.analyze import analyze_run
-from longpole.enrich import enrich_run
-from longpole.enriched import Enriched
-from longpole.model import BuildHeader, DataVersion, Environment, Tree
+from longpole.model import DataVersion, Environment
 from longpole.plugins import (
     core_actions,
     core_custom,
@@ -22,9 +19,10 @@ from longpole.plugins import (
 )
 from longpole.plugins.api import Plugin
 from longpole.report import Report
-from longpole.run import Command, Host, Run, RunHeader, Session, SessionKind, TargetEdge
+from longpole.run import Command, Host, Run, Session, SessionKind, TargetEdge
 from tests.support.runs import (
     CMakeStandIn,
+    analysed,
     command,
     listed_test,
     run_of,
@@ -173,32 +171,13 @@ def failing(run: Run, command_id: str, result: int) -> Run:
     return replace(run, commands=tuple(swap))
 
 
-def enriched_of(run: Run) -> Enriched:
-    """Enrich in memory with the built-in plugins; every one must end ``ok``."""
-    enriched = enrich_run(run, engine.order(ENRICHERS), store_root=Path("/nowhere"))
-    assert [s.status for s in enriched.plugins if s.status != "ok"] == []
-    return enriched
-
-
-def header_of(header: RunHeader) -> BuildHeader:
-    """The report header of a hand-made run: its roots, labels and build tree."""
-    return BuildHeader(
-        build="2026-12-17_10-15-00.123",
-        key="2026-12-17_10-14-00.0000_a1b2c3",
-        tree=None
-        if header.build_dir is None
-        else Tree(build_dir=header.build_dir, cmake_version="4.4.4", generator="Ninja"),
-        source_dir=header.source_dir,
-        source_root=header.source_root,
-        labels=header.labels,
-        tool_version=header.tool_version,
-    )
-
-
 def analyzed(run: Run, *analyzers: Plugin, top: int = 10) -> Report:
-    """Enrich the run and run the analyzers over it."""
+    """Run the built-in enrich plugins and the analyzers over the run; enrich must end ``ok``."""
     plugins = engine.order([*ENRICHERS, *analyzers])
-    return analyze_run(enriched_of(run), plugins, top=top, header=header_of(run.run))
+    report = analysed(run, *plugins, top=top).report
+    enrichers = {plugin.id for plugin in ENRICHERS}
+    assert [s.id for s in report.plugins if s.id in enrichers and s.status != "ok"] == []
+    return report
 
 
 def validate_report(path: Path) -> None:

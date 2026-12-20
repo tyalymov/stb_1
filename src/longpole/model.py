@@ -4,7 +4,7 @@ The CMake data version, the per-command metrics, the static host description
 from an index, the environment of a session, the plugin statuses of the
 stages, the two files the store keeps beside CMake's (the manifest of an
 operation and the tree of a configure key), and the header that names the build
-a run and its report describe. The run, the enriched graph and the report have
+a run and its report describe. The run, the graph types and the report have
 modules of their own.
 
 Times are integer milliseconds, as CMake writes them. Fields that only newer
@@ -13,9 +13,7 @@ data versions carry are ``None`` when the data predates them.
 
 from __future__ import annotations
 
-import secrets
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Final, Literal
 
 from longpole.paths import RootedPath
@@ -123,23 +121,12 @@ class Environment:
     generator: str | None
 
 
-def new_capture_id(now: datetime) -> str:
-    """Make a run id that sorts by time: ``20261031T140557.123Z-5d3136``.
-
-    The id is the UTC time to the millisecond, then six random hex digits.
-    Milliseconds matter: two runs assembled within one second are still ordered
-    by their names.
-    """
-    stamp = now.strftime("%Y%m%dT%H%M%S") + f".{now.microsecond // 1000:03d}Z"
-    return f"{stamp}-{secrets.token_hex(3)}"
-
-
 PluginState = Literal["ok", "failed", "skipped"]
 
 
 @dataclass(frozen=True, kw_only=True)
 class PluginStatus:
-    """What one plugin did in a stage, as the file the stage writes records it.
+    """What one plugin did, as the report records it.
 
     Attributes:
         id: Plugin id, e.g. ``core.cmake``.

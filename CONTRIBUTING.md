@@ -155,8 +155,9 @@ These are the rules for plugins in this repository.
   into `longpole/tables.py` or `longpole/markdown.py`.
 - Keep imports cheap. A selected plugin is imported in every stage, even one
   where it has no hook. Do not import `networkx` or `rich` at module level in
-  a plugin. Only `longpole/graph.py` imports `networkx`, and only `enrich.py`
-  and `analyze.py` import that module (by convention).
+  a plugin. Only `longpole/graph.py` imports `networkx`, and only
+  `longpole/analyze.py` and the `analyze` command import that module, the
+  command inside its function (by convention).
   `tests/test_registry.py::test_choosing_the_built_ins_imports_no_heavy_module`
   checks the built-ins for `networkx`, and
   `tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` checks
@@ -164,16 +165,15 @@ These are the rules for plugins in this repository.
 
 ## File formats
 
-- Each stage file has a schema in `src/longpole/schemas/` and a page in
-  `docs/`: `run.json` (`run.schema.json`, `docs/run-format.md`), `enriched.json`
-  (`enriched.schema.json`, `docs/enriched-format.md`) and `report.json`
-  (`report.schema.json`, `docs/report-format.md`). The tests
-  `tests/test_run_format.py`, `tests/test_enriched_format.py` and
-  `tests/test_report_format.py` validate what the writer produces against the
-  schema, so the two cannot drift apart.
-- A change to the envelope of a file raises its `format_version`
-  (`RUN_FORMAT_VERSION`, `ENRICHED_FORMAT_VERSION` and the report's). Change the
-  schema and the page in the same commit. A reader refuses another version.
+- The one file the stages write is `report.json`. It has a schema,
+  `src/longpole/schemas/report.schema.json`, and a page,
+  `docs/report-format.md`. `tests/test_report_format.py` validates what the
+  writer produces against the schema, so the two cannot drift apart. What
+  `analyze` builds in memory, the run and the graph, is described for plugin
+  authors in `docs/graph.md`.
+- A change to the envelope of the report raises `REPORT_FORMAT_VERSION`.
+  Change the schema and the page in the same commit. A reader refuses another
+  version.
 - The `version` of a core section changes on its own, when the shape of that
   section's `data` changes. `report.schema.json` changes with it.
 - The store layout is described in `docs/store-format.md`. Its version is
@@ -213,8 +213,10 @@ Helpers in `tests/support/`:
   it recorded.
 - `captures.py`: a fake build tree and the CMake files of an index, stored
   through the real callback code; `sample_pass` records a whole pass.
-- `runs.py`: hand-made runs for the stages after assemble.
-- `reports.py`: a hand-made run taken through enrich and analyze.
+- `runs.py`: hand-made runs for the stages after assemble, and `analysed`,
+  which takes one through enrich and analyze in memory and keeps the graph.
+- `reports.py`: a sample run and the built-in plugins, for tests of
+  analyzers and renderers.
 - `plugins.py`: installs a test plugin package onto `sys.path`.
 - `schemas.py`: checks a document against the published schemas and the
   vendored CMake ones.

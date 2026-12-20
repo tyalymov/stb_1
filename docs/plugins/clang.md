@@ -38,13 +38,13 @@ small project often has no include events, and the section then shows the hint
 to see more headers.
 
 `-ftime-trace-granularity=0` keeps every include, and the cost is large.
-Measured on 200 translation units that include standard library headers:
+Measured on 200 translation units that include standard library headers,
+when enrich was still a command of its own that wrote the graph to a file:
 
 | | Granularity 0 |
 |---|---|
+| include edges | about 198,000 |
 | enrich | 18 s, 1.4 GB peak memory |
-| `enriched.json` | 147 MB, about 198,000 include edges |
-| analyze | 10 s, 0.9 GB peak memory |
 
 The default granularity keeps about a fifth of the include pairs. For a large
 build use the default or a value of 100 to 500 microseconds; keep 0 for a

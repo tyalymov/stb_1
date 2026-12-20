@@ -94,7 +94,8 @@ Each table holds at most `--top` rows.
 
 Version 1. The longest chain of actions that waited for each other, with the
 reason for every wait. With any number of cores a session cannot end before its
-chain does. The chain follows the `waited_for` edges of `enriched.json`.
+chain does. The chain follows the `waited_for` edges of the graph
+([graph.md](graph.md)).
 
 | Key | Meaning |
 |-----|---------|

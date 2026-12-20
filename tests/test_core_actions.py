@@ -2,26 +2,33 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from longpole.enrich import enrich_run
-from longpole.enriched import ActionNode, Enriched
+from longpole.enriched import ActionNode
 from longpole.model import PluginStatus
 from longpole.plugins.core_actions import PLUGIN
 from longpole.run import Run
-from tests.support.runs import CMakeStandIn, build_file, command, links, run_of, source_file, target
+from tests.support.runs import (
+    Analysed,
+    CMakeStandIn,
+    analysed,
+    build_file,
+    command,
+    links,
+    run_of,
+    source_file,
+    target,
+)
 
 
-def _enrich(run: Run) -> Enriched:
-    return enrich_run(run, [CMakeStandIn(), PLUGIN], store_root=Path("/nowhere"))
+def _enrich(run: Run) -> Analysed:
+    return analysed(run, CMakeStandIn(), PLUGIN)
 
 
-def _actions(result: Enriched) -> dict[str, ActionNode]:
+def _actions(result: Analysed) -> dict[str, ActionNode]:
     return {e.node.id: e.node for e in result.graph.nodes if isinstance(e.node, ActionNode)}
 
 
-def _warnings(result: Enriched) -> tuple[str, ...]:
-    return next(s.warnings for s in result.plugins if s.id == "core.actions")
+def _warnings(result: Analysed) -> tuple[str, ...]:
+    return next(s.warnings for s in result.report.plugins if s.id == "core.actions")
 
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))
@@ -214,8 +221,8 @@ def test_the_plugin_is_skipped_when_core_cmake_failed() -> None:
     """It needs the commands core.cmake hands over."""
     failed = PluginStatus(id="core.cmake", version="0", status="failed", elapsed_ms=1, message="x")
     result = _enrich(run_of(command("build:1", "link", target="a"), plugins=[failed]))
-    (status,) = result.plugins
-    assert status.status == "skipped"
+    statuses = {s.id: s.status for s in result.report.plugins}
+    assert statuses == {"core.cmake": "failed", "core.actions": "skipped"}
     assert result.graph.nodes == ()
 
 

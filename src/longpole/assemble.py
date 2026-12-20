@@ -13,13 +13,12 @@ import logging
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 from longpole import __version__
 from longpole.cmake import fileapi
 from longpole.errors import FileApiError, UsageError
-from longpole.model import PluginStatus, Tree, new_capture_id
+from longpole.model import PluginStatus, Tree
 from longpole.paths import PathRoots
 from longpole.plugins import engine
 from longpole.plugins.api import ASSEMBLE, AssembleContext, AssembleHook, CaptureInput, Plugin
@@ -161,7 +160,6 @@ def assemble_run(
     plugins: Sequence[Plugin],
     *,
     repo_root: Path | None,
-    now: datetime,
 ) -> Run:
     """Run the assemble plugins over the operations of a pass and build the run.
 
@@ -174,7 +172,6 @@ def assemble_run(
     """
     found = roots_for(selection, repo_root)
     roots = found.roots
-    run_id = new_capture_id(now)
     captures = tuple(
         CaptureInput(kind=kind, operation=operation, manifest=store.manifest(operation))
         for kind, operation in selection.operations
@@ -184,7 +181,6 @@ def assemble_run(
     def invoke(plugin: AssembleHook) -> tuple[str, ...]:
         context = AssembleContext(
             plugin_id=plugin.id,
-            run_id=run_id,
             store_root=store.root,
             tree=selection.tree,
             captures=captures,
@@ -196,7 +192,6 @@ def assemble_run(
     statuses: tuple[PluginStatus, ...] = engine.run_stage(ASSEMBLE, plugins, invoke)
     labels = dict.fromkeys(label for c in captures for label in c.manifest.labels)
     header = RunHeader(
-        id=run_id,
         labels=tuple(labels),
         tool_version=__version__,
         build_dir=selection.build_dir,

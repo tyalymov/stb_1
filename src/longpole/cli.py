@@ -6,12 +6,10 @@ hook delivers, and shows what actually gated it.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
 │ analyze       Analyze a build: totals, critical path, parallelism, sizes, tests.                 │
-│ assemble      Assemble a build and the operations that belong with it into a run.                │
 │ capture       Store what an instrumentation index delivers; CMake runs this at each hook.        │
 │ cmake-module  Print the CMake module that records a build tree through include(longpole).        │
 │ disable       Switch CMake instrumentation off for a build tree.                                 │
 │ enable        Switch CMake instrumentation on for a build tree.                                  │
-│ enrich        Enrich a run: group its commands into actions and link them into a graph.          │
 │ export        Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.  │
 │ store         List the store; 'store show' prints an operation, 'store prune' deletes.           │
 │ --help (-h)   Display this message and exit.                                                     │
@@ -35,12 +33,10 @@ from rich.console import Console
 from longpole import __version__
 from longpole.commands import (
     analyze,
-    assemble,
     capture,
     cmake_module,
     disable,
     enable,
-    enrich,
     export,
     store,
 )
@@ -66,8 +62,6 @@ app = App(
 app.command(enable.enable)
 app.command(disable.disable)
 app.command(capture.capture)
-app.command(assemble.assemble)
-app.command(enrich.enrich)
 app.command(analyze.analyze)
 app.command(export.export)
 app.command(store.app)

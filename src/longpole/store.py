@@ -1,6 +1,6 @@
-"""The store: what CMake recorded, organised by configure, and the runs made from it.
+"""The store: what CMake recorded, organised by configure, and the reports made from it.
 
-A store is a directory with one folder per configure key and ``runs/``
+A store is a directory with one folder per configure key
 (``docs/store-format.md``). A configure key names the configure that generated
 the build system: the UTC time of its content file and a hash of the build
 tree. Under it lie ``tree.json``, the configure's ``content/`` file, the one
@@ -12,10 +12,9 @@ and every reader finds operations and reports through it.
 Every command gets the store's path explicitly through ``--store``; nothing
 looks for it in the environment or the working directory.
 
-Operations and runs are addressed by references: ``latest``, ``latest~N``,
-``label:<name>`` or a prefix of a name; a run also by the path of its
-directory. Names are compared by the times they hold, never as strings
-(:func:`key_time`, :func:`operation_time`).
+Operations are addressed by references: ``latest``, ``latest~N``,
+``label:<name>`` or a prefix of a name. Names are compared by the times they
+hold, never as strings (:func:`key_time`, :func:`operation_time`).
 """
 
 from __future__ import annotations
@@ -25,31 +24,19 @@ import json
 import os
 import re
 import shutil
-import tempfile
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Final, Literal, TypeVar, get_args
+from typing import Final, Literal, get_args
 
-from longpole import enriched as enrichedfile
 from longpole import report as reportfile
-from longpole import run as runfile
 from longpole.cmake import snippets
-from longpole.enriched import Enriched
-from longpole.errors import (
-    RunFormatError,
-    StoreFormatError,
-    UnknownReferenceError,
-    UsageError,
-)
+from longpole.errors import StoreFormatError, UnknownReferenceError, UsageError
 from longpole.jsonfields import FieldError, load_dataclass, load_object
 from longpole.model import STORE_FORMAT_VERSION, Manifest, Tree
 from longpole.report import Report
-from longpole.run import Run
-
-_T = TypeVar("_T")
 
 MANIFEST: Final = "manifest.json"
 """An operation's manifest, written last: a folder that has one is complete."""
@@ -211,22 +198,6 @@ class Pass:
     install: Operation | None
 
 
-@dataclass(frozen=True, kw_only=True)
-class RunSummary:
-    """What resolving a ``label:`` reference needs from a run, read from its ``run.json``.
-
-    Attributes:
-        run_id: Store id of the run, the name of its directory.
-        labels: The run's labels.
-        problem: Why the ``run.json`` cannot be read, or ``None`` when it was fine; the
-            labels are then empty.
-    """
-
-    run_id: str
-    labels: tuple[str, ...]
-    problem: str | None = None
-
-
 def _pick(
     ref: str,
     names: Sequence[str],
@@ -314,35 +285,8 @@ def _write_json(path: Path, document: object) -> None:
     temporary.replace(path)
 
 
-def _write_dir(parent: Path, name: str, noun: str, fill: Callable[[Path], None]) -> Path:
-    """Create ``parent/name`` atomically: ``fill`` writes into a staging directory.
-
-    The staging directory is renamed into place only after ``fill`` returns, so
-    a crash mid-write never leaves a half-written directory under ``parent``.
-
-    Raises:
-        FileExistsError: ``parent/name`` already exists.
-        OSError: A file cannot be written.
-    """
-    final = parent / name
-    if final.exists():
-        raise FileExistsError(f"{noun} {name} already exists in {parent.parent}")
-    parent.mkdir(parents=True, exist_ok=True)
-    staging = parent / f".tmp-{name}"
-    if staging.exists():
-        shutil.rmtree(staging)
-    staging.mkdir()
-    try:
-        fill(staging)
-    except BaseException:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise
-    staging.rename(final)
-    return final
-
-
 class Store:
-    """The store on disk: operations by configure key, and runs.
+    """The store on disk: operations and reports by configure key.
 
     Attributes:
         root: The store directory.
@@ -667,147 +611,3 @@ class Store:
                 f"no report for build {build.id}; run `longpole analyze --build {build.name}` first"
             )
         return reportfile.read_report(path)
-
-    @property
-    def runs_dir(self) -> Path:
-        """Directory holding one subdirectory per assembled run."""
-        return self.root / "runs"
-
-    def write_run(self, run: Run) -> Path:
-        """Store a run under ``runs/<its id>/run.json``, atomically.
-
-        Raises:
-            FileExistsError: A run with that id is already stored.
-            OSError: The store cannot be written.
-        """
-        return _write_dir(
-            self.runs_dir, run.run.id, "run", lambda staging: runfile.write_run(staging, run)
-        )
-
-    def write_enriched(self, run_id: str, enriched: Enriched) -> Path:
-        """Store ``enriched.json`` in the run's directory, replacing an earlier one atomically.
-
-        Raises:
-            FileNotFoundError: The store has no run with this id.
-            OSError: The store cannot be written.
-        """
-        return self._replace_in_run(
-            run_id, enrichedfile.ENRICHED_FILE, enrichedfile.write_enriched, enriched
-        )
-
-    def read_enriched(self, ref: str) -> Enriched:
-        """Load the enriched run a reference names.
-
-        Raises:
-            UnknownReferenceError: The reference names no single run.
-            UsageError: The run has not been enriched.
-            EnrichedFormatError: The ``enriched.json`` cannot be read.
-        """
-        directory = self.resolve_run(ref)
-        try:
-            return enrichedfile.read_enriched(directory)
-        except FileNotFoundError:
-            raise UsageError(
-                f"run {directory.name} has no enriched.json; "
-                f"run `longpole enrich {directory.name}` first"
-            ) from None
-
-    def _replace_in_run(
-        self, run_id: str, name: str, write: Callable[[Path, _T], None], document: _T
-    ) -> Path:
-        """Put one stage's file into a run's directory, atomically.
-
-        ``write`` fills a private staging directory, and the file is renamed
-        into place, so a reader never sees half a file.
-
-        Raises:
-            FileNotFoundError: The store has no run with this id.
-            OSError: The store cannot be written.
-        """
-        directory = self.runs_dir / run_id
-        if not (directory / runfile.RUN_FILE).is_file():
-            raise FileNotFoundError(f"run {run_id} is not in the store {self.root}")
-        # Unique, so two writers of one run cannot write into each other's staging.
-        staging = Path(
-            tempfile.mkdtemp(prefix=f".tmp-{Path(name).stem}-{run_id}-", dir=self.runs_dir)
-        )
-        try:
-            write(staging, document)
-            final = directory / name
-            (staging / name).replace(final)
-            return final
-        finally:
-            shutil.rmtree(staging, ignore_errors=True)
-
-    def run_summaries(self) -> list[RunSummary]:
-        """Every stored run, oldest first, by directory name.
-
-        A run whose ``run.json`` cannot be read is summarised with a ``problem``,
-        so one broken run does not hide the others.
-        """
-        summaries: list[RunSummary] = []
-        for path in self._run_dirs():
-            try:
-                header = runfile.read_run(path).run
-            except RunFormatError as exc:
-                summaries.append(RunSummary(run_id=path.name, labels=(), problem=str(exc)))
-                continue
-            summaries.append(RunSummary(run_id=path.name, labels=header.labels))
-        return summaries
-
-    def resolve_stored_run(self, ref: str) -> Path:
-        """Like :meth:`resolve_run`, but a directory must be one of this store's runs.
-
-        Raises:
-            UnknownReferenceError: Nothing matches, or an id prefix matches more than one run.
-            UsageError: ``ref`` is a directory outside the store.
-        """
-        directory = self.resolve_run(ref)
-        if directory.resolve().parent != self.runs_dir.resolve():
-            raise UsageError(f"run {ref}: a run must be in the store {self.root}")
-        return directory
-
-    def resolve_run(self, ref: str) -> Path:
-        """Turn a run reference into the run directory it names.
-
-        Accepts an id or prefix, ``latest``, ``latest~N``, ``label:<name>`` or a
-        path to a run directory.
-
-        Raises:
-            UnknownReferenceError: Nothing matches, or an id prefix matches more than one run.
-        """
-        as_path = Path(ref)
-        if as_path.is_dir() and (as_path / runfile.RUN_FILE).is_file():
-            return as_path
-        # Only a label lives inside run.json; every other form is settled by the
-        # directory names, so a store of many runs is not parsed to find the latest.
-        names = [path.name for path in self._run_dirs()]
-        summaries: list[RunSummary] = []
-
-        def labels(position: int) -> tuple[str, ...]:
-            if not summaries:
-                summaries.extend(self.run_summaries())
-            return summaries[position].labels
-
-        return self.runs_dir / names[_pick(ref, names, labels, "run")]
-
-    def read_run(self, ref: str) -> Run:
-        """Load the run a reference names.
-
-        Raises:
-            UnknownReferenceError: The reference names no single run.
-            RunFormatError: The ``run.json`` cannot be read.
-        """
-        return runfile.read_run(self.resolve_run(ref))
-
-    def _run_dirs(self) -> list[Path]:
-        """Run directories under ``runs/``, ignoring staging leftovers."""
-        if not self.runs_dir.is_dir():
-            return []
-        return sorted(
-            path
-            for path in self.runs_dir.iterdir()
-            if path.is_dir()
-            and not path.name.startswith(".")
-            and (path / runfile.RUN_FILE).is_file()
-        )

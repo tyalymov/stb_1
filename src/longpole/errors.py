@@ -57,7 +57,7 @@ class StoreFormatError(LongpoleError):
 
 
 class UnknownReferenceError(LongpoleError):
-    """A reference does not name exactly one stored operation or run.
+    """A reference does not name exactly one stored operation or configure key.
 
     Raised for a prefix that matches nothing or several of them, a
     ``label:`` with no match, or ``latest`` in an empty store.
@@ -72,22 +72,6 @@ class PluginError(LongpoleError):
     was written for another plugin API version, or is provided by several
     packages; and when the selection requires a plugin it does not contain
     or the requirements form a cycle. The message names the plugin.
-    """
-
-
-class RunFormatError(LongpoleError):
-    """A ``run.json`` does not have the layout ``docs/run-format.md`` describes.
-
-    Raised for a file that is not JSON, has another ``format_version``, or
-    has a field of the wrong type or a missing one.
-    """
-
-
-class EnrichedFormatError(LongpoleError):
-    """An ``enriched.json`` does not have the layout ``docs/enriched-format.md`` describes.
-
-    Raised for a file that is not JSON, has another ``format_version``, or
-    has a field of the wrong type or a missing one.
     """
 
 

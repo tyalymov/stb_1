@@ -52,7 +52,6 @@ def _contexts(store: Path, draft: RunDraft, *plugin_ids: str) -> list[AssembleCo
     return [
         AssembleContext(
             plugin_id=plugin_id,
-            run_id="run1",
             store_root=store,
             tree=Tree(build_dir="/b", cmake_version=None, generator=None),
             captures=(CaptureInput(kind="build", operation=operation, manifest=manifest),),
@@ -72,7 +71,7 @@ def _file(store: Path, name: str = "x.json") -> Path:
 
 def _header() -> RunHeader:
     return RunHeader(
-        id="run1", labels=(), tool_version="test", build_dir="/b", source_dir="/s", source_root="/s"
+        labels=(), tool_version="test", build_dir="/b", source_dir="/s", source_root="/s"
     )
 
 

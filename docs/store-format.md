@@ -1,7 +1,7 @@
 # Store format, version 5
 
 The store is where `longpole capture` puts what CMake records, and where
-`longpole assemble` reads it. It is a directory: `--store`, which defaults to
+`longpole analyze` reads it. It is a directory: `--store`, which defaults to
 `.longpole` in the current directory (the CMake module puts it in the build
 directory). Every configure of a build tree gets a folder of its own, the
 configure key. The builds, test runs and installs that ran on what that
@@ -20,8 +20,7 @@ configure generated lie under it.
 │   ├── install/<op time>/            one `cmake --install` each
 │   ├── other/<op time>/              snippets of a role this longpole does not know
 │   └── reports/<build op time>/      what `analyze` writes for one build of the key
-├── reports/no-build/                 the report of a store with no build
-└── runs/<run id>/                    what assemble and enrich write (docs/run-format.md)
+└── reports/no-build/                 the report of a store with no build
 ```
 
 Nothing is normalised at capture time. The callback runs while CMake is
@@ -151,7 +150,7 @@ the manifest keeps its hook and its `staticSystemInformation`.
 Neither the callback nor the readers validate against the vendored schema. A
 CMake newer than the schema writes fields and versions it forbids. Such data is
 still stored and still reads, and unknown snippet fields land in a command's
-`extra` in `run.json`. The schema serves the tests, which check
+`extra` in the run ([graph.md](graph.md)). The schema serves the tests, which check
 longpole's reading of the format against CMake's own description of it.
 
 ### configure/fileapi/
@@ -161,7 +160,7 @@ index, right after CMake rewrote it. It answers the query that `enable` planted,
 or the module's `cmake_file_api(QUERY ...)`: codemodel version 2 (targets,
 dependencies, sources, artifacts) and toolchains version 1. The module's answer
 is a shared query: `codemodel-v2` is listed at the top of the reply index, not
-under `client-longpole`. `assemble` reads both forms
+under `client-longpole`. `analyze` reads both forms
 (`docs/cmake-behaviors.md`, row 17). Builds carry no reply of their own: the
 graph a build ran on is the one of its key's configure. The toolchains object
 is kept for a person to read; no stage reads it.
@@ -188,7 +187,7 @@ operation of its key.
 
 ## Reading a pass
 
-`longpole assemble` reads one pass: a build and the `configure/` of its key.
+`longpole analyze` reads one pass: a build and the `configure/` of its key.
 With them come the newest test run and install of the key that started after
 the build started and before the next build of the key started. The window
 opens at the build's start, not its end: a plain `ninja` build's snippet ends
@@ -198,6 +197,3 @@ none; it is passed over.
 `longpole store prune --build` deletes the build's report and the test runs
 and installs of the build's window with it. They belong to its pass, and without the build they
 would fall into the window of the build before it.
-
-Runs refer to files in the store (`docs/run-format.md`), so they are only as
-durable as the operations they were made from.

@@ -1,50 +1,75 @@
-"""Turning an enriched run into a report: the findings, written by plugins.
+"""Turning a run into a report: plugins build the execution graph, then write their findings.
 
-Plugins of the analyze stage read the execution graph through an
-:class:`~longpole.plugins.api.AnalyzeContext` and each write one section. Only
-this module and :mod:`longpole.enrich` import the graph, so only they pay for
-``networkx``.
+Plugins of the enrich stage add nodes and edges through an
+:class:`~longpole.plugins.api.EnrichContext`; plugins of the analyze stage then
+read the same graph through an :class:`~longpole.plugins.api.AnalyzeContext`
+and each write one section. Nothing is written to disk in between. Only this
+module and the ``analyze`` command import the graph, so only ``analyze`` pays
+for ``networkx``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 
-from longpole.enriched import Enriched
 from longpole.graph import ExecutionGraph
 from longpole.model import BuildHeader, PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE, AnalyzeContext, AnalyzeHook, Plugin
+from longpole.plugins.api import (
+    ANALYZE,
+    ENRICH,
+    AnalyzeContext,
+    AnalyzeHook,
+    EnrichContext,
+    EnrichHook,
+    Plugin,
+)
 from longpole.report import Report, ReportDraft
 
 
 def analyze_run(
-    enriched: Enriched, plugins: Sequence[Plugin], *, top: int, header: BuildHeader
+    graph: ExecutionGraph,
+    plugins: Sequence[Plugin],
+    *,
+    top: int,
+    header: BuildHeader,
+    store_root: Path,
 ) -> Report:
-    """Run the analyze plugins over an enriched run and make the report of the build.
+    """Build the graph of the run in ``graph`` and make the report of the build.
 
-    ``plugins`` must be in run order. A plugin that did not end ``ok`` in assemble
-    or enrich does not analyze, and a plugin that requires one that did not end
-    ``ok`` is skipped. A plugin that fails here is recorded and its section left
-    out; the report is still made. The report has one status per plugin that ran
-    in any of the three stages, and the warnings of assemble and enrich.
+    ``plugins`` must be in run order and ``graph`` must be empty; on return it
+    holds what the enrich plugins added. A plugin that did not end ``ok`` in
+    assemble or enrich does not analyze, and a plugin that requires one that did
+    not end ``ok`` is skipped. A plugin that fails is recorded and what it added
+    or wrote is removed; the report is still made. The report has one status per
+    plugin that ran in any of the three stages, and the warnings of assemble.
     """
-    graph = ExecutionGraph.load(enriched)
+    run = graph.run
+
+    def enrich(plugin: EnrichHook) -> tuple[str, ...]:
+        context = EnrichContext(plugin_id=plugin.id, run=run, store_root=store_root, _graph=graph)
+        return plugin.enrich(context)
+
+    assembled = run.plugins
+    # The engine also sees a hook that returned the wrong thing, which is a failure too.
+    enriched = engine.run_stage(
+        ENRICH, plugins, enrich, engine.prior_states(assembled), on_failure=graph.discard
+    )
     draft = ReportDraft()
 
-    def invoke(plugin: AnalyzeHook) -> tuple[str, ...]:
+    def analyze(plugin: AnalyzeHook) -> tuple[str, ...]:
         context = AnalyzeContext(plugin_id=plugin.id, top=top, _graph=graph, _draft=draft)
         return plugin.analyze(context)
 
-    earlier = (enriched.assemble.plugins, enriched.plugins)
-    prior = engine.prior_states(*earlier)
+    prior = engine.prior_states(assembled, enriched)
     ready = [plugin for plugin in plugins if prior.get(plugin.id, "ok") == "ok"]
-    statuses = engine.run_stage(ANALYZE, ready, invoke, prior, on_failure=draft.discard)
+    analyzed = engine.run_stage(ANALYZE, ready, analyze, prior, on_failure=draft.discard)
     return Report(
         header=header,
         sections=draft.sections(),
-        plugins=_merged(plugins, (*earlier, statuses)),
-        warnings=(*enriched.assemble.warnings, *enriched.warnings),
+        plugins=_merged(plugins, (assembled, enriched, analyzed)),
+        warnings=run.warnings,
     )
 
 

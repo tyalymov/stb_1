@@ -1,41 +1,107 @@
-# Enriched run format, version 2
+# The run and the execution graph
 
-`longpole enrich` reads a run and writes `runs/<run-id>/enriched.json` next to
-it. The file holds everything `run.json` holds, unchanged, and adds the
-execution graph. Analyze reads this file and nothing else.
-`src/longpole/schemas/enriched.schema.json` is the machine-readable form of
-this page. It refers to `run.schema.json` for the carried parts, and the tests
-check the writer against both.
+`longpole analyze` reads one build and the operations that belong with it from
+the store into a run. The enrich plugins build the execution graph over the
+run, and the analyze plugins read both and write the report. All of this
+happens in memory: nothing between the stages is written to disk. This page
+describes what a plugin sees. The Python types are in `longpole.run` (the run)
+and `longpole.enriched` (the graph); how a plugin reaches them is in
+[plugins.md](plugins.md).
 
-## Shape
+## The run
 
-| Key | Meaning |
-|-----|---------|
-| `format_version` | `2`. A reader refuses any other number. |
-| `run`, `sessions`, `targets`, `tests`, `commands`, `attachments`, `ext` | Carried from `run.json` as they are. See `docs/run-format.md`. |
-| `assemble` | `plugins` and `warnings` of the assemble stage, carried from `run.json`. |
-| `graph` | `nodes` and `edges`, see below. |
-| `plugins` | What each enrich plugin did: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
-| `warnings` | What enrich noticed, for the report to show. |
+| Field | Meaning |
+|-------|---------|
+| `run` | `labels` (union of the operations' labels), `tool_version`, `build_dir`, `source_dir`, `source_root`, `source_spellings`, `build_spellings`. The three directories are `None` for a run without a build; `source_dir` is also `None` without a configure. The two spellings lists hold every way the source root and the build directory were written (as CMake wrote them and resolved through symlinks), so that enrich classifies paths by text and gives the same ids when a symlink is gone. |
+| `sessions` | One per operation of the pass, in pipeline order (configure, build, test, install): `kind`, `capture` (the operation's id in the store, such as `<key>/build/<op time>`), `hook`, `data_version`, `start_ms`, `duration_ms`, `environment` (`cmake_version` and `generator` from the key's `tree.json`), `host` (from the manifest's `host`, `None` without it; `logical_cpus` is the machine's core count). The time is the span of the session's commands. |
+| `targets` | `nodes` (`id`, `name`, `type`, `imported`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`, `depends`. An edge whose `dependency` is `None` carries a `fragment` instead: a link item that is no target, such as `-lm`. |
+| `commands` | One per snippet: `id` (`<session>:<n>`, numbered in the order the commands started), `session`, `role`, `command_line`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`. `extra` holds the snippet fields that have no field of their own: `stdout`, `stderr`, `targetLabels`, `cmakeContent`, `traceFile` and whatever a newer CMake adds. `target` is the target name as the snippet gives it, `None` for a custom command that belongs to no target; commands are tied to targets by that name, and custom commands through their `outputs`. `command_line` is the line as CMake wrote it. CMake does not shell-quote it, so `argv`, a split of it, is a guess meant for display; read `command_line` for facts. |
+| `tests` | The test listing: `name`, `config`, `argv`, `program`, `working_dir`, `defined_at`, `properties`. |
+| `attachments` | Files plugins point at: `id` (`<plugin>/<n>`), `kind`, `plugin`, `path` (relative to the store root), `command`. |
+| `ext` | Output of the assemble plugins, one key per plugin id. A plugin writes only its own key. |
+| `plugins` | What each assemble plugin did: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
+| `warnings` | What reading the store turned up, for the report to show. |
 
-The top-level `plugins` and `warnings` belong to the enrich stage. The assemble
-stage's own are under `assemble`, so a reader can tell which stage a plugin
-failed in.
+Times are integer milliseconds since the Unix epoch.
 
-Objects are closed: the schema rejects unknown keys everywhere except `ext`
-and a plugin node's `attrs`. Nodes are listed sorted by `id` and edges by
-`(type, source, target)`, so the same graph always gives the same file.
+### Paths
 
-## Nodes
+A run holds no path as written on the capture machine. A path is a
+`RootedPath(root, path)`:
 
-Every node has `id`, `type`, `by` (the plugin that created it) and `ext`
-(plugin output, one key per plugin id; a plugin writes only its own).
+- `source` and `build`: `path` is POSIX and relative to the source root or the
+  build directory, and `.` for the root itself.
+- `external`: anything in neither tree, such as a system header. `path` is
+  absolute and resolved through symlinks (`realpath`), so it is the file's real
+  location on the capture machine.
+
+The source root is `--repo-root` when given and the project's source dir
+otherwise, so a project in a subdirectory of a repository gets paths like
+`sub/CMakeLists.txt`. A build directory inside the source tree classifies as
+`build`: the longest root wins. Each root is matched under every spelling it
+is known by (as CMake wrote it and with symlinks resolved).
+
+### Which operations
+
+The run holds one build, the newest in the store unless `--build` names one
+(a prefix of its name, `latest`, `latest~N` or `label:<name>`). With it come
+the `configure/` of its key, and the newest test run and install of the key
+that started after the build started and before the next build of the key
+started. A `ctest -N` run lists tests and runs none, so it is passed over.
+These things only warn, and the warning goes to `warnings`:
+
+- the build's configure was not recorded, which leaves `targets` empty;
+- a configure reply that cannot be read, which leaves `source_dir` `None`.
+
+A store with no build gives an empty run: no sessions, no `build_dir` and a
+warning.
+
+### Targets and tests
+
+`targets` comes from the File API reply the configure kept. A target's
+`labels` come from the content file the configure snippet names, since the
+reply does not carry them. Without a configure, or without a reply in it,
+`targets` is empty and `warnings` says so. `tests` comes from the `ctest.json`
+of the build, or of the configure when the build has none.
+
+Interface and imported targets are nodes like the others, so no edge points at
+a missing node. An `INTERFACE` library has type `INTERFACE_LIBRARY`, an
+imported target has `imported` set and keeps its own type. The edges leaving
+such a node are its interface, what a consumer inherits: `links` from
+`interfaceLinkLibraries` and `compiles_with` from `interfaceCompileDependencies`.
+`links`, `orders` and `compiles_with` carry the call that made them. `depends`
+is CMake's own `dependencies` list: what the generator makes a target wait
+for, with interface libraries looked through, so `app` linking `iface` that
+links `deep` has `depends` on `deep`. Use `depends` for build order and the
+other kinds to explain why.
+
+### Attachments
+
+An attachment points at a file in the store; nothing is copied. `kind` says
+where the file came from. `core.cmake` attaches:
+
+- `cmake-compile-trace`: the `traceFile` of a compile snippet, with that
+  command's id in `command`. A trace exists when the project passes
+  `-ftime-trace` to a compiler that writes one and the query asks for
+  `compileTrace`.
+- `cmake-content`: the content file of the configure (targets, labels and the
+  project's own `CUSTOM_CONTENT`), without a command.
+
+## The execution graph
+
+The graph has nodes and edges. Every node and edge records the plugin that
+made it (`by`) and an `ext`: plugin output, one key per plugin id, where a
+plugin writes only its own key.
+
+### Nodes
+
+Every node has `id` and `type`.
 
 | Type | Fields | Meaning |
 |------|--------|---------|
-| `target` | `target` | A CMake target. `target` is its File API id, a key of `targets.nodes`. |
+| `target` | `target` | A CMake target. `target` is its File API id, the `id` of a node of `targets`. |
 | `action` | `kind`, `session`, `commands`, `source`, `language`, `outputs`, `test`, `config`, `passed` | Something the build did. `kind` is `compile`, `link`, `custom`, `test` or `install`. `commands` lists ids from `commands`, in the order they ran. `passed` is set for a test only. |
-| `file` | `path`, `size`, `generated` | A file the build read or wrote. `size` is `null` when no command wrote it. |
+| `file` | `path`, `size`, `generated` | A file the build read or wrote. `size` is `None` when no command wrote it. |
 | `<plugin id>.<name>` | `attrs` | A node a plugin invented. `attrs` is free-form. |
 
 A node holds only what its commands measured. Relations are edges, so a
@@ -50,7 +116,7 @@ A wrapper would otherwise dominate any longest path. The one exception is
 An action has no weight of its own. Its span is from the earliest start to the
 latest end of its commands, and `longpole.enriched.action_span` computes it.
 
-## Ids
+### Ids
 
 Ids do not depend on the order things happened in, so they are the same in two
 runs of the same build. A path is written `<root>:<path>` because a source
@@ -69,13 +135,13 @@ runs of the same build. A path is written `<root>:<path>` because a source
 
 Two exceptions. A custom command with no outputs has no stable key; it gets
 `custom:#<command id>`, one action per command. A target name the File API does
-not know (a run with no configure capture) stands in for the File API id in
+not know (a run with no configure recorded) stands in for the File API id in
 `compile:` and `link:` ids.
 
-## Edges
+### Edges
 
-An edge has `type`, `source`, `target`, `origin`, `reason`, `by` and `ext`.
-There is at most one edge per `(type, source, target)`.
+An edge has `type`, `source`, `target`, `origin` and `reason`. There is at
+most one edge per `(type, source, target)`.
 
 `origin` says how the edge is known:
 
@@ -87,7 +153,7 @@ There is at most one edge per `(type, source, target)`.
 `reason` makes the edge checkable:
 
 - `text` is one sentence for a person;
-- `facts` is a non-empty list of pointers into the carried data:
+- `facts` is a non-empty list of pointers into the run:
   `command:<id>`, `target:<File API id>`, `target_edge:<index into
   targets.edges>`, `test:<name>`, `session:<kind>`, `attachment:<id>`;
 - `at` is a backtrace copied from the fact (a target edge, `add_test`), so a
@@ -108,11 +174,11 @@ Core edge types:
 A plugin's own node and edge types are prefixed with its id, as in
 `clang.header`.
 
-## Core plugins
+### Core plugins
 
-`longpole enrich` runs the plugins matched by `--plugins` (default `core.*`).
-Each core plugin adds one kind of fact, and each edge names its plugin in `by`.
-The run order follows `requires`.
+`analyze` runs the enrich hooks of the plugins matched by `--plugins` (default
+`core.*`). Each core plugin adds one kind of fact, and each edge names its
+plugin in `by`. The run order follows `requires`.
 
 | Plugin | Requires | Adds |
 |--------|----------|------|
@@ -129,7 +195,7 @@ recorded. A link that takes objects of another target (an `OBJECT` library,
 `$<TARGET_OBJECTS:...>`) is therefore not seen; the File API's
 `objectDependencies` could close this gap later.
 
-## Waits
+### Waits
 
 `core.schedule` models Ninja: unlimited cores, a command starts when what it
 needs has ended. A longest path over `waited_for` with each action weighted by
@@ -197,17 +263,17 @@ too, and misses the extra ones.
 ## Warnings and failures
 
 A plugin returns warnings for things that are wrong but not fatal. They go to
-that plugin's `warnings`. Examples: a target name the File API does not know,
-a file written by two actions, a test that ran without a listing entry, waits
-dropped by the time check.
+that plugin's `warnings` in the report. Examples: a target name the File API
+does not know, a file written by two actions, a test that ran without a
+listing entry, waits dropped by the time check.
 
-A plugin that raises, or adds something the builder refuses (an unprefixed
+A plugin that raises, or adds something the graph refuses (an unprefixed
 node type, an edge without facts, a fact that does not resolve), is `failed`.
-Everything it added and every `ext` entry it wrote is removed, the other
-plugins keep their parts, the file is still written and the exit code is 1. A
-plugin is `skipped` when a plugin it requires failed in this stage, or, for a
-required plugin without an enrich hook, when `run.json` does not record it as
-`ok`.
+Everything it added and every `ext` entry it wrote is removed before the next
+plugin runs, the other plugins keep their parts, the report is still written
+and the exit code is 1. A plugin is `skipped` when a plugin it requires failed
+or was skipped, or, for a required plugin without an enrich hook, when the run
+does not record it as `ok`.
 
 Node and edge types of non-core plugins are documented by the plugin; see
 [plugins.md](plugins.md) and [plugins/clang.md](plugins/clang.md).

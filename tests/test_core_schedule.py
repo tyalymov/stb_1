@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from pathlib import Path
 
-from longpole.enrich import enrich_run
-from longpole.enriched import Edge, Enriched, PluginNode, Reason
+from longpole.enriched import Edge, PluginNode, Reason
 from longpole.plugins import (
     core_actions,
     core_custom,
@@ -18,7 +16,9 @@ from longpole.plugins import (
 from longpole.plugins.api import EnrichContext
 from longpole.run import Command, Run
 from tests.support.runs import (
+    Analysed,
     CMakeStandIn,
+    analysed,
     build_file,
     command,
     run_of,
@@ -46,7 +46,7 @@ class _Acme:
         return ()
 
 
-def _enrich(run: Run) -> Enriched:
+def _enrich(run: Run) -> Analysed:
     plugins = [
         CMakeStandIn(),
         core_actions.PLUGIN,
@@ -56,10 +56,10 @@ def _enrich(run: Run) -> Enriched:
         core_tests.PLUGIN,
         core_schedule.PLUGIN,
     ]
-    return enrich_run(run, plugins, store_root=Path("/nowhere"))
+    return analysed(run, *plugins)
 
 
-def _waits(result: Enriched) -> dict[tuple[str, str], Edge]:
+def _waits(result: Analysed) -> dict[tuple[str, str], Edge]:
     return {
         (e.edge.source, e.edge.target): e.edge
         for e in result.graph.edges
@@ -67,8 +67,8 @@ def _waits(result: Enriched) -> dict[tuple[str, str], Edge]:
     }
 
 
-def _warnings(result: Enriched) -> tuple[str, ...]:
-    (status,) = [s for s in result.plugins if s.id == "core.schedule"]
+def _warnings(result: Analysed) -> tuple[str, ...]:
+    (status,) = [s for s in result.report.plugins if s.id == "core.schedule"]
     assert status.status == "ok"
     return status.warnings
 
@@ -295,21 +295,18 @@ def test_a_node_of_another_plugin_that_reads_or_writes_a_file_is_not_waited_for(
         targets=[target("a::@1", "a", artifacts=("liba.a",))],
     )
     fact = Reason(text="acme says so", facts=("command:build:1",))
-    result = enrich_run(
+    result = analysed(
         run,
-        [
-            CMakeStandIn(),
-            core_actions.PLUGIN,
-            core_files.PLUGIN,
-            _Acme(fact),
-            core_link_inputs.PLUGIN,
-            core_custom.PLUGIN,
-            core_tests.PLUGIN,
-            core_schedule.PLUGIN,
-        ],
-        store_root=Path("/nowhere"),
+        CMakeStandIn(),
+        core_actions.PLUGIN,
+        core_files.PLUGIN,
+        _Acme(fact),
+        core_link_inputs.PLUGIN,
+        core_custom.PLUGIN,
+        core_tests.PLUGIN,
+        core_schedule.PLUGIN,
     )
-    assert {s.id: s.status for s in result.plugins}["core.schedule"] == "ok"
+    assert {s.id: s.status for s in result.report.plugins}["core.schedule"] == "ok"
     assert set(_waits(result)) == {("link:a::@1", "compile:a::@1:source:a.c")}
 
 

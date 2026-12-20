@@ -5,13 +5,11 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from longpole.analyze import analyze_run
 from longpole.export import export_report
 from longpole.plugins import core_actions
 from longpole.plugins.clang import NO_TRACES_HINT, PLUGIN
 from longpole.report import Report, Section
-from tests.support.clang import attachment, enrich, pair, total, trace, two_traces
-from tests.support.reports import header_of
+from tests.support.clang import attachment, pair, total, trace, traced, two_traces
 from tests.support.runs import CMakeStandIn
 
 PLUGINS = [CMakeStandIn(), core_actions.PLUGIN, PLUGIN]
@@ -19,12 +17,8 @@ PLUGINS = [CMakeStandIn(), core_actions.PLUGIN, PLUGIN]
 
 def _report(tmp_path: Path, traces: dict[int, str] | None = None) -> Report:
     found = two_traces() if traces is None else traces
-    enriched = enrich(
-        tmp_path, found, [attachment(n, f"build:{n}") for n in sorted(found)], compiles=2
-    )
-    return analyze_run(
-        enriched, [PLUGINS[0], PLUGINS[1], PLUGIN], top=10, header=header_of(enriched.run)
-    )
+    attachments = [attachment(n, f"build:{n}") for n in sorted(found)]
+    return traced(tmp_path, found, attachments, compiles=2).report
 
 
 def _export(report: Report, format_: str) -> tuple[str, tuple[str, ...], str]:

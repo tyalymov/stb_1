@@ -12,18 +12,19 @@ import pytest
 from longpole.jsonfields import load_dataclass
 from longpole.paths import RootedPath
 from longpole.plugins import core_critical_path as cp
+from longpole.plugins import engine
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import (
+    ENRICHERS,
     EPOCH_MS,
     analyzed,
-    enriched_of,
     sample_run,
     session,
     validate_report,
     without_session,
 )
-from tests.support.runs import command, listed_test, run_of, target
+from tests.support.runs import analysed, command, listed_test, run_of, target
 from tests.support.schemas import report_errors
 
 
@@ -146,7 +147,7 @@ def test_a_wait_across_sessions_is_ignored() -> None:
     """A test that reads a program the build wrote waited for the session, not for the link."""
     run = sample_run()
     run = replace(run, tests=(listed_test("t1", "libc.dylib", line=12),))
-    graph = enriched_of(run).graph
+    graph = analysed(run, *engine.order(ENRICHERS)).graph
     crossing = [
         e.edge for e in graph.edges if e.edge.type == "waited_for" and e.edge.source == "test:t1"
     ]

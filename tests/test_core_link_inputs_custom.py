@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
-from longpole.enrich import enrich_run
-from longpole.enriched import Enriched
 from longpole.plugins import (
     core_actions,
     core_custom,
@@ -16,10 +13,10 @@ from longpole.plugins import (
     core_tests,
 )
 from longpole.run import Run
-from tests.support.runs import CMakeStandIn, command, run_of, target
+from tests.support.runs import Analysed, CMakeStandIn, analysed, command, run_of, target
 
 
-def _enrich(run: Run) -> Enriched:
+def _enrich(run: Run) -> Analysed:
     plugins = [
         CMakeStandIn(),
         core_actions.PLUGIN,
@@ -27,11 +24,11 @@ def _enrich(run: Run) -> Enriched:
         core_link_inputs.PLUGIN,
         core_custom.PLUGIN,
     ]
-    return enrich_run(run, plugins, store_root=Path("/nowhere"))
+    return analysed(run, *plugins)
 
 
 def _edges(
-    result: Enriched, type_: str, by: str
+    result: Analysed, type_: str, by: str
 ) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
     return {
         (e.edge.source, e.edge.target): (e.edge.origin, e.edge.reason.facts)
@@ -164,8 +161,8 @@ def test_a_target_listing_both_the_output_and_its_rule_gets_one_edge() -> None:
     ]
 
 
-def _warnings(result: Enriched) -> tuple[str, ...]:
-    return next(s.warnings for s in result.plugins if s.id == "core.custom")
+def _warnings(result: Analysed) -> tuple[str, ...]:
+    return next(s.warnings for s in result.report.plugins if s.id == "core.custom")
 
 
 def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
@@ -203,8 +200,8 @@ def test_one_target_with_two_thousand_compiles_enriches_in_seconds() -> None:
         core_schedule.PLUGIN,
     ]
     started = time.monotonic()
-    result = enrich_run(run, plugins, store_root=Path("/nowhere"))
+    result = analysed(run, *plugins)
     elapsed = time.monotonic() - started
     assert len(_edges(result, "reads", "core.link_inputs")) == count
-    assert all(s.status == "ok" for s in result.plugins)
+    assert all(s.status == "ok" for s in result.report.plugins)
     assert elapsed < 10, f"enrich took {elapsed:.1f} s"

@@ -2,23 +2,27 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from longpole.enrich import enrich_run
-from longpole.enriched import Enriched
 from longpole.plugins import core_actions, core_files, core_tests
 from longpole.run import Run
-from tests.support.runs import CMakeStandIn, command, listed_test, run_of, target
+from tests.support.runs import (
+    Analysed,
+    CMakeStandIn,
+    analysed,
+    command,
+    listed_test,
+    run_of,
+    target,
+)
 
 APP = target("app::@1", "app", type_="EXECUTABLE", artifacts=("app",))
 
 
-def _enrich(run: Run) -> Enriched:
+def _enrich(run: Run) -> Analysed:
     plugins = [CMakeStandIn(), core_actions.PLUGIN, core_files.PLUGIN, core_tests.PLUGIN]
-    return enrich_run(run, plugins, store_root=Path("/nowhere"))
+    return analysed(run, *plugins)
 
 
-def _own(result: Enriched, type_: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
+def _own(result: Analysed, type_: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
     return {
         (e.edge.source, e.edge.target): (e.edge.origin, e.edge.reason.facts)
         for e in result.graph.edges
@@ -73,7 +77,7 @@ def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge() -> Non
     """Only the listing says where a test is defined."""
     result = _enrich(run_of(command("test:1", "test", session="test", test_name="ghost")))
     assert _own(result, "defined_in") == {}
-    (status,) = [s for s in result.plugins if s.id == "core.tests"]
+    (status,) = [s for s in result.report.plugins if s.id == "core.tests"]
     assert status.status == "ok"
     assert status.warnings == ("test ghost ran but is not in the test listing",)
 
@@ -82,5 +86,5 @@ def test_a_listed_test_that_did_not_run_makes_no_node_and_no_warning() -> None:
     """The listing alone adds nothing to the graph."""
     result = _enrich(run_of(targets=[APP], tests=[listed_test("later", "app", line=14)]))
     assert [e.node.id for e in result.graph.nodes if e.node.id.startswith("test:")] == []
-    (status,) = [s for s in result.plugins if s.id == "core.tests"]
+    (status,) = [s for s in result.report.plugins if s.id == "core.tests"]
     assert status.warnings == ()

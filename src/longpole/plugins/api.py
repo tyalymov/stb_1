@@ -64,7 +64,6 @@ class AssembleContext:
 
     Attributes:
         plugin_id: The plugin this context was made for.
-        run_id: Id the run will have.
         store_root: The store; attachment paths are relative to it.
         tree: The build tree of the pass, or ``None`` when its ``tree.json`` is missing.
         captures: The operations of the pass in pipeline order.
@@ -72,7 +71,6 @@ class AssembleContext:
     """
 
     plugin_id: str
-    run_id: str
     store_root: Path
     tree: Tree | None
     captures: tuple[CaptureInput, ...]

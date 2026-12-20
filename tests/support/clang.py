@@ -7,12 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from longpole.enrich import enrich_run
-from longpole.enriched import Enriched
 from longpole.plugins import core_actions
 from longpole.plugins.clang import PLUGIN
 from longpole.run import Attachment, Run
-from tests.support.runs import CMakeStandIn, command, run_of
+from tests.support.runs import Analysed, CMakeStandIn, analysed, command, run_of
 
 HEAVY = "/s/include/heavy.hpp"
 LIGHT = "/s/include/light.hpp"
@@ -52,15 +50,16 @@ def attachment(n: int, command_id: str | None, kind: str = "cmake-compile-trace"
     )
 
 
-def enrich(
+def traced(
     store: Path,
     traces: dict[int, str],
     attachments: list[Attachment],
     *,
     compiles: int = 2,
     header: dict[str, Any] | None = None,
-) -> Enriched:
-    """Enrich a run of compiles ``build:1`` (``a.cpp``), ``build:2``, ... with these traces.
+    top: int = 10,
+) -> Analysed:
+    """Analyze a run of compiles ``build:1`` (``a.cpp``), ``build:2``, ... with these traces.
 
     ``header`` replaces fields of the run header, such as the root spellings.
     """
@@ -73,7 +72,7 @@ def enrich(
         )
     )
     run = replace(run, attachments=tuple(attachments), run=replace(run.run, **(header or {})))
-    return enrich_run(run, [CMakeStandIn(), core_actions.PLUGIN, PLUGIN], store_root=store)
+    return analysed(run, CMakeStandIn(), core_actions.PLUGIN, PLUGIN, top=top, store_root=store)
 
 
 def two_traces() -> dict[int, str]:
