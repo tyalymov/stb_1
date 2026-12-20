@@ -268,7 +268,7 @@ def test_the_schema_rejects_unknown_keys_and_another_format_version(tmp_path: Pa
     write_enriched(tmp_path, full())
     data = document(tmp_path)
     assert enriched_errors({**data, "surprise": 1})
-    assert enriched_errors({**data, "format_version": 2})
+    assert enriched_errors({**data, "format_version": ENRICHED_FORMAT_VERSION + 1})
     data["graph"]["nodes"][0]["colour"] = "red"
     assert enriched_errors(data)
 
@@ -309,7 +309,7 @@ def test_the_schema_leaves_plugin_data_open(tmp_path: Path) -> None:
 def test_another_format_version_is_refused(tmp_path: Path) -> None:
     """A reader does not guess at a layout it does not know."""
     write_enriched(tmp_path, replace(empty(), format_version=ENRICHED_FORMAT_VERSION + 1))
-    with pytest.raises(EnrichedFormatError, match="format version 2"):
+    with pytest.raises(EnrichedFormatError, match=f"format version {ENRICHED_FORMAT_VERSION + 1}"):
         read_enriched(tmp_path)
 
 

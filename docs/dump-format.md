@@ -45,14 +45,14 @@ A capture whose `raw/core.cmake/index.json` cannot be read all the same lists
 with no steps; `assemble` skips it with a warning, and refuses it when it is
 named with `--capture`.
 
-`environment` holds what is true only at capture time:
+`environment` holds what the tree's `CMakeCache.txt` says at capture time.
+The machine's CPU count is not here: CMake writes it in the index, as
+`numberOfLogicalCPU` in `staticSystemInformation`.
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `cmake_version` | string or null | Version of the CMake that configured the tree, from its cache. |
+| `cmake_version` | string or null | Version of the CMake that configured the tree. |
 | `generator` | string or null | Generator of the build tree. |
-| `cpu_count` | integer or null | Logical CPUs seen by longpole at capture time. |
-| `ccache` | object or null | `ccache --print-stats` as key/value strings. |
 
 ## raw/core.cmake/index.json and raw/core.cmake/data/
 

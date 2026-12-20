@@ -189,7 +189,6 @@ def _manifest_table(
         ("data version", str(version) if version is not None else ""),
         ("cmake", environment.cmake_version or ""),
         ("generator", environment.generator or ""),
-        ("cores", str(environment.cpu_count) if environment.cpu_count is not None else ""),
         ("labels", ", ".join(manifest.labels)),
         ("steps", str(summary.step_count)),
         ("graph", "yes" if has_graph else "no"),

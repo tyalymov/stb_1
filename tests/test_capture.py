@@ -101,11 +101,13 @@ def test_each_hook_becomes_a_run_with_graph_environment_and_labels(
     )
     assert manifest.build_dir == str(project.build_dir.resolve())
     index = dump.read_index(dump_dir)
-    expected_minor = {3: 0, 4: 1, 5: 2}[cmake_version_of(cmake_binary)[1]]
+    cmake_version = cmake_version_of(cmake_binary)
+    expected_minor = {3: 0, 4: 1, 5: 2}[cmake_version[1]]
     assert index.version.minor == expected_minor
     assert _target_names(_newest(store, "postGenerate")) == ["a", "b", "c"]
     assert _target_names(dump_dir) is None, "only a configure copies the reply"
     assert manifest.environment.generator == "Ninja"
+    assert manifest.environment.cmake_version == ".".join(map(str, cmake_version))
     assert index.system is not None
 
     raw = dump_dir / "raw" / "core.cmake"

@@ -44,7 +44,7 @@ def _contexts(store: Path, draft: RunDraft, *plugin_ids: str) -> list[AssembleCo
         tool_version="test",
         hook="postCMakeBuild",
         build_dir="/b",
-        environment=Environment(cmake_version=None, generator=None, cpu_count=None, ccache=None),
+        environment=Environment(cmake_version=None, generator=None),
     )
     return [
         AssembleContext(

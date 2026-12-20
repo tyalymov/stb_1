@@ -31,7 +31,7 @@ from longpole.model import (
 )
 from longpole.paths import Root, RootedPath
 
-RUN_FORMAT_VERSION: Final = 1
+RUN_FORMAT_VERSION: Final = 2
 """Version of the ``run.json`` layout in ``docs/run-format.md``."""
 
 RUN_FILE: Final = "run.json"
@@ -141,7 +141,7 @@ class Session:
         data_version: Version of CMake's instrumentation data.
         start_ms: Earliest start among its commands.
         duration_ms: From that start to the latest end among its commands.
-        environment: CMake version, generator, CPU count and ccache of the capture.
+        environment: CMake version and generator of the capture.
         host: The machine, when the index described it.
     """
 
@@ -600,17 +600,14 @@ def _host(fields: Fields) -> Host:
 
 
 def _environment(fields: Fields) -> Environment:
-    """A session's ``environment`` object; ccache values are read as strings.
+    """A session's ``environment`` object.
 
     Raises:
         FieldError: A field has the wrong type.
     """
-    ccache = fields.optional_object("ccache")
     return Environment(
         cmake_version=fields.optional_string("cmake_version"),
         generator=fields.optional_string("generator"),
-        cpu_count=fields.optional_int("cpu_count"),
-        ccache={key: str(value) for key, value in ccache.items()} if ccache is not None else None,
     )
 
 

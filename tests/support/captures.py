@@ -386,12 +386,7 @@ def sample_capture(
         tool_version="0.0.1.dev0",
         hook="postCMakeBuild",
         build_dir=build_dir,
-        environment=Environment(
-            cmake_version="4.5.0",
-            generator="Ninja",
-            cpu_count=12,
-            ccache={"cache_hit_direct": "12"},
-        ),
+        environment=Environment(cmake_version="4.5.0", generator="Ninja"),
         labels=labels,
         warnings=("tests not listed: no ctest",),
     )

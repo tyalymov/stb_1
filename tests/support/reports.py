@@ -22,7 +22,7 @@ from longpole.plugins import (
 )
 from longpole.plugins.api import Plugin
 from longpole.report import REPORT_FILE, Report
-from longpole.run import Command, Run, Session, SessionKind, TargetEdge
+from longpole.run import Command, Host, Run, Session, SessionKind, TargetEdge
 from tests.support.runs import (
     CMakeStandIn,
     command,
@@ -56,8 +56,17 @@ def session(kind: SessionKind, start: int, duration: int, *, capture: str | None
         data_version=DataVersion(major=1, minor=1),
         start_ms=EPOCH_MS + start,
         duration_ms=duration,
-        environment=Environment(cmake_version="4.4.4", generator="Ninja", cpu_count=8),
-        host=None,
+        environment=Environment(cmake_version="4.4.4", generator="Ninja"),
+        host=Host(
+            os_name=None,
+            os_version=None,
+            hostname=None,
+            processor_name=None,
+            logical_cpus=8,
+            physical_cpus=None,
+            total_memory_mib=None,
+            extra={},
+        ),
     )
 
 

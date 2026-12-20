@@ -1,4 +1,4 @@
-# Enriched run format, version 1
+# Enriched run format, version 2
 
 `longpole enrich` reads a run and writes `runs/<run-id>/enriched.json` next to
 it. The file holds everything `run.json` holds, unchanged, and adds the
@@ -11,7 +11,7 @@ check the writer against both.
 
 | Key | Meaning |
 |-----|---------|
-| `format_version` | `1`. A reader refuses any other number. |
+| `format_version` | `2`. A reader refuses any other number. |
 | `run`, `sessions`, `targets`, `tests`, `commands`, `attachments`, `ext` | Carried from `run.json` as they are. See `docs/run-format.md`. |
 | `assemble` | `plugins` and `warnings` of the assemble stage, carried from `run.json`. |
 | `graph` | `nodes` and `edges`, see below. |

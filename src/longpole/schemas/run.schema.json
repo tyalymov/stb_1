@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://longpole.invalid/run.schema.json",
-  "title": "longpole run.json, format version 1",
+  "title": "longpole run.json, format version 2",
   "type": "object",
   "properties": {
     "format_version": {
-      "const": 1
+      "const": 2
     },
     "run": {
       "$ref": "#/$defs/header"
@@ -221,28 +221,11 @@
             "string",
             "null"
           ]
-        },
-        "cpu_count": {
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "ccache": {
-          "type": [
-            "object",
-            "null"
-          ],
-          "additionalProperties": {
-            "type": "string"
-          }
         }
       },
       "required": [
         "cmake_version",
-        "generator",
-        "cpu_count",
-        "ccache"
+        "generator"
       ],
       "additionalProperties": false
     },

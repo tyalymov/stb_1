@@ -305,8 +305,8 @@ The files CMake wrote, unchanged: the index, one snippet per launched step,
 the compile traces CMake 4.4 and later copy, and, after a configure, the
 File API reply the target graph comes from. Next to them are the list of the
 tree's tests (from `ctest`) and a manifest with what is only knowable at
-capture time: the hook, the tree, the CMake version and generator, ccache's
-counters, your labels and warnings about files that could not be copied. The
+capture time: the hook, the tree, the CMake version and generator, your
+labels and warnings about files that could not be copied. The
 callback copies and stops. Parsing happens later, in `assemble`. The layout
 is described in [docs/dump-format.md](docs/dump-format.md). The files the
 later stages write are in [docs/run-format.md](docs/run-format.md),

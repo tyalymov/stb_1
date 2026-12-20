@@ -57,9 +57,7 @@ def full_run() -> Run:
                 data_version=DataVersion(major=1, minor=2),
                 start_ms=1765965600001,
                 duration_ms=812,
-                environment=Environment(
-                    cmake_version="4.5.1", generator="Ninja", cpu_count=10, ccache={"hits": "3"}
-                ),
+                environment=Environment(cmake_version="4.5.1", generator="Ninja"),
                 host=Host(
                     os_name="macOS",
                     os_version="15.1",
@@ -234,7 +232,7 @@ def test_the_schema_rejects_unknown_keys_and_another_format_version() -> None:
     """Closed objects catch a misspelt field; the version is pinned to 1."""
     document = document_of(full_run())
     assert schema_errors({**document, "surprise": 1})
-    assert schema_errors({**document, "format_version": 2})
+    assert schema_errors({**document, "format_version": RUN_FORMAT_VERSION + 1})
     document["commands"][0]["role_name"] = "x"
     assert schema_errors(document)
 
@@ -251,7 +249,7 @@ def test_the_schema_leaves_plugin_data_open() -> None:
 def test_another_format_version_is_refused(tmp_path: Path) -> None:
     """A reader does not guess at a layout it does not know."""
     write_run(tmp_path, replace(empty_run(), format_version=RUN_FORMAT_VERSION + 1))
-    with pytest.raises(RunFormatError, match="format version 2"):
+    with pytest.raises(RunFormatError, match=f"format version {RUN_FORMAT_VERSION + 1}"):
         read_run(tmp_path)
 
 

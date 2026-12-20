@@ -11,12 +11,11 @@ import pytest
 
 from longpole import capture, dump
 from longpole.cmake import fileapi, snippets
-from longpole.env import collect
 from longpole.errors import (
     DumpFormatError,
     UnknownReferenceError,
 )
-from longpole.model import DataVersion, Manifest, new_capture_id
+from longpole.model import DataVersion, Environment, Manifest, new_capture_id
 from longpole.run import Run, RunHeader, TargetGraph
 from longpole.store import CaptureSummary, Store
 from tests.conftest import BuiltChain
@@ -277,7 +276,9 @@ def test_a_real_capture_round_trips_through_the_store(
         tool_version="test",
         hook=index.hook,
         build_dir=str(index.build_dir),
-        environment=collect(built_chain.project.build_dir),
+        environment=Environment(
+            cmake_version=".".join(map(str, built_chain.version)), generator="Ninja"
+        ),
         labels=("test",),
     )
     store = Store(tmp_path / "store")

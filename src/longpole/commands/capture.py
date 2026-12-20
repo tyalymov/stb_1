@@ -5,13 +5,14 @@ every snippet it lists as soon as all callbacks have returned. So this
 command copies (:mod:`longpole.capture`): the index, the snippets, the files
 they point at (CMake's content and trace files), after a configure the File
 API reply, and the test listing ``ctest`` gives after a configure and after a
-build. It adds a manifest with what is only knowable now: labels, ccache
-counters, and the warnings of the copy. From the index it takes only what the
-copy needs: which files, which tree, which hook; the vendored schema is not
-consulted, since a CMake newer than it writes a data minor it forbids and
-the data must be stored all the same. It runs no ``cmake`` (the test listing
-runs ``ctest``, on a copy of the test files); everything else is derived when
-a capture is read. One line on standard error says what was stored.
+build. It adds a manifest with what is only knowable now: labels, the
+tree's CMake version and generator from its cache, and the warnings of the
+copy. From the index it takes only what the copy needs: which files, which
+tree, which hook; the vendored schema is not consulted, since a CMake newer
+than it writes a data minor it forbids and the data must be stored all the
+same. It runs no ``cmake`` (the test listing runs ``ctest``, on a copy of the
+test files); everything else is derived when a capture is read. One line on
+standard error says what was stored.
 
 An index with no snippets, which the ``postCMakeWorkflow`` hook produces
 because the per-step hooks consumed everything already, records nothing.
@@ -26,12 +27,13 @@ from typing import Annotated
 
 from cyclopts import Parameter
 
-from longpole import __version__, env, output
+from longpole import __version__, output
 from longpole.capture import raw_dir, store_files
+from longpole.cmake import tooling
 from longpole.commands.cmake_module import MODULE_PROTOCOL
 from longpole.errors import IndexFormatError, UsageError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import Manifest, new_capture_id
+from longpole.model import Environment, Manifest, new_capture_id
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -111,11 +113,12 @@ def capture(
         )
         for warning in warnings:
             log.warning("%s", warning)
+        cache = tooling.read_cache(build_dir)
         return Manifest(
             tool_version=__version__,
             hook=hook,
             build_dir=str(build_dir),
-            environment=env.collect(build_dir),
+            environment=Environment(cmake_version=cache.cmake_version, generator=cache.generator),
             labels=label,
             warnings=warnings,
         )

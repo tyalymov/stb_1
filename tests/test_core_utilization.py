@@ -11,7 +11,7 @@ import pytest
 from longpole.jsonfields import load_dataclass
 from longpole.plugins import core_utilization as cu
 from longpole.report import REPORT_FILE, Report, write_report
-from longpole.run import Host, Run, SessionKind
+from longpole.run import Run, SessionKind
 from tests.support.reports import EPOCH_MS, analyzed, sample_run, session, validate_report
 from tests.support.runs import command, run_of
 from tests.support.schemas import report_errors
@@ -90,24 +90,14 @@ def test_each_session_that_ran_work_has_an_entry_but_configure_has_none() -> Non
     assert [s.kind for s in _data(sample_run()).sessions] == ["build", "test"]
 
 
-def test_cpu_count_falls_back_to_the_host_description() -> None:
-    """Without a recorded core count the host description supplies it."""
+def test_the_core_count_is_the_one_cmake_reported_for_the_host() -> None:
+    """CMake's numberOfLogicalCPU is the core count; without a host description it is unknown."""
     run = _build((0, 10))
     [recorded] = run.sessions
-    host = Host(
-        os_name=None,
-        os_version=None,
-        hostname=None,
-        processor_name=None,
-        logical_cpus=12,
-        physical_cpus=None,
-        total_memory_mib=None,
-        extra={},
-    )
-    bare = replace(recorded, environment=replace(recorded.environment, cpu_count=None))
-    with_host = replace(run, sessions=(replace(bare, host=host),))
-    assert _only(with_host).cpu_count == 12
-    without = _only(replace(run, sessions=(bare,)))
+    assert recorded.host is not None
+    twelve = replace(recorded, host=replace(recorded.host, logical_cpus=12))
+    assert _only(replace(run, sessions=(twelve,))).cpu_count == 12
+    without = _only(replace(run, sessions=(replace(recorded, host=None),)))
     assert without.cpu_count is None
     assert without.recommendation.startswith("Peak 1 concurrent commands")
 

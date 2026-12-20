@@ -119,7 +119,7 @@ command with no measurable duration takes no time, so both are left out.
 | Key | Meaning |
 |-----|---------|
 | `kind` | Kind of the session. |
-| `cpu_count` | Logical cores of the machine, from the session's environment or else from its host description; `null` when neither is known. |
+| `cpu_count` | Logical cores of the machine, `logical_cpus` of the session's host; `null` when CMake did not report them. |
 | `peak_parallelism` | Most leaf commands running at one moment. |
 | `average_parallelism` | Commands running on average, weighted by time, over the moments when at least one ran. |
 | `active_ms` | Time with at least one command running. |

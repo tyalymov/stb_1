@@ -35,8 +35,8 @@ class SessionUtilization:
 
     Attributes:
         kind: Kind of the session.
-        cpu_count: Logical cores of the machine that ran it, when the run
-            recorded them.
+        cpu_count: Logical cores of the machine that ran it, when CMake's
+            host description gave them.
         peak_parallelism: Most leaf commands running at the same moment.
         average_parallelism: Commands running on average, weighted by time,
             over the moments when at least one command ran.
@@ -108,9 +108,7 @@ class CoreUtilization:
 
 def _utilization(session: Session, leaves: Sequence[Command]) -> SessionUtilization:
     """Measure the parallelism of a session's leaf commands."""
-    cpu_count = session.environment.cpu_count
-    if cpu_count is None and session.host is not None:
-        cpu_count = session.host.logical_cpus
+    cpu_count = session.host.logical_cpus if session.host is not None else None
     peak, active, idle, tail, weighted = _sweep(leaves)
     average = weighted / active
     return SessionUtilization(

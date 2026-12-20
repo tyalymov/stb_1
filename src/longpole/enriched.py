@@ -40,7 +40,7 @@ from longpole.run import (
     parse_session_kind,
 )
 
-ENRICHED_FORMAT_VERSION: Final = 1
+ENRICHED_FORMAT_VERSION: Final = 2
 """Version of the ``enriched.json`` layout in ``docs/enriched-format.md``."""
 
 ENRICHED_FILE: Final = "enriched.json"

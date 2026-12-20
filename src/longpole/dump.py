@@ -107,12 +107,9 @@ def _environment(fields: Fields) -> Environment:
     Raises:
         FieldError: A field has the wrong type.
     """
-    ccache = fields.optional_object("ccache")
     return Environment(
         cmake_version=fields.optional_string("cmake_version"),
         generator=fields.optional_string("generator"),
-        cpu_count=fields.optional_int("cpu_count"),
-        ccache={key: str(value) for key, value in ccache.items()} if ccache is not None else None,
     )
 
 

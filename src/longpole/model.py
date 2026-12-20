@@ -108,19 +108,15 @@ class SystemInfo:
 
 @dataclass(frozen=True, kw_only=True)
 class Environment:
-    """Everything about the machine and checkout that is not in CMake's data.
+    """The tree's CMake and generator, from its cache at capture time; not in CMake's data.
 
     Attributes:
-        cmake_version: Version of the CMake that configured the tree, from its cache.
+        cmake_version: Version of the CMake that configured the tree.
         generator: CMake generator of the build tree, e.g. ``Ninja``.
-        cpu_count: Logical CPUs visible to longpole when it captured the capture.
-        ccache: ``ccache`` statistics as key/value text, or ``None`` without ccache.
     """
 
     cmake_version: str | None
     generator: str | None
-    cpu_count: int | None
-    ccache: dict[str, str] | None = None
 
 
 def new_capture_id(now: datetime) -> str:
