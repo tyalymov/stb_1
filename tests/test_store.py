@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,7 +18,14 @@ from longpole.errors import (
 )
 from longpole.model import DataVersion, Environment, Manifest, new_capture_id
 from longpole.run import Run, RunHeader, TargetGraph
-from longpole.store import CaptureSummary, Store
+from longpole.store import (
+    CaptureSummary,
+    Store,
+    configure_key,
+    key_time,
+    operation_name,
+    operation_time,
+)
 from tests.conftest import BuiltChain
 from tests.support.captures import (
     CaptureSpec,
@@ -443,3 +451,90 @@ def test_prune_refuses_a_negative_keep(tmp_path: Path) -> None:
         store.prune_runs(keep=-1)
     with pytest.raises(ValueError, match="keep must not be negative"):
         store.prune(keep=-1)
+
+
+def test_a_configure_key_is_cmakes_utc_time_and_a_hash_of_the_build_dir() -> None:
+    """The time is copied digit for digit; the suffix tells two trees apart."""
+    content = "content/cmake-2026-12-20T19-46-44-0911.json"
+    assert configure_key(content, Path("/work/build")) == "2026-12-20_19-46-44.0911_943988"
+    assert configure_key(content, Path("/work/other")) == "2026-12-20_19-46-44.0911_b243c0"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "cmake-2026-12-20T19-46-44-0911.json",
+        "content/cmake-2026-12-20T19-46-44-911.json",
+        "content/cmake-2026-12-20T19-46-44-0911.json.bak",
+        "/data/content/cmake-2026-12-20T19-46-44-0911.json",
+        "content/index-2026-12-20T19-46-44-0911.json",
+    ],
+)
+def test_a_configure_key_needs_the_name_of_a_content_file(content: str) -> None:
+    """Anything else in ``cmakeContent`` names no configure."""
+    with pytest.raises(ValueError, match="not the name of a CMake content file"):
+        configure_key(content, Path("/work/build"))
+
+
+def test_an_operation_is_named_by_its_utc_start_to_the_millisecond() -> None:
+    """Milliseconds keep three digits, leading zeros included."""
+    assert operation_name(1797796005103) == "2026-12-20_19-46-45.103"
+    assert operation_name(1797814923007) == "2026-12-21_01-02-03.007"
+
+
+def test_an_operation_name_does_not_depend_on_the_local_time_zone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In Los Angeles the local date is a day earlier; the name stays UTC."""
+    start_ms = 1797814923007
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
+    time.tzset()
+    try:
+        assert time.localtime(start_ms // 1000).tm_mday == 20  # the zone took effect
+        assert operation_name(start_ms) == "2026-12-21_01-02-03.007"
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_names_read_back_as_utc_moments() -> None:
+    """An operation name gives back its start; a key gives back the content file's time."""
+    start_ms = 1797796005103
+    started = datetime(2026, 12, 20, 19, 46, 45, 103000, tzinfo=UTC)
+    assert operation_time(operation_name(start_ms)) == started
+    assert operation_time("2026-12-20_19-46-45.103-2") == started
+    assert key_time("2026-12-20_19-46-45.0103_943988") == started
+
+
+def test_keys_and_operations_order_by_time_not_by_name() -> None:
+    """A key's four digits are milliseconds: ``.0950`` is later than ``.100``."""
+    key = "2026-12-20_19-46-44.0950_943988"
+    operation = "2026-12-20_19-46-44.100"
+    assert key.split("_")[1] < operation.split("_")[1]
+    assert key_time(key) > operation_time(operation)
+    assert key_time("2026-12-20_19-46-44.0911_943988") == operation_time("2026-12-20_19-46-44.911")
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["latest", "2026-12-20_19-46-44.911", "2026-12-20_19-46-44.0911_94398", "20261220T194644"],
+)
+def test_key_time_refuses_what_is_not_a_key(name: str) -> None:
+    """Run ids, operation names and short hashes are not keys."""
+    with pytest.raises(ValueError, match="not a configure key"):
+        key_time(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "latest",
+        "2026-12-20_19-46-44.0911_943988",
+        "2026-12-20_19-46-44.91",
+        "2026-12-20_19-46-44.911-",
+    ],
+)
+def test_operation_time_refuses_what_is_not_an_operation_name(name: str) -> None:
+    """Keys, short milliseconds and a dangling dash are not operation names."""
+    with pytest.raises(ValueError, match="not an operation name"):
+        operation_time(name)

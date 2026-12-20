@@ -14,10 +14,16 @@ A dump holds raw files; ``assemble`` reads them into a run.
 Captures and runs are addressed by references: a full or prefix id, ``latest``,
 ``latest~N``, ``label:<name>``, or a path to the directory. Both kinds share
 one resolver and one atomic writer.
+
+Configure keys and operation names are UTC times in a readable form, made and
+read back by :func:`configure_key`, :func:`operation_name`, :func:`key_time` and
+:func:`operation_time`.
 """
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import shutil
 import tempfile
@@ -25,7 +31,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TypeVar
+from typing import Literal, TypeVar
 
 from longpole import dump
 from longpole import enriched as enrichedfile
@@ -47,6 +53,77 @@ from longpole.run import Run
 _T = TypeVar("_T")
 
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
+
+OperationKind = Literal["configure", "build", "test", "install", "other"]
+"""What an operation under a configure key is; also the name of the folder it lies in."""
+
+_CONTENT_NAME = re.compile(r"^content/cmake-(\d{4}-\d{2}-\d{2})T(\d{2}-\d{2}-\d{2})-(\d{4})\.json$")
+_KEY_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.(\d{4})_[0-9a-f]{6}$")
+_OPERATION_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.(\d{3})(?:-\d+)?$")
+_SECONDS = "%Y-%m-%d_%H-%M-%S"
+
+
+def configure_key(content: str, build_dir: Path) -> str:
+    """Name the configure that wrote ``content``, e.g. ``2026-12-20_19-46-44.0911_3fa2c1``.
+
+    ``content`` is a snippet's ``cmakeContent``, such as
+    ``content/cmake-2026-12-20T19-46-44-0911.json``. Its UTC time is copied digit for digit.
+    The suffix is the first six hex digits of the sha256 of ``build_dir``, so two trees that
+    share a store never share a key. The caller resolves ``build_dir`` first: one tree reached
+    through a symlink must get one key.
+
+    Raises:
+        ValueError: ``content`` is not the name of a CMake content file.
+    """
+    match = _CONTENT_NAME.match(content)
+    if match is None:
+        raise ValueError(f"{content!r} is not the name of a CMake content file")
+    date, seconds, millis = match.groups()
+    digest = hashlib.sha256(os.fsencode(build_dir)).hexdigest()[:6]
+    return f"{date}_{seconds}.{millis}_{digest}"
+
+
+def operation_name(start_ms: int) -> str:
+    """Name an operation by its head's ``timeStart`` in UTC, e.g. ``2026-12-20_19-46-45.103``.
+
+    The local time zone plays no part, so the name does not depend on where the build ran.
+    """
+    seconds, millis = divmod(start_ms, 1000)
+    return f"{datetime.fromtimestamp(seconds, UTC):{_SECONDS}}.{millis:03d}"
+
+
+def key_time(key: str) -> datetime:
+    """When the configure of a key wrote its content file, in UTC.
+
+    The four digits after the dot are milliseconds, not a fraction: ``.0911`` here and ``.911``
+    in an operation name are the same moment. Order keys and operations by these times, never
+    by their names.
+
+    Raises:
+        ValueError: ``key`` is not a configure key.
+    """
+    match = _KEY_NAME.match(key)
+    if match is None:
+        raise ValueError(f"{key!r} is not a configure key")
+    return _utc(match[1], match[2])
+
+
+def operation_time(name: str) -> datetime:
+    """When an operation started, in UTC; the ``-2``, ``-3`` of a repeated name is ignored.
+
+    Raises:
+        ValueError: ``name`` is not an operation name.
+    """
+    match = _OPERATION_NAME.match(name)
+    if match is None:
+        raise ValueError(f"{name!r} is not an operation name")
+    return _utc(match[1], match[2])
+
+
+def _utc(seconds: str, millis: str) -> datetime:
+    """The UTC moment of a name's seconds part and its millisecond digits."""
+    moment = datetime.strptime(seconds, _SECONDS).replace(tzinfo=UTC)
+    return moment + timedelta(milliseconds=int(millis))
 
 
 def _resolve(
