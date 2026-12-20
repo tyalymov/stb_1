@@ -266,6 +266,23 @@ def test_a_configure_whose_generate_failed_is_dropped_with_a_warning() -> None:
     )
 
 
+def test_a_failed_first_configure_gets_the_failed_generate_warning() -> None:
+    """With no configure before it, it names no content file, yet it is no unkeyed operation."""
+    operations, warnings = split(
+        [
+            _snippet("configure-failed", "configure", 1_796_083_201_000, 300, content=None),
+            _snippet("generate-failed", "generate", 1_796_083_201_300, 50, content=None, result=1),
+            _snippet("configure", "configure", 1_796_083_205_000, 300, content=NEW),
+            _snippet("generate", "generate", 1_796_083_205_300, 50, content=NEW),
+        ]
+    )
+    assert _shape(operations) == [("configure", 1_796_083_205_000, ["configure", "generate"])]
+    assert warnings == (
+        "a configure whose generate failed is not stored: it started at "
+        "2026-12-01_00-00-01.000 UTC, its generate ended with 1",
+    )
+
+
 def test_a_generate_without_a_result_is_not_a_failure() -> None:
     """Older data may lack ``result``; only a non-zero one drops the configure."""
     operations, warnings = split(

@@ -179,6 +179,28 @@ def test_a_failed_generate_fires_no_hook_and_names_the_configure_before_it(
     ]
 
 
+def test_a_failed_first_generate_names_no_content_file(tmp_path: Path, cmake_binary: Path) -> None:
+    """When the first configure of a tree fails in generate, its pair names no content file.
+
+    No configure generated before it, so there is no content file to name.
+    Otherwise the pair is the one a later failed generate leaves: a configure
+    with result 0 and a generate whose result is not 0, and no hook fires.
+    """
+    project = inline_project(
+        tmp_path, cmake_binary, "project(failing C)\nadd_executable(bad missing.c)\n"
+    )
+    project.write_query(
+        InstrumentationQuery(hooks=("postGenerate",), callbacks=(project.callback,))
+    )
+    with pytest.raises(subprocess.CalledProcessError):
+        project.configure()
+    assert not project.captured()
+    waiting = [json.loads(path.read_text(encoding="utf-8")) for path in project.snippet_files()]
+    assert sorted(
+        (snippet["role"], "cmakeContent" in snippet, snippet["result"] != 0) for snippet in waiting
+    ) == [("configure", False, False), ("generate", False, True)]
+
+
 def test_workflow_fires_each_step_hook_then_an_empty_workflow_index(
     tmp_path: Path, cmake_binary: Path
 ) -> None:

@@ -217,8 +217,12 @@ def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "build", START)
     _write(store, KEY_B, "build", START)
-    with pytest.raises(UnknownReferenceError, match="is ambiguous"):
-        store.resolve(operation_name(START))
+    name = operation_name(START)
+    with pytest.raises(UnknownReferenceError) as caught:
+        store.resolve(name)
+    assert str(caught.value) == (
+        f"{name!r} is ambiguous: {KEY_A}/build/{name}, {KEY_B}/build/{name}"
+    )
 
 
 def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> None:

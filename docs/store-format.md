@@ -73,13 +73,17 @@ the right key.
 These are left out, with a warning on standard error:
 
 - a snippet that no build, test run or install holds, such as the steps that
-  finished before an interrupted `cmake --build` on CMake 4.3 and 4.4;
+  finished before an interrupted `cmake --build` on CMake 4.3 and 4.4, or the
+  steps of a plain `ninja` run when the next hook fires within about 50 ms
+  of ninja returning, before its `build` snippet is written
+  (`docs/cmake-behaviors.md`, row 22);
 - every snippet of a tree that was configured before recording started: it
   names no content file, so there is no key. Configure the tree once more;
 - a configure whose generate step failed. CMake fires no hook for it, and its
   `configure` and `generate` snippets name the content file of the configure
-  before it. They arrive with the next hook, and storing them would put a
-  failed configure under the key of a good one;
+  before it, or none when it was the tree's first configure. They arrive with
+  the next hook, and storing them would put a failed configure under the key
+  of a good one;
 - a snippet that is not UTF-8, not a JSON object, or lacks `role`, `timeStart`
   or `duration`. The other snippets of the index are stored.
 

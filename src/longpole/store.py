@@ -228,11 +228,14 @@ def _pick(
     names: Sequence[str],
     labels: Callable[[int], tuple[str, ...]],
     noun: str,
+    shown: Sequence[str] | None = None,
 ) -> int:
     """The position in ``names`` (oldest first) a reference names.
 
     ``latest~N`` counts back from the newest, ``label:<x>`` takes the newest whose
     ``labels`` hold ``x``, and anything else is a unique name or a unique prefix of one.
+    ``shown`` is what the ambiguity error lists for each name, where names can repeat;
+    the names themselves when ``None``.
 
     Raises:
         UnknownReferenceError: Nothing matches, or the name or prefix matches more than one.
@@ -258,7 +261,8 @@ def _pick(
         return matches[0]
     if not matches:
         raise UnknownReferenceError(f"no {noun} matches {ref!r}")
-    raise UnknownReferenceError(f"{ref!r} is ambiguous: {', '.join(names[i] for i in matches)}")
+    listed = names if shown is None else shown
+    raise UnknownReferenceError(f"{ref!r} is ambiguous: {', '.join(listed[i] for i in matches)}")
 
 
 def _by_start(operation: Operation) -> tuple[datetime, str, str]:
@@ -506,7 +510,13 @@ class Store:
         """
         found = self.operations(kinds)
         names = [op.key if op.name is None else op.name for op in found]
-        position = _pick(ref, names, lambda i: self.manifest(found[i]).labels, "operation")
+        position = _pick(
+            ref,
+            names,
+            lambda i: self.manifest(found[i]).labels,
+            "operation",
+            shown=[op.id for op in found],
+        )
         return found[position]
 
     def resolve_key(self, ref: str) -> str:

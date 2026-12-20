@@ -112,9 +112,9 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
     head's ``[timeStart, timeStart + duration]``. Snippets of a role this module does not know
     form one ``other`` operation per content file. An index may hold operations of several
     configures; each carries its own content file. A configure whose ``generate`` failed is
-    dropped: it names the content file of the configure before it. Returns the operations and
-    one warning for each kind of loss: members no head holds, operations that name no content
-    file, a failed configure.
+    dropped: it names the content file of the configure before it, or none when no configure
+    generated yet. Returns the operations and one warning for each kind of loss: members no
+    head holds, operations that name no content file, a failed configure.
     """
     heads = [snippet for snippet in snippets if snippet.role in _HEAD_KIND]
     by_head: list[list[Snippet]] = [[head] for head in heads]
@@ -142,17 +142,19 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
     unkeyed: list[Snippet] = []
     warnings: list[str] = []
     for kind, group in groups:
-        content = group[0].content
-        if content is None:
-            unkeyed += group
-            continue
         ordered = tuple(sorted(group, key=lambda snippet: (snippet.start_ms, snippet.name)))
+        # Before the content check: a failed first configure names no content file, and the
+        # unkeyed warning would blame a tree configured before recording started.
         failed = _failed_generate(ordered) if kind == "configure" else None
         if failed is not None:
             warnings.append(
                 "a configure whose generate failed is not stored: it started at "
                 f"{operation_name(ordered[0].start_ms)} UTC, its generate ended with {failed}"
             )
+            continue
+        content = group[0].content
+        if content is None:
+            unkeyed += group
             continue
         operations.append(
             NewOperation(kind=kind, content=content, start_ms=ordered[0].start_ms, snippets=ordered)
@@ -188,7 +190,8 @@ def _failed_generate(configure: Sequence[Snippet]) -> int | None:
 
     A failed generate fires no hook, and its ``configure`` and ``generate`` snippets name the
     content file of the configure before it. That configure left with its own ``postGenerate``
-    index, which longpole always registers, so the whole group is the failed one.
+    index, which longpole always registers, so the whole group is the failed one. When no
+    configure generated yet, the two snippets name no content file instead.
     """
     return next(
         (

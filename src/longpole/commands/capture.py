@@ -57,8 +57,9 @@ def capture(
     command line. Rarely capture by hand. One line per stored operation goes to
     standard error. What could not be stored, such as a missing trace file or a
     build of a tree configured before recording started, is a warning. A snippet
-    that is gone ends the capture with exit code 1; the operations stored before
-    it stay.
+    that is already gone ends the capture with exit code 1 before anything is
+    stored. A snippet that vanishes while it is copied also ends it with exit
+    code 1, and the operations stored before it stay.
 
     Args:
         index: Index file; CMake appends it to the callback.
@@ -69,8 +70,9 @@ def capture(
     Raises:
         UsageError: The callback comes from a CMake module of another protocol, which is
             checked first, so nothing is read or stored.
-        FileNotFoundError: The index or a snippet it lists is already gone; only the
-            operations stored before stay.
+        FileNotFoundError: The index or a snippet it lists is already gone, and nothing
+            is stored; or a snippet vanished while it was copied, and the operations
+            stored before it stay.
         IndexFormatError: The index does not say which files to copy; nothing is stored.
         ValueError: A snippet name points outside CMake's data directory; nothing is stored.
         OSError: The store cannot be written.
