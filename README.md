@@ -287,6 +287,10 @@ it. [docs/plugins.md](docs/plugins.md) says how to write one.
 ## Other commands
 
 ```sh
+longpole store                         # every configure key with its operations
+longpole store show latest             # one operation: hook, host, labels, warnings
+longpole store prune --keep 5          # drop all but the 5 newest configure keys
+longpole store prune --build latest~1  # drop one build and its report
 longpole assemble --build latest~1     # a run of the build before the last
 longpole runs                          # every run, with the stages it has reached
 longpole runs show latest              # one run
@@ -298,9 +302,11 @@ longpole disable build                 # stop recording a tree set up with enabl
 longpole cmake-module --protocol       # the module protocol this longpole speaks
 ```
 
-A run reference is an id or a prefix of one, `latest`, `latest~N`,
-`label:<name>`, or the path of a run directory. `--build` takes a build the
-same way, by a prefix of its name, without the path form.
+An operation is named by `latest`, `latest~N`, `label:<name>`, or a prefix of
+its UTC start such as `2026-12-20_19-46`; a configure by a prefix of its key.
+`--build` takes a build the same way. `store prune --key` takes `latest`,
+`latest~N` or a prefix of a key. A run reference is an id or a prefix of one,
+`latest`, `latest~N`, `label:<name>`, or the path of a run directory.
 
 ## What the store holds
 

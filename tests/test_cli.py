@@ -62,6 +62,15 @@ def test_command_help_lists_its_own_arguments(capsys: pytest.CaptureFixture[str]
     assert "--plugins" in out
 
 
+def test_a_command_with_actions_lists_them(capsys: pytest.CaptureFixture[str]) -> None:
+    """`longpole store --help` names its actions next to the options of the bare command."""
+    assert main(["store", "--help"]) == 0
+    out = capsys.readouterr().out
+    assert "Usage: longpole store" in out
+    assert "show" in out and "prune" in out
+    assert "--label STR" in out
+
+
 def test_version_prints_the_package_version(capsys: pytest.CaptureFixture[str]) -> None:
     """`--version` prints `longpole <version>` and exits 0."""
     assert main(["--version"]) == 0

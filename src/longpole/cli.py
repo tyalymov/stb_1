@@ -14,6 +14,7 @@ hook delivers, and shows what actually gated it.
 │ enrich        Enrich a run: group its commands into actions and link them into a graph.          │
 │ export        Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.  │
 │ runs          List runs; 'runs show' prints one, 'runs prune' deletes old ones.                  │
+│ store         List the store; 'store show' prints an operation, 'store prune' deletes.           │
 │ --help (-h)   Display this message and exit.                                                     │
 │ --version     Display application version.                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -43,6 +44,7 @@ from longpole.commands import (
     enrich,
     export,
     runs,
+    store,
 )
 
 log = logging.getLogger(__name__)
@@ -71,6 +73,7 @@ app.command(enrich.enrich)
 app.command(analyze.analyze)
 app.command(export.export)
 app.command(runs.app)
+app.command(store.app)
 app.command(cmake_module.cmake_module)
 
 

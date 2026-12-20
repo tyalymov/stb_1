@@ -104,7 +104,7 @@ The rules behind that shape:
   annotations give the types, the defaults make them optional, and the
   `Args:` section of its docstring is the help text, with the docstring's
   first paragraphs as the command's description. A command with actions of
-  its own (`runs show`/`prune`) is a cyclopts `App` whose default
+  its own (`store show`/`prune`) is a cyclopts `App` whose default
   function handles the bare command. Options several commands share, such
   as `--store` and `--output-format`, are `Annotated` aliases in
   `commands/options.py`, so their names and help text are written once and
