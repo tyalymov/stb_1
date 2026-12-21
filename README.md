@@ -146,7 +146,7 @@ The module never breaks the build. When it cannot record, it gives one
 warning and registers nothing:
 
 ```
-CMake Warning at cmake/longpole.cmake:68 (message):
+CMake Warning at cmake/longpole.cmake:66 (message):
   longpole: disabled: longpole not found; install it or set
   LONGPOLE_EXECUTABLE
 ```
@@ -249,7 +249,7 @@ recorded nothing.
 
 ## Plugins
 
-Capture and reading what it stored into a run are core code; everything
+Capture, and reading what it stored for a build, are core code. Everything
 after that is done by plugins. The built-in plugins:
 
 | Command | What the plugins do | Plugins |

@@ -221,7 +221,8 @@ Helpers in `tests/support/`:
   which analyzes one in memory and keeps the graph.
 - `reports.py`: a sample run and the built-in plugins, for tests of the
   plugins that write sections and of the exporters.
-- `plugins.py`: installs a test plugin package onto `sys.path`.
+- `plugins.py`: `Probe`, an analyze plugin made in the test, and
+  `install_plugin`, which installs a test plugin package onto `sys.path`.
 - `schemas.py`: checks a document against the published schemas and the
   vendored CMake ones.
 - `clang.py`: traces and runs for the `clang` plugin tests.

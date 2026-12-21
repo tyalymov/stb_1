@@ -10,9 +10,12 @@ Make it for a README or a release page, and again when the output changes.
 1. `longpole enable build` on a fresh tree of `tests/fixtures/chain`.
 2. `cmake -S src -B build -G Ninja` and `cmake --build build`; the status line
    from the callback ends the build output.
-3. `longpole analyze`, paused on the critical path table.
-4. `longpole export --perfetto trace.json`, then the trace opened in
-   https://ui.perfetto.dev (a screenshot, not part of the terminal recording).
+3. `longpole analyze`. The report scrolls past the critical path table, and
+   the recording pauses on its last screen: parallelism, sizes and tests.
+
+The tape stops there. For a picture of the timeline, run
+`longpole export --perfetto trace.json`, open the trace in
+https://ui.perfetto.dev and take a screenshot.
 
 Use a terminal 100 columns wide; the tables are laid out for that width.
 
