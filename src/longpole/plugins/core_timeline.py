@@ -125,8 +125,6 @@ class CoreTimeline:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        reads: Data types the plugin reads.
-        writes: Data types the plugin writes.
     """
 
     id = ID

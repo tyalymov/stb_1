@@ -167,7 +167,7 @@ def failing(run: Run, command_id: str, result: int) -> Run:
     return replace(run, commands=tuple(swap))
 
 
-def analyzed(run: Run, *analyzers: Plugin, top: int = 10) -> Report:
+def report_of(run: Run, *analyzers: Plugin, top: int = 10) -> Report:
     """Run the built-in graph builders and the analyzers over the run; builders must end ``ok``."""
     report = analysed(run, *BUILDERS, *analyzers, top=top).report
     builders = {plugin.id for plugin in BUILDERS}

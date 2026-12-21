@@ -19,7 +19,7 @@ from longpole.export import (
 from longpole.model import PluginStatus
 from longpole.plugins.api import ExportContext, Plugin
 from longpole.report import Report, Section
-from tests.support.reports import analyzed, sample_run
+from tests.support.reports import report_of, sample_run
 
 
 @dataclass
@@ -40,7 +40,7 @@ class Exporter:
 
 
 def _report(**sections: object) -> Report:
-    base = analyzed(sample_run())
+    base = report_of(sample_run())
     return replace(
         base,
         sections={name: Section(version=1, data=data) for name, data in sections.items()},

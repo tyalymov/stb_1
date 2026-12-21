@@ -12,7 +12,6 @@ import pytest
 from longpole.cli import main
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import engine, registry
-from longpole.plugins.api import ANALYZE
 from longpole.store import Store
 from tests.support.captures import sample_pass
 from tests.support.plugins import install_plugin, plugin_source
@@ -32,7 +31,7 @@ def _install(
 
 
 def _ids(masks: str) -> list[str]:
-    return [plugin.id for plugin in engine.select(masks, ANALYZE)]
+    return [plugin.id for plugin in engine.select(masks, "analyze")]
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(
@@ -225,9 +224,9 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
     code = (
         "import sys\n"
         "import longpole.plugins.registry\n"
-        "from longpole.plugins import api, engine\n"
-        "engine.select('core.*', api.ANALYZE)\n"
-        "engine.select('core.*', api.EXPORT)\n"
+        "from longpole.plugins import engine\n"
+        "engine.select('core.*', 'analyze')\n"
+        "engine.select('core.*', 'export')\n"
         "import longpole.plugins.core_summary\n"
         "import longpole.plugins.core_critical_path\n"
         "import longpole.plugins.core_timeline\n"

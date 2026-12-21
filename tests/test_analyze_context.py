@@ -34,6 +34,7 @@ from longpole.run import (
     TargetEdge,
     TargetGraph,
 )
+from tests.support.plugins import Probe
 from tests.support.runs import HEADER, Analysed, analysed, command, run_of, target
 
 OBJ = RootedPath(root="build", path="a.o")
@@ -98,25 +99,6 @@ def _run() -> Run:
         tests=(),
         warnings=(),
     )
-
-
-@dataclass
-class Probe:
-    """A plugin whose analyze hook is a function of the test."""
-
-    id: str
-    body: Callable[[AnalyzeContext], object]
-    reads: tuple[str, ...] = ()
-    writes: tuple[str, ...] = ()
-    version: str = "1"
-    api_version: int = 1
-    calls: int = 0
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Run the test's body and count the call."""
-        self.calls += 1
-        result = self.body(ctx)
-        return cast("tuple[str, ...]", result) if result is not None else ()
 
 
 def _compiled() -> Run:
@@ -665,14 +647,18 @@ def test_one_failed_writer_of_a_type_skips_its_readers_though_another_ended_ok()
     assert _status(result, "acme.reader").message == 'needs "reads" from acme.bad, which failed'
 
 
-def test_a_direct_failure_is_named_before_a_skip() -> None:
-    """Of two missing types, the one whose writer failed itself is named, whatever the names."""
+def test_of_several_missing_types_the_first_in_reads_is_named() -> None:
+    """The declaration order decides, not the names or how the writer ended."""
     first = Probe("acme.a", _boom, writes=("acme.a.n",))
     skipped = Probe("acme.b", _thing("acme.b"), reads=("acme.a.n",), writes=("acme.b.n",))
     failed = Probe("acme.c", _boom, writes=("acme.c.z",))
-    reader = Probe("acme.d", _never, reads=("acme.b.n", "acme.c.z"), writes=("section:acme.d",))
-    result = _analyze(first, skipped, failed, reader)
+    reader = Probe("acme.d", _never, reads=("acme.c.z", "acme.b.n"), writes=("section:acme.d",))
+    later = Probe("acme.e", _never, reads=("acme.b.n", "acme.c.z"), writes=("section:acme.e",))
+    result = _analyze(first, skipped, failed, reader, later)
     assert _status(result, "acme.d").message == 'needs "acme.c.z" from acme.c, which failed'
+    assert _status(result, "acme.e").message == (
+        'needs "acme.b.n" from acme.b, which was skipped because acme.a failed'
+    )
 
 
 def _read_node(ctx: AnalyzeContext) -> None:

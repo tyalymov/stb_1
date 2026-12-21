@@ -17,7 +17,7 @@ from longpole.run import Run
 from tests.support.reports import (
     BUILDERS,
     EPOCH_MS,
-    analyzed,
+    report_of,
     sample_run,
     session,
     validate_report,
@@ -28,7 +28,7 @@ from tests.support.schemas import report_errors
 
 
 def _data(run: Run, *, top: int = 10) -> cp.CriticalPathData:
-    report = analyzed(run, cp.PLUGIN, top=top)
+    report = report_of(run, cp.PLUGIN, top=top)
     status = next(s for s in report.plugins if s.id == "core.critical_path")
     assert status.status == "ok", status.message
     return _read(report)
@@ -221,13 +221,13 @@ def test_a_run_without_actions_says_so() -> None:
 
 def test_the_section_obeys_the_report_schema(tmp_path: Path) -> None:
     """What the plugin writes is what the published schema describes."""
-    write_report(tmp_path / REPORT_FILE, analyzed(sample_run(), cp.PLUGIN))
+    write_report(tmp_path / REPORT_FILE, report_of(sample_run(), cp.PLUGIN))
     validate_report(tmp_path / REPORT_FILE)
 
 
 def test_a_section_that_breaks_the_schema_is_caught(tmp_path: Path) -> None:
     """The schema is strict about the chains, so a drifting writer fails the test."""
-    write_report(tmp_path / REPORT_FILE, analyzed(sample_run(), cp.PLUGIN))
+    write_report(tmp_path / REPORT_FILE, report_of(sample_run(), cp.PLUGIN))
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
     data = document["sections"]["core.critical_path"]["data"]
     data["chains"][0]["links"][0]["surprise"] = 1

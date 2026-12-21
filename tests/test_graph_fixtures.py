@@ -10,7 +10,6 @@ import pytest
 from longpole import records
 from longpole.cli import main
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
@@ -31,7 +30,7 @@ def _pipeline(
         project.run_ctest()
     if install:
         project.install(tmp_path / "prefix")
-    plugins = engine.select("core.*", ANALYZE)
+    plugins = engine.select("core.*", "analyze")
     run = records.load(store, store.find_build(), repo_root=None)
     result = analysed(run, *plugins)
     assert [(s.id, s.status) for s in result.report.plugins if s.status != "ok"] == []

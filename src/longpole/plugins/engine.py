@@ -15,15 +15,16 @@ from __future__ import annotations
 import heapq
 import logging
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from itertools import pairwise
-from typing import Any, cast
+from typing import cast
 
 from longpole.errors import PluginError, UsageError
 from longpole.graphtypes import CORE_EDGE_TYPES, CORE_NODE_TYPES
 from longpole.model import PluginStatus
 from longpole.plugins import registry
-from longpole.plugins.api import Plugin, Stage, StageSpec
+from longpole.plugins.api import AnalyzeHook, Plugin, Stage
 from longpole.plugins.masks import parse_masks
 from longpole.plugins.masks import select as select_ids
 
@@ -33,7 +34,7 @@ _CORE_TYPES = CORE_NODE_TYPES | CORE_EDGE_TYPES
 """The data types of the core: any plugin may read and write them."""
 
 
-def select(masks: str, stage: StageSpec[Any]) -> tuple[Plugin, ...]:
+def select(masks: str, stage: Stage) -> tuple[Plugin, ...]:
     """Load the plugins a ``--plugins`` value chooses, in id order.
 
     ``stage`` is the stage the command runs. A plain mask that matches no
@@ -53,9 +54,9 @@ def select(masks: str, stage: StageSpec[Any]) -> tuple[Plugin, ...]:
             log.debug("--plugins %s matches no known plugin", mask)
     chosen = select_ids(parsed, known)
     plugins = tuple(registry.load(known[plugin_id]) for plugin_id in chosen)
-    if not any(_has_hook(plugin, stage.name) for plugin in plugins):
+    if not any(_has_hook(plugin, stage) for plugin in plugins):
         raise UsageError(
-            f"--plugins {masks!r} selects no {stage.name} plugin; known plugins: {', '.join(known)}"
+            f"--plugins {masks!r} selects no {stage} plugin; known plugins: {', '.join(known)}"
         )
     return plugins
 
@@ -70,11 +71,11 @@ def _has_hook(plugin: Plugin, stage: Stage) -> bool:
     return callable(getattr(plugin, stage, None))
 
 
-def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
-    """Put a selection in run order: every writer of a type before every reader, ties by id.
+def order(plugins: Sequence[Plugin]) -> tuple[AnalyzeHook, ...]:
+    """The plugins of a selection that have the analyze hook, in run order.
 
-    A plugin may read what it writes itself. A plugin without the analyze
-    hook declares nothing and goes by id. The error names the first
+    Every writer of a type comes before every reader of it, and ties go by
+    id. A plugin may read what it writes itself. The error names the first
     problem found, by plugin id and then by type.
 
     Raises:
@@ -85,14 +86,15 @@ def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
             no selected plugin writes; or the plugins read each other's
             data in a cycle.
     """
-    by_id = {plugin.id: plugin for plugin in plugins}
-    if len(by_id) < len(plugins):
-        twice = sorted({p.id for p in plugins if [q.id for q in plugins].count(p.id) > 1})
-        raise PluginError(f"plugin id {', '.join(twice)} is given more than once")
+    repeated = sorted(plugin_id for plugin_id, n in Counter(p.id for p in plugins).items() if n > 1)
+    if repeated:
+        raise PluginError(f"plugin ids must be unique; given more than once: {', '.join(repeated)}")
+    selected = {plugin.id for plugin in plugins}
+    by_id = {plugin.id: plugin for plugin in plugins if _has_hook(plugin, "analyze")}
     reads: dict[str, frozenset[str]] = {}
     writes: dict[str, frozenset[str]] = {}
     for plugin_id in sorted(by_id):
-        reads[plugin_id], writes[plugin_id] = _declarations(by_id[plugin_id], by_id.keys())
+        reads[plugin_id], writes[plugin_id] = _declarations(by_id[plugin_id], selected)
     writers: dict[str, set[str]] = {}
     for plugin_id, types in writes.items():
         for type_ in types:
@@ -111,16 +113,17 @@ def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
     waiting = {plugin_id: len(found) for plugin_id, found in needs.items()}
     ready = [plugin_id for plugin_id, count in waiting.items() if count == 0]
     heapq.heapify(ready)
-    ordered: list[Plugin] = []
+    ordered: list[AnalyzeHook] = []
     while ready:
         plugin_id = heapq.heappop(ready)
-        ordered.append(by_id[plugin_id])
+        # The declarations are checked above, so the plugin is a whole analyze hook.
+        ordered.append(cast("AnalyzeHook", by_id[plugin_id]))
         for other, found in needs.items():
             if plugin_id in found:
                 waiting[other] -= 1
                 if waiting[other] == 0:
                     heapq.heappush(ready, other)
-    if len(ordered) < len(plugins):
+    if len(ordered) < len(by_id):
         stuck = {plugin_id for plugin_id, count in waiting.items() if count > 0}
         raise PluginError(
             "plugins read each other's data in a cycle: "
@@ -130,7 +133,7 @@ def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
 
 
 def _declarations(plugin: Plugin, selected: Iterable[str]) -> tuple[frozenset[str], frozenset[str]]:
-    """What the plugin reads and writes; nothing for a plugin without the analyze hook.
+    """What a plugin with the analyze hook reads and writes.
 
     A type ``a.b.t`` belongs to ``a.b`` when both ``a`` and ``a.b`` are
     among the ``selected`` ids, so ``a`` may not write it.
@@ -139,8 +142,6 @@ def _declarations(plugin: Plugin, selected: Iterable[str]) -> tuple[frozenset[st
         PluginError: A declaration is missing or malformed, or names a type
             the plugin may not write.
     """
-    if not _has_hook(plugin, "analyze"):
-        return frozenset(), frozenset()
     reads = _types(plugin, "reads")
     writes = _types(plugin, "writes")
     own = (f"section:{plugin.id}", f"ext:{plugin.id}")
@@ -242,9 +243,9 @@ def run(stage: Stage, plugin: Plugin, call: Callable[[], tuple[str, ...]]) -> Pl
     )
 
 
-def skipped(stage: Stage, plugin: Plugin, why: str) -> PluginStatus:
-    """The status of a plugin that is not run because data it reads is missing; logged."""
-    log.error("%s skipped in %s: %s", plugin.id, stage, why)
+def skipped(plugin: Plugin, why: str) -> PluginStatus:
+    """The status of an analyze plugin that is not run because data it reads is missing; logged."""
+    log.error("%s skipped: %s", plugin.id, why)
     return PluginStatus(
         id=plugin.id, version=plugin.version, status="skipped", elapsed_ms=0, message=why
     )

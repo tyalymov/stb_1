@@ -24,7 +24,7 @@ from longpole.plugins.api import Plugin
 from longpole.report import Report, Section
 from longpole.store import Store
 from tests.support.cmake import CMakeProject
-from tests.support.reports import analyzed, sample_run
+from tests.support.reports import report_of, sample_run
 
 ANALYZERS: tuple[Plugin, ...] = (
     core_summary.PLUGIN,
@@ -57,7 +57,7 @@ def _data(report: Report, section: str) -> dict[str, Any]:
 
 
 def _sample() -> Report:
-    return analyzed(sample_run(), *ANALYZERS)
+    return report_of(sample_run(), *ANALYZERS)
 
 
 def _slices(events: list[Event], *, path: bool = False) -> list[Event]:
@@ -184,7 +184,7 @@ def test_overlapping_commands_of_one_role_take_separate_lanes() -> None:
 def test_without_core_critical_path_there_is_no_track() -> None:
     """The timeline alone still draws commands and arrows."""
     analyzers = tuple(p for p in ANALYZERS if p.id in ("core.timeline", "core.summary"))
-    report = analyzed(sample_run(), *analyzers)
+    report = report_of(sample_run(), *analyzers)
     text, statuses = export_report(report, "perfetto", _PLUGINS)
     assert text is not None and statuses[-1].status == "ok"
     events = json.loads(text)["traceEvents"]

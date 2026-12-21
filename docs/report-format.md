@@ -39,8 +39,9 @@ The `header` has these keys:
 The envelope is closed: the schema rejects unknown keys.
 
 `plugins` holds one status per plugin with the analyze hook, in run order
-([plugins.md](plugins.md#order)). Export does not check exporters against this list: the text formats
-show a line for each plugin that did not end `ok`.
+([plugins.md](plugins.md#order)). Export does not check exporters against
+this list: the text formats show a line for each plugin that did not end
+`ok`.
 
 A plugin that failed or was skipped has an entry in `plugins` and no section,
 so a reader can tell such a plugin from one that found nothing. Sections are

@@ -6,7 +6,7 @@ from typing import cast
 
 from longpole.graphtypes import ActionNode, PluginNode, Reason
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE, AnalyzeContext
+from longpole.plugins.api import AnalyzeContext
 from tests.support.reports import sample_run
 from tests.support.runs import analysed
 
@@ -52,7 +52,7 @@ def test_core_plugins_give_the_same_graph_and_report_with_a_plugin_node_on_core_
     so ``core.schedule`` adds no wait for it, and a custom command that
     belongs only to the unit still belongs to no target.
     """
-    core = engine.select("core.*", ANALYZE)
+    core = engine.select("core.*", "analyze")
     alone = analysed(sample_run(), *core)
     shared = analysed(sample_run(), *core, Pch())
 

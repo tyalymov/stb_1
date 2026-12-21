@@ -25,7 +25,6 @@ from longpole.errors import UsageError
 from longpole.export import export_report
 from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE
 from longpole.report import Report, report_document
 from longpole.store import Store
 
@@ -74,19 +73,20 @@ def analyze(
     """
     if top < 1:
         raise UsageError("--top must be at least 1")
-    chosen = engine.order(engine.select(plugins, ANALYZE))
+    selected = engine.select(plugins, "analyze")
+    ordered = engine.order(selected)
     where = Store(store)
     found = where.find_build(build)
     run = records.load(where, found, repo_root=repo_root)
     # The graph library is heavy and capture runs on every build; only this command pays for it.
     from longpole.analyze import analyze_run
 
-    report = analyze_run(run, chosen, top=top).report
+    report = analyze_run(run, ordered, top=top).report
     path = where.write_report(found, report)
     drawn: str | None = None
     drawn_by: tuple[PluginStatus, ...] = ()
     if output_format == "text":
-        drawn, drawn_by = export_report(report, "terminal", chosen)
+        drawn, drawn_by = export_report(report, "terminal", selected)
     output.result(report, output_format, text=lambda _: drawn or "", data=report_document)
     bad = [status for status in (*report.plugins, *drawn_by) if status.status != "ok"]
     output.stderr(_status_line(path, report, len(bad)))

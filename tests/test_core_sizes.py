@@ -11,7 +11,7 @@ from longpole.paths import RootedPath
 from longpole.plugins import core_sizes as cs
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Command, Output, Run
-from tests.support.reports import EPOCH_MS, analyzed, sample_run, session, validate_report
+from tests.support.reports import EPOCH_MS, report_of, sample_run, session, validate_report
 from tests.support.runs import build_file, command, run_of, target
 from tests.support.schemas import report_errors
 
@@ -23,7 +23,7 @@ def _read(report: Report) -> cs.SizesData:
 
 
 def _data(run: Run, *, top: int = 10) -> cs.SizesData:
-    report = analyzed(run, cs.PLUGIN, top=top)
+    report = report_of(run, cs.PLUGIN, top=top)
     status = next(s for s in report.plugins if s.id == "core.sizes")
     assert status.status == "ok", status.message
     return _read(report)
@@ -136,7 +136,7 @@ def test_a_run_without_outputs_is_empty() -> None:
 
 def test_the_section_validates_and_survives_a_round_trip(tmp_path: Path) -> None:
     """The written file obeys the published schema and reads back to the same data."""
-    report = analyzed(sample_run(), cs.PLUGIN)
+    report = report_of(sample_run(), cs.PLUGIN)
     write_report(tmp_path / REPORT_FILE, report)
     validate_report(tmp_path / REPORT_FILE)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
@@ -145,7 +145,7 @@ def test_the_section_validates_and_survives_a_round_trip(tmp_path: Path) -> None
 
 def test_an_unknown_kind_is_refused_by_the_schema(tmp_path: Path) -> None:
     """The kinds are a closed set in the schema."""
-    report = analyzed(sample_run(), cs.PLUGIN)
+    report = report_of(sample_run(), cs.PLUGIN)
     write_report(tmp_path / REPORT_FILE, report)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
     document["sections"]["core.sizes"]["data"]["by_kind"][0]["kind"] = "banana"

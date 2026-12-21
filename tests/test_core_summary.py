@@ -11,13 +11,13 @@ from longpole.paths import RootedPath
 from longpole.plugins import core_summary
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
-from tests.support.reports import analyzed, failing, sample_run, validate_report, without_session
+from tests.support.reports import failing, report_of, sample_run, validate_report, without_session
 from tests.support.runs import listed_test
 from tests.support.schemas import report_errors
 
 
 def _data(run: Run, *, top: int = 10) -> core_summary.SummaryData:
-    report = analyzed(run, core_summary.PLUGIN, top=top)
+    report = report_of(run, core_summary.PLUGIN, top=top)
     status = next(s for s in report.plugins if s.id == "core.summary")
     assert status.status == "ok", status.message
     return _read(report)
@@ -171,13 +171,13 @@ def test_a_test_only_run_gets_the_configure_hint() -> None:
 
 def test_the_section_obeys_the_report_schema(tmp_path: Path) -> None:
     """What the plugin writes is what the published schema describes."""
-    write_report(tmp_path / REPORT_FILE, analyzed(sample_run(), core_summary.PLUGIN))
+    write_report(tmp_path / REPORT_FILE, report_of(sample_run(), core_summary.PLUGIN))
     validate_report(tmp_path / REPORT_FILE)
 
 
 def test_a_section_that_breaks_the_schema_is_caught(tmp_path: Path) -> None:
     """The schema is strict about the summary, so a drifting writer fails the test."""
-    report = analyzed(sample_run(), core_summary.PLUGIN)
+    report = report_of(sample_run(), core_summary.PLUGIN)
     write_report(tmp_path / REPORT_FILE, report)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
     document["sections"]["core.summary"]["data"]["surprise"] = 1

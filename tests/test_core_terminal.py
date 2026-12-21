@@ -16,7 +16,7 @@ from longpole.plugins import (
 )
 from longpole.plugins.api import Plugin
 from longpole.report import Report, Section
-from tests.support.reports import analyzed, sample_run, without_session
+from tests.support.reports import report_of, sample_run, without_session
 
 ANALYZERS: tuple[Plugin, ...] = (
     core_summary.PLUGIN,
@@ -34,7 +34,7 @@ def _terminal(report: Report) -> tuple[str, tuple[PluginStatus, ...]]:
 
 
 def _sample() -> str:
-    text, statuses = _terminal(analyzed(sample_run(), *ANALYZERS))
+    text, statuses = _terminal(report_of(sample_run(), *ANALYZERS))
     assert [s.status for s in statuses] == ["ok"]
     return text
 
@@ -52,7 +52,7 @@ def test_the_summary_opens_with_the_build_and_its_sessions() -> None:
 
 def test_a_report_without_a_build_says_so_where_the_build_would_be() -> None:
     """The empty store's report has no build, key or roots to name."""
-    report = analyzed(sample_run(), *ANALYZERS)
+    report = report_of(sample_run(), *ANALYZERS)
     header = replace(report.header, build=None, key=None, tree=None, source_dir=None)
     text, _ = _terminal(replace(report, header=header))
     assert text.startswith("no build recorded\n\n")
@@ -108,13 +108,13 @@ def test_sections_come_in_display_order() -> None:
 
 def test_the_no_configure_hint_is_shown() -> None:
     """A build without a configure says what to do about it."""
-    text, _ = _terminal(analyzed(without_session(sample_run(), "configure"), *ANALYZERS))
+    text, _ = _terminal(report_of(without_session(sample_run(), "configure"), *ANALYZERS))
     assert "hint: This build has no configure" in text
 
 
 def test_a_section_of_another_version_falls_back_to_the_tree() -> None:
     """The plugin draws only the versions it knows."""
-    report = analyzed(sample_run(), *ANALYZERS)
+    report = report_of(sample_run(), *ANALYZERS)
     sections = dict(report.sections)
     sections["core.sizes"] = Section(version=9, data={"total_bytes": 1})
     text, statuses = _terminal(replace(report, sections=sections))
@@ -124,7 +124,7 @@ def test_a_section_of_another_version_falls_back_to_the_tree() -> None:
 
 def test_data_that_does_not_fit_is_a_warning_and_a_tree_not_a_failure() -> None:
     """One malformed section does not take the others down."""
-    report = analyzed(sample_run(), *ANALYZERS)
+    report = report_of(sample_run(), *ANALYZERS)
     sections = dict(report.sections)
     sections["core.sizes"] = Section(version=1, data={"total_bytes": "many"})
     text, statuses = _terminal(replace(report, sections=sections))
@@ -137,7 +137,7 @@ def test_data_that_does_not_fit_is_a_warning_and_a_tree_not_a_failure() -> None:
 def test_other_formats_are_left_alone() -> None:
     """The plugin does not run for markdown, so it has no status there."""
     text, statuses = export_report(
-        analyzed(sample_run(), *ANALYZERS), "markdown", [core_terminal.PLUGIN]
+        report_of(sample_run(), *ANALYZERS), "markdown", [core_terminal.PLUGIN]
     )
     assert text is not None and "parallelism, build" not in text
     assert statuses == ()

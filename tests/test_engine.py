@@ -9,29 +9,8 @@ import pytest
 
 from longpole.errors import PluginError
 from longpole.plugins import engine
-from longpole.plugins.api import (
-    ANALYZE,
-    AnalyzeContext,
-    AnalyzeHook,
-    ExportContext,
-    Plugin,
-)
-
-
-@dataclass
-class Fake:
-    """A plugin with the analyze hook and the declarations of the test."""
-
-    id: str
-    reads: Any = ()
-    writes: Any = ()
-    version: str = "1"
-    api_version: int = 1
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Do nothing; only the order is tested here."""
-        del ctx
-        return ()
+from longpole.plugins.api import AnalyzeContext, ExportContext, Plugin
+from tests.support.plugins import Probe
 
 
 @dataclass
@@ -76,18 +55,18 @@ def _refused(plugins: list[Any]) -> str:
 
 def test_a_writer_runs_before_its_reader_even_against_id_order() -> None:
     """The reader sorts first by id and still waits for the writer."""
-    plugins = [Fake("acme.a", reads=("acme.z.n",)), Fake("acme.z", writes=("acme.z.n",))]
+    plugins = [Probe("acme.a", reads=("acme.z.n",)), Probe("acme.z", writes=("acme.z.n",))]
     assert _ids(plugins) == ["acme.z", "acme.a"]
 
 
 def test_every_writer_of_a_type_runs_before_every_reader_and_ties_go_by_id() -> None:
     """Two writers of ``file`` come before both readers; the free plugins go by id."""
     plugins = [
-        Fake("acme.m", reads=("file",), writes=("section:acme.m",)),
-        Fake("acme.b", reads=("file",), writes=("section:acme.b",)),
-        Fake("acme.z", writes=("file",)),
-        Fake("acme.c", writes=("file",)),
-        Fake("acme.free", writes=("section:acme.free",)),
+        Probe("acme.m", reads=("file",), writes=("section:acme.m",)),
+        Probe("acme.b", reads=("file",), writes=("section:acme.b",)),
+        Probe("acme.z", writes=("file",)),
+        Probe("acme.c", writes=("file",)),
+        Probe("acme.free", writes=("section:acme.free",)),
     ]
     assert _ids(plugins) == ["acme.c", "acme.free", "acme.z", "acme.b", "acme.m"]
 
@@ -95,8 +74,8 @@ def test_every_writer_of_a_type_runs_before_every_reader_and_ties_go_by_id() -> 
 def test_a_plugin_may_read_what_it_writes_without_a_cycle() -> None:
     """A self-read only puts the plugin after the other writers of the type."""
     plugins = [
-        Fake("acme.a", reads=("reads",), writes=("reads",)),
-        Fake("acme.b", writes=("reads",)),
+        Probe("acme.a", reads=("reads",), writes=("reads",)),
+        Probe("acme.b", writes=("reads",)),
     ]
     assert _ids(plugins) == ["acme.b", "acme.a"]
 
@@ -104,9 +83,9 @@ def test_a_plugin_may_read_what_it_writes_without_a_cycle() -> None:
 def test_a_cycle_of_two_is_named_with_the_types() -> None:
     """Each link says which type the writer hands to the reader."""
     plugins = [
-        Fake("acme.a", reads=("acme.b.y",), writes=("acme.a.x",)),
-        Fake("acme.b", reads=("acme.a.x",), writes=("acme.b.y",)),
-        Fake("acme.c", reads=("acme.a.x",)),
+        Probe("acme.a", reads=("acme.b.y",), writes=("acme.a.x",)),
+        Probe("acme.b", reads=("acme.a.x",), writes=("acme.b.y",)),
+        Probe("acme.c", reads=("acme.a.x",)),
     ]
     assert _refused(plugins) == (
         "plugins read each other's data in a cycle: "
@@ -117,10 +96,10 @@ def test_a_cycle_of_two_is_named_with_the_types() -> None:
 def test_a_cycle_of_three_is_named_and_the_plugins_that_wait_on_it_are_not() -> None:
     """Only the members of the cycle appear, from writer to reader."""
     plugins = [
-        Fake("acme.a", reads=("acme.c.z",), writes=("acme.a.x",)),
-        Fake("acme.b", reads=("acme.a.x",), writes=("acme.b.y",)),
-        Fake("acme.c", reads=("acme.b.y",), writes=("acme.c.z",)),
-        Fake("acme.d", reads=("acme.c.z",)),
+        Probe("acme.a", reads=("acme.c.z",), writes=("acme.a.x",)),
+        Probe("acme.b", reads=("acme.a.x",), writes=("acme.b.y",)),
+        Probe("acme.c", reads=("acme.b.y",), writes=("acme.c.z",)),
+        Probe("acme.d", reads=("acme.c.z",)),
     ]
     assert _refused(plugins) == (
         "plugins read each other's data in a cycle: "
@@ -133,8 +112,8 @@ def test_a_cycle_of_three_is_named_and_the_plugins_that_wait_on_it_are_not() -> 
 def test_a_cycle_through_core_types_is_refused_too() -> None:
     """Core types are shared, so two plugins can tie each other through them."""
     plugins = [
-        Fake("acme.a", reads=("file",), writes=("target",)),
-        Fake("acme.b", reads=("target",), writes=("file",)),
+        Probe("acme.a", reads=("file",), writes=("target",)),
+        Probe("acme.b", reads=("target",), writes=("file",)),
     ]
     assert _refused(plugins) == (
         "plugins read each other's data in a cycle: "
@@ -145,8 +124,8 @@ def test_a_cycle_through_core_types_is_refused_too() -> None:
 def test_a_type_no_selected_plugin_writes_is_refused_by_reader_then_type() -> None:
     """The first reader by id and its first unwritten type by name are named."""
     plugins = [
-        Fake("acme.z", reads=("waited_for",)),
-        Fake("acme.b", reads=("writes", "section:core.summary")),
+        Probe("acme.z", reads=("waited_for",)),
+        Probe("acme.b", reads=("writes", "section:core.summary")),
     ]
     assert _refused(plugins) == (
         'plugin acme.b reads "section:core.summary", which no selected plugin writes'
@@ -156,22 +135,22 @@ def test_a_type_no_selected_plugin_writes_is_refused_by_reader_then_type() -> No
 @pytest.mark.parametrize(
     ("plugin", "message"),
     [
-        (Fake("acme.x", reads=["action"]), "plugin acme.x has no reads tuple of strings"),
-        (Fake("acme.x", writes=("file", 3)), "plugin acme.x has no writes tuple of strings"),
+        (Probe("acme.x", reads=["action"]), "plugin acme.x has no reads tuple of strings"),
+        (Probe("acme.x", writes=("file", 3)), "plugin acme.x has no writes tuple of strings"),
         (
-            Fake("acme.x", reads=("actions",)),
+            Probe("acme.x", reads=("actions",)),
             'plugin acme.x: reads holds "actions", which is not a data type',
         ),
         (
-            Fake("acme.x", reads=("section:Bad",)),
+            Probe("acme.x", reads=("section:Bad",)),
             'plugin acme.x: reads holds "section:Bad", which is not a data type',
         ),
         (
-            Fake("acme.x", writes=("blob:acme.x",)),
+            Probe("acme.x", writes=("blob:acme.x",)),
             'plugin acme.x: writes holds "blob:acme.x", which is not a data type',
         ),
         (Undeclared("acme.x"), "plugin acme.x has no reads tuple of strings"),
-        (Fake("acme.x", writes=None), "plugin acme.x has no writes tuple of strings"),
+        (Probe("acme.x", writes=None), "plugin acme.x has no writes tuple of strings"),
     ],
 )
 def test_malformed_declarations_are_refused(plugin: Any, message: str) -> None:
@@ -185,7 +164,7 @@ def test_malformed_declarations_are_refused(plugin: Any, message: str) -> None:
 )
 def test_a_plugin_may_not_write_what_belongs_to_another(written: str) -> None:
     """Core types and its own types, section and ext only."""
-    assert _refused([Fake("acme.x", writes=(written,))]) == (
+    assert _refused([Probe("acme.x", writes=(written,))]) == (
         f'plugin acme.x declares writes "{written}"; a plugin writes core types and '
         "its own acme.x.*, section:acme.x and ext:acme.x only"
     )
@@ -193,39 +172,31 @@ def test_a_plugin_may_not_write_what_belongs_to_another(written: str) -> None:
 
 def test_a_type_belongs_to_the_longest_selected_id_it_starts_with() -> None:
     """With ``acme.b`` selected, ``acme.b.t`` is its type, though it starts with ``acme.`` too."""
-    assert _refused([Fake("acme", writes=("acme.b.t",)), Fake("acme.b")]) == (
+    assert _refused([Probe("acme", writes=("acme.b.t",)), Probe("acme.b")]) == (
         'plugin acme declares writes "acme.b.t", which belongs to plugin acme.b'
     )
-    assert _ids([Fake("acme", writes=("acme.b.t",)), Fake("acme.c")]) == ["acme", "acme.c"]
+    assert _ids([Probe("acme", writes=("acme.b.t",)), Probe("acme.c")]) == ["acme", "acme.c"]
 
 
 def test_a_plugin_may_write_core_types_and_its_own() -> None:
     """Everything the rule allows passes."""
     own = ("action", "waited_for", "acme.x.thing", "section:acme.x", "ext:acme.x")
-    assert _ids([Fake("acme.x", reads=own, writes=own)]) == ["acme.x"]
+    assert _ids([Probe("acme.x", reads=own, writes=own)]) == ["acme.x"]
 
 
-def test_an_exporter_declares_nothing_and_goes_by_id() -> None:
-    """A plugin without the analyze hook has no place in the data, only an id."""
-    plugins = [
-        Exporter("acme.draw"),
-        Fake("acme.b", reads=("acme.c.x",)),
-        Fake("acme.c", writes=("acme.c.x",)),
-    ]
-    assert _ids(plugins) == ["acme.c", "acme.b", "acme.draw"]
-
-
-def test_two_plugins_with_one_id_are_refused_by_name() -> None:
-    """A duplicate id is a clear error, not a crash in the cycle finder."""
-    assert _refused([Fake("acme.a"), Fake("acme.b"), Fake("acme.a")]) == (
-        "plugin id acme.a is given more than once"
+def test_plugins_that_share_an_id_are_refused_by_name() -> None:
+    """A duplicate id is a clear error, not a crash in the cycle finder; an exporter counts too."""
+    assert _refused([Probe("acme.a"), Probe("acme.b"), Probe("acme.a")]) == (
+        "plugin ids must be unique; given more than once: acme.a"
+    )
+    assert _refused([Exporter("acme.b"), Probe("acme.a"), Probe("acme.b"), Probe("acme.a")]) == (
+        "plugin ids must be unique; given more than once: acme.a, acme.b"
     )
 
 
 def test_the_built_ins_and_clang_run_in_the_order_of_their_data() -> None:
     """The graph builders first, each after the writers of what it reads, then the sections."""
-    chosen = engine.order(engine.select("core.*,clang", ANALYZE))
-    assert [p.id for p in chosen if isinstance(p, AnalyzeHook)] == [
+    assert [p.id for p in engine.order(engine.select("core.*,clang", "analyze"))] == [
         "core.actions",
         "clang",
         "core.custom",
@@ -243,7 +214,7 @@ def test_the_built_ins_and_clang_run_in_the_order_of_their_data() -> None:
 
 def test_a_hook_that_returns_no_warnings_tuple_has_failed() -> None:
     """A plugin returning None is a failure with a message, not a crash later on."""
-    status = engine.run("analyze", Fake("acme.a"), lambda: cast(Any, None))
+    status = engine.run("analyze", Probe("acme.a"), lambda: cast(Any, None))
     assert (status.status, status.message) == (
         "failed",
         "TypeError: analyze hook returned NoneType, not a tuple of warnings",
@@ -256,13 +227,13 @@ def test_a_plugin_that_exits_has_failed_too() -> None:
     def leave() -> tuple[str, ...]:
         raise SystemExit(3)
 
-    status = engine.run("analyze", Fake("acme.a"), leave)
+    status = engine.run("analyze", Probe("acme.a"), leave)
     assert (status.status, status.message) == ("failed", "SystemExit: 3")
 
 
 def test_warnings_are_kept_and_a_skip_has_its_reason() -> None:
     """``run`` keeps what the hook returned; ``skipped`` takes no time."""
-    status = engine.run("analyze", Fake("acme.a"), lambda: ("careful",))
+    status = engine.run("analyze", Probe("acme.a"), lambda: ("careful",))
     assert (status.status, status.warnings) == ("ok", ("careful",))
-    status = engine.skipped("analyze", Fake("acme.a"), "needs it")
+    status = engine.skipped(Probe("acme.a"), "needs it")
     assert (status.status, status.message, status.elapsed_ms) == ("skipped", "needs it", 0)

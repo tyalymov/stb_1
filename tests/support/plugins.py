@@ -1,12 +1,45 @@
-"""Installing a plugin package into a test: a real dist-info on ``sys.path``."""
+"""Plugins for tests: an analyze plugin made in place, or a package with a real dist-info."""
 
 from __future__ import annotations
 
 import importlib
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
+
+from longpole.plugins.api import AnalyzeContext
+
+
+def _nothing(ctx: AnalyzeContext) -> None:
+    """A hook body that reads and writes nothing."""
+    del ctx
+
+
+@dataclass
+class Probe:
+    """A plugin whose analyze hook runs a function of the test and counts the calls.
+
+    ``body`` may return the warnings; ``None`` means none.
+    """
+
+    id: str
+    body: Callable[[AnalyzeContext], object] = _nothing
+    # Any: some tests give a declaration of the wrong type on purpose.
+    reads: Any = ()
+    writes: Any = ()
+    version: str = "1"
+    api_version: int = 1
+    calls: int = 0
+
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+        """Run the test's body and count the call."""
+        self.calls += 1
+        result = self.body(ctx)
+        return () if result is None else cast("tuple[str, ...]", result)
 
 
 def plugin_source(

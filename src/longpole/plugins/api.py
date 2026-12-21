@@ -11,7 +11,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 from longpole.errors import PluginError
 from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, Reason, node_type
@@ -64,8 +64,8 @@ class AnalyzeContext:
     top: int
     _graph: ExecutionGraph
     _draft: ReportDraft
-    _reads: frozenset[str]
-    _writes: frozenset[str]
+    _reads: tuple[str, ...]
+    _writes: tuple[str, ...]
     _violations: list[str]
     """Every call refused so far; the caller fails the plugin for the first one."""
 
@@ -362,27 +362,3 @@ class ExportHook(Plugin, Protocol):
     def export(self, ctx: ExportContext) -> tuple[str, ...]:
         """Draw this plugin's part of ``ctx.format``."""
         ...
-
-
-H = TypeVar("H")
-
-
-@dataclass(frozen=True, kw_only=True)
-class StageSpec(Generic[H]):
-    """A stage and the hook protocol its plugins implement.
-
-    Attributes:
-        name: Stage name.
-        hook: Runtime-checkable protocol of the stage's hook.
-    """
-
-    name: Stage
-    hook: type[H]
-
-
-ANALYZE = StageSpec(name="analyze", hook=AnalyzeHook)
-"""The analyze stage."""
-
-
-EXPORT = StageSpec(name="export", hook=ExportHook)
-"""The export stage."""

@@ -159,9 +159,9 @@ These are the rules for plugins in this repository.
   `tests/test_plugin_guide.py` compares the two.
 - Keep imports cheap. A selected plugin is imported by every command that
   selects it, even one whose hook it does not have. Do not import `networkx`
-  or `rich` at module level in a plugin. Only `longpole/graph.py` imports `networkx`, and only
-  `longpole/analyze.py` and the `analyze` command import that module, the
-  command inside its function (by convention).
+  or `rich` at module level in a plugin. Only `longpole/graph.py` imports
+  `networkx`, and only `longpole/analyze.py` and the `analyze` command import
+  that module, the command inside its function (by convention).
   `tests/test_registry.py::test_choosing_the_built_ins_imports_no_heavy_module`
   checks the built-ins for `networkx`, and
   `tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` checks

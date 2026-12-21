@@ -19,7 +19,6 @@ from longpole.commands.options import DEFAULT_PLUGIN_MASKS, DEFAULT_STORE, Plugi
 from longpole.errors import UsageError
 from longpole.export import export_report
 from longpole.plugins import engine
-from longpole.plugins.api import EXPORT
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -68,7 +67,7 @@ def export(
     ] or [("terminal", STDOUT)]
     if [destination for _, destination in wanted].count(STDOUT) > 1:
         raise UsageError("only one format can go to standard output ('-')")
-    chosen = engine.select(plugins, EXPORT)
+    chosen = engine.select(plugins, "export")
     report = Store(store).read_report(build)
     failed = False
     for name, destination in wanted:

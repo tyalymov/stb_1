@@ -243,9 +243,9 @@ ordering that CMake does not record.
 
 When a plugin fails, its section is left out of the report, and so are the
 sections of the plugins that read its data. The file is still written, and the
-command exits with 1. A store with no build still
-gets a report, which says so and exits with 0, so `analyze` then `export`
-works in a CI job that recorded nothing.
+command exits with 1. A store with no build still gets a report, which says
+so and exits with 0, so `analyze` then `export` works in a CI job that
+recorded nothing.
 
 ## Plugins
 

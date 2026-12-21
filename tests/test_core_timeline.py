@@ -14,7 +14,7 @@ from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import (
     BUILDERS,
-    analyzed,
+    report_of,
     sample_run,
     validate_report,
 )
@@ -27,7 +27,7 @@ def _read(report: Report) -> tl.TimelineData:
 
 
 def _data(run: Run) -> tl.TimelineData:
-    report = analyzed(run, tl.PLUGIN)
+    report = report_of(run, tl.PLUGIN)
     status = next(s for s in report.plugins if s.id == "core.timeline")
     assert status.status == "ok", status.message
     return _read(report)
@@ -86,5 +86,5 @@ def test_a_selection_without_schedule_is_refused_since_the_timeline_reads_the_wa
 
 def test_the_section_validates(tmp_path: Path) -> None:
     """The written file obeys the published schema."""
-    write_report(tmp_path / REPORT_FILE, analyzed(sample_run(), tl.PLUGIN))
+    write_report(tmp_path / REPORT_FILE, report_of(sample_run(), tl.PLUGIN))
     validate_report(tmp_path / REPORT_FILE)

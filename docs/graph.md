@@ -4,10 +4,9 @@
 the store into a run. This is core code (`longpole.records`), not a plugin.
 Plugins build the execution graph over the run, read both, and write the
 report. All of this happens in memory: nothing but the report is written to
-disk. This page
-describes what a plugin sees. The Python types are in `longpole.run` (the run)
-and `longpole.graphtypes` (the graph); how a plugin reaches them is in
-[plugins.md](plugins.md).
+disk. This page describes what a plugin sees. The Python types are in
+`longpole.run` (the run) and `longpole.graphtypes` (the graph); how a plugin
+reaches them is in [plugins.md](plugins.md).
 
 ## The run
 
@@ -298,15 +297,15 @@ does not know, a file written by two actions, a test that ran without a
 listing entry, waits dropped by the time check.
 
 A plugin is `failed` when it raises or reads or writes a type it did not
-declare. It also fails when it adds something the graph refuses: an
-unprefixed node type, an edge without facts, a fact that does not resolve. Everything it
-added, every `ext` entry it wrote and its section are removed before the next
-plugin runs. The other plugins keep their parts, the report is still written
-and the exit code is 1. A plugin is `skipped`, and does not run, when it reads
-a type that a failed or skipped plugin writes. If `core.schedule` fails, for
-example, `core.critical_path` and `core.timeline` are skipped, because both
-read `waited_for`. [plugins.md](plugins.md#when-a-plugin-fails) gives the
-whole rule.
+declare. It also fails when it adds something the graph refuses: a node id
+that already exists, an edge without facts, a fact that does not resolve.
+Everything it added, every `ext` entry it wrote and its section are removed
+before the next plugin runs. The other plugins keep their parts, the report
+is still written and the exit code is 1. A plugin is `skipped`, and does not
+run, when it reads a type that a failed or skipped plugin writes. If
+`core.schedule` fails, for example, `core.critical_path` and `core.timeline`
+are skipped, because both read `waited_for`.
+[plugins.md](plugins.md#when-a-plugin-fails) gives the whole rule.
 
 Node and edge types of non-core plugins are documented by the plugin; see
 [plugins.md](plugins.md) and [plugins/clang.md](plugins/clang.md).

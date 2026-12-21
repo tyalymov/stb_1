@@ -25,7 +25,7 @@ from longpole.plugins.api import Plugin
 from longpole.report import Report, Section
 from longpole.store import Store
 from tests.support.cmake import CMakeProject
-from tests.support.reports import analyzed, sample_run
+from tests.support.reports import report_of, sample_run
 
 ANALYZERS: tuple[Plugin, ...] = (
     core_summary.PLUGIN,
@@ -45,7 +45,7 @@ def _markdown(
 
 
 def _sample() -> str:
-    text, statuses = _markdown(analyzed(sample_run(), *ANALYZERS))
+    text, statuses = _markdown(report_of(sample_run(), *ANALYZERS))
     assert [s.status for s in statuses] == ["ok"]
     return text
 
@@ -103,7 +103,7 @@ def _odd_path(data: dict[str, Any]) -> None:
 def test_without_a_chain_the_section_states_the_reason() -> None:
     """An unavailable path means no chart; the section is one sentence."""
     report = _edited(
-        analyzed(sample_run(), *ANALYZERS),
+        report_of(sample_run(), *ANALYZERS),
         "core.critical_path",
         _no_chain,
     )
@@ -116,7 +116,7 @@ def test_without_a_chain_the_section_states_the_reason() -> None:
 def test_pipes_in_names_do_not_break_tables() -> None:
     """A pipe in a path is escaped so the row keeps its cells."""
     report = _edited(
-        analyzed(sample_run(), *ANALYZERS),
+        report_of(sample_run(), *ANALYZERS),
         "core.summary",
         _odd_path,
     )
@@ -130,7 +130,7 @@ def test_a_multi_line_cell_stays_one_row_and_a_long_one_is_cut() -> None:
     def odd(data: dict[str, Any]) -> None:
         data["slowest_sources"][0]["path"]["path"] = "cc -c \\\n   `x` -o a.o\n" + "y" * 300
 
-    text, _ = _markdown(_edited(analyzed(sample_run(), *ANALYZERS), "core.summary", odd))
+    text, _ = _markdown(_edited(report_of(sample_run(), *ANALYZERS), "core.summary", odd))
     row = next(line for line in text.splitlines() if "cc -c" in line)
     assert row.startswith("| `/s/cc -c \\ 'x' -o a.o yyy")
     assert "\u2026`" in row
@@ -151,7 +151,7 @@ def test_the_snapshot_shrinks_to_fit_the_limit() -> None:
             for i in range(300)
         ]
 
-    report = _edited(analyzed(sample_run(), *ANALYZERS), "core.summary", many)
+    report = _edited(report_of(sample_run(), *ANALYZERS), "core.summary", many)
     full, _ = _markdown(report)
     small, _ = _markdown(report, limit=6_000)
     assert len(full.encode()) > len(small.encode())
@@ -162,7 +162,7 @@ def test_the_snapshot_shrinks_to_fit_the_limit() -> None:
 
 def test_a_report_without_a_build_says_so_in_the_title() -> None:
     """The empty store's report has no build to name."""
-    report = analyzed(sample_run(), *ANALYZERS)
+    report = report_of(sample_run(), *ANALYZERS)
     header = replace(report.header, build=None, key=None, tree=None)
     text, _ = _markdown(replace(report, header=header))
     assert text.startswith("## longpole: no build recorded\n\n")
@@ -171,7 +171,7 @@ def test_a_report_without_a_build_says_so_in_the_title() -> None:
 def test_other_formats_are_left_alone() -> None:
     """The plugin does not run for the terminal, so it has no status there."""
     text, statuses = export_report(
-        analyzed(sample_run(), *ANALYZERS), "terminal", [core_markdown.PLUGIN]
+        report_of(sample_run(), *ANALYZERS), "terminal", [core_markdown.PLUGIN]
     )
     assert text is not None and "```mermaid" not in text
     assert statuses == ()
@@ -179,7 +179,7 @@ def test_other_formats_are_left_alone() -> None:
 
 def test_a_section_of_an_unknown_version_or_shape_is_left_to_the_tree() -> None:
     """The plugin warns about data that does not fit, and the export draws a tree."""
-    report = analyzed(sample_run(), *ANALYZERS)
+    report = report_of(sample_run(), *ANALYZERS)
     sections = dict(report.sections)
     sections["core.sizes"] = Section(version=9, data={"total_bytes": 1})
     sections["core.utilization"] = Section(version=1, data={"sessions": "many"})

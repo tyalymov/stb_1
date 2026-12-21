@@ -1,34 +1,20 @@
-"""ctx.file() makes a file node, so it is a write of ``file``: declared, checked, ordered."""
+"""ctx.file() makes a file node, so it is a write of ``file``: declared, checked, ordered.
+
+``Probe(id, body, reads=..., writes=...)`` is a plugin whose analyze hook runs ``body``.
+"""
 
 from __future__ import annotations
 
 import contextlib
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from longpole.errors import PluginError
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE, AnalyzeContext, AnalyzeHook
+from longpole.plugins.api import AnalyzeContext
+from tests.support.plugins import Probe
 from tests.support.runs import analysed, build_file, run_of, source_file
 
 SRC = source_file("a.c")
-
-
-@dataclass
-class _Plugin:
-    """A plugin whose analyze hook is a function of the test."""
-
-    id: str
-    body: Callable[[AnalyzeContext], None]
-    reads: tuple[str, ...] = ()
-    writes: tuple[str, ...] = ()
-    version: str = "1"
-    api_version: int = 1
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Run the test's body."""
-        self.body(ctx)
-        return ()
 
 
 def _maker(path: str) -> Callable[[AnalyzeContext], None]:
@@ -56,8 +42,8 @@ def test_an_undeclared_ctx_file_fails_the_plugin() -> None:
 
     result = analysed(
         run_of(),
-        _Plugin("acme.maker", _maker("b.o"), writes=("file",)),
-        _Plugin("acme.sneak", sneak, reads=("file",), writes=("section:acme.sneak",)),
+        Probe("acme.maker", _maker("b.o"), writes=("file",)),
+        Probe("acme.sneak", sneak, reads=("file",), writes=("section:acme.sneak",)),
     )
     assert seen == ["file:build:b.o"]
     [_, status] = result.report.plugins
@@ -79,16 +65,16 @@ def test_a_reader_of_file_runs_after_every_plugin_that_creates_files() -> None:
         ctx.set_section([node.id for node in ctx.nodes("file")], version=1)
 
     plugins = (
-        _Plugin("acme.m", lists_files, reads=("file",), writes=("section:acme.m",)),
-        _Plugin("acme.z", _maker("z.o"), writes=("file",)),
-        _Plugin("acme.a", _maker("a.o"), writes=("file",)),
+        Probe("acme.m", lists_files, reads=("file",), writes=("section:acme.m",)),
+        Probe("acme.z", _maker("z.o"), writes=("file",)),
+        Probe("acme.a", _maker("a.o"), writes=("file",)),
     )
     assert [plugin.id for plugin in engine.order(plugins)] == ["acme.a", "acme.z", "acme.m"]
     report = analysed(run_of(), *plugins).report
     assert [s.status for s in report.plugins] == ["ok", "ok", "ok"]
     assert report.sections["acme.m"].data == ["file:build:a.o", "file:build:z.o"]
 
-    core = [p for p in engine.order(engine.select("core.*", ANALYZE)) if isinstance(p, AnalyzeHook)]
+    core = engine.order(engine.select("core.*", "analyze"))
     makers = [i for i, plugin in enumerate(core) if "file" in plugin.writes]
     readers = [i for i, plugin in enumerate(core) if "file" in plugin.reads]
     assert {core[i].id for i in makers} == {"core.files", "core.link_inputs", "core.tests"}
