@@ -2,126 +2,40 @@
 
 A run describes one pass over a build tree: a build, the configure of its key,
 and the test run and install that followed it, each as a session
-(:meth:`longpole.store.Store.pass_for`). :func:`select` picks the pass and
-:func:`load` reads CMake's files of it into a :class:`~longpole.run.Run`: one
-session per operation, one command per snippet, the target graph of the
-configure's File API reply and the test listing, with every path rooted.
+(:meth:`longpole.store.Store.pass_for`). :func:`load` reads CMake's files of
+the pass into a :class:`~longpole.run.Run`: one session per operation, one
+command per snippet, the target graph of the configure's File API reply and
+the test listing, with every path rooted.
 """
 
 from __future__ import annotations
 
 import logging
 import os
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 
 from longpole import __version__
 from longpole.cmake import ctest, fileapi, snippets
 from longpole.errors import CMakeToolError, FileApiError, SnippetFormatError, UsageError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.model import BuildHeader, Environment, Manifest, Tree
+from longpole.model import BuildHeader, Manifest, Tree
 from longpole.paths import PathRoots
-from longpole.run import Command, Host, Run, Session, SessionKind, TargetGraph, TestDefinition
-from longpole.store import CTEST, FILEAPI, TREE, Operation, Store
+from longpole.run import Command, Run, Session, SessionKind, TargetGraph, TestDefinition
+from longpole.store import CTEST, FILEAPI, TREE, Operation, Pass, Store
 
 _LOG = logging.getLogger(__name__)
 
-_HOST_FIELDS = frozenset(
-    {
-        "OSName",
-        "OSVersion",
-        "hostname",
-        "processorName",
-        "numberOfLogicalCPU",
-        "numberOfPhysicalCPU",
-        "totalPhysicalMemory",
-    }
-)
-"""Keys of ``staticSystemInformation`` that have a field of :class:`~longpole.run.Host`."""
 
-_LISTED_BY: tuple[SessionKind, ...] = ("build", "configure")
-"""Operations whose test listing the run takes, the first one that has it."""
+def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Run:
+    """Read CMake's files of the build's pass into a run.
 
-
-@dataclass(frozen=True, kw_only=True)
-class Selection:
-    """The operations that make one run.
-
-    Attributes:
-        build: The build of the pass, or ``None`` when the store has no build.
-        tree: The build tree of the pass, or ``None`` when there is no pass.
-        operations: The operations with their session kind, in pipeline order,
-            at most one per kind.
-        warnings: Things the reader of the run should know, in the order found.
-    """
-
-    build: Operation | None
-    tree: Tree | None
-    operations: tuple[tuple[SessionKind, Operation], ...]
-    warnings: tuple[str, ...]
-
-    @property
-    def build_dir(self) -> str | None:
-        """The build tree of the pass, or ``None``."""
-        return self.tree.build_dir if self.tree is not None else None
-
-    def operation(self, kind: SessionKind) -> Operation | None:
-        """The operation of a kind in the pass, if there is one."""
-        return next((op for found, op in self.operations if found == kind), None)
-
-
-def select(store: Store, build_ref: str) -> Selection:
-    """Pick the pass of the build ``build_ref`` names (:meth:`Store.find_build`).
-
-    ``latest`` in a store without a build gives a selection with a warning, not an
-    error; the warning says whether the store holds anything else. A build whose
-    configure or ``tree.json`` was not recorded gives a pass without it and a warning.
-
-    Raises:
-        UnknownReferenceError: ``build_ref`` names no single build.
-        SnippetFormatError: A snippet of a test run is not a JSON object.
-    """
-    build = store.find_build(build_ref)
-    if build is None:
-        warning = f"no build recorded in {store.root}"
-        if store.keys():
-            # The callback works here, so the PATH is not the cause: the build was never
-            # run, or it was a plain ninja or make run that no hook has delivered yet.
-            warning += "; it holds other operations, such as a configure or a test run"
-        _LOG.warning("%s", warning)
-        return Selection(build=None, tree=None, operations=(), warnings=(warning,))
-    found = store.pass_for(build)
-    tree = store.tree(build.key)
-    warnings: list[str] = []
-    if found.configure is None:
-        warnings.append(
-            f"configure of {build.key} not recorded: reconfigure once; the run has no targets"
-        )
-    if tree is None:
-        warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
-    for warning in warnings:
-        _LOG.warning("%s", warning)
-    chosen: list[tuple[SessionKind, Operation | None]] = [
-        ("configure", found.configure),
-        ("build", found.build),
-        ("test", found.test),
-        ("install", found.install),
-    ]
-    return Selection(
-        build=build,
-        tree=tree,
-        operations=tuple((kind, op) for kind, op in chosen if op is not None),
-        warnings=tuple(warnings),
-    )
-
-
-def load(store: Store, selection: Selection, *, repo_root: Path | None) -> Run:
-    """Read CMake's files of the pass into a run.
-
-    A File API reply, a test listing or a content file that cannot be read
-    costs the part it holds (targets and source directory, tests, labels) and
-    a warning; the rest of the run stands. A snippet that cannot be read stops
-    the whole read, since the store is then broken and must be fixed or pruned.
+    ``None``, a store without a build, gives an empty run with a warning that says
+    whether the store holds anything else. A configure, a ``tree.json``, a File API
+    reply, a test listing or a content file that is missing or cannot be read costs
+    the part it holds (targets and source directory, build directory and tests,
+    labels) and a warning; the rest of the run stands. A snippet that cannot be read
+    stops the whole read, since the store is then broken and must be fixed or pruned.
 
     Raises:
         UsageError: ``repo_root`` does not contain the source directory.
@@ -130,29 +44,46 @@ def load(store: Store, selection: Selection, *, repo_root: Path | None) -> Run:
         StoreFormatError: A manifest of the pass is malformed.
     """
     warnings: list[str] = []
-    configure = selection.operation("configure")
+    found: Pass | None = None
+    tree: Tree | None = None
+    if build is None:
+        warning = f"no build recorded in {store.root}"
+        if store.keys():
+            # The callback works here, so the PATH is not the cause: the build was never
+            # run, or it was a plain ninja or make run that no hook has delivered yet.
+            warning += "; it holds other operations, such as a configure or a test run"
+        warnings.append(warning)
+    else:
+        found = store.pass_for(build)
+        tree = store.tree(build.key)
+        if found.configure is None:
+            warnings.append(
+                f"configure of {build.key} not recorded: reconfigure once; the run has no targets"
+            )
+        if tree is None:
+            warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
+    configure = found.configure if found is not None else None
     reply, written = _reply(configure, warnings)
-    roots, source_dir, source_root = _roots(selection, written, repo_root)
+    roots, source_dir, source_root = _roots(tree, written, repo_root)
     sessions: list[Session] = []
     commands: list[Command] = []
     labels: dict[str, None] = {}
-    for kind, operation in selection.operations:
+    for kind, operation in _operations(found):
         manifest = store.manifest(operation)
         labels.update(dict.fromkeys(manifest.labels))
-        session, found = _session(kind, operation, manifest, selection.tree, roots, warnings)
+        session, read = _session(kind, operation, manifest, roots, warnings)
         sessions.append(session)
-        commands.extend(found)
+        commands.extend(read)
     targets = TargetGraph()
     if configure is not None and reply is not None and written is not None:
         targets = _targets(configure, reply, written, commands, roots, warnings)
-    tests = _tests(selection, roots, warnings)
+    tests = _tests(found, tree, roots, warnings)
     for warning in warnings:
         _LOG.warning("%s", warning)
-    build = selection.build
     header = BuildHeader(
         build=build.name if build is not None else None,
         key=build.key if build is not None else None,
-        tree=selection.tree,
+        tree=tree,
         source_dir=source_dir,
         source_root=source_root,
         labels=tuple(labels),
@@ -165,8 +96,21 @@ def load(store: Store, selection: Selection, *, repo_root: Path | None) -> Run:
         targets=targets,
         commands=tuple(commands),
         tests=tests,
-        warnings=(*selection.warnings, *warnings),
+        warnings=tuple(warnings),
     )
+
+
+def _operations(found: Pass | None) -> list[tuple[SessionKind, Operation]]:
+    """The operations of the pass with their session kind, in pipeline order."""
+    if found is None:
+        return []
+    chosen: list[tuple[SessionKind, Operation | None]] = [
+        ("configure", found.configure),
+        ("build", found.build),
+        ("test", found.test),
+        ("install", found.install),
+    ]
+    return [(kind, operation) for kind, operation in chosen if operation is not None]
 
 
 def _reply(
@@ -190,7 +134,7 @@ def _reply(
 
 
 def _roots(
-    selection: Selection, written: tuple[str, str] | None, repo_root: Path | None
+    tree: Tree | None, written: tuple[str, str] | None, repo_root: Path | None
 ) -> tuple[PathRoots, str | None, str | None]:
     """The path roots of the run, its source directory and its source root.
 
@@ -214,7 +158,7 @@ def _roots(
                 f"--repo-root {repo_root} does not contain the source directory {source_dir}"
             )
     roots = PathRoots.of(
-        build_dir=selection.build_dir,
+        build_dir=tree.build_dir if tree is not None else None,
         source_root=written_root,
         build_spellings=[written_build] if written_build is not None else (),
     )
@@ -225,7 +169,6 @@ def _session(
     kind: SessionKind,
     operation: Operation,
     manifest: Manifest,
-    tree: Tree | None,
     roots: PathRoots,
     warnings: list[str],
 ) -> tuple[Session, tuple[Command, ...]]:
@@ -266,25 +209,14 @@ def _session(
             else:
                 warnings.append(f"{command.id}: trace file {name} is not in {operation.id}")
         commands.append(command)
-    first_path, first = documents[0]
-    try:
-        data_version = snippets.data_version(first)
-    except SnippetFormatError as exc:
-        raise SnippetFormatError(f"snippet file {first_path}: {exc}") from exc
     start = min(c.start_ms for c in commands)
     end = max(c.start_ms + c.duration_ms for c in commands)
     session = Session(
         kind=kind,
-        capture=operation.id,
-        hook=manifest.hook,
-        data_version=data_version,
+        operation=operation.id,
         start_ms=start,
         duration_ms=end - start,
-        environment=Environment(
-            cmake_version=tree.cmake_version if tree else None,
-            generator=tree.generator if tree else None,
-        ),
-        host=_host(manifest.host) if manifest.host is not None else None,
+        host=snippets.system_info_from_static(manifest.host) if manifest.host is not None else None,
     )
     return session, tuple(commands)
 
@@ -298,25 +230,6 @@ def _start(document: Json) -> int:
     """
     start = document.get("timeStart")
     return start if isinstance(start, int) else 0
-
-
-def _host(static: Json) -> Host:
-    """The machine as the manifest describes it.
-
-    Raises:
-        StoreFormatError: A field has the wrong type.
-    """
-    system = snippets.system_info_from_static(static)
-    return Host(
-        os_name=system.os_name,
-        os_version=system.os_version,
-        hostname=system.hostname,
-        processor_name=system.processor_name,
-        logical_cpus=system.logical_cpus,
-        physical_cpus=system.physical_cpus,
-        total_memory_mib=system.total_memory_mib,
-        extra={k: v for k, v in system.raw.items() if k not in _HOST_FIELDS},
-    )
 
 
 def _targets(
@@ -370,22 +283,20 @@ def _labels(
 
 
 def _tests(
-    selection: Selection, roots: PathRoots, warnings: list[str]
+    found: Pass | None, tree: Tree | None, roots: PathRoots, warnings: list[str]
 ) -> tuple[TestDefinition, ...]:
     """The test listing of the build of the pass, else the configure's.
 
     A listing that cannot be read gives no tests and a warning.
     """
-    build_dir = selection.build_dir
-    if build_dir is None:
+    if found is None or tree is None:
         return ()
-    for kind in _LISTED_BY:
-        operation = selection.operation(kind)
+    for operation in (found.build, found.configure):
         if operation is None or not (operation.path / CTEST).is_file():
             continue
         try:
             listing = load_object(operation.path / CTEST)
-            return ctest.tests_from_listing(listing, roots, build_dir=build_dir)
+            return ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
         except (FieldError, CMakeToolError) as exc:
             warnings.append(f"{operation.id}: tests not read: {exc}")
             return ()

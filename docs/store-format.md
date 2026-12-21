@@ -26,7 +26,7 @@ configure generated lie under it.
 Nothing is normalised at capture time. The callback runs while CMake is
 about to delete its data, so it sorts the snippets into operations, copies
 them unchanged and stops. `longpole analyze` parses them when it reads a
-build ([report-format.md](report-format.md)).
+build; [graph.md](graph.md) describes what that gives the plugins.
 
 ## Names
 

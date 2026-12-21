@@ -386,7 +386,7 @@
             "install"
           ]
         },
-        "capture": {
+        "operation": {
           "type": "string"
         },
         "started_at": {
@@ -407,30 +407,16 @@
         "failed_count": {
           "type": "integer",
           "minimum": 0
-        },
-        "cmake_version": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "generator": {
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
       "required": [
         "kind",
-        "capture",
+        "operation",
         "started_at",
         "span_ms",
         "busy_ms",
         "command_count",
-        "failed_count",
-        "cmake_version",
-        "generator"
+        "failed_count"
       ],
       "additionalProperties": false
     },
@@ -1156,18 +1142,6 @@
           "type": "integer",
           "minimum": 0
         },
-        "cmake_version": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "generator": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "commands": {
           "type": "array",
           "items": {
@@ -1190,8 +1164,6 @@
       "required": [
         "kind",
         "start_ms",
-        "cmake_version",
-        "generator",
         "commands",
         "actions",
         "waits"

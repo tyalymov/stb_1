@@ -43,7 +43,6 @@ def test_every_command_is_present_by_session_and_in_start_order() -> None:
     assert [c.id for c in build.commands][:2] == ["build:0", "build:1"]
     assert len(build.commands) == 8
     assert [c.start_ms for c in build.commands] == sorted(c.start_ms for c in build.commands)
-    assert (build.cmake_version, build.generator) == ("4.4.4", "Ninja")
     compile_ = next(c for c in build.commands if c.id == "build:2")
     assert (compile_.role, compile_.duration_ms, compile_.result) == ("compile", 24, 0)
     assert [o.path.path for o in compile_.outputs] == ["CMakeFiles/a.dir/gen_a.c.o"]

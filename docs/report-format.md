@@ -22,7 +22,7 @@ build and the file is left alone.
 | `header` | The build the report describes; see below. Carried so an exporter can name the build and resolve paths even when the summary section is missing. |
 | `sections` | One entry per analyzer that succeeded, keyed by plugin id. |
 | `plugins` | One status per plugin that ran in `analyze`: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
-| `warnings` | What `analyze` noticed while reading the build and building the graph; the terminal and Markdown exports show one line for each. |
+| `warnings` | What `analyze` noticed while reading the build from the store, such as a configure that was not recorded; the terminal and Markdown exports show one line for each. A plugin's own warnings are in its status. |
 
 The `header` has these keys:
 
@@ -80,7 +80,7 @@ Version 1. The numbers to read first, and what to fix when the run is incomplete
 
 | Key | Meaning |
 |-----|---------|
-| `sessions` | One entry per session, in pipeline order: `kind`, `capture`, `started_at` (UTC, ISO 8601), `span_ms` (first start to last end, wrapper commands included), `busy_ms` (leaf commands added up), `command_count`, `failed_count` (leaf commands only), `cmake_version`, `generator`. |
+| `sessions` | One entry per session, in pipeline order: `kind`, `operation` (its id in the store, such as `<key>/build/<op time>`), `started_at` (UTC, ISO 8601), `span_ms` (first start to last end, wrapper commands included), `busy_ms` (leaf commands added up), `command_count`, `failed_count` (leaf commands only). The CMake version and the generator are in the header's `tree`. |
 | `phases` | Leaf commands of every session by role: `role`, `count`, `total_ms`. Wrapper roles (`build`, `cmakeBuild`, `cmakeInstall`, `ctest`) are left out, since they enclose the other commands. |
 | `slowest_sources` | Translation units by compile time, longest first. Each entry has `name`, `path` (a rooted path), `total_ms`, `count` (commands), `detail` (languages). |
 | `slowest_targets` | Targets by the commands of all their build actions, custom commands included, with `detail` such as `1 custom, 1 compile, 1 link`. `path` is `null`. Tests are not counted; `core.tests` has them. |
@@ -204,7 +204,7 @@ It needs `core.actions`. The waits come from `core.schedule`; without it
 | `targets` | Names of the targets that are not imported. |
 | `sessions` | One entry per session, in pipeline order. |
 
-A session has `kind`, `start_ms`, `cmake_version`, `generator` and three lists:
+A session has `kind`, `start_ms` and three lists:
 
 - `commands`: every command of the session, wrappers included, ordered by start.
   Each has `id`, `role`, `start_ms`, `duration_ms`, `result`, `argv`, `outputs`

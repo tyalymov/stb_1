@@ -183,8 +183,7 @@ An edge has an `origin`: `measured`, `matched` or `modeled`. It has a
 `Reason(text, facts, at)`. The `facts` must not be empty, and each one must
 point at something in the run: `command:<id>`, `target:<id>`,
 `target_edge:<n>`, `test:<name>` or `session:<kind>`. There is one edge for
-each (type, source, target). longpole records which plugin
-made a node or edge in its `by` field. The tables and the rules for ids are in
+each (type, source, target). The tables and the rules for ids are in
 [graph.md](graph.md); they are not repeated here.
 
 If a plugin adds something the graph refuses, such as a node type without the

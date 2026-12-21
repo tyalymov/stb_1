@@ -38,7 +38,6 @@ def test_each_session_separates_span_from_busy_time() -> None:
     assert build.busy_ms == 30 + 3 * 24 + 3 * 36
     assert build.command_count == 8
     assert build.failed_count == 0
-    assert (build.cmake_version, build.generator) == ("4.4.4", "Ninja")
     assert build.started_at == "2023-11-14T22:13:20.900000+00:00"
     assert (sessions["test"].busy_ms, sessions["test"].command_count) == (50, 2)
 

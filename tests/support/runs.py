@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from longpole.analyze import analyze_run
-from longpole.enriched import Graph
+from longpole.enriched import Edge, Node
 from longpole.graph import ExecutionGraph
 from longpole.model import BuildHeader, Tree
 from longpole.paths import PathRoots, RootedPath
@@ -178,11 +178,68 @@ def run_of(
 
 
 @dataclass(frozen=True, kw_only=True)
+class NodeEntry:
+    """A node of the graph with its author and what plugins wrote on it.
+
+    Attributes:
+        node: The node.
+        by: Id of the plugin that created it.
+        ext: Plugin output, one key per plugin id.
+    """
+
+    node: Node
+    by: str
+    ext: dict[str, object]
+
+
+@dataclass(frozen=True, kw_only=True)
+class EdgeEntry:
+    """An edge of the graph with its author and what plugins wrote on it.
+
+    Attributes:
+        edge: The edge.
+        by: Id of the plugin that added it.
+        ext: Plugin output, one key per plugin id.
+    """
+
+    edge: Edge
+    by: str
+    ext: dict[str, object]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Graph:
+    """A snapshot of the execution graph, for a test to compare.
+
+    Attributes:
+        nodes: Every node, sorted by id.
+        edges: Every edge, sorted by type, then source, then target.
+    """
+
+    nodes: tuple[NodeEntry, ...]
+    edges: tuple[EdgeEntry, ...]
+
+
+def snapshot(graph: ExecutionGraph) -> Graph:
+    """The nodes and edges of the graph with their authors and ``ext``."""
+    nodes = sorted(graph.nodes(), key=lambda node: node.id)
+    edges = sorted(graph.edges(), key=lambda edge: (edge.type, edge.source, edge.target))
+    return Graph(
+        nodes=tuple(
+            NodeEntry(node=node, by=graph.author(node.id), ext=graph.ext(node.id)) for node in nodes
+        ),
+        edges=tuple(
+            EdgeEntry(edge=edge, by=graph.author(edge), ext=graph.ext(edge)) for edge in edges
+        ),
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
 class Analysed:
     """What an in-memory analyze left.
 
     Attributes:
-        graph: The graph the enrich plugins built: nodes by id, edges by key.
+        graph: The graph the enrich plugins built, as :func:`snapshot` gives it.
         report: The report, with one status per plugin.
     """
 
@@ -192,6 +249,5 @@ class Analysed:
 
 def analysed(run: Run, *plugins: Plugin, top: int = 10) -> Analysed:
     """Run the plugins, in the order given, over the run in memory, as ``analyze`` does."""
-    graph = ExecutionGraph(run)
-    report = analyze_run(graph, plugins, top=top)
-    return Analysed(graph=graph.freeze(), report=report)
+    analysis = analyze_run(run, plugins, top=top)
+    return Analysed(graph=snapshot(analysis.graph), report=analysis.report)

@@ -139,11 +139,11 @@ def test_build_picks_the_older_build_with_its_own_tests(
         document = json.loads(out)
         sessions = document["sections"]["core.summary"]["data"]["sessions"]
         assert (code, document["header"]["build"]) == (0, older_name)
-        assert [s["capture"] for s in sessions if s["kind"] == "test"] == [older["test"]]
+        assert [s["operation"] for s in sessions if s["kind"] == "test"] == [older["test"]]
     code, out, _ = _analyze(capsys, "--store", str(store.root), "--output-format", "json")
     sessions = json.loads(out)["sections"]["core.summary"]["data"]["sessions"]
     assert code == 0
-    assert [s["capture"] for s in sessions if s["kind"] == "test"] == [newer["test"]]
+    assert [s["operation"] for s in sessions if s["kind"] == "test"] == [newer["test"]]
     key_dir = store.root / older["build"].split("/")[0]
     reports = sorted(path.name for path in (key_dir / "reports").iterdir())
     assert reports == sorted(op.rsplit("/", 1)[1] for op in (older["build"], newer["build"]))

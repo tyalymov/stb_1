@@ -1,9 +1,10 @@
 """longpole: build telemetry for CMake.
 
 CMake 4.3 and later can record every configure, compile, link, custom
-command and test step of a build. longpole captures those records into a
-self-contained capture and answers the question the raw data cannot:
-what actually gated this build.
+command and test step of a build. ``longpole enable`` asks CMake for those
+records, ``longpole capture`` keeps them in a store, ``longpole analyze``
+answers from the store the question the raw data cannot, what actually gated
+this build, and ``longpole export`` renders the report.
 """
 
 from __future__ import annotations

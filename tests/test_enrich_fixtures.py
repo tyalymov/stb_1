@@ -9,13 +9,12 @@ import pytest
 
 from longpole import records
 from longpole.cli import main
-from longpole.enriched import Graph
 from longpole.plugins import engine
 from longpole.plugins.api import ANALYZE, ENRICH
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
-from tests.support.runs import analysed
+from tests.support.runs import Graph, analysed
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -33,7 +32,7 @@ def _pipeline(
     if install:
         project.install(tmp_path / "prefix")
     plugins = engine.select("core.*", ENRICH, ANALYZE)
-    run = records.load(store, records.select(store, "latest"), repo_root=None)
+    run = records.load(store, store.find_build(), repo_root=None)
     result = analysed(run, *plugins)
     assert [(s.id, s.status) for s in result.report.plugins if s.status != "ok"] == []
     return result.graph

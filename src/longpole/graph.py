@@ -7,8 +7,8 @@ the run, and each element remembers its author and the ``ext`` of every plugin.
 Plugins do not touch it directly; they get an
 :class:`~longpole.plugins.api.EnrichContext`, or, once the enrich plugins are
 done, a read-only :class:`~longpole.plugins.api.AnalyzeContext` over the same
-graph. Only ``longpole.analyze`` and the ``analyze`` command import this module,
-so ``networkx`` stays out of every build's import path.
+graph. Only ``longpole.analyze`` imports this module, so ``networkx`` stays out
+of every build's import path.
 """
 
 from __future__ import annotations
@@ -22,11 +22,8 @@ from longpole.enriched import (
     CORE_EDGE_TYPES,
     ActionNode,
     Edge,
-    EdgeEntry,
     FileNode,
-    Graph,
     Node,
-    NodeEntry,
     Origin,
     PluginNode,
     Reason,
@@ -203,6 +200,16 @@ class ExecutionGraph:
         """
         return dict(self._ext_of(element))
 
+    def author(self, element: str | Edge) -> str:
+        """Id of the plugin that added a node (by id) or an edge.
+
+        Raises:
+            KeyError: The node or edge does not exist.
+        """
+        if isinstance(element, Edge):
+            return cast(str, self._graph.edges[element.source, element.target, element.type]["by"])
+        return cast(str, self._graph.nodes[element]["by"])
+
     def node(self, node_id: str) -> Node | None:
         """The node with this id, or ``None``."""
         if not self._graph.has_node(node_id):
@@ -254,27 +261,6 @@ class ExecutionGraph:
             data["ext"].pop(plugin_id, None)
         for ext in self._edge_ext.values():
             ext.pop(plugin_id, None)
-
-    def freeze(self) -> Graph:
-        """A snapshot of the graph, nodes by id and edges by key, for a test to compare."""
-        nodes = tuple(
-            NodeEntry(node=data["node"], by=data["by"], ext=dict(data["ext"]))
-            for _, data in sorted(self._node_items(), key=lambda item: item[0])
-        )
-        edges = tuple(
-            sorted(
-                (
-                    EdgeEntry(
-                        edge=data["edge"],
-                        by=data["by"],
-                        ext=dict(self._edge_ext[(key, source, target)]),
-                    )
-                    for source, target, key, data in self._edge_items()
-                ),
-                key=lambda e: (e.edge.type, e.edge.source, e.edge.target),
-            )
-        )
-        return Graph(nodes=nodes, edges=edges)
 
     def _node_items(self) -> list[tuple[str, dict[str, Any]]]:
         """Nodes with their attributes; networkx types them too loosely to use as they are."""

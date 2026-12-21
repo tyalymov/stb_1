@@ -63,7 +63,7 @@ class SessionTotals:
 
     Attributes:
         kind: Which stage of the pipeline the session records.
-        capture: Id of the capture it came from.
+        operation: Id of the operation in the store it came from.
         started_at: Start of its first command, UTC, ISO 8601.
         span_ms: Wall-clock time from the first command's start to the last
             command's end, wrapper commands included.
@@ -73,19 +73,15 @@ class SessionTotals:
         command_count: Every command, wrappers included.
         failed_count: Leaf commands that exited with a non-zero status; a wrapper
             fails when what it encloses does, so it is not counted again.
-        cmake_version: CMake that configured the tree, when known.
-        generator: CMake generator of the tree, when known.
     """
 
     kind: SessionKind
-    capture: str
+    operation: str
     started_at: str
     span_ms: int
     busy_ms: int
     command_count: int
     failed_count: int
-    cmake_version: str | None
-    generator: str | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -198,7 +194,7 @@ def _totals(session: Session, commands: Iterable[Command]) -> SessionTotals:
     own = [command for command in commands if command.session == session.kind]
     return SessionTotals(
         kind=session.kind,
-        capture=session.capture,
+        operation=session.operation,
         started_at=datetime.fromtimestamp(session.start_ms / 1000, tz=UTC).isoformat(),
         span_ms=session.duration_ms,
         busy_ms=sum(c.duration_ms for c in own if c.role not in WRAPPER_ROLES),
@@ -206,8 +202,6 @@ def _totals(session: Session, commands: Iterable[Command]) -> SessionTotals:
         failed_count=sum(
             1 for c in own if c.role not in WRAPPER_ROLES and c.result not in (0, None)
         ),
-        cmake_version=session.environment.cmake_version,
-        generator=session.environment.generator,
     )
 
 

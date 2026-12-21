@@ -55,15 +55,15 @@ class PathRoots:
     """The two trees of a run, each under every spelling it is known by.
 
     A tree has several spellings when a symlink is involved: CMake writes the
-    path as given on the command line, the manifest holds the resolved one.
+    path as given on the command line, ``tree.json`` holds the resolved one.
 
     Attributes:
         source: Spellings of the source root; empty when it is unknown.
         build: Spellings of the build directory; empty when it is unknown.
         resolve: Whether a path that matches no root as written is looked up
-            through symlinks. Reading the records, which sees the live tree,
-            does; enrich must not, or the same run would give other ids on
-            another day.
+            through symlinks. Reading the records does. The roots a plugin gets
+            do not: a plugin can root many paths, such as every header of every
+            compile trace, and each lookup asks the file system.
     """
 
     source: tuple[str, ...]

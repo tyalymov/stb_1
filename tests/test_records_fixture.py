@@ -19,7 +19,7 @@ from tests.support.cmake import CMakeProject
 def _records(store: Path, repo_root: Path | None = None) -> Run:
     """The run ``analyze`` would read for the newest build of the store."""
     where = Store(store)
-    return records.load(where, records.select(where, "latest"), repo_root=repo_root)
+    return records.load(where, where.find_build(), repo_root=repo_root)
 
 
 @pytest.mark.cmake
@@ -91,8 +91,8 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_on_
 
     ran, listed = Store(store).operations(("test",))
     run = _records(store)
-    assert [s.capture for s in run.sessions if s.kind == "test"] == [ran.id]
-    assert listed.id not in [s.capture for s in run.sessions]
+    assert [s.operation for s in run.sessions if s.kind == "test"] == [ran.id]
+    assert listed.id not in [s.operation for s in run.sessions]
     assert run.warnings == ()
 
 

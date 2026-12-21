@@ -2,8 +2,8 @@
 
 The graph has actions, files and targets as nodes, and edges that say how one
 led to another. Every edge records where its fact came from (measured, matched
-or modeled), why it exists, and which plugin added it. ``docs/graph.md``
-describes it; the graph itself lives in :mod:`longpole.graph`.
+or modeled) and why it exists. ``docs/graph.md`` describes it; the graph itself
+lives in :mod:`longpole.graph`.
 
 This module has no graph library in it, so plugins can import it cheaply.
 """
@@ -154,49 +154,6 @@ class Edge:
     target: str
     origin: Origin
     reason: Reason
-
-
-@dataclass(frozen=True, kw_only=True)
-class NodeEntry:
-    """A node with its author and what other plugins wrote on it.
-
-    Attributes:
-        node: The node.
-        by: Id of the plugin that created it.
-        ext: Plugin output, one key per plugin id; a plugin writes only its own.
-    """
-
-    node: Node
-    by: str
-    ext: dict[str, object] = field(default_factory=dict[str, object])
-
-
-@dataclass(frozen=True, kw_only=True)
-class EdgeEntry:
-    """An edge with its author and what other plugins wrote on it.
-
-    Attributes:
-        edge: The edge.
-        by: Id of the plugin that added it.
-        ext: Plugin output, one key per plugin id; a plugin writes only its own.
-    """
-
-    edge: Edge
-    by: str
-    ext: dict[str, object] = field(default_factory=dict[str, object])
-
-
-@dataclass(frozen=True, kw_only=True)
-class Graph:
-    """A snapshot of the execution graph, as :meth:`longpole.graph.ExecutionGraph.freeze` makes it.
-
-    Attributes:
-        nodes: Every node.
-        edges: Every edge; at most one of each ``(type, source, target)``.
-    """
-
-    nodes: tuple[NodeEntry, ...] = ()
-    edges: tuple[EdgeEntry, ...] = ()
 
 
 def target_node_id(fileapi_id: str) -> str:

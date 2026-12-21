@@ -2,7 +2,6 @@
 
 The callback stores CMake's files unchanged (:mod:`longpole.capture`); this module
 reads them back. :func:`command_from_snippet` turns one snippet into a run command,
-:func:`data_version` says which data version it was written in,
 :func:`system_info_from_static` reads the host an index describes, and
 :func:`read_show_only` answers the one question the store asks of a snippet
 without parsing it whole.
@@ -15,7 +14,7 @@ from pathlib import Path
 
 from longpole.errors import SnippetFormatError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.model import DataVersion, HostLoad, ProcessMetrics, SystemInfo
+from longpole.model import HostLoad, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
 from longpole.run import Command, Output, SessionKind
 
@@ -143,7 +142,7 @@ def system_info_from_static(static: Json) -> SystemInfo:
     """Pick the typed subset out of the ``staticSystemInformation`` a manifest keeps as ``host``.
 
     Every value may be ``null`` on a platform CMake cannot query, so nothing
-    here is required. The whole object is kept in ``raw``.
+    here is required.
 
     Raises:
         StoreFormatError: A field has the wrong type.
@@ -169,30 +168,7 @@ def _system_info(static: Json) -> SystemInfo:
         logical_cpus=fields.optional_int("numberOfLogicalCPU"),
         physical_cpus=fields.optional_int("numberOfPhysicalCPU"),
         total_memory_mib=fields.optional_int("totalPhysicalMemory"),
-        raw=dict(static),
     )
-
-
-def data_version(snippet: Json) -> DataVersion:
-    """The data version a snippet was written in, from its ``version`` object.
-
-    Raises:
-        SnippetFormatError: ``version`` is missing or malformed.
-    """
-    try:
-        return _data_version(Fields(snippet))
-    except FieldError as exc:
-        raise SnippetFormatError(f"snippet version: {exc}") from exc
-
-
-def _data_version(fields: Fields) -> DataVersion:
-    """Read the ``version`` object of an index or snippet.
-
-    Raises:
-        FieldError: ``version`` is missing or malformed.
-    """
-    version = fields.object("version")
-    return DataVersion(major=version.integer("major"), minor=version.integer("minor"))
 
 
 def _process_metrics(metrics: Json) -> ProcessMetrics:

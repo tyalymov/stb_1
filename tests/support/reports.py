@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from longpole.model import DataVersion, Environment
+from longpole.model import SystemInfo
 from longpole.plugins import (
     core_actions,
     core_custom,
@@ -19,8 +19,10 @@ from longpole.plugins import (
 )
 from longpole.plugins.api import Plugin
 from longpole.report import Report
-from longpole.run import Command, Host, Run, Session, SessionKind, TargetEdge
+from longpole.run import Command, Run, Session, SessionKind, TargetEdge
+from longpole.store import operation_name
 from tests.support.runs import (
+    HEADER,
     analysed,
     command,
     listed_test,
@@ -43,17 +45,15 @@ ENRICHERS: tuple[Plugin, ...] = (
 """The built-in enrich plugins."""
 
 
-def session(kind: SessionKind, start: int, duration: int, *, capture: str | None = None) -> Session:
+def session(kind: SessionKind, start: int, duration: int) -> Session:
     """A session of one kind, starting ``start`` ms after the epoch of the samples."""
+    name = "" if kind == "configure" else f"/{operation_name(EPOCH_MS + start)}"
     return Session(
         kind=kind,
-        capture=capture or f"20261217T10{start // 1000:02d}00.000Z-{kind[:3]}000",
-        hook="postCMakeBuild",
-        data_version=DataVersion(major=1, minor=1),
+        operation=f"{HEADER.key}/{kind}{name}",
         start_ms=EPOCH_MS + start,
         duration_ms=duration,
-        environment=Environment(cmake_version="4.4.4", generator="Ninja"),
-        host=Host(
+        host=SystemInfo(
             os_name=None,
             os_version=None,
             hostname=None,
@@ -61,7 +61,6 @@ def session(kind: SessionKind, start: int, duration: int, *, capture: str | None
             logical_cpus=8,
             physical_cpus=None,
             total_memory_mib=None,
-            extra={},
         ),
     )
 

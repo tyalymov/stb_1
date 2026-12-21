@@ -1,11 +1,10 @@
 """Value types the store and the run share.
 
 The CMake data version, the per-command metrics, the static host description
-from an index, the environment of a session, the plugin statuses of the
-stages, the two files the store keeps beside CMake's (the manifest of an
-operation and the tree of a configure key), and the header that names the build
-a run and its report describe. The run, the graph types and the report have
-modules of their own.
+from an index, the plugin statuses of the stages, the two files the store
+keeps beside CMake's (the manifest of an operation and the tree of a configure
+key), and the header that names the build a run and its report describe. The
+run, the graph types and the report have modules of their own.
 
 Times are integer milliseconds, as CMake writes them. Fields that only newer
 data versions carry are ``None`` when the data predates them.
@@ -13,7 +12,7 @@ data versions carry are ``None`` when the data predates them.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Final, Literal
 
 from longpole.paths import RootedPath
@@ -84,8 +83,7 @@ class SystemInfo:
     """Static description of the host, from an index's ``staticSystemInformation``.
 
     CMake fills these from ``cmake_host_system_information()``; any of them
-    may be ``None`` when the platform does not report it. ``raw`` keeps the
-    complete object so nothing is lost to the typed subset.
+    may be ``None`` when the platform does not report it.
 
     Attributes:
         os_name: Operating system name, e.g. ``macOS`` or ``Linux``.
@@ -95,7 +93,6 @@ class SystemInfo:
         logical_cpus: Number of logical cores.
         physical_cpus: Number of physical cores.
         total_memory_mib: Total physical memory in MiB.
-        raw: The whole ``staticSystemInformation`` object as CMake wrote it.
     """
 
     os_name: str | None
@@ -105,20 +102,6 @@ class SystemInfo:
     logical_cpus: int | None
     physical_cpus: int | None
     total_memory_mib: int | None
-    raw: dict[str, object] = field(default_factory=dict[str, object])
-
-
-@dataclass(frozen=True, kw_only=True)
-class Environment:
-    """The tree's CMake and generator, from its ``tree.json``; not in CMake's data.
-
-    Attributes:
-        cmake_version: Version of the CMake that configured the tree.
-        generator: CMake generator of the build tree, e.g. ``Ninja``.
-    """
-
-    cmake_version: str | None
-    generator: str | None
 
 
 PluginState = Literal["ok", "failed", "skipped"]

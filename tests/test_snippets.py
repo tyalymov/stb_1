@@ -10,12 +10,11 @@ import pytest
 from longpole.cmake.snippets import (
     MAPPED_FIELDS,
     command_from_snippet,
-    data_version,
     read_show_only,
 )
 from longpole.errors import SnippetFormatError
 from longpole.jsonfields import Json
-from longpole.model import DataVersion, HostLoad, ProcessMetrics
+from longpole.model import HostLoad, ProcessMetrics
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Command, Output
 from tests.conftest import BuiltChain
@@ -42,13 +41,6 @@ def _compile_snippet(minor: int = 0, **overrides: object) -> Json:
     }
     snippet.update(overrides)
     return snippet
-
-
-def test_the_data_version_is_read_from_the_snippet() -> None:
-    """Each snippet carries the version it was written in; one without it is malformed."""
-    assert data_version(_compile_snippet(minor=2)) == DataVersion(major=1, minor=2)
-    with pytest.raises(SnippetFormatError, match="version"):
-        data_version({"role": "compile"})
 
 
 def test_show_only_is_read_from_the_snippet(tmp_path: Path) -> None:
@@ -216,7 +208,7 @@ def test_real_build_snippets_become_commands_without_losing_a_field(
     expected_minor = {3: 0, 4: 1, 5: 2}[built_chain.version[1]]
     commands: list[Command] = []
     for number, document in enumerate(capture.snippets):
-        assert data_version(document) == DataVersion(major=1, minor=expected_minor)
+        assert document["version"] == {"major": 1, "minor": expected_minor}
         command, warnings = command_from_snippet(
             document, id=f"build:{number}", session="build", roots=roots
         )

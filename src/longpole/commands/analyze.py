@@ -22,6 +22,7 @@ from longpole.commands.options import (
     StorePath,
 )
 from longpole.errors import UsageError
+from longpole.export import export_report
 from longpole.model import PluginStatus
 from longpole.plugins import engine
 from longpole.plugins.api import ANALYZE, ENRICH
@@ -73,15 +74,13 @@ def analyze(
         raise UsageError("--top must be at least 1")
     chosen = engine.select(plugins, ENRICH, ANALYZE)
     where = Store(store)
-    selection = records.select(where, build)
-    run = records.load(where, selection, repo_root=repo_root)
+    found = where.find_build(build)
+    run = records.load(where, found, repo_root=repo_root)
     # The graph library is heavy and capture runs on every build; only this command pays for it.
     from longpole.analyze import analyze_run
-    from longpole.export import export_report
-    from longpole.graph import ExecutionGraph
 
-    report = analyze_run(ExecutionGraph(run), chosen, top=top)
-    path = where.write_report(selection.build, report)
+    report = analyze_run(run, chosen, top=top).report
+    path = where.write_report(found, report)
     drawn: str | None = None
     drawn_by: tuple[PluginStatus, ...] = ()
     if output_format == "text":

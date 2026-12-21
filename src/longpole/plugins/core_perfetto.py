@@ -166,15 +166,9 @@ def _document(
             "tool_version": header.tool_version,
             "build_dir": header.build_dir,
             "source_dir": header.source_dir,
-            "sessions": [
-                {
-                    "kind": s.kind,
-                    "start_ms": s.start_ms,
-                    "cmake_version": s.cmake_version,
-                    "generator": s.generator,
-                }
-                for s in timeline.sessions
-            ],
+            "cmake_version": header.tree.cmake_version if header.tree is not None else None,
+            "generator": header.tree.generator if header.tree is not None else None,
+            "sessions": [{"kind": s.kind, "start_ms": s.start_ms} for s in timeline.sessions],
         },
     }
 

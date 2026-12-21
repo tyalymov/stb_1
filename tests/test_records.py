@@ -30,7 +30,7 @@ def _steps(tmp_path: Path, *kinds: str) -> list[StepSpec]:
 
 def _records(store: Store, build: str = "latest", repo_root: Path | None = None) -> Run:
     """The run ``analyze`` would read for a build."""
-    return records.load(store, records.select(store, build), repo_root=repo_root)
+    return records.load(store, store.find_build(build), repo_root=repo_root)
 
 
 def _pass(
@@ -46,12 +46,12 @@ def _pass(
     )
 
 
-def test_sessions_follow_the_pipeline_with_span_times_host_and_tree(tmp_path: Path) -> None:
-    """One session per operation; time is the span of its commands; host and tree come along."""
+def test_sessions_follow_the_pipeline_with_span_times_and_host(tmp_path: Path) -> None:
+    """One session per operation; time is the span of its commands; the host comes along."""
     ids = _pass(tmp_path, kinds=("configure", "build", "test", "install"))
     run = _records(Store(tmp_path / "store"))
     assert [s.kind for s in run.sessions] == ["configure", "build", "test", "install"]
-    assert [s.capture for s in run.sessions] == [
+    assert [s.operation for s in run.sessions] == [
         ids["configure"],
         ids["build"],
         ids["test"],
@@ -62,10 +62,6 @@ def test_sessions_follow_the_pipeline_with_span_times_host_and_tree(tmp_path: Pa
     ends = [c.start_ms + c.duration_ms for c in run.commands if c.session == "build"]
     assert build.start_ms == min(starts)
     assert build.start_ms + build.duration_ms == max(ends)
-    assert build.hook == "postCMakeBuild"
-    assert (build.data_version.major, build.data_version.minor) == (1, 2)
-    assert build.environment.cmake_version == "4.5.0"
-    assert build.environment.generator == "Ninja"
     assert build.host is not None
     assert build.host.os_name == "macOS"
     assert build.host.logical_cpus == 12
@@ -97,7 +93,7 @@ def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path
         store, tmp_path / "b" / "build", kinds=("configure", "build"), start_ms=START_MS + 60_000
     )
     run = _records(store)
-    assert [s.capture for s in run.sessions] == [newer["configure"], newer["build"]]
+    assert [s.operation for s in run.sessions] == [newer["configure"], newer["build"]]
     assert run.header.build_dir == str((tmp_path / "b" / "build").resolve())
 
 
@@ -107,8 +103,8 @@ def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
     newer = _pass(tmp_path, kinds=("build", "test"), start_ms=START_MS + 60_000)
     store = Store(tmp_path / "store")
     run = _records(store, ids["build"].rsplit("/", 1)[1])
-    assert [s.capture for s in run.sessions] == [ids["configure"], ids["build"], ids["test"]]
-    assert [s.capture for s in _records(store).sessions] == [
+    assert [s.operation for s in run.sessions] == [ids["configure"], ids["build"], ids["test"]]
+    assert [s.operation for s in _records(store).sessions] == [
         ids["configure"],
         newer["build"],
         newer["test"],

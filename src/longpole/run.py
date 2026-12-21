@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
-from longpole.model import BuildHeader, DataVersion, Environment, HostLoad, ProcessMetrics
+from longpole.model import BuildHeader, HostLoad, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots, RootedPath
 
 WRAPPER_ROLES: Final = frozenset({"build", "cmakeBuild", "cmakeInstall", "ctest"})
@@ -51,53 +51,22 @@ Backtrace = tuple[Frame, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
-class Host:
-    """The static description of the machine, from an instrumentation index.
-
-    Attributes:
-        os_name: Operating system name.
-        os_version: Operating system version.
-        hostname: Host name.
-        processor_name: CPU model name.
-        logical_cpus: Logical CPU count.
-        physical_cpus: Physical CPU count.
-        total_memory_mib: Installed memory in MiB.
-        extra: Index fields without a field of their own, verbatim.
-    """
-
-    os_name: str | None
-    os_version: str | None
-    hostname: str | None
-    processor_name: str | None
-    logical_cpus: int | None
-    physical_cpus: int | None
-    total_memory_mib: int | None
-    extra: dict[str, object]
-
-
-@dataclass(frozen=True, kw_only=True)
 class Session:
     """One stored operation of the run: configure, build, test or install.
 
     Attributes:
         kind: Which stage of the pipeline it records.
-        capture: Id of the operation it came from, ``<key>/<kind>/<name>``.
-        hook: CMake hook whose index delivered the operation, e.g. ``postCMakeBuild``.
-        data_version: Version of CMake's instrumentation data.
+        operation: Id of the operation in the store, ``<key>/<kind>/<name>``.
         start_ms: Earliest start among its commands.
         duration_ms: From that start to the latest end among its commands.
-        environment: CMake version and generator of the tree.
         host: The machine, when the index described it.
     """
 
     kind: SessionKind
-    capture: str
-    hook: str
-    data_version: DataVersion
+    operation: str
     start_ms: int
     duration_ms: int
-    environment: Environment
-    host: Host | None
+    host: SystemInfo | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -210,7 +179,7 @@ class Command:
         start_ms: Start, milliseconds since the epoch.
         duration_ms: Wall-clock duration.
         outputs: Files it produced.
-        target: Target name as the snippet gives it; a later stage matches it to a
+        target: Target name as the snippet gives it; ``core.actions`` matches it to a
             File API id.
         source: Source file of a compile.
         language: Language as the snippet spells it (``C++``).

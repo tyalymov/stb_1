@@ -245,7 +245,7 @@ def test_other_data_names_the_build() -> None:
     )
     assert (other["build_dir"], other["source_dir"]) == ("/b", "/s")
     assert [s["kind"] for s in other["sessions"]] == ["configure", "build", "test"]
-    assert other["sessions"][1]["generator"] == "Ninja"
+    assert (other["cmake_version"], other["generator"]) == ("4.4.4", "Ninja")
 
 
 def test_action_ext_is_flattened_into_args() -> None:

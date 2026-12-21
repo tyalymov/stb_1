@@ -95,8 +95,6 @@ class SessionTimeline:
     Attributes:
         kind: Kind of the session.
         start_ms: Start of its first command, epoch milliseconds.
-        cmake_version: CMake that ran it, when known.
-        generator: CMake generator, when known.
         commands: Every command of the session, wrappers included, by start.
         actions: The session's actions, in the order they started.
         waits: The waits whose waiter is one of these actions.
@@ -104,8 +102,6 @@ class SessionTimeline:
 
     kind: SessionKind
     start_ms: int
-    cmake_version: str | None
-    generator: str | None
     commands: tuple[TimedCommand, ...]
     actions: tuple[TimedAction, ...]
     waits: tuple[Wait, ...]
@@ -202,8 +198,6 @@ def _session(
     return SessionTimeline(
         kind=session.kind,
         start_ms=session.start_ms,
-        cmake_version=session.environment.cmake_version,
-        generator=session.environment.generator,
         commands=tuple(
             TimedCommand(
                 id=c.id,

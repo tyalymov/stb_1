@@ -15,7 +15,7 @@ and `longpole.enriched` (the graph); how a plugin reaches them is in
 |-------|---------|
 | `header` | The `BuildHeader` the report gets too: `build` (the build's operation name), `key`, `tree` (`build_dir`, `cmake_version`, `generator`), `source_dir`, `source_root`, `labels` (union of the operations' labels), `tool_version`; `build_dir` and `absolute(path)` read it. `build`, `key` and `tree` are `None` for a store without a build; `source_dir` is also `None` without a configure. |
 | `roots` | The `PathRoots` of the run: every way the source root and the build directory were written (as CMake wrote them and resolved through symlinks), so that enrich classifies paths by text and gives the same ids when a symlink is gone. |
-| `sessions` | One per operation of the pass, in pipeline order (configure, build, test, install): `kind`, `capture` (the operation's id in the store, such as `<key>/build/<op time>`), `hook`, `data_version`, `start_ms`, `duration_ms`, `environment` (`cmake_version` and `generator` from the key's `tree.json`), `host` (from the manifest's `host`, `None` without it; `logical_cpus` is the machine's core count). The time is the span of the session's commands. |
+| `sessions` | One per operation of the pass, in pipeline order (configure, build, test, install): `kind`, `operation` (its id in the store, such as `<key>/build/<op time>`), `start_ms`, `duration_ms`, `host` (from the manifest's `host`, `None` without it; `logical_cpus` is the machine's core count). The time is the span of the session's commands. |
 | `targets` | `nodes` (`id`, `name`, `type`, `imported`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`, `depends`. An edge whose `dependency` is `None` carries a `fragment` instead: a link item that is no target, such as `-lm`. |
 | `commands` | One per snippet: `id` (`<session>:<n>`, numbered in the order the commands started), `session`, `role`, `command_line`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`, `trace`. `extra` holds the snippet fields that have no field of their own: `stdout`, `stderr`, `targetLabels`, `cmakeContent`, `traceFile` and whatever a newer CMake adds. `target` is the target name as the snippet gives it, `None` for a custom command that belongs to no target; commands are tied to targets by that name, and custom commands through their `outputs`. `command_line` is the line as CMake wrote it. CMake does not shell-quote it, so `argv`, a split of it, is a guess meant for display; read `command_line` for facts. `trace` is the command's compile trace in the store; see [Compile traces](#compile-traces). |
 | `tests` | The test listing: `name`, `config`, `argv`, `program`, `working_dir`, `defined_at`, `properties`. |
@@ -104,9 +104,10 @@ can remove it, so a plugin that reads it handles a missing file.
 
 ## The execution graph
 
-The graph has nodes and edges. Every node and edge records the plugin that
-made it (`by`) and an `ext`: plugin output, one key per plugin id, where a
-plugin writes only its own key.
+The graph has nodes and edges. Every node and edge has an `ext`: plugin
+output, one key per plugin id, where a plugin writes only its own key. The
+graph also keeps which plugin added each node and edge, to remove them when
+that plugin fails; a plugin does not see it.
 
 ### Nodes
 
@@ -192,8 +193,8 @@ A plugin's own node and edge types are prefixed with its id, as in
 ### Core plugins
 
 `analyze` runs the enrich hooks of the plugins matched by `--plugins` (default
-`core.*`). Each core plugin adds one kind of fact, and each edge names its
-plugin in `by`. The run order follows `requires`.
+`core.*`). Each core plugin adds one kind of fact. The run order follows
+`requires`.
 
 | Plugin | Requires | Adds |
 |--------|----------|------|
@@ -247,14 +248,14 @@ several give the same pair, the strongest reason is kept:
    backtrace and the text names it (`c links b (CMakeLists.txt:49
    target_link_libraries)`). When the dependency exists only as `depends`, the
    text says `CMake orders c after a`.
+3. Session: tests of one session that never overlapped ran one after another,
+   as `ctest` does without `-j`; each waits for the one before.
 
 The text of every reason uses target names and paths relative to their root,
 as in `link liba.dylib reads CMakeFiles/a.dir/gen_a.c.o, written by compile
 gen_a.c`, and a build event reads `custom command b.stamp is a build event of
 b, run before its link`. Action ids and File API ids are in `facts` and in the
 edge's `source` and `target`, not in the text.
-3. Session: tests of one session that never overlapped ran one after another,
-   as `ctest` does without `-j`; each waits for the one before.
 
 A wait is dropped when the measured times rule it out: the waited-for action
 ended more than 2 ms after the waiter started. This is how a wait that the

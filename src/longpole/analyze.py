@@ -4,13 +4,14 @@ Plugins of the enrich stage add nodes and edges through an
 :class:`~longpole.plugins.api.EnrichContext`; plugins of the analyze stage then
 read the same graph through an :class:`~longpole.plugins.api.AnalyzeContext`
 and each write one section. Nothing is written to disk in between. Only this
-module and the ``analyze`` command import the graph, so only ``analyze`` pays
-for ``networkx``.
+module imports the graph, and only the ``analyze`` command imports this module,
+so only ``analyze`` pays for ``networkx``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from longpole.graph import ExecutionGraph
 from longpole.model import PluginStatus
@@ -25,19 +26,32 @@ from longpole.plugins.api import (
     Plugin,
 )
 from longpole.report import Report, ReportDraft
+from longpole.run import Run
 
 
-def analyze_run(graph: ExecutionGraph, plugins: Sequence[Plugin], *, top: int) -> Report:
-    """Build the graph of the run in ``graph`` and make the report of its build.
+@dataclass(frozen=True, kw_only=True)
+class Analysis:
+    """What analyzing a run made.
 
-    ``plugins`` must be in run order and ``graph`` must be empty; on return it
-    holds what the enrich plugins added. A plugin that did not end ``ok`` in
-    enrich does not analyze, and a plugin that requires one that did not end
-    ``ok`` is skipped. A plugin that fails is recorded and what it added or
-    wrote is removed; the report is still made. The report has the run's
-    header and warnings, and one status per plugin that ran in either stage.
+    Attributes:
+        report: The report of the build.
+        graph: The graph the enrich plugins built, for a test to look at.
     """
-    run = graph.run
+
+    report: Report
+    graph: ExecutionGraph
+
+
+def analyze_run(run: Run, plugins: Sequence[Plugin], *, top: int) -> Analysis:
+    """Build the graph of the run and make the report of its build.
+
+    ``plugins`` must be in run order. A plugin that did not end ``ok`` in enrich
+    does not analyze, and a plugin that requires one that did not end ``ok`` is
+    skipped. A plugin that fails is recorded and what it added or wrote is
+    removed; the report is still made. The report has the run's header and
+    warnings, and one status per plugin that ran in either stage.
+    """
+    graph = ExecutionGraph(run)
 
     def enrich(plugin: EnrichHook) -> tuple[str, ...]:
         context = EnrichContext(plugin_id=plugin.id, run=run, _graph=graph)
@@ -54,12 +68,13 @@ def analyze_run(graph: ExecutionGraph, plugins: Sequence[Plugin], *, top: int) -
     prior = engine.prior_states(enriched)
     ready = [plugin for plugin in plugins if prior.get(plugin.id, "ok") == "ok"]
     analyzed = engine.run_stage(ANALYZE, ready, analyze, prior, on_failure=draft.discard)
-    return Report(
+    report = Report(
         header=run.header,
         sections=draft.sections(),
         plugins=_merged(plugins, (enriched, analyzed)),
         warnings=run.warnings,
     )
+    return Analysis(report=report, graph=graph)
 
 
 def _merged(
