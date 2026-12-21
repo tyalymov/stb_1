@@ -377,7 +377,7 @@ def test_queries_see_what_earlier_plugins_added() -> None:
         seen["unknown"] = len(ctx.edges("writes", source="nope")) + len(
             ctx.edges("writes", target="nope")
         )
-        assert ctx.node("nope") is None
+        assert ctx.node(link_id("z::@1")) is None
         assert ctx.node(link_id("a::@1")) is not None
 
     result = _analyze(
@@ -479,7 +479,7 @@ def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
         ctx.set_ext(link.id, {"hot": True})
         seen["ext"] = ctx.ext(link.id, "acme.reader")
         seen["node"] = ctx.node(link.id)
-        seen["missing"] = ctx.node("nope")
+        seen["missing"] = ctx.node(link_id("z::@1"))
         seen["belongs"] = [e.target for e in ctx.edges("belongs_to", source=link.id)]
         seen["command"] = ctx.command("build:2").role
         seen["top"] = ctx.top
@@ -733,12 +733,17 @@ def test_each_graph_and_section_call_refuses_a_type_the_plugin_did_not_declare(
     assert (result.graph.nodes, result.graph.edges, result.report.sections) == ((), (), {})
 
 
-def test_node_of_a_missing_id_is_none_and_no_read() -> None:
-    """With no node there is no type to check, so a plugin that reads nothing may ask."""
+def test_node_of_a_missing_id_is_none_if_its_type_is_read_and_refused_if_not() -> None:
+    """The id names the type, so a missing node is checked as an existing one is."""
     seen: list[object] = []
-    result = _analyze(Probe("acme.a", lambda ctx: seen.append(ctx.node("action:nope"))))
-    assert _status(result, "acme.a").status == "ok"
+    reader = Probe("acme.a", lambda ctx: seen.append(ctx.node(link_id("z::@1"))), reads=("action",))
+    assert _status(_analyze(core_actions.PLUGIN, reader), "acme.a").status == "ok"
     assert seen == [None]
+
+    stranger = Probe("acme.a", lambda ctx: ctx.node(link_id("z::@1")))
+    status = _status(_analyze(stranger), "acme.a")
+    message = 'PluginError: plugin acme.a reads "action", which is not in its reads'
+    assert (status.status, status.message) == ("failed", message)
 
 
 def _reads_own_nodes(ctx: AnalyzeContext) -> None:

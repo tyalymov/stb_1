@@ -52,8 +52,9 @@ class AnalyzeContext:
     The node or edge an ``ext`` call or an edge end names must be of a type
     in ``reads`` or ``writes``.
 
-    What a read returns is a copy: changing it changes nothing in the graph
-    or the report, so no plugin can alter another's data past the checks.
+    What a graph, ``ext`` or section read returns is a copy: changing it
+    changes nothing in the graph or the report, so no plugin can alter
+    another's data past the checks. The run is not copied (see :attr:`run`).
 
     Attributes:
         plugin_id: The plugin this context was made for.
@@ -73,7 +74,9 @@ class AnalyzeContext:
     def run(self) -> Run:
         """The run: header, path roots, sessions, targets, commands and tests.
 
-        Its ``roots`` classify a path without asking the file system.
+        Its ``roots`` classify a path without asking the file system. Every
+        plugin gets the same run, and a change to it is not rolled back, so a
+        plugin must not change it, the dicts in it included.
         """
         return self._graph.run
 
@@ -86,15 +89,14 @@ class AnalyzeContext:
         return self._graph.command(id)
 
     def node(self, id: str) -> Node | None:
-        """The node with this id, or ``None``; a read of the node's type.
+        """The node with this id, or ``None``; a read of the type the id names.
 
-        A missing node is no read: no type is known, and nothing was seen.
+        The type comes from the id, so a missing node is checked as well, and
+        the outcome does not depend on what the plugins before it added.
         """
+        self._check("reads", node_type(id))
         found = self._graph.node(id)
-        if found is None:
-            return None
-        self._check("reads", found.type)
-        return _copied(found)
+        return None if found is None else _copied(found)
 
     def nodes(self, type: str) -> tuple[Node, ...]:
         """The nodes of one type, in the order they were added."""

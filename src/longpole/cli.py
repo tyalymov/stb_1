@@ -54,7 +54,9 @@ app = App(
     version=f"longpole {__version__}",
     # Fixed width, so the help text does not depend on the terminal it is printed to.
     console=Console(width=100),
-    help_format="plaintext",
+    # reStructuredText joins the lines of a paragraph, so an option's help
+    # wrapped in a docstring is wrapped again to the width, not kept ragged.
+    help_format="rst",
     result_action="return_int_as_exit_code_else_zero",
     default_parameter=Parameter(negative="", show_default=False, show_choices=False),
 )
@@ -65,7 +67,8 @@ app.command(capture.capture)
 app.command(analyze.analyze)
 app.command(export.export)
 app.command(store.app)
-app.command(cmake_module.cmake_module)
+# Its help shows CMake code, whose line breaks must stay as they are.
+app.command(cmake_module.cmake_module, help_format="plaintext")
 
 
 @app.meta.default

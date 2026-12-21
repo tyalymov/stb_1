@@ -4,7 +4,8 @@ The store keeps what CMake wrote and parses it when read, so a test that wants
 known numbers in a store writes an index, its snippets, the content file and a
 File API reply into a build tree of its own, and lets the real
 :func:`longpole.capture.record` store them. :func:`sample_pass` does that for a
-configure, a build, a test run and an install of a small chain project.
+small chain project: a configure, a build and a test run by default, and an
+install only when its ``kinds`` asks for one.
 """
 
 from __future__ import annotations

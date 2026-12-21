@@ -118,6 +118,10 @@ def test_a_read_without_a_selected_writer_is_refused_with_the_guides_message(
     ("plugins", "message"),
     [
         (
+            [Probe("acme.slow"), Probe("acme.slow")],
+            "plugin ids must be unique; given more than once: acme.slow",
+        ),
+        (
             [Probe("acme.slow", reads=["action"])],
             "plugin acme.slow has no reads tuple of strings",
         ),
@@ -129,6 +133,10 @@ def test_a_read_without_a_selected_writer_is_refused_with_the_guides_message(
             [Probe("acme.slow", writes=("section:core.summary",))],
             'plugin acme.slow declares writes "section:core.summary"; a plugin writes core types '
             "and its own acme.slow.*, section:acme.slow and ext:acme.slow only",
+        ),
+        (
+            [Probe("acme", writes=("acme.b.t",)), Probe("acme.b")],
+            'plugin acme declares writes "acme.b.t", which belongs to plugin acme.b',
         ),
         (
             [

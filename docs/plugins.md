@@ -130,12 +130,17 @@ writes, in the order they run.
 runs. If a check fails, the command prints the first problem it found, writes
 no report and exits with 1. The messages:
 
+- Two selected plugins have one id:
+  `plugin ids must be unique; given more than once: acme.slow`.
 - A declaration is not a tuple of strings:
   `plugin acme.slow has no reads tuple of strings`.
 - A declared name is not a data type, here a typo for `action`:
   `plugin acme.slow: reads holds "actions", which is not a data type`.
 - A plugin declares a type it may not write:
   `plugin acme.slow declares writes "section:core.summary"; a plugin writes core types and its own acme.slow.*, section:acme.slow and ext:acme.slow only`.
+- A plugin declares a type of a selected plugin whose id extends its own
+  ([Data types](#data-types)):
+  `plugin acme declares writes "acme.b.t", which belongs to plugin acme.b`.
 - A selected plugin reads a type that no selected plugin writes. Here
   `core.schedule`, the only writer of the waits, is left out:
 
@@ -161,10 +166,10 @@ plugin acme.slow reads "file", which is not in its reads
 
 | Call | What it does | Counts as |
 |------|--------------|-----------|
-| `run` | The run, read-only: header, path roots, sessions, targets, commands and tests. | Nothing: the run is always there. |
+| `run` | The run: header, path roots, sessions, targets, commands and tests. A plugin must not change it. | Nothing: the run is always there. |
 | `top` | How many entries a "slowest ..." list should hold (`--top`). | Nothing. |
 | `command(id)` | One command of the run. | Nothing. |
-| `node(id)` | The node with the id, or `None`. | A read of the type of the node it finds. When no node has the id, it reads nothing. |
+| `node(id)` | The node with the id, or `None`. | A read of the type the id names, also when no node has the id. |
 | `nodes(type)` | The nodes of one type. | A read of `type`. |
 | `edges(type, source=, target=)` | The edges of one type, from or to one node if given. | A read of `type`. The nodes at the ends are not read. |
 | `ext(node_or_edge, plugin_id)` | The entry of one plugin, this one or another, in the `ext` of a node or an edge, or `None`. | A read of `ext:<plugin_id>`. The type of the node or edge must be in `reads` or `writes`. |
@@ -176,8 +181,14 @@ plugin acme.slow reads "file", which is not in its reads
 | `set_ext(node_or_edge, data)` | Writes this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). | A write of `ext:<own id>`. The type of the node or edge must be in `reads` or `writes`. |
 | `set_section(data, version=...)` | Writes this plugin's one section, once. `data` is a dataclass or plain JSON. | A write of `section:<own id>`. |
 
-The reads see what earlier plugins and this one added. A read gives a copy: a
-plugin may change what it gets, and the graph and the report do not change.
+The reads see what earlier plugins and this one added. A read of the graph,
+of `ext` or of a section gives a copy: a plugin may change what it gets, and
+the graph and the report do not change.
+
+`run` and `command()` give the run itself, not a copy. Every plugin gets the
+same run, and longpole does not roll back a change to it when a plugin fails.
+So a plugin must not change the run, the dicts in it included:
+`Command.extra`, `TestDefinition.properties` and the `host` of the header.
 
 Whether `file()` or `target()` makes a node depends on the plugins that ran
 before, and a declaration must not depend on that. So both calls are always
@@ -185,8 +196,11 @@ writes, and a plugin that reads `file` runs after every plugin that can make
 a file node. `tests/test_ctx_file_is_a_write.py` shows both rules.
 
 The type of a node follows from its id (see [graph.md](graph.md#ids)), so
-`ext()`, `set_ext()` and `add_edge()` check the type of a node even when no
-node has the id yet. The message names the type to declare:
+`node()`, `ext()`, `set_ext()` and `add_edge()` check the type of a node even
+when no node has the id yet, and their outcome does not depend on the
+plugins that ran before. `node()` needs the type in `reads` and refuses with
+the message above. The other three accept a type in `reads` or `writes`, and
+their message names the type to declare:
 
 ```text
 plugin acme.slow uses node "file:source:a.c" of type file; declare "file" in its reads or writes

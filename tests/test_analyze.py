@@ -262,7 +262,6 @@ class Probe:
             {
                 "ext": ctx.ext(action.id, "acme.probe"),
                 "things": [n.id for n in ctx.nodes("acme.probe.thing")],
-                "bad": ctx.node("thing:1") is not None,
             },
             version=1,
         )
@@ -312,7 +311,6 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     assert report.sections["acme.probe"].data == {
         "ext": {"seen": True},
         "things": ["acme.probe.thing:1"],
-        "bad": False,
     }
     assert set(report.sections) == SECTIONS | {"acme.probe"}
 
