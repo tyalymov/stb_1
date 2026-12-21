@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -17,10 +18,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from longpole.cmake.tooling import data_version_for_line
 from longpole.commands.enable import query_options
 
 CAPTURE_STUB = Path(__file__).with_name("capture_stub.py")
+
+
+def clang_with_traces() -> tuple[str, str]:
+    """Configure arguments that compile with Clang and ``-ftime-trace``; skip without Clang.
+
+    The flag is Clang's, and GCC, the default compiler on Linux, fails the configure on it.
+    """
+    clang = shutil.which("clang")
+    if clang is None:
+        pytest.skip("-ftime-trace is a Clang flag and clang is not on PATH")
+    return f"-DCMAKE_C_COMPILER={clang}", "-DCMAKE_C_FLAGS=-ftime-trace"
 
 
 def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:

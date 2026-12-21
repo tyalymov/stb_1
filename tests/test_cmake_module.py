@@ -438,7 +438,11 @@ def test_module_says_so_when_the_generator_records_no_steps(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
     """Xcode builds do not go through the launcher, so the module warns and registers nothing."""
-    if subprocess.run(["xcodebuild", "-version"], capture_output=True).returncode != 0:
+    xcodebuild = shutil.which("xcodebuild")
+    if (
+        xcodebuild is None
+        or subprocess.run([xcodebuild, "-version"], capture_output=True).returncode
+    ):
         pytest.skip("Xcode is not installed")
     project = make_project("module", tmp_path, cmake_binary, "Xcode")
     cmake_dir = project.source_dir / "cmake"

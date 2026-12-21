@@ -13,7 +13,7 @@ from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
-from tests.support.cmake import CMakeProject
+from tests.support.cmake import CMakeProject, clang_with_traces
 
 
 def _records(store: Path, repo_root: Path | None = None) -> Run:
@@ -61,9 +61,7 @@ def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_on_path: Path)
     project = make_project("chain", tmp_path, cmake_on_path)
     store = tmp_path / "store"
     assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
-    configured = project.configure("-DCMAKE_C_FLAGS=-ftime-trace")
-    if "Clang" not in configured.stdout:
-        pytest.skip("-ftime-trace is a Clang flag")
+    project.configure(*clang_with_traces())
     project.build()
 
     run = _records(store)

@@ -30,7 +30,12 @@ from tests.support.captures import (
     record_index,
     sample_steps,
 )
-from tests.support.cmake import CMakeProject, InstrumentationQuery, instrumentation_options
+from tests.support.cmake import (
+    CMakeProject,
+    InstrumentationQuery,
+    clang_with_traces,
+    instrumentation_options,
+)
 
 CHAIN_BUILD_ROLES = {"custom": 3, "compile": 3, "link": 3, "cmakeBuild": 1}
 KEY = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d{4}_([0-9a-f]{6})$")
@@ -178,6 +183,7 @@ def test_a_plain_build_tool_run_is_stored_with_the_next_hook(
     _instrument(project, store_dir, *EVERY_HOOK)
     project.configure()
     project.run_build_tool()
+    project.waited_snippet("build")
     assert _kinds(Store(store_dir)) == ["configure"]
     project.run_ctest()
 
@@ -392,9 +398,7 @@ def test_compile_traces_are_stored_with_their_build(tmp_path: Path, cmake_binary
     project = make_project("chain", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
     _instrument(project, store_dir, "postGenerate", "postCMakeBuild")
-    configured = project.configure("-DCMAKE_C_FLAGS=-ftime-trace")
-    if "Clang" not in configured.stdout:
-        pytest.skip("-ftime-trace is a Clang flag")
+    project.configure(*clang_with_traces())
     project.build()
 
     (build,) = Store(store_dir).operations(("build",))
