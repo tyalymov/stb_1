@@ -1,10 +1,11 @@
 # Writing a plugin
 
 longpole records what CMake writes with `longpole capture`, the callback,
-which is core code. What it recorded goes through four stages: assemble,
-enrich, analyze and export. The `analyze` command runs the first three in
-memory and writes the report. The `export` command runs the last one. Every
-piece of work in the stages is done by a plugin. The built-in plugins
+which is core code. The `analyze` command reads what was recorded for one
+build into a run, which is core code too. It then runs two stages over the
+run in memory, enrich and analyze, and writes the report. The `export`
+command runs the third stage, export. Every piece of work in the stages is
+done by a plugin. The built-in plugins
 (`core.*`) and the plugins other packages install have the same rights and go
 through the same checks. The `clang`
 plugin is a worked example that lives in this repository: see
@@ -13,8 +14,7 @@ plugin is a worked example that lives in this repository: see
 The project is pre-alpha. The only API this page promises is what
 `longpole.plugins.api` defines, and the model types it names:
 `longpole.enriched`, `longpole.run`, `longpole.report`, `longpole.paths`,
-`longpole.model.Manifest` (in `CaptureInput.manifest`),
-`longpole.model.BuildHeader` (in `Report.header`) and
+`longpole.model.BuildHeader` (in `Run.header` and `Report.header`) and
 `longpole.errors.PluginError`, which context methods raise.
 Everything else may change.
 
@@ -30,7 +30,7 @@ A plugin is an object, not a class, with these attributes:
 | `requires` | A tuple of ids of plugins that must be selected with this one and run before it. It can be empty. |
 
 A plugin takes part in a stage by having a method with the name of the stage:
-`assemble`, `enrich`, `analyze` or `export`. All hooks are optional;
+`enrich`, `analyze` or `export`. All hooks are optional;
 use the ones you need. A hook gets one context object and returns a tuple of
 warning strings, empty if there are none.
 
@@ -119,33 +119,18 @@ run and the graph hold is in [graph.md](graph.md).
 
 CMake calls `longpole capture` after each configure, build, install, workflow
 and ctest run, and it copies what CMake wrote into the store. That is core
-code, and no plugin runs there; a plugin reads what was stored from assemble
-on. When a plugin needs to store something CMake does not write, such as
-Ninja's `.ninja_log` or the statistics of a distributed build, a capture hook
-can come back as an extension of the plugin API.
-
-### Assemble
-
-Assemble reads the operations of one pass from the store and builds the run
-in memory. `AssembleContext` has:
-
-- `captures`: a tuple of `CaptureInput`, one per operation of the pass, each
-  with `kind`, `operation` and `manifest`. `operation.path` is the operation's
-  folder, with CMake's snippets at the top as the callback stored them, and
-  `operation.key_dir` is the folder of its configure key, which holds the
-  content file (`docs/store-format.md`).
-- `tree`: the build directory, CMake version and generator of the pass.
-- `roots`: the path roots, fixed before any plugin runs.
-- `records()`: the sessions, targets, commands and tests. Only `core.cmake` sets
-  them. A plugin that needs command ids requires `core.cmake` and reads them
-  here. It returns `None` if no plugin set them.
-- `set_ext(data)`: write this plugin's entry under `ext` of the run.
+code, and no plugin runs there. Reading the stored files of a build into the
+run is core code as well, so a plugin starts from the run. When a plugin
+needs to store something CMake does not write, such as Ninja's `.ninja_log`
+or the statistics of a distributed build, a capture hook can come back as an
+extension of the plugin API.
 
 ### Enrich
 
 Enrich builds the execution graph over the run, in memory. `EnrichContext` has:
 
-- `run`: the run, read-only, and `roots`: the path roots as assemble knew them.
+- `run`: the run, read-only, and `roots`: its path roots, which classify a
+  path without asking the file system.
 - `add_node(node)`: add an `ActionNode`, or a `PluginNode` whose `type` is
   `<plugin id>.<name>` and whose `id` starts with `<type>:`.
 - `file(path)` and `target(fileapi_id)`: the id of a file or target node; the
@@ -165,8 +150,8 @@ read the store ([graph.md](graph.md#compile-traces)).
 Analyze reads the graph enrich built and writes one section of `report.json`.
 `AnalyzeContext` has:
 
-- `run`: the run, read-only, as enrich saw it: sessions, targets, commands,
-  tests and `ext`. `top`: how many entries a "slowest ..." list should hold
+- `run`: the run, read-only, as enrich saw it: header, sessions, targets,
+  commands and tests. `top`: how many entries a "slowest ..." list should hold
   (`--top`).
 - `node(id)`, `nodes(type)`, `edges(...)`, `ext(element)` and `command(id)`:
   read the graph and the commands. The graph is read-only here.
@@ -207,8 +192,8 @@ plugin's prefix, the plugin has failed.
 
 ## ext
 
-A plugin keeps its own data in `ext[<plugin id>]`: on the run in assemble, and
-on nodes and edges in enrich. A plugin cannot write another plugin's key,
+A plugin keeps its own data in `ext[<plugin id>]` on nodes and edges in
+enrich. A plugin cannot write another plugin's key,
 because the context writes for its own plugin only. The data must be JSON.
 Every plugin can read all keys.
 
@@ -244,9 +229,9 @@ envelope: [report-format.md](report-format.md).
 A hook fails when it raises, when it calls `sys.exit`, or when it returns
 anything other than a tuple of strings. longpole then does this:
 
-- It drops everything the plugin wrote. In assemble that means records and
-  `ext`. In enrich it is nodes, edges and `ext`, removed before the
-  next plugin runs. In analyze it is the section. In export it is the text.
+- It drops everything the plugin wrote. In enrich it is nodes, edges and
+  `ext`, removed before the next plugin runs. In analyze it is the section.
+  In export it is the text.
 - It marks the plugin `failed`. Plugins that require it, directly or not, are
   marked `skipped`. The other plugins go on.
 - `analyze` still writes the report, with the statuses in `plugins`. The exit
@@ -371,7 +356,7 @@ correct.
 In this repository, `tests/support/plugins.py` has `install_plugin(root,
 monkeypatch, plugin_id=..., source=...)`. It writes a module and a `dist-info`
 directory onto `sys.path`, so `importlib.metadata` finds the entry point the
-way it finds an installed package. `plugin_source()` makes a small assemble
+way it finds an installed package. `plugin_source()` makes a small enrich
 plugin for probes.
 
 Then drive the command line through `longpole.cli.main([...])` with `tmp_path`

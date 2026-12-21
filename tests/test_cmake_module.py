@@ -400,7 +400,7 @@ def test_module_records_a_ninja_multi_config_build(
     capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Two configurations still make one report; the core.cmake plugin warns it read the first."""
+    """Two configurations still make one report, which warns that the first was read."""
     if shutil.which("ninja") is None:
         pytest.skip("ninja not on PATH")
     project = make_project("module", tmp_path, cmake_binary, "Ninja Multi-Config")
@@ -415,8 +415,7 @@ def test_module_records_a_ninja_multi_config_build(
     capsys.readouterr()
     assert main(["analyze", "--store", str(store.root), "--output-format", "json"]) == 0
     report = json.loads(capsys.readouterr().out)
-    (cmake,) = [p for p in report["plugins"] if p["id"] == "core.cmake"]
-    assert any("2 configurations in the codemodel; read the first" in w for w in cmake["warnings"])
+    assert any("2 configurations in the codemodel; read the first" in w for w in report["warnings"])
     assert "2 configurations in the codemodel" in caplog.text
     assert store.report_path(store.find_build()).is_file()
 

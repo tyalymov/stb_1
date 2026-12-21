@@ -7,10 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from longpole.assemble import assemble_run, select_pass
+from longpole import records
 from longpole.cli import main
 from longpole.paths import RootedPath
-from longpole.plugins import core_cmake
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
@@ -20,9 +19,7 @@ from tests.support.cmake import CMakeProject
 def _records(store: Path, repo_root: Path | None = None) -> Run:
     """The run ``analyze`` would read for the newest build of the store."""
     where = Store(store)
-    return assemble_run(
-        where, select_pass(where, "latest"), (core_cmake.PLUGIN,), repo_root=repo_root
-    )
+    return records.load(where, records.select(where, "latest"), repo_root=repo_root)
 
 
 @pytest.mark.cmake
@@ -99,7 +96,7 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_on_
     assert run.warnings == ()
 
 
-def _assembled(project: CMakeProject, store: Path, repo_root: Path | None = None) -> Run:
+def _built(project: CMakeProject, store: Path, repo_root: Path | None = None) -> Run:
     """Enable, configure and build ``project`` and read the run of the build."""
     assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
     project.configure()
@@ -127,7 +124,7 @@ def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
     linked = replace(
         project, source_dir=tmp_path / "link" / "source", build_dir=tmp_path / "link" / "build"
     )
-    run = _assembled(linked, tmp_path / "store")
+    run = _built(linked, tmp_path / "store")
     assert run.warnings == ()
     assert _classified(run) == (
         RootedPath(root="source", path="CMakeLists.txt"),
@@ -146,7 +143,7 @@ def test_a_build_directory_inside_the_source_tree_is_build(
     """The longest root wins: files of ``<source>/build`` are build, the rest source."""
     project = make_project("workflow", tmp_path, cmake_on_path)
     inside = replace(project, build_dir=project.source_dir / "build")
-    run = _assembled(inside, tmp_path / "store")
+    run = _built(inside, tmp_path / "store")
     assert _classified(run) == (
         RootedPath(root="source", path="CMakeLists.txt"),
         RootedPath(root="build", path="hello"),
@@ -159,8 +156,8 @@ def test_a_build_directory_inside_the_source_tree_is_build(
 def test_repo_root_moves_source_paths_of_a_real_build(tmp_path: Path, cmake_on_path: Path) -> None:
     """With a repo root above the project, source paths gain the project's directory name."""
     project = make_project("workflow", tmp_path, cmake_on_path)
-    run = _assembled(project, tmp_path / "store", tmp_path)
-    assert run.run.source_root == str(tmp_path.resolve())
+    run = _built(project, tmp_path / "store", tmp_path)
+    assert run.header.source_root == str(tmp_path.resolve())
     assert _classified(run) == (
         RootedPath(root="source", path="source/CMakeLists.txt"),
         RootedPath(root="build", path="hello"),

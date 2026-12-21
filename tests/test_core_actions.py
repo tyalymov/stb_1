@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from longpole.enriched import ActionNode
-from longpole.model import PluginStatus
 from longpole.plugins.core_actions import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
-    CMakeStandIn,
     analysed,
     build_file,
     command,
@@ -20,7 +18,7 @@ from tests.support.runs import (
 
 
 def _enrich(run: Run) -> Analysed:
-    return analysed(run, CMakeStandIn(), PLUGIN)
+    return analysed(run, PLUGIN)
 
 
 def _actions(result: Analysed) -> dict[str, ActionNode]:
@@ -215,15 +213,6 @@ def test_the_same_key_in_two_sessions_is_two_actions() -> None:
     )
     assert set(_actions(result)) == {"custom:build:g.c", "custom:build:g.c@test"}
     assert any("sessions build and test" in w for w in _warnings(result))
-
-
-def test_the_plugin_is_skipped_when_core_cmake_failed() -> None:
-    """It needs the commands core.cmake hands over."""
-    failed = PluginStatus(id="core.cmake", version="0", status="failed", elapsed_ms=1, message="x")
-    result = _enrich(run_of(command("build:1", "link", target="a"), plugins=[failed]))
-    statuses = {s.id: s.status for s in result.report.plugins}
-    assert statuses == {"core.cmake": "failed", "core.actions": "skipped"}
-    assert result.graph.nodes == ()
 
 
 def test_targets_are_nodes_only_where_a_command_names_them() -> None:

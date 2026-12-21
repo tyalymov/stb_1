@@ -1,10 +1,9 @@
 """A run: the records of one pass over a build tree, as plugins read them.
 
 A run holds sessions (one per stored operation of the pass), the target graph,
-one command per snippet, the test listing, plugin output under ``ext`` and the
-warnings raised while reading the store. It lives
-in memory only, for one ``analyze``; ``docs/graph.md`` describes what plugins
-see of it.
+one command per snippet, the test listing and the warnings raised while reading
+the store (:mod:`longpole.records`). It lives in memory only, for one
+``analyze``; ``docs/graph.md`` describes what plugins see of it.
 
 Paths are :class:`~longpole.paths.RootedPath`, so a run says nothing about
 where the build happened to live. The one exception is a command's trace file,
@@ -14,13 +13,12 @@ Unix epoch, as CMake writes them.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
-from longpole.errors import PluginError
-from longpole.model import DataVersion, Environment, HostLoad, PluginStatus, ProcessMetrics
-from longpole.paths import RootedPath
+from longpole.model import BuildHeader, DataVersion, Environment, HostLoad, ProcessMetrics
+from longpole.paths import PathRoots, RootedPath
 
 WRAPPER_ROLES: Final = frozenset({"build", "cmakeBuild", "cmakeInstall", "ctest"})
 """Roles of commands that time a whole invocation and enclose the other commands.
@@ -50,42 +48,6 @@ class Frame:
 
 Backtrace = tuple[Frame, ...]
 """Where something was defined, innermost call first."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class RunHeader:
-    """Where a run's paths are rooted, and its labels.
-
-    Attributes:
-        labels: Union of the labels of the operations of the pass.
-        tool_version: longpole version that assembled the run.
-        build_dir: The build tree, or ``None`` for a run without a build.
-        source_dir: Top source dir of the project, or ``None`` without a configure.
-        source_root: What ``source`` paths are relative to: the repo root if given, else
-            ``source_dir``.
-        source_spellings: Every spelling of the source root known at assemble:
-            as written and resolved. Enrich matches paths against these and
-            never asks the file system, so ids do not depend on it.
-        build_spellings: The same for the build directory.
-    """
-
-    labels: tuple[str, ...]
-    tool_version: str
-    build_dir: str | None
-    source_dir: str | None
-    source_root: str | None
-    source_spellings: tuple[str, ...] = ()
-    build_spellings: tuple[str, ...] = ()
-
-    def absolute(self, path: RootedPath) -> str:
-        """The path as a person reads it: joined to its root, when the run knows the root.
-
-        A path whose root is unknown stays as stored, relative to that root.
-        """
-        base = {"source": self.source_root, "build": self.build_dir}.get(path.root)
-        if base is None or path.path == ".":
-            return base or path.path
-        return f"{base.rstrip('/')}/{path.path}"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -308,97 +270,25 @@ class TestDefinition:
 
 
 @dataclass(frozen=True, kw_only=True)
-class RunRecords:
-    """What the plugin that understands CMake's files hands over: the core of a run.
+class Run:
+    """The records of one pass over a build tree.
 
     Attributes:
+        header: Which build the run is about, and where its paths are rooted.
+        roots: Every spelling of the source root and the build directory known
+            when the records were read, as written and resolved; plugins
+            classify paths against them.
         sessions: One per operation of the pass, in pipeline order.
         targets: The target graph.
         commands: One per snippet.
         tests: The test listing.
+        warnings: What reading the records noticed and the report should show.
     """
 
-    sessions: tuple[Session, ...] = ()
-    targets: TargetGraph = field(default_factory=TargetGraph)
-    commands: tuple[Command, ...] = ()
-    tests: tuple[TestDefinition, ...] = ()
-
-
-@dataclass(frozen=True, kw_only=True)
-class Run:
-    """The records of one pass and what the assemble plugins added to them.
-
-    Attributes:
-        run: Roots and labels of the run.
-        sessions: See :class:`RunRecords`.
-        targets: See :class:`RunRecords`.
-        commands: See :class:`RunRecords`.
-        tests: See :class:`RunRecords`.
-        ext: Plugin output, keyed by plugin id; each plugin writes only its own key.
-        plugins: What each assemble plugin did.
-        warnings: What assemble noticed and the report should show.
-    """
-
-    run: RunHeader
+    header: BuildHeader
+    roots: PathRoots
     sessions: tuple[Session, ...]
     targets: TargetGraph
     commands: tuple[Command, ...]
     tests: tuple[TestDefinition, ...]
-    ext: dict[str, object]
-    plugins: tuple[PluginStatus, ...]
     warnings: tuple[str, ...]
-
-
-class RunDraft:
-    """What the assemble plugins have written so far; :meth:`finish` makes the run of it.
-
-    Each plugin reaches it through its context, which fixes whose ``ext`` it
-    writes. Parts are kept per plugin, so that a plugin that failed can be
-    dropped whole: a run never holds half of a plugin's output.
-    """
-
-    def __init__(self) -> None:
-        """Start with nothing written."""
-        self._records_owner: str | None = None
-        self._records: RunRecords | None = None
-        self._ext: dict[str, dict[str, object]] = {}
-
-    def records(self) -> RunRecords | None:
-        """The records a plugin handed over, or ``None`` before that."""
-        return self._records
-
-    def set_records(self, plugin_id: str, records: RunRecords) -> None:
-        """Take the records of the run; only one plugin may give them, once.
-
-        Raises:
-            PluginError: Records were already set, by this or another plugin.
-        """
-        if self._records_owner is not None:
-            raise PluginError(
-                f"plugin {plugin_id} set the records of the run, "
-                f"but {self._records_owner} already did"
-            )
-        self._records_owner = plugin_id
-        self._records = records
-
-    def set_ext(self, plugin_id: str, data: dict[str, object]) -> None:
-        """Replace the plugin's ``ext`` entry."""
-        self._ext[plugin_id] = data
-
-    def finish(
-        self, header: RunHeader, statuses: tuple[PluginStatus, ...], warnings: tuple[str, ...]
-    ) -> Run:
-        """Build the run, leaving out what plugins that did not end ``ok`` wrote."""
-        failed = {status.id for status in statuses if status.status != "ok"}
-        records = self._records if self._records_owner not in failed else None
-        records = records or RunRecords()
-        return Run(
-            run=header,
-            sessions=records.sessions,
-            targets=records.targets,
-            commands=records.commands,
-            tests=records.tests,
-            ext={pid: data for pid, data in self._ext.items() if pid not in failed},
-            plugins=statuses,
-            warnings=warnings,
-        )

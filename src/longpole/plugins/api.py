@@ -8,18 +8,15 @@ level. The enrich and analyze contexts reach the graph, which uses
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, runtime_checkable
 
 from longpole.enriched import ActionNode, Edge, Node, Origin, PluginNode, Reason
 from longpole.errors import PluginError
-from longpole.model import Manifest, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
-from longpole.run import Command, Run, RunDraft, RunRecords, SessionKind
-from longpole.store import Operation
+from longpole.run import Command, Run
 
 if TYPE_CHECKING:
     from longpole.export import ExportDraft
@@ -31,79 +28,8 @@ PLUGIN_API_VERSION = 1
 ENTRY_POINT_GROUP = "longpole.plugins"
 """Entry point group an installed package registers its plugins in."""
 
-Stage = Literal["assemble", "enrich", "analyze", "export"]
+Stage = Literal["enrich", "analyze", "export"]
 """The stages plugins take part in, in the order they run."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class CaptureInput:
-    """One stored operation of the pass, as an assemble plugin sees it.
-
-    Attributes:
-        kind: Session kind the operation makes.
-        operation: Where it lies: its snippets, unchanged, at the top of
-            ``operation.path``, the files they name below, and the content file
-            of its configure under ``operation.key_dir``.
-        manifest: The operation's manifest.
-    """
-
-    kind: SessionKind
-    operation: Operation
-    manifest: Manifest
-
-
-@dataclass(frozen=True, kw_only=True)
-class AssembleContext:
-    """What an assemble plugin gets: the operations of one pass and a narrow way to write the run.
-
-    A plugin writes only its own ``ext`` entry, so plugins have equal rights
-    whatever their origin. The records (sessions, targets, commands, tests) come
-    from the one plugin that understands CMake's files, ``core.cmake``; a plugin
-    that needs command ids requires it and reads :meth:`records`.
-
-    Attributes:
-        plugin_id: The plugin this context was made for.
-        tree: The build tree of the pass, or ``None`` when its ``tree.json`` is missing.
-        captures: The operations of the pass in pipeline order.
-        roots: Path roots, fixed before any plugin runs.
-    """
-
-    plugin_id: str
-    tree: Tree | None
-    captures: tuple[CaptureInput, ...]
-    roots: PathRoots
-    _draft: RunDraft
-
-    def records(self) -> RunRecords | None:
-        """Records set by an earlier plugin, or ``None``."""
-        return self._draft.records()
-
-    def set_records(self, records: RunRecords) -> None:
-        """Hand over the records of the run; ``core.cmake`` does this.
-
-        Raises:
-            PluginError: Another plugin, or this one, already set them.
-        """
-        self._draft.set_records(self.plugin_id, records)
-
-    def set_ext(self, data: dict[str, object]) -> None:
-        """Replace this plugin's entry under ``ext``; no other entry can be written.
-
-        The data is checked here, while the plugin is still the one running, so
-        that data JSON cannot hold fails this plugin and not the write of the run.
-
-        Raises:
-            ValueError: ``data`` cannot be written as JSON.
-        """
-        try:
-            text = json.dumps(data)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(f"ext data of plugin {self.plugin_id} is not JSON: {exc}") from exc
-        self._draft.set_ext(self.plugin_id, cast(dict[str, object], json.loads(text)))
-
-
-def _known(directory: str | None) -> tuple[str, ...]:
-    return () if directory is None else (directory,)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -126,13 +52,8 @@ class EnrichContext:
 
     @property
     def roots(self) -> PathRoots:
-        """The path roots as assemble knew them; classifying a path never asks the file system."""
-        header = self.run.run
-        return PathRoots(
-            source=header.source_spellings or _known(header.source_root),
-            build=header.build_spellings or _known(header.build_dir),
-            resolve=False,
-        )
+        """The path roots of the run; classifying a path never asks the file system."""
+        return replace(self.run.roots, resolve=False)
 
     def add_node(self, node: ActionNode | PluginNode) -> None:
         """Add an action, or a node of type ``<plugin id>.<name>`` with an id ``<type>:...``.
@@ -208,8 +129,7 @@ class AnalyzeContext:
 
     Plugins run one after another; the section of an earlier one can be read,
     and a plugin that needs it requires that plugin. If a plugin fails, its
-    section is removed. A plugin whose assemble or enrich did not end ``ok`` is
-    not called.
+    section is removed. A plugin whose enrich did not end ``ok`` is not called.
 
     Attributes:
         plugin_id: The plugin this context was made for.
@@ -223,7 +143,7 @@ class AnalyzeContext:
 
     @property
     def run(self) -> Run:
-        """The run being analyzed: its sessions, targets, commands, tests and ``ext``."""
+        """The run being analyzed: its header, sessions, targets, commands and tests."""
         return self._graph.run
 
     def node(self, id: str) -> Node | None:
@@ -344,19 +264,6 @@ class Plugin(Protocol):
 
 
 @runtime_checkable
-class AssembleHook(Plugin, Protocol):
-    """A plugin with the assemble hook: write its part of the run.
-
-    ``assemble`` writes through ``ctx`` and returns warnings; raising means
-    the plugin failed and nothing it wrote is kept.
-    """
-
-    def assemble(self, ctx: AssembleContext) -> tuple[str, ...]:
-        """Write this plugin's part of the run described by ``ctx``."""
-        ...
-
-
-@runtime_checkable
 class EnrichHook(Plugin, Protocol):
     """A plugin with the enrich hook: add nodes, edges and ext to the execution graph.
 
@@ -414,10 +321,6 @@ class StageSpec(Generic[H]):
 
     name: Stage
     hook: type[H]
-
-
-ASSEMBLE = StageSpec(name="assemble", hook=AssembleHook)
-"""The assemble stage."""
 
 
 ENRICH = StageSpec(name="enrich", hook=EnrichHook)

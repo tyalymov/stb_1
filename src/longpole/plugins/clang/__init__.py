@@ -295,7 +295,7 @@ class Clang:
             # a pruned file, bad JSON, another format, a number or nesting no one can read
             warnings.append(f"trace of {command.id} skipped: {exc}")
             return False
-        base = ctx.run.run.absolute(command.working_dir)
+        base = ctx.run.header.absolute(command.working_dir)
         costs: dict[RootedPath, Include] = {}
         for include in summary.includes:
             try:

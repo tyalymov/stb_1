@@ -6,12 +6,12 @@ import json
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
+from longpole.paths import PathRoots
 from longpole.plugins import core_actions
 from longpole.plugins.clang import PLUGIN
 from longpole.run import Command, Run
-from tests.support.runs import Analysed, CMakeStandIn, analysed, command, run_of
+from tests.support.runs import Analysed, analysed, command, run_of
 
 HEAVY = "/s/include/heavy.hpp"
 LIGHT = "/s/include/light.hpp"
@@ -42,7 +42,7 @@ def trace(*events: object, compiler: int = 5000) -> str:
 
 def with_clang(run: Run, *, top: int = 10) -> Analysed:
     """Analyze the run with ``core.actions`` and ``clang``."""
-    return analysed(run, CMakeStandIn(), core_actions.PLUGIN, PLUGIN, top=top)
+    return analysed(run, core_actions.PLUGIN, PLUGIN, top=top)
 
 
 def traced(
@@ -50,15 +50,14 @@ def traced(
     traces: Mapping[int, str | None],
     *,
     compiles: int = 2,
-    header: dict[str, Any] | None = None,
+    roots: PathRoots | None = None,
     top: int = 10,
 ) -> Analysed:
     """Analyze a run of compiles ``build:1`` (``a.cpp``), ``build:2``, ... with these traces.
 
     ``traces[n]`` is the text of the trace of ``build:n``, written to ``trace<n>.json``
     in ``directory``; ``None`` points the command at that file without writing it, as
-    after a prune. ``header`` replaces fields of the run header, such as the root
-    spellings.
+    after a prune. ``roots`` replaces the run's path roots.
     """
     commands: list[Command] = []
     for n in range(1, compiles + 1):
@@ -71,7 +70,7 @@ def traced(
         source = f"{'abcdef'[n - 1]}.cpp"
         commands.append(command(f"build:{n}", "compile", target="app", source=source, trace=file))
     run = run_of(*commands)
-    return with_clang(replace(run, run=replace(run.run, **(header or {}))), top=top)
+    return with_clang(replace(run, roots=roots or run.roots), top=top)
 
 
 def two_traces() -> dict[int, str]:

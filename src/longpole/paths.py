@@ -61,8 +61,9 @@ class PathRoots:
         source: Spellings of the source root; empty when it is unknown.
         build: Spellings of the build directory; empty when it is unknown.
         resolve: Whether a path that matches no root as written is looked up
-            through symlinks. Assemble, which reads the live tree, does; enrich
-            must not, or the same run would give other ids on another day.
+            through symlinks. Reading the records, which sees the live tree,
+            does; enrich must not, or the same run would give other ids on
+            another day.
     """
 
     source: tuple[str, ...]

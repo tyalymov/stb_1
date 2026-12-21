@@ -6,7 +6,6 @@ from longpole.plugins import core_actions, core_files, core_tests
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
-    CMakeStandIn,
     analysed,
     command,
     listed_test,
@@ -18,7 +17,7 @@ APP = target("app::@1", "app", type_="EXECUTABLE", artifacts=("app",))
 
 
 def _enrich(run: Run) -> Analysed:
-    plugins = [CMakeStandIn(), core_actions.PLUGIN, core_files.PLUGIN, core_tests.PLUGIN]
+    plugins = [core_actions.PLUGIN, core_files.PLUGIN, core_tests.PLUGIN]
     return analysed(run, *plugins)
 
 

@@ -48,7 +48,6 @@ def sample() -> Report:
                     "slowest_targets": [],
                     "slowest_custom": [],
                     "hints": [],
-                    "ext": {"acme.x": [1, None]},
                 },
             ),
             "acme.probe": Section(version=3, data="anything"),

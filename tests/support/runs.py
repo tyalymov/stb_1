@@ -1,4 +1,4 @@
-"""Hand-made runs for tests of the stages after assemble, and a way to analyze one in memory."""
+"""Hand-made runs for tests of the plugins, and a way to analyze one in memory."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from pathlib import Path
 from longpole.analyze import analyze_run
 from longpole.enriched import Graph
 from longpole.graph import ExecutionGraph
-from longpole.model import BuildHeader, PluginStatus, Tree
-from longpole.paths import RootedPath
+from longpole.model import BuildHeader, Tree
+from longpole.paths import PathRoots, RootedPath
 from longpole.plugins.api import Plugin
 from longpole.report import Report
 from longpole.run import (
@@ -19,7 +19,6 @@ from longpole.run import (
     Frame,
     Output,
     Run,
-    RunHeader,
     SessionKind,
     Source,
     Target,
@@ -29,16 +28,6 @@ from longpole.run import (
 )
 
 BUILD = RootedPath(root="build", path=".")
-
-
-@dataclass
-class CMakeStandIn:
-    """Stands in for ``core.cmake``, which the enrich plugins require; it has no enrich hook."""
-
-    id: str = "core.cmake"
-    requires: tuple[str, ...] = ()
-    version: str = "1"
-    api_version: int = 1
 
 
 def build_file(path: str) -> RootedPath:
@@ -158,49 +147,33 @@ def listed_test(
     )
 
 
+HEADER = BuildHeader(
+    build="2026-12-17_10-15-00.123",
+    key="2026-12-17_10-14-00.0000_a1b2c3",
+    tree=Tree(build_dir="/b", cmake_version="4.4.4", generator="Ninja"),
+    source_dir="/s",
+    source_root="/s",
+    labels=(),
+    tool_version="0",
+)
+"""The header of every hand-made run: a build of ``/b``, configured from ``/s``."""
+
+
 def run_of(
     *commands: Command,
     targets: Sequence[Target] = (),
     edges: Sequence[TargetEdge] = (),
     tests: Sequence[TestDefinition] = (),
-    plugins: Sequence[PluginStatus] | None = None,
 ) -> Run:
-    """A run of the commands and targets, with an ok ``core.cmake`` unless ``plugins`` says else."""
-    statuses = (
-        (PluginStatus(id="core.cmake", version="0", status="ok", elapsed_ms=1),)
-        if plugins is None
-        else tuple(plugins)
-    )
+    """A run of the commands, targets and tests, with :data:`HEADER` and its roots."""
     return Run(
-        run=RunHeader(
-            labels=(),
-            tool_version="0",
-            build_dir="/b",
-            source_dir="/s",
-            source_root="/s",
-        ),
+        header=HEADER,
+        roots=PathRoots(source=("/s",), build=("/b",)),
         sessions=(),
         targets=TargetGraph(nodes=tuple(targets), edges=tuple(edges)),
         commands=commands,
         tests=tuple(tests),
-        ext={},
-        plugins=statuses,
         warnings=(),
-    )
-
-
-def header_of(header: RunHeader) -> BuildHeader:
-    """The report header of a hand-made run: its roots, labels and build tree."""
-    return BuildHeader(
-        build="2026-12-17_10-15-00.123",
-        key="2026-12-17_10-14-00.0000_a1b2c3",
-        tree=None
-        if header.build_dir is None
-        else Tree(build_dir=header.build_dir, cmake_version="4.4.4", generator="Ninja"),
-        source_dir=header.source_dir,
-        source_root=header.source_root,
-        labels=header.labels,
-        tool_version=header.tool_version,
     )
 
 
@@ -220,5 +193,5 @@ class Analysed:
 def analysed(run: Run, *plugins: Plugin, top: int = 10) -> Analysed:
     """Run the plugins, in the order given, over the run in memory, as ``analyze`` does."""
     graph = ExecutionGraph(run)
-    report = analyze_run(graph, plugins, top=top, header=header_of(run.run))
+    report = analyze_run(graph, plugins, top=top)
     return Analysed(graph=graph.freeze(), report=report)

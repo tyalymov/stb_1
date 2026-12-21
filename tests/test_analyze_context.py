@@ -14,7 +14,7 @@ from longpole.plugins import engine
 from longpole.plugins.api import ENRICH, AnalyzeContext, EnrichContext, Plugin
 from longpole.report import Report
 from longpole.run import Run
-from tests.support.runs import analysed, command, header_of, run_of, target
+from tests.support.runs import HEADER, analysed, command, run_of, target
 
 
 @dataclass
@@ -76,7 +76,7 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
     assert report.sections["acme.a"].version == 2
     assert report.sections["acme.a"].data == {"names": ["a", "b"]}
     assert report.sections["acme.b"].data == {"n": [1, None]}
-    assert report.header == header_of(_run().run)
+    assert report.header == HEADER
     assert [s.status for s in report.plugins] == ["ok", "ok"]
 
 
@@ -107,7 +107,7 @@ def test_the_context_reads_the_graph_and_the_run() -> None:
         with pytest.raises(KeyError):
             ctx.ext("nope")
 
-    core = engine.select("core.cmake,core.actions", ENRICH)
+    core = engine.select("core.actions", ENRICH)
     reader = Probe("acme.reader", analyze, on_enrich=enrich, requires=("core.actions",))
     report = _analyze(*core, reader, top=7)
     assert _status(report, "acme.reader").status == "ok", _status(report, "acme.reader")

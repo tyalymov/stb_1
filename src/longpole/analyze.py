@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from longpole.graph import ExecutionGraph
-from longpole.model import BuildHeader, PluginStatus
+from longpole.model import PluginStatus
 from longpole.plugins import engine
 from longpole.plugins.api import (
     ANALYZE,
@@ -27,21 +27,15 @@ from longpole.plugins.api import (
 from longpole.report import Report, ReportDraft
 
 
-def analyze_run(
-    graph: ExecutionGraph,
-    plugins: Sequence[Plugin],
-    *,
-    top: int,
-    header: BuildHeader,
-) -> Report:
-    """Build the graph of the run in ``graph`` and make the report of the build.
+def analyze_run(graph: ExecutionGraph, plugins: Sequence[Plugin], *, top: int) -> Report:
+    """Build the graph of the run in ``graph`` and make the report of its build.
 
     ``plugins`` must be in run order and ``graph`` must be empty; on return it
     holds what the enrich plugins added. A plugin that did not end ``ok`` in
-    assemble or enrich does not analyze, and a plugin that requires one that did
-    not end ``ok`` is skipped. A plugin that fails is recorded and what it added
-    or wrote is removed; the report is still made. The report has one status per
-    plugin that ran in any of the three stages, and the warnings of assemble.
+    enrich does not analyze, and a plugin that requires one that did not end
+    ``ok`` is skipped. A plugin that fails is recorded and what it added or
+    wrote is removed; the report is still made. The report has the run's
+    header and warnings, and one status per plugin that ran in either stage.
     """
     run = graph.run
 
@@ -49,24 +43,21 @@ def analyze_run(
         context = EnrichContext(plugin_id=plugin.id, run=run, _graph=graph)
         return plugin.enrich(context)
 
-    assembled = run.plugins
     # The engine also sees a hook that returned the wrong thing, which is a failure too.
-    enriched = engine.run_stage(
-        ENRICH, plugins, enrich, engine.prior_states(assembled), on_failure=graph.discard
-    )
+    enriched = engine.run_stage(ENRICH, plugins, enrich, on_failure=graph.discard)
     draft = ReportDraft()
 
     def analyze(plugin: AnalyzeHook) -> tuple[str, ...]:
         context = AnalyzeContext(plugin_id=plugin.id, top=top, _graph=graph, _draft=draft)
         return plugin.analyze(context)
 
-    prior = engine.prior_states(assembled, enriched)
+    prior = engine.prior_states(enriched)
     ready = [plugin for plugin in plugins if prior.get(plugin.id, "ok") == "ok"]
     analyzed = engine.run_stage(ANALYZE, ready, analyze, prior, on_failure=draft.discard)
     return Report(
-        header=header,
+        header=run.header,
         sections=draft.sections(),
-        plugins=_merged(plugins, (assembled, enriched, analyzed)),
+        plugins=_merged(plugins, (enriched, analyzed)),
         warnings=run.warnings,
     )
 

@@ -19,19 +19,18 @@ from longpole.enriched import (
 )
 from longpole.errors import PluginError
 from longpole.model import PluginStatus
-from longpole.paths import RootedPath
+from longpole.paths import PathRoots, RootedPath
 from longpole.plugins.api import EnrichContext
 from longpole.run import (
     Command,
     Output,
     Run,
-    RunHeader,
     Source,
     Target,
     TargetEdge,
     TargetGraph,
 )
-from tests.support.runs import Analysed, analysed
+from tests.support.runs import HEADER, Analysed, analysed
 
 OBJ = RootedPath(root="build", path="a.o")
 LIB = RootedPath(root="build", path="liba.a")
@@ -75,13 +74,8 @@ def _run() -> Run:
         sources=(Source(path=GEN, generated=True, language="C"),),
     )
     return Run(
-        run=RunHeader(
-            labels=(),
-            tool_version="0",
-            build_dir="/b",
-            source_dir="/s",
-            source_root="/s",
-        ),
+        header=HEADER,
+        roots=PathRoots(source=("/s",), build=("/b",)),
         sessions=(),
         targets=TargetGraph(
             nodes=(target,),
@@ -98,8 +92,6 @@ def _run() -> Run:
             _command("build:3", 5, 1, Output(path=GEN, size=7)),
         ),
         tests=(),
-        ext={},
-        plugins=(PluginStatus(id="core.cmake", version="1", status="ok", elapsed_ms=1),),
         warnings=(),
     )
 
@@ -122,7 +114,7 @@ class Probe:
 
 @dataclass
 class Passive:
-    """A plugin with no enrich hook, there only to be required, as ``core.cmake`` is."""
+    """A plugin with no enrich hook, there only to be required."""
 
     id: str
     requires: tuple[str, ...] = ()
@@ -432,31 +424,11 @@ def test_a_hook_that_returns_the_wrong_thing_is_a_failure_and_is_discarded() -> 
     assert result.graph.nodes == ()
 
 
-def test_a_plugin_whose_requirement_failed_in_assemble_is_skipped() -> None:
-    """The statuses of the run's plugins count as an earlier stage."""
-    failed = PluginStatus(id="core.cmake", version="1", status="failed", elapsed_ms=1, message="x")
-    run = replace(_run(), plugins=(failed,))
-    result = _enrich(
-        Passive("core.cmake"),
-        Probe("acme.a", _nothing, requires=("core.cmake",)),
-        Probe("acme.b", _nothing),
-        run=run,
-    )
-    skipped = _status(result, "acme.a")
-    assert skipped.status == "skipped"
-    assert skipped.message == "needs core.cmake, which failed in an earlier stage"
-    assert _status(result, "acme.b").status == "ok"
-
-
-def test_a_requirement_absent_from_assemble_blocks_even_when_selected() -> None:
-    """A plugin without the enrich hook wrote nothing here; only the run's record counts."""
-    result = _enrich(
-        Passive("core.cmake"),
-        Probe("acme.a", _nothing, requires=("core.cmake",)),
-        run=replace(_run(), plugins=()),
-    )
+def test_a_requirement_without_the_enrich_hook_blocks_even_when_selected() -> None:
+    """A plugin without the enrich hook wrote nothing to the graph, so nothing can rely on it."""
+    result = _enrich(Passive("acme.passive"), Probe("acme.a", _nothing, requires=("acme.passive",)))
     status = _status(result, "acme.a")
     assert (status.status, status.message) == (
         "skipped",
-        "needs core.cmake, which has no record in an earlier stage",
+        "needs acme.passive, which has no record in an earlier stage",
     )

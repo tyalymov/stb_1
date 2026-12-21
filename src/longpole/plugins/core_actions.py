@@ -73,7 +73,7 @@ class CoreActions:
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = ("core.cmake",)
+    requires: tuple[str, ...] = ()
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Add one action per group of commands, and ``belongs_to`` for compiles and links."""

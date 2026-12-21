@@ -10,9 +10,8 @@ from longpole.plugins import core_actions
 from longpole.plugins.clang import NO_TRACES_HINT, PLUGIN
 from longpole.report import Report, Section
 from tests.support.clang import pair, total, trace, traced, two_traces
-from tests.support.runs import CMakeStandIn
 
-PLUGINS = [CMakeStandIn(), core_actions.PLUGIN, PLUGIN]
+PLUGINS = [core_actions.PLUGIN, PLUGIN]
 
 
 def _report(tmp_path: Path, traces: dict[int, str] | None = None) -> Report:

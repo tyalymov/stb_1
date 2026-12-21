@@ -245,18 +245,17 @@ works in a CI job that recorded nothing.
 
 ## Plugins
 
-Every stage after capture runs plugins; capture itself is core code. The
-built-in plugins:
+Capture and reading what it stored into a run are core code; every stage
+after that runs plugins. The built-in plugins:
 
 | Stage | Plugins |
 |-------|---------|
-| assemble | `core.cmake` |
 | enrich | `core.actions`, `core.files`, `core.link_inputs`, `core.custom`, `core.tests`, `core.schedule` |
 | analyze | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
 | export | `core.terminal`, `core.markdown`, `core.perfetto` |
 
 `analyze` and `export` take `--plugins`, a comma-separated list of glob
-masks. `analyze` runs the assemble, enrich and analyze stages, `export` the
+masks. `analyze` runs the enrich and analyze stages, `export` the
 export stage. A mask adds the plugins it
 matches, and `-mask` removes them. The default is `core.*`. Write
 `--plugins=MASKS` when the list starts with `-`. Each command has its own

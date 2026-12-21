@@ -91,7 +91,7 @@ def test_every_plugin_gets_one_status_over_its_stages(
     assert _analyze(capsys, "--store", str(store.root))[0] == 0
     ids = [status.id for status in read_report(_report_path(store)).plugins]
     assert len(ids) == len(set(ids))
-    assert {"core.cmake", "core.actions", "core.tests", "core.summary"} <= set(ids)
+    assert {"core.actions", "core.tests", "core.summary"} <= set(ids)
     assert not {"core.terminal", "core.markdown", "core.perfetto"} & set(ids)
 
 
@@ -203,14 +203,28 @@ def test_a_failed_timeline_is_the_only_not_ok_plugin_of_the_terminal_report(
     assert "1 plugin not ok" in err
 
 
-def test_leaving_out_the_cmake_reader_is_refused(
+def test_the_records_need_no_plugin(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Reading CMake's files is core code, so one plugin that requires nothing runs alone."""
+    store = _store(tmp_path)
+    code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.utilization")
+    assert code == 0, err
+    report = read_report(_report_path(store))
+    assert [status.id for status in report.plugins] == ["core.utilization"]
+    assert list(report.sections) == ["core.utilization"]
+
+
+def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """core.actions needs core.cmake in the same command; nothing is written."""
+    """The store is broken and must be fixed or pruned; no report is written."""
     store = _store(tmp_path)
-    code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,-core.cmake")
+    build = store.find_build()
+    assert build is not None
+    victim = build.snippet_paths()[1]
+    victim.write_text("{broken", encoding="utf-8")
+    code, out, err = _analyze(capsys, "--store", str(store.root))
     assert (code, out) == (1, "")
-    assert "requires core.cmake, which is installed but not selected" in err
+    assert f"snippet file {victim}" in err
     assert not _report_path(store).exists()
 
 

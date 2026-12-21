@@ -134,7 +134,6 @@ class SummaryData:
         slowest_targets: Targets by the time of every command of their build actions.
         slowest_custom: Custom commands by duration, named by their outputs.
         hints: What is missing from the run and what to do about it.
-        ext: The ``ext`` of the run: what assemble plugins recorded about it.
     """
 
     sessions: tuple[SessionTotals, ...]
@@ -143,7 +142,6 @@ class SummaryData:
     slowest_targets: tuple[Entry, ...]
     slowest_custom: tuple[Entry, ...]
     hints: tuple[str, ...]
-    ext: dict[str, object]
 
 
 class CoreSummary:
@@ -187,7 +185,6 @@ class CoreSummary:
                     top=ctx.top,
                 ),
                 hints=_hints(run.sessions),
-                ext=dict(run.ext),
             ),
             version=SECTION_VERSION,
         )

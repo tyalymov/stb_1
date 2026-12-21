@@ -1,17 +1,16 @@
-"""A build and the operations that belong with it, read into a run."""
+"""A build and the operations that belong with it, read into a run by core code."""
 
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from longpole.assemble import assemble_run, select_pass
+from longpole import records
 from longpole.errors import SnippetFormatError, UnknownReferenceError, UsageError
-from longpole.plugins import core_cmake
-from longpole.plugins.api import AssembleContext, Plugin
 from longpole.run import Run
 from longpole.store import Store
 from tests.support.captures import (
@@ -29,16 +28,9 @@ def _steps(tmp_path: Path, *kinds: str) -> list[StepSpec]:
     return [step for kind in kinds for step in sample_steps(kind, tmp_path / "build")]
 
 
-def _records(
-    store: Store,
-    build: str = "latest",
-    repo_root: Path | None = None,
-    plugins: tuple[Plugin, ...] = (),
-) -> Run:
-    """The run ``analyze`` would read for a build: ``core.cmake``, then ``plugins``."""
-    return assemble_run(
-        store, select_pass(store, build), (core_cmake.PLUGIN, *plugins), repo_root=repo_root
-    )
+def _records(store: Store, build: str = "latest", repo_root: Path | None = None) -> Run:
+    """The run ``analyze`` would read for a build."""
+    return records.load(store, records.select(store, build), repo_root=repo_root)
 
 
 def _pass(
@@ -94,7 +86,7 @@ def test_labels_are_the_union_of_the_operations_labels(tmp_path: Path) -> None:
     """Labels of the configure and the build end up on the run, first seen first."""
     _pass(tmp_path, kinds=("configure",), labels=("sha:abc", "ci"))
     _pass(tmp_path, kinds=("build",), labels=("ci", "nightly"))
-    assert _records(Store(tmp_path / "store")).run.labels == ("sha:abc", "ci", "nightly")
+    assert _records(Store(tmp_path / "store")).header.labels == ("sha:abc", "ci", "nightly")
 
 
 def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path) -> None:
@@ -106,7 +98,7 @@ def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path
     )
     run = _records(store)
     assert [s.capture for s in run.sessions] == [newer["configure"], newer["build"]]
-    assert run.run.build_dir == str((tmp_path / "b" / "build").resolve())
+    assert run.header.build_dir == str((tmp_path / "b" / "build").resolve())
 
 
 def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
@@ -131,19 +123,23 @@ def test_a_reference_that_names_no_build_is_refused(tmp_path: Path) -> None:
 
 
 def test_a_store_without_a_build_gives_an_empty_run_with_a_warning(tmp_path: Path) -> None:
-    """No sessions, no build dir, and the warning names the store."""
+    """No sessions, no build, and the warning names the store."""
     store = tmp_path / "store"
     run = _records(Store(store))
     assert run.sessions == ()
-    assert run.run.build_dir is None
+    assert (run.header.build, run.header.build_dir) == (None, None)
     assert run.warnings == (f"no build recorded in {store}",)
 
 
-def test_plugins_record_core_cmake_ok(tmp_path: Path) -> None:
-    """The plugin list holds what ran and how it ended."""
-    _pass(tmp_path)
-    (status,) = _records(Store(tmp_path / "store")).plugins
-    assert (status.id, status.status) == ("core.cmake", "ok")
+def test_the_header_names_the_build_its_key_and_its_tree(tmp_path: Path) -> None:
+    """The report of the run is filed under these."""
+    ids = _pass(tmp_path)
+    run = _records(Store(tmp_path / "store"))
+    key, _, name = ids["build"].split("/")
+    assert (run.header.build, run.header.key) == (name, key)
+    assert run.header.tree is not None
+    assert run.header.tree.generator == "Ninja"
+    assert run.warnings == ()
 
 
 def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Path) -> None:
@@ -162,37 +158,94 @@ def test_source_dir_comes_from_the_configure_reply(tmp_path: Path) -> None:
     _pass(tmp_path)
     run = _records(Store(tmp_path / "store"))
     source = str(tmp_path.resolve())
-    assert run.run.build_dir == f"{source}/build"
-    assert run.run.source_dir == source
-    assert run.run.source_root == source
-    assert run.run.source_spellings == (source,)
-    assert f"{source}/build" in run.run.build_spellings
+    assert run.header.build_dir == f"{source}/build"
+    assert run.header.source_dir == source
+    assert run.header.source_root == source
+    assert run.roots.source == (source,)
+    assert f"{source}/build" in run.roots.build
     compile_command = next(c for c in run.commands if c.role == "compile")
     assert compile_command.source is not None
     assert compile_command.source.root == "build"
 
 
-def test_a_corrupt_snippet_fails_core_cmake_and_names_the_file(tmp_path: Path) -> None:
-    """The operation stays on disk for a fix; the status says which snippet is broken."""
+def test_a_corrupt_snippet_stops_the_read_and_names_the_file(tmp_path: Path) -> None:
+    """The store is broken and must be fixed or pruned; nothing partial comes out."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     victim = sorted((tmp_path / "store" / ids["build"]).glob("*.json"))[1]
     victim.write_text("{broken", encoding="utf-8")
-    (status,) = _records(Store(tmp_path / "store")).plugins
-    assert status.status == "failed"
-    assert SnippetFormatError.__name__ in (status.message or "")
-    assert victim.name in (status.message or "")
+    with pytest.raises(SnippetFormatError, match=re.escape(str(victim))):
+        _records(Store(tmp_path / "store"))
 
 
-def test_an_unreadable_reply_leaves_the_source_dir_unknown_and_warns(tmp_path: Path) -> None:
-    """A broken File API reply does not stop the run; the plugin that reads it fails alone."""
+def test_a_snippet_without_a_field_stops_the_read_and_names_the_file(tmp_path: Path) -> None:
+    """A snippet that is JSON but not v1 data is as broken as one that is not JSON."""
+    ids = _pass(tmp_path, kinds=("configure", "build"))
+    victim = sorted((tmp_path / "store" / ids["build"]).glob("*.json"))[1]
+    document = json.loads(victim.read_text(encoding="utf-8"))
+    del document["role"]
+    victim.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(SnippetFormatError, match=re.escape(str(victim))):
+        _records(Store(tmp_path / "store"))
+
+
+def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(tmp_path: Path) -> None:
+    """A broken File API reply is a warning; sessions and commands stand."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     reply = tmp_path / "store" / ids["configure"] / "fileapi"
     for target in reply.glob("codemodel-*.json"):
         target.write_text("{not json", encoding="utf-8")
     run = _records(Store(tmp_path / "store"))
-    assert [s.status for s in run.plugins] == ["failed"]
-    assert run.run.source_dir is None
-    assert any(w.startswith("source directory unknown") for w in run.warnings)
+    assert run.header.source_dir is None
+    assert run.targets.nodes == ()
+    assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
+    (warning,) = run.warnings
+    assert warning.startswith("no targets and no source directory: File API reply in")
+
+
+def test_a_target_file_without_a_field_costs_the_targets_only(tmp_path: Path) -> None:
+    """The source dir comes from the codemodel, so it stays; the targets go with a warning."""
+    ids = _pass(tmp_path, kinds=("configure", "build"))
+    reply = tmp_path / "store" / ids["configure"] / "fileapi"
+    for target in reply.glob("target-*.json"):
+        target.write_text("{}", encoding="utf-8")
+    run = _records(Store(tmp_path / "store"))
+    assert run.header.source_dir == str(tmp_path.resolve())
+    assert run.targets.nodes == ()
+    (warning,) = run.warnings
+    assert warning.startswith("no targets: File API codemodel in")
+
+
+@pytest.mark.parametrize(
+    ("listing", "cause"),
+    [("{not json", "not JSON"), ('{"tests": [{}]}', "ctest listing")],
+    ids=["not-json", "test-without-a-name"],
+)
+def test_an_unreadable_test_listing_costs_the_tests_only(
+    tmp_path: Path, listing: str, cause: str
+) -> None:
+    """A broken ``ctest.json`` is a warning naming its operation; targets and commands stand."""
+    ids = _pass(tmp_path, kinds=("configure", "build"))
+    (tmp_path / "store" / ids["build"] / "ctest.json").write_text(listing, encoding="utf-8")
+    run = _records(Store(tmp_path / "store"))
+    assert run.tests == ()
+    assert len(run.targets.nodes) == 3
+    assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
+    (warning,) = run.warnings
+    assert warning.startswith(f"{ids['build']}: tests not read: ")
+    assert cause in warning
+
+
+def test_an_unreadable_content_file_costs_the_labels_only(tmp_path: Path) -> None:
+    """The targets stay, without labels, and the warning names the file."""
+    ids = _pass(tmp_path)
+    key_dir = tmp_path / "store" / ids["configure"].split("/")[0]
+    (content,) = (key_dir / "content").iterdir()
+    content.write_text("{not json", encoding="utf-8")
+    run = _records(Store(tmp_path / "store"))
+    assert len(run.targets.nodes) == 3
+    assert all(t.labels == () for t in run.targets.nodes)
+    (warning,) = run.warnings
+    assert warning.startswith(f"{content.name}: target labels not read: ")
 
 
 def test_the_run_carries_the_target_graph_of_the_configure_reply(tmp_path: Path) -> None:
@@ -230,8 +283,7 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
     assert (build.path / "trace" / "a.json").is_file()
     assert second.trace is None
     assert third.trace is None
-    (reader,) = run.plugins
-    assert f"{second.id}: trace file trace/b.json is not in {build.id}" in reader.warnings
+    assert run.warnings == (f"{second.id}: trace file trace/b.json is not in {build.id}",)
 
 
 def test_repo_root_moves_the_root_source_paths_are_relative_to(tmp_path: Path) -> None:
@@ -239,8 +291,8 @@ def test_repo_root_moves_the_root_source_paths_are_relative_to(tmp_path: Path) -
     _pass(tmp_path)
     above = tmp_path.resolve().parent
     run = _records(Store(tmp_path / "store"), repo_root=above)
-    assert run.run.source_dir == str(tmp_path.resolve())
-    assert run.run.source_root == str(above)
+    assert run.header.source_dir == str(tmp_path.resolve())
+    assert run.header.source_root == str(above)
     configure = next(c for c in run.commands if c.session == "configure")
     assert (configure.working_dir.root, configure.working_dir.path) == ("source", tmp_path.name)
 
@@ -250,72 +302,3 @@ def test_a_repo_root_that_is_not_an_ancestor_is_refused(tmp_path: Path) -> None:
     _pass(tmp_path)
     with pytest.raises(UsageError, match="/elsewhere"):
         _records(Store(tmp_path / "store"), repo_root=Path("/elsewhere"))
-
-
-class _Probe:
-    """Reads the records and writes its own ext."""
-
-    id = "acme.probe"
-    version = "1.0"
-    api_version = 1
-    requires: tuple[str, ...] = ("core.cmake",)
-
-    def assemble(self, ctx: AssembleContext) -> tuple[str, ...]:
-        records = ctx.records()
-        assert records is not None
-        ctx.set_ext({"commands": len(records.commands), "captures": len(ctx.captures)})
-        return ()
-
-
-class _Failing:
-    """Writes ext, then fails."""
-
-    id = "acme.failing"
-    version = "1.0"
-    api_version = 1
-    requires: tuple[str, ...] = ("core.cmake",)
-
-    def assemble(self, ctx: AssembleContext) -> tuple[str, ...]:
-        ctx.set_ext({"written": True})
-        raise RuntimeError("boom")
-
-
-class _BadExt:
-    """Writes ext that JSON cannot hold."""
-
-    id = "acme.badext"
-    version = "1.0"
-    api_version = 1
-    requires: tuple[str, ...] = ("core.cmake",)
-
-    def assemble(self, ctx: AssembleContext) -> tuple[str, ...]:
-        ctx.set_ext({"when": object()})
-        return ()
-
-
-def test_a_third_party_plugin_reads_the_records_and_writes_its_own_ext(tmp_path: Path) -> None:
-    """It requires core.cmake, sees its commands, and owns an ext key."""
-    store = Store(tmp_path / "store")
-    sample_pass(store, tmp_path / "build", kinds=("configure", "build"))
-    run = _records(store, plugins=(_Probe(),))
-    assert run.ext == {"acme.probe": {"commands": len(run.commands), "captures": 2}}
-    assert [(p.id, p.status) for p in run.plugins] == [("core.cmake", "ok"), ("acme.probe", "ok")]
-
-
-def test_a_failing_plugin_fails_alone(tmp_path: Path) -> None:
-    """core.cmake is ok and the failed plugin leaves no ext behind."""
-    store = Store(tmp_path / "store")
-    sample_pass(store, tmp_path / "build", kinds=("configure", "build"))
-    run = _records(store, plugins=(_Failing(),))
-    assert {p.id: p.status for p in run.plugins} == {"core.cmake": "ok", "acme.failing": "failed"}
-    assert run.ext == {}
-    assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
-
-
-def test_ext_data_that_is_not_json_fails_its_plugin_and_not_the_run(tmp_path: Path) -> None:
-    """The plugin is recorded as failed where it wrote the data."""
-    store = Store(tmp_path / "store")
-    sample_pass(store, tmp_path / "build", kinds=("configure", "build"))
-    run = _records(store, plugins=(_BadExt(),))
-    assert {p.id: p.status for p in run.plugins} == {"core.cmake": "ok", "acme.badext": "failed"}
-    assert run.ext == {}

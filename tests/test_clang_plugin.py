@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from longpole.paths import PathRoots
 from longpole.plugins import registry
 from tests.support.clang import pair, total, trace, traced, two_traces, with_clang
 from tests.support.runs import Analysed, command, run_of
@@ -168,19 +169,12 @@ def test_header_ids_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> N
     """The source dir was configured as ``link``, which is resolved to ``real`` in the run.
 
     The trace spells headers through ``link``. The link does not exist at
-    enrich, and the ids are still ``source:``, from the spellings assemble kept.
+    enrich, and the ids are still ``source:``, from the spellings the run's roots kept.
     """
     link, real = tmp_path / "link", tmp_path / "real"
     spelled = trace(*pair(f"{link}/include/x.hpp", 0, 10))
-    result = traced(
-        tmp_path,
-        {1: spelled},
-        header={
-            "source_dir": str(real),
-            "source_root": str(real),
-            "source_spellings": (str(link), str(real)),
-        },
-    )
+    roots = PathRoots(source=(str(link), str(real)), build=("/b",))
+    result = traced(tmp_path, {1: spelled}, roots=roots)
     ids = {e.node.id for e in result.graph.nodes if e.node.type == "clang.header"}
     assert ids == {"clang.header:source:include/x.hpp"}
 

@@ -17,7 +17,6 @@ from longpole.plugins.api import EnrichContext
 from longpole.run import Command, Run
 from tests.support.runs import (
     Analysed,
-    CMakeStandIn,
     analysed,
     build_file,
     command,
@@ -48,7 +47,6 @@ class _Acme:
 
 def _enrich(run: Run) -> Analysed:
     plugins = [
-        CMakeStandIn(),
         core_actions.PLUGIN,
         core_files.PLUGIN,
         core_link_inputs.PLUGIN,
@@ -297,7 +295,6 @@ def test_a_node_of_another_plugin_that_reads_or_writes_a_file_is_not_waited_for(
     fact = Reason(text="acme says so", facts=("command:build:1",))
     result = analysed(
         run,
-        CMakeStandIn(),
         core_actions.PLUGIN,
         core_files.PLUGIN,
         _Acme(fact),

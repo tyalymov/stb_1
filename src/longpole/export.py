@@ -163,7 +163,7 @@ def _export_once(
     statuses = engine.run_stage(EXPORT, drawing, invoke, prior, on_failure=draft.discard)
     if format not in SECTION_FORMATS:
         return draft.document(), statuses
-    return _assemble(report, format, draft, rows=rows, truncated=truncated), statuses
+    return _joined(report, format, draft, rows=rows, truncated=truncated), statuses
 
 
 def _draws(plugin: ExportHook, format: str) -> bool:
@@ -172,7 +172,7 @@ def _draws(plugin: ExportHook, format: str) -> bool:
     return formats is None or format in formats
 
 
-def _assemble(
+def _joined(
     report: Report, format: str, draft: ExportDraft, *, rows: int | None, truncated: bool
 ) -> str:
     """Put the sections in display order, then a line per analyzer not ok and per warning."""

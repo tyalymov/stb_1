@@ -16,7 +16,7 @@ def plugin_source(
     requires: tuple[str, ...] = (),
     hook: bool = True,
 ) -> str:
-    """Source of a plugin module whose assemble hook, if it has one, does nothing."""
+    """Source of a plugin module whose enrich hook, if it has one, does nothing."""
     source = f"""
 class Probe:
     id = {plugin_id!r}
@@ -26,7 +26,7 @@ class Probe:
 """
     if hook:
         source += """
-    def assemble(self, ctx):
+    def enrich(self, ctx):
         return ()
 """
     return source + "\n\nPLUGIN = Probe()\n"

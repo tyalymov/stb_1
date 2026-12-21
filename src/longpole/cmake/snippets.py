@@ -42,8 +42,8 @@ MAPPED_FIELDS = frozenset(
 
 ``version`` is neither mapped nor kept: the session records the data version.
 Every other snippet field goes to ``Command.extra``. ``cmakeContent`` and
-``traceFile`` must stay there: ``core.cmake`` reads them from ``extra`` to find
-the target labels and the command's trace.
+``traceFile`` must stay there: :mod:`longpole.records` reads them from ``extra``
+to find the target labels and the command's trace.
 """
 
 

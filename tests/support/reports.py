@@ -21,7 +21,6 @@ from longpole.plugins.api import Plugin
 from longpole.report import Report
 from longpole.run import Command, Host, Run, Session, SessionKind, TargetEdge
 from tests.support.runs import (
-    CMakeStandIn,
     analysed,
     command,
     listed_test,
@@ -34,7 +33,6 @@ from tests.support.schemas import report_errors
 EPOCH_MS = 1_700_000_000_000
 
 ENRICHERS: tuple[Plugin, ...] = (
-    CMakeStandIn(),
     core_actions.PLUGIN,
     core_files.PLUGIN,
     core_custom.PLUGIN,
@@ -42,7 +40,7 @@ ENRICHERS: tuple[Plugin, ...] = (
     core_schedule.PLUGIN,
     core_tests.PLUGIN,
 )
-"""The built-in enrich plugins, with a stand-in for ``core.cmake``, which only assembles."""
+"""The built-in enrich plugins."""
 
 
 def session(kind: SessionKind, start: int, duration: int, *, capture: str | None = None) -> Session:

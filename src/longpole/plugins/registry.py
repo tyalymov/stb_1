@@ -23,9 +23,6 @@ BUILTIN = (
         name="core.actions", value="longpole.plugins.core_actions:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(
-        name="core.cmake", value="longpole.plugins.core_cmake:PLUGIN", group=ENTRY_POINT_GROUP
-    ),
-    EntryPoint(
         name="core.custom", value="longpole.plugins.core_custom:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(

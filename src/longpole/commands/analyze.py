@@ -13,8 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from longpole import __version__, output
-from longpole.assemble import Selection, assemble_run, select_pass
+from longpole import output, records
 from longpole.commands.options import (
     DEFAULT_PLUGIN_MASKS,
     DEFAULT_STORE,
@@ -23,11 +22,10 @@ from longpole.commands.options import (
     StorePath,
 )
 from longpole.errors import UsageError
-from longpole.model import BuildHeader, PluginStatus
+from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE, ASSEMBLE, ENRICH
+from longpole.plugins.api import ANALYZE, ENRICH
 from longpole.report import Report, report_document
-from longpole.run import Run
 from longpole.store import Store
 
 DEFAULT_TOP = 10
@@ -66,21 +64,23 @@ def analyze(
             plugin of analyze, or the repo root does not contain the source directory.
         UnknownReferenceError: ``--build`` names no single build.
         PluginError: A selected plugin cannot be loaded, or its requirements are not met.
+        SnippetFormatError: A snippet of the build's operations cannot be read;
+            nothing is written.
         StoreFormatError: A manifest of the build's operations is malformed.
         OSError: The store cannot be written.
     """
     if top < 1:
         raise UsageError("--top must be at least 1")
-    chosen = engine.select(plugins, ASSEMBLE, ENRICH, ANALYZE)
+    chosen = engine.select(plugins, ENRICH, ANALYZE)
     where = Store(store)
-    selection = select_pass(where, build)
-    run = assemble_run(where, selection, chosen, repo_root=repo_root)
+    selection = records.select(where, build)
+    run = records.load(where, selection, repo_root=repo_root)
     # The graph library is heavy and capture runs on every build; only this command pays for it.
     from longpole.analyze import analyze_run
     from longpole.export import export_report
     from longpole.graph import ExecutionGraph
 
-    report = analyze_run(ExecutionGraph(run), chosen, top=top, header=_header(selection, run))
+    report = analyze_run(ExecutionGraph(run), chosen, top=top)
     path = where.write_report(selection.build, report)
     drawn: str | None = None
     drawn_by: tuple[PluginStatus, ...] = ()
@@ -92,20 +92,6 @@ def analyze(
     for status in bad:
         output.stderr(f"longpole: {status.id} {status.status}: {status.message}")
     return 1 if bad else 0
-
-
-def _header(selection: Selection, run: Run) -> BuildHeader:
-    """The header of the report: the build of the pass, with the run's roots and labels."""
-    build = selection.build
-    return BuildHeader(
-        build=build.name if build is not None else None,
-        key=build.key if build is not None else None,
-        tree=selection.tree,
-        source_dir=run.run.source_dir,
-        source_root=run.run.source_root,
-        labels=run.run.labels,
-        tool_version=__version__,
-    )
 
 
 def _status_line(path: Path, report: Report, not_ok: int) -> str:

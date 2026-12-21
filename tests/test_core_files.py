@@ -8,7 +8,6 @@ from longpole.plugins.api import EnrichContext
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
-    CMakeStandIn,
     analysed,
     command,
     listed_test,
@@ -18,7 +17,7 @@ from tests.support.runs import (
 
 
 def _enrich(run: Run) -> Analysed:
-    plugins = [CMakeStandIn(), core_actions.PLUGIN, core_files.PLUGIN]
+    plugins = [core_actions.PLUGIN, core_files.PLUGIN]
     return analysed(run, *plugins)
 
 
@@ -137,10 +136,9 @@ def test_a_failed_plugin_before_core_files_does_not_take_its_edges_with_it() -> 
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
         targets=[target("a::@1", "a")],
     )
-    plugins = [CMakeStandIn(), core_actions.PLUGIN, _FailsAfterAddingFiles(), core_files.PLUGIN]
+    plugins = [core_actions.PLUGIN, _FailsAfterAddingFiles(), core_files.PLUGIN]
     result = analysed(run, *plugins)
     assert {s.id: s.status for s in result.report.plugins} == {
-        "core.cmake": "ok",
         "core.actions": "ok",
         "acme.fails": "failed",
         "core.files": "ok",

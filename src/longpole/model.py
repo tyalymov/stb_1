@@ -129,7 +129,7 @@ class PluginStatus:
     """What one plugin did, as the report records it.
 
     Attributes:
-        id: Plugin id, e.g. ``core.cmake``.
+        id: Plugin id, e.g. ``core.actions``.
         version: Plugin version that ran.
         status: ``ok``, ``failed`` or ``skipped``.
         elapsed_ms: Wall time the plugin took.

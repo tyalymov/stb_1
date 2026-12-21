@@ -213,7 +213,7 @@ Helpers in `tests/support/`:
   it recorded.
 - `captures.py`: a fake build tree and the CMake files of an index, stored
   through the real callback code; `sample_pass` records a whole pass.
-- `runs.py`: hand-made runs for the stages after assemble, and `analysed`,
+- `runs.py`: hand-made runs for tests of the plugins, and `analysed`,
   which takes one through enrich and analyze in memory and keeps the graph.
 - `reports.py`: a sample run and the built-in plugins, for tests of
   analyzers and renderers.

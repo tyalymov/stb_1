@@ -531,9 +531,6 @@
           "items": {
             "type": "string"
           }
-        },
-        "ext": {
-          "type": "object"
         }
       },
       "required": [
@@ -542,8 +539,7 @@
         "slowest_sources",
         "slowest_targets",
         "slowest_custom",
-        "hints",
-        "ext"
+        "hints"
       ],
       "additionalProperties": false
     },

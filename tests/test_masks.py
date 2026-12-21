@@ -7,7 +7,7 @@ import pytest
 from longpole.errors import UsageError
 from longpole.plugins.masks import parse_masks, select
 
-IDS = ["core.cmake", "core.ctest", "clang", "clang.timing"]
+IDS = ["core.actions", "core.ctest", "clang", "clang.timing"]
 
 
 def test_masks_are_split_on_commas_and_trimmed() -> None:
@@ -25,13 +25,13 @@ def test_bad_masks_are_usage_errors(text: str) -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("core.*", ["core.cmake", "core.ctest"]),
+        ("core.*", ["core.actions", "core.ctest"]),
         ("*", sorted(IDS)),
-        ("core.*,-core.ctest", ["core.cmake"]),
-        ("-core.ctest,core.*", ["core.cmake", "core.ctest"]),
-        ("core.*,clang", ["clang", "core.cmake", "core.ctest"]),
+        ("core.*,-core.ctest", ["core.actions"]),
+        ("-core.ctest,core.*", ["core.actions", "core.ctest"]),
+        ("core.*,clang", ["clang", "core.actions", "core.ctest"]),
         ("clang*,-*.timing", ["clang"]),
-        ("core.cm?ke", ["core.cmake"]),
+        ("core.act?ons", ["core.actions"]),
         ("nothing", []),
         ("CORE.*", []),
     ],

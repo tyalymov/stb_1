@@ -13,12 +13,11 @@ from longpole.plugins import (
     core_tests,
 )
 from longpole.run import Run
-from tests.support.runs import Analysed, CMakeStandIn, analysed, command, run_of, target
+from tests.support.runs import Analysed, analysed, command, run_of, target
 
 
 def _enrich(run: Run) -> Analysed:
     plugins = [
-        CMakeStandIn(),
         core_actions.PLUGIN,
         core_files.PLUGIN,
         core_link_inputs.PLUGIN,
@@ -191,7 +190,6 @@ def test_one_target_with_two_thousand_compiles_enriches_in_seconds() -> None:
     link = command("build:link", "link", start=100, target="big", outputs=("libbig.a",))
     run = run_of(*compiles, link, targets=[target("big::@1", "big", artifacts=("libbig.a",))])
     plugins = [
-        CMakeStandIn(),
         core_actions.PLUGIN,
         core_files.PLUGIN,
         core_link_inputs.PLUGIN,

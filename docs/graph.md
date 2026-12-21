@@ -1,8 +1,9 @@
 # The run and the execution graph
 
 `longpole analyze` reads one build and the operations that belong with it from
-the store into a run. The enrich plugins build the execution graph over the
-run, and the analyze plugins read both and write the report. All of this
+the store into a run. This is core code (`longpole.records`), not a plugin.
+The enrich plugins build the execution graph over the run, and the analyze
+plugins read both and write the report. All of this
 happens in memory: nothing between the stages is written to disk. This page
 describes what a plugin sees. The Python types are in `longpole.run` (the run)
 and `longpole.enriched` (the graph); how a plugin reaches them is in
@@ -12,13 +13,12 @@ and `longpole.enriched` (the graph); how a plugin reaches them is in
 
 | Field | Meaning |
 |-------|---------|
-| `run` | `labels` (union of the operations' labels), `tool_version`, `build_dir`, `source_dir`, `source_root`, `source_spellings`, `build_spellings`. The three directories are `None` for a run without a build; `source_dir` is also `None` without a configure. The two spellings lists hold every way the source root and the build directory were written (as CMake wrote them and resolved through symlinks), so that enrich classifies paths by text and gives the same ids when a symlink is gone. |
+| `header` | The `BuildHeader` the report gets too: `build` (the build's operation name), `key`, `tree` (`build_dir`, `cmake_version`, `generator`), `source_dir`, `source_root`, `labels` (union of the operations' labels), `tool_version`; `build_dir` and `absolute(path)` read it. `build`, `key` and `tree` are `None` for a store without a build; `source_dir` is also `None` without a configure. |
+| `roots` | The `PathRoots` of the run: every way the source root and the build directory were written (as CMake wrote them and resolved through symlinks), so that enrich classifies paths by text and gives the same ids when a symlink is gone. |
 | `sessions` | One per operation of the pass, in pipeline order (configure, build, test, install): `kind`, `capture` (the operation's id in the store, such as `<key>/build/<op time>`), `hook`, `data_version`, `start_ms`, `duration_ms`, `environment` (`cmake_version` and `generator` from the key's `tree.json`), `host` (from the manifest's `host`, `None` without it; `logical_cpus` is the machine's core count). The time is the span of the session's commands. |
 | `targets` | `nodes` (`id`, `name`, `type`, `imported`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`, `depends`. An edge whose `dependency` is `None` carries a `fragment` instead: a link item that is no target, such as `-lm`. |
 | `commands` | One per snippet: `id` (`<session>:<n>`, numbered in the order the commands started), `session`, `role`, `command_line`, `argv`, `working_dir`, `result`, `start_ms`, `duration_ms`, `outputs`, `target`, `source`, `language`, `config`, `test_name`, `metrics`, `host_load`, `extra`, `trace`. `extra` holds the snippet fields that have no field of their own: `stdout`, `stderr`, `targetLabels`, `cmakeContent`, `traceFile` and whatever a newer CMake adds. `target` is the target name as the snippet gives it, `None` for a custom command that belongs to no target; commands are tied to targets by that name, and custom commands through their `outputs`. `command_line` is the line as CMake wrote it. CMake does not shell-quote it, so `argv`, a split of it, is a guess meant for display; read `command_line` for facts. `trace` is the command's compile trace in the store; see [Compile traces](#compile-traces). |
 | `tests` | The test listing: `name`, `config`, `argv`, `program`, `working_dir`, `defined_at`, `properties`. |
-| `ext` | Output of the assemble plugins, one key per plugin id. A plugin writes only its own key. |
-| `plugins` | What each assemble plugin did: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
 | `warnings` | What reading the store turned up, for the report to show. |
 
 Times are integer milliseconds since the Unix epoch.
@@ -50,7 +50,15 @@ started. A `ctest -N` run lists tests and runs none, so it is passed over.
 These things only warn, and the warning goes to `warnings`:
 
 - the build's configure was not recorded, which leaves `targets` empty;
-- a configure reply that cannot be read, which leaves `source_dir` `None`.
+- a configure reply that cannot be read, which leaves `targets` empty and
+  `source_dir` `None`;
+- a test listing that cannot be read, which leaves `tests` empty;
+- a content file that cannot be read, which leaves the target `labels` empty;
+- a trace file that is not in the store (see [Compile traces](#compile-traces)).
+
+A snippet that cannot be read is not a warning. `analyze` stops, names the
+file and writes no report: the store is broken, and the operation has to be
+fixed or pruned.
 
 A store with no build gives an empty run: no sessions, no `build_dir` and a
 warning.
@@ -184,7 +192,7 @@ plugin in `by`. The run order follows `requires`.
 
 | Plugin | Requires | Adds |
 |--------|----------|------|
-| `core.actions` | `core.cmake` | Action nodes, and `belongs_to` from each compile and link to its target, measured from the target name in the snippet. |
+| `core.actions` | none | Action nodes, and `belongs_to` from each compile and link to its target, measured from the target name in the snippet. |
 | `core.files` | `core.actions` | `writes`, `reads` (a compile reads its source) and `artifact_of`, all measured. |
 | `core.link_inputs` | `core.files` | `reads` from the objects a target compiled to its own link, matched. |
 | `core.custom` | `core.files` | `belongs_to` from a custom command to a target: measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists, or an output `<path>` for which the target lists `<path>.rule` (how CMake shows a custom target whose `DEPENDS` has the output). |

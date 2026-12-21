@@ -11,7 +11,7 @@ import pytest
 
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import engine, registry
-from longpole.plugins.api import ANALYZE, ASSEMBLE, ENRICH
+from longpole.plugins.api import ANALYZE, ENRICH
 from tests.support.plugins import install_plugin, plugin_source
 
 
@@ -29,7 +29,7 @@ def _install(
 
 
 def _ids(masks: str) -> list[str]:
-    return [plugin.id for plugin in engine.select(masks, ASSEMBLE)]
+    return [plugin.id for plugin in engine.select(masks, ENRICH)]
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(
@@ -39,7 +39,6 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
     module = _install(tmp_path, monkeypatch, "acme.probe", "raise RuntimeError('imported')\n")
     assert "acme.probe" in registry.available()
     assert _ids("core.*") == [
-        "core.cmake",
         "core.actions",
         "core.files",
         "core.custom",
@@ -65,7 +64,6 @@ def test_a_selected_plugin_loads_and_runs_in_id_order(
     _install(tmp_path, monkeypatch, "acme.probe")
     assert _ids("core.*,acme.probe") == [
         "acme.probe",
-        "core.cmake",
         "core.actions",
         "core.files",
         "core.custom",
@@ -101,7 +99,7 @@ def test_core_names_and_invalid_names_are_ignored_with_a_warning(
     _install(tmp_path, monkeypatch, "Not-Valid")
     with caplog.at_level(logging.WARNING):
         known = registry.available()
-    assert "core.cmake" in known
+    assert "core.actions" in known
     assert "core.evil" not in known
     assert "Not-Valid" not in known
     assert "core.evil" in caplog.text
@@ -127,7 +125,6 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
         dist="two",
     )
     assert _ids("core.*") == [
-        "core.cmake",
         "core.actions",
         "core.files",
         "core.custom",
@@ -176,40 +173,40 @@ def test_requirements_are_checked_over_the_selection(
 ) -> None:
     """A requirement that is installed but not selected says so; once selected it orders."""
     _install(
-        tmp_path, monkeypatch, "acme.probe", plugin_source("acme.probe", requires=("core.cmake",))
+        tmp_path, monkeypatch, "acme.probe", plugin_source("acme.probe", requires=("core.actions",))
     )
     with pytest.raises(
-        PluginError, match=r"acme\.probe requires core\.cmake.*installed but not selected"
+        PluginError, match=r"acme\.probe requires core\.actions.*installed but not selected"
     ):
         _ids("acme.probe")
-    assert _ids("core.cmake,acme.probe") == ["core.cmake", "acme.probe"]
+    assert _ids("core.actions,acme.probe") == ["core.actions", "acme.probe"]
 
 
 def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Selecting only plugins for other stages (or none) cannot run assemble."""
+    """Selecting only plugins for other stages (or none) cannot run enrich."""
     _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
     with pytest.raises(
-        UsageError, match=r"selects no assemble plugin; known plugins: .*acme\.later.*core\.cmake"
+        UsageError, match=r"selects no enrich plugin; known plugins: .*acme\.later.*core\.actions"
     ):
         _ids("acme.later")
-    with pytest.raises(UsageError, match="selects no assemble plugin"):
+    with pytest.raises(UsageError, match="selects no enrich plugin"):
         _ids("core.*,-core.*")
-    assert _ids("acme.later,core.cmake") == ["acme.later", "core.cmake"]
+    assert _ids("acme.later,core.actions") == ["acme.later", "core.actions"]
 
 
 def test_a_command_of_several_stages_checks_requirements_across_them() -> None:
-    """The analyze command runs three stages; a requirement in any of them must be selected."""
-    stages = (ASSEMBLE, ENRICH, ANALYZE)
+    """The analyze command runs two stages; a requirement in either of them must be selected."""
+    stages = (ENRICH, ANALYZE)
     with pytest.raises(
         PluginError, match=r"core\.summary requires core\.actions.*installed but not selected"
     ):
         engine.select("core.summary", *stages)
-    with pytest.raises(UsageError, match="selects no assemble, enrich or analyze plugin"):
+    with pytest.raises(UsageError, match="selects no enrich or analyze plugin"):
         engine.select("core.terminal", *stages)
-    chosen = [p.id for p in engine.select("core.cmake,core.actions,core.summary", *stages)]
-    assert chosen == ["core.cmake", "core.actions", "core.summary"]
+    chosen = [p.id for p in engine.select("core.actions,core.summary", *stages)]
+    assert chosen == ["core.actions", "core.summary"]
 
 
 def test_a_class_instead_of_a_plugin_object_is_refused(
@@ -236,9 +233,7 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
     code = (
         "import sys\n"
         "import longpole.plugins.registry\n"
-        "assert 'longpole.plugins.core_cmake' not in sys.modules\n"
         "from longpole.plugins import api, engine\n"
-        "engine.select('core.*', api.ASSEMBLE)\n"
         "engine.select('core.*', api.ENRICH)\n"
         "engine.select('core.*', api.ANALYZE)\n"
         "engine.select('core.*', api.EXPORT)\n"
@@ -275,7 +270,6 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
     """Not an error, since the masks are shared by stages and longpole versions; but visible."""
     with caplog.at_level(logging.DEBUG, logger="longpole"):
         assert _ids("core.*,acme.later") == [
-            "core.cmake",
             "core.actions",
             "core.files",
             "core.custom",
@@ -297,7 +291,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
 @pytest.mark.parametrize(
     ("original", "wrong"),
     [
-        ("requires = ()", 'requires = ["core.cmake"]'),
+        ("requires = ()", 'requires = ["core.actions"]'),
         ("id = 'acme.probe'", "id = 5"),
         ('version = "1.0"', "version = 1"),
     ],

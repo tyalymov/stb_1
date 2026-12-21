@@ -2,8 +2,8 @@
 
 Every stage works the same way: the plugins a ``--plugins`` selection chose
 are put in one order, the one ``requires`` dictates, and the stage runs the
-ones that have its hook. ``analyze`` runs three stages, assemble, enrich and
-analyze, over one selection; ``export`` runs one.
+ones that have its hook. ``analyze`` runs two stages, enrich and analyze, over
+one selection; ``export`` runs one.
 
 A requirement means one of two things. If the required plugin has the
 stage's hook too, it is a dependency inside the stage: it must be selected,

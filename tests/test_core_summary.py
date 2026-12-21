@@ -130,12 +130,9 @@ def test_the_tables_hold_at_most_top_rows() -> None:
     assert len(data.slowest_sources) == len(data.slowest_targets) == len(data.slowest_custom) == 1
 
 
-def test_a_full_run_has_no_hints_and_carries_the_run_ext() -> None:
-    """Nothing is missing, so nothing is said; assemble plugins' output rides along."""
-    run = replace(sample_run(), ext={"acme.sccache": {"hits": 12}})
-    data = _data(run)
-    assert data.hints == ()
-    assert data.ext == {"acme.sccache": {"hits": 12}}
+def test_a_full_run_has_no_hints() -> None:
+    """Nothing is missing, so nothing is said."""
+    assert _data(sample_run()).hints == ()
 
 
 def test_an_empty_run_gives_zeros_and_the_no_build_hint() -> None:

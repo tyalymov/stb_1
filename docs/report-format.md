@@ -86,7 +86,6 @@ Version 1. The numbers to read first, and what to fix when the run is incomplete
 | `slowest_targets` | Targets by the commands of all their build actions, custom commands included, with `detail` such as `1 custom, 1 compile, 1 link`. `path` is `null`. Tests are not counted; `core.tests` has them. |
 | `slowest_custom` | Custom commands, named by their outputs, with `detail` `passed` or `failed (exit N)`. |
 | `hints` | Sentences about what is missing: no build recorded in the store, or a build without its configure. |
-| `ext` | The `ext` of the run, as assemble plugins wrote it. |
 
 Each table holds at most `--top` rows.
 

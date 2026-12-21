@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 
-from longpole.assemble import assemble_run, select_pass
+from longpole import records
 from longpole.cli import main
 from longpole.enriched import ActionNode, Graph
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE, ASSEMBLE, ENRICH
+from longpole.plugins.api import ANALYZE, ENRICH
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
@@ -89,8 +89,8 @@ def _build(
     report = json.loads(capsys.readouterr().out)
     where = Store(store)
     validate_report(where.report_path(where.find_build()))
-    plugins = engine.select(PLUGINS.removeprefix("--plugins="), ASSEMBLE, ENRICH, ANALYZE)
-    run = assemble_run(where, select_pass(where, "latest"), plugins, repo_root=None)
+    plugins = engine.select(PLUGINS.removeprefix("--plugins="), ENRICH, ANALYZE)
+    run = records.load(where, records.select(where, "latest"), repo_root=None)
     graph = analysed(run, *plugins).graph
     return Built(store=store, run=run, graph=graph, report=report)
 
