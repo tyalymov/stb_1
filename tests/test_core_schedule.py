@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from longpole.enriched import Edge, PluginNode, Reason
+from longpole.graphtypes import Edge, PluginNode, Reason
 from longpole.plugins import (
     core_actions,
     core_custom,
@@ -13,7 +13,7 @@ from longpole.plugins import (
     core_schedule,
     core_tests,
 )
-from longpole.plugins.api import EnrichContext
+from longpole.plugins.api import AnalyzeContext
 from longpole.run import Command, Run
 from tests.support.runs import (
     Analysed,
@@ -37,7 +37,7 @@ class _Acme:
     version: str = "1"
     api_version: int = 1
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         step = "acme.step:1"
         ctx.add_node(PluginNode(id=step, type="acme.step", attrs={}))
         file = ctx.file(build_file("liba.a"))
@@ -46,7 +46,7 @@ class _Acme:
         return ()
 
 
-def _enrich(run: Run) -> Analysed:
+def _analyze(run: Run) -> Analysed:
     plugins = [
         core_actions.PLUGIN,
         core_files.PLUGIN,
@@ -82,7 +82,7 @@ def _generated(id_: str, source: str, **kwargs: object) -> Command:
 
 def test_a_compile_waits_for_the_custom_that_made_its_source_and_a_link_for_its_objects() -> None:
     """R1: reads and writes of one file give a wait, with the commands of both edges as facts."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", start=0, outputs=("gen.c",)),
             _generated("build:2", "gen.c", start=20, target="a", outputs=("gen.o",)),
@@ -129,7 +129,7 @@ def _chain() -> Run:
 
 def test_a_compile_waits_for_the_custom_of_a_target_it_is_ordered_after_transitively() -> None:
     """R2a: c is ordered after a through b; the reason holds the chain and the nearest call."""
-    waits = _waits(_enrich(_chain()))
+    waits = _waits(_analyze(_chain()))
     edge = waits[("compile:c::@1:source:c.c", "custom:build:a.h")]
     assert (
         edge.reason.text
@@ -147,7 +147,7 @@ def test_a_compile_waits_for_the_custom_of_a_target_it_is_ordered_after_transiti
 
 def test_a_dependency_that_only_depends_has_no_call_to_point_at() -> None:
     """R2a: with no links, orders or compiles_with edge the reason says CMake orders it."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", start=0, outputs=("a.h",)),
             command("build:2", "compile", start=20, target="b", source="b.c", outputs=("b.o",)),
@@ -162,7 +162,7 @@ def test_a_dependency_that_only_depends_has_no_call_to_point_at() -> None:
 
 def test_a_link_waits_for_the_link_of_a_dependency_and_names_the_call() -> None:
     """R2b: the reason is the target edge, printed with its CMakeLists.txt line."""
-    waits = _waits(_enrich(_chain()))
+    waits = _waits(_analyze(_chain()))
     edge = waits[("link:c::@1", "link:b::@1")]
     assert edge.reason.text == "c links b (CMakeLists.txt:49 target_link_libraries)"
     assert edge.reason.facts == ("target_edge:1", "target_edge:0")
@@ -172,7 +172,7 @@ def test_a_link_waits_for_the_link_of_a_dependency_and_names_the_call() -> None:
 
 def test_a_link_waits_for_a_dependency_that_only_the_depends_edge_names() -> None:
     """R2b: the File API gives an interface library no ``depends``, so the link has that edge."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "link", start=0, target="b", outputs=("libb.a",)),
             command("build:2", "link", start=20, target="c", outputs=("libc.a",)),
@@ -195,7 +195,7 @@ def test_a_link_waits_for_a_dependency_that_only_the_depends_edge_names() -> Non
 
 def test_a_link_with_no_depends_edge_waits_for_no_link() -> None:
     """R2b: links and orders edges only explain; without ``depends`` nothing is ordered."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "link", start=0, target="b", outputs=("libb.a",)),
             command("build:2", "link", start=20, target="c", outputs=("libc.a",)),
@@ -226,7 +226,7 @@ def _events(*, event_start: int) -> Run:
 
 def test_a_compile_does_not_wait_for_the_build_event_of_a_dependency() -> None:
     """Ninja runs PRE_LINK and POST_BUILD in the link edge, so a compile is not ordered after."""
-    waits = _waits(_enrich(_events(event_start=60)))
+    waits = _waits(_analyze(_events(event_start=60)))
     compile_ = "compile:b::@1:source:b.c"
     assert (compile_, "custom:build:a.h") in waits
     assert (compile_, "custom:build:a.stamp") not in waits
@@ -234,7 +234,7 @@ def test_a_compile_does_not_wait_for_the_build_event_of_a_dependency() -> None:
 
 def test_a_compile_does_not_wait_for_a_build_event_of_its_own_target() -> None:
     """The event runs in the link edge, so there is no wait to propose and none to drop."""
-    result = _enrich(_events(event_start=60))
+    result = _analyze(_events(event_start=60))
     assert ("compile:b::@1:source:b.c", "custom:build:b.stamp") not in _waits(result)
     assert _warnings(result) == ()
 
@@ -247,12 +247,12 @@ def test_a_compile_waits_for_every_command_of_a_utility_target() -> None:
         targets=[target("u::@1", "u", type_="UTILITY"), target("b::@1", "b")],
         edges=[target_edge("depends", "b::@1", "u::@1")],
     )
-    assert ("compile:b::@1:source:b.c", "custom:build:u.stamp") in _waits(_enrich(run))
+    assert ("compile:b::@1:source:b.c", "custom:build:u.stamp") in _waits(_analyze(run))
 
 
 def test_a_link_waits_for_a_pre_link_command_of_its_target() -> None:
     """A build event that ended before the link started is something the link waits for."""
-    waits = _waits(_enrich(_events(event_start=10)))
+    waits = _waits(_analyze(_events(event_start=10)))
     edge = waits[("link:b::@1", "custom:build:b.stamp")]
     assert edge.reason.text == "custom command b.stamp is a build event of b, run before its link"
     assert edge.reason.facts == ("command:build:4", "target:b::@1")
@@ -260,17 +260,17 @@ def test_a_link_waits_for_a_pre_link_command_of_its_target() -> None:
 
 def test_a_build_event_after_the_link_waits_for_it_and_one_before_does_not() -> None:
     """Only the direction the measured times allow is proposed."""
-    after = _waits(_enrich(_events(event_start=60)))
+    after = _waits(_analyze(_events(event_start=60)))
     assert ("custom:build:b.stamp", "link:b::@1") in after
     assert ("link:b::@1", "custom:build:b.stamp") not in after
-    before = _waits(_enrich(_events(event_start=10)))
+    before = _waits(_analyze(_events(event_start=10)))
     assert ("link:b::@1", "custom:build:b.stamp") in before
     assert ("custom:build:b.stamp", "link:b::@1") not in before
 
 
 def test_a_custom_command_waits_for_what_the_targets_of_its_target_end_with() -> None:
     """Ninja gives a custom command the outputs of the targets its target is ordered after."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "link", start=0, target="a", outputs=("liba.a",)),
             command("build:2", "custom", start=20, outputs=("gen.c",)),
@@ -310,7 +310,7 @@ def test_a_node_of_another_plugin_that_reads_or_writes_a_file_is_not_waited_for(
 
 def test_a_build_event_waits_for_the_link_of_its_target() -> None:
     """R2c: a custom command that names its target and ran after the link is a POST_BUILD."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "link", start=0, target="a", outputs=("liba.a",)),
             command("build:2", "custom", start=20, target="a", outputs=("a.stamp",)),
@@ -331,7 +331,7 @@ def _tests(second_start: int) -> Run:
 
 def test_tests_that_never_overlapped_wait_for_each_other_in_order() -> None:
     """R3: ctest without -j; each test waits for the one that started before it."""
-    result = _enrich(_tests(20))
+    result = _analyze(_tests(20))
     waits = _waits(result)
     assert set(waits) == {("test:two", "test:one"), ("test:three", "test:two")}
     assert waits[("test:two", "test:one")].reason.text == "ctest ran the tests one after another"
@@ -339,12 +339,12 @@ def test_tests_that_never_overlapped_wait_for_each_other_in_order() -> None:
 
 def test_tests_that_overlapped_wait_for_nothing() -> None:
     """R3: with ctest -j the order says nothing."""
-    assert _waits(_enrich(_tests(5))) == {}
+    assert _waits(_analyze(_tests(5))) == {}
 
 
 def test_a_file_reason_beats_a_target_reason_for_the_same_pair() -> None:
     """A compile of its own target's generated source: the file is the better reason."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", start=0, outputs=("gen.c",)),
             _generated("build:2", "gen.c", start=20, target="a", outputs=("gen.o",)),
@@ -357,7 +357,7 @@ def test_a_file_reason_beats_a_target_reason_for_the_same_pair() -> None:
 
 def test_a_wait_that_the_measured_times_rule_out_is_dropped_with_a_warning() -> None:
     """The model over-approximates; c's link started before b's ended, so there is no wait."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "link", start=0, duration=100, target="b", outputs=("libb.a",)),
             command("build:2", "link", start=20, target="c", outputs=("libc.a",)),
@@ -377,7 +377,7 @@ def test_a_wait_that_the_measured_times_rule_out_is_dropped_with_a_warning() -> 
 
 def test_a_cycle_is_broken_with_a_warning() -> None:
     """Two compiles that read each other's output cannot both wait; one edge goes."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             _generated("build:1", "y.c", target="a", outputs=("x.c",), duration=0),
             _generated("build:2", "x.c", target="a", outputs=("y.c",), duration=0),
@@ -391,7 +391,7 @@ def test_a_cycle_is_broken_with_a_warning() -> None:
 
 def test_every_wait_is_modeled_and_its_facts_resolve() -> None:
     """The graph checks facts when an edge is added, so reaching the end proves they resolve."""
-    result = _enrich(_chain())
+    result = _analyze(_chain())
     edges = _waits(result)
     assert edges
     assert {e.origin for e in edges.values()} == {"modeled"}

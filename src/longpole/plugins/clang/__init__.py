@@ -4,7 +4,7 @@ It is not built in: select it with ``--plugins "core.*,clang"``. CMake stores
 the trace of a compile only when the project passes ``-ftime-trace`` to Clang
 and CMake is 4.4 or newer; see ``docs/cmake-behaviors.md``.
 
-Enrich reads the trace of each compile command (``Command.trace``) and writes:
+It reads the trace of each compile command (``Command.trace``) and writes:
 
 - ``ext["clang"]`` on each compile action: the compiler, frontend, backend and
   include totals, and every phase;
@@ -21,7 +21,7 @@ type of their own so that no core stage takes them for a dependency.
 A trace that cannot be used is a warning, not a failure: the plugin fails
 only on its own bugs.
 
-Analyze writes the ``clang`` section: headers ranked by their inclusive time
+Then it writes the ``clang`` section: headers ranked by their inclusive time
 added up over all compiles, the most expensive compiles, and the phases added
 up. The inclusive times of different headers overlap, because a header that
 includes another holds its time, so the column must not be summed; the self
@@ -37,10 +37,10 @@ from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
 from longpole import __version__
-from longpole.enriched import ActionNode, PluginNode, Reason
+from longpole.graphtypes import ActionNode, PluginNode, Reason
 from longpole.jsonfields import FieldError, load_dataclass
 from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext, EnrichContext, ExportContext
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext, ExportContext
 from longpole.plugins.clang.trace import Include, Phase, summarize
 from longpole.run import Command
 
@@ -120,7 +120,7 @@ class ClangSection:
 
 @dataclass(frozen=True, kw_only=True)
 class _ActionExt:
-    """What enrich wrote in ``ext["clang"]`` of a compile action."""
+    """What the plugin writes in ``ext["clang"]`` of a compile action."""
 
     compiler_us: int | None
     frontend_us: int | None
@@ -132,7 +132,7 @@ class _ActionExt:
 
 @dataclass(frozen=True, kw_only=True)
 class _EdgeExt:
-    """What enrich wrote in ``ext["clang"]`` of an include edge."""
+    """What the plugin writes in ``ext["clang"]`` of an include edge."""
 
     us: int
     self_us: int
@@ -158,15 +158,21 @@ class Clang:
     writes: tuple[str, ...] = ("clang.header", "clang.includes", "ext:clang", "section:clang")
     formats: tuple[str, ...] = ("terminal", "markdown")
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+        """Add what the traces measured to the graph, then rank headers and compiles by it."""
+        warnings = self._add_traces(ctx)
+        self._write_section(ctx)
+        return warnings
+
+    def _add_traces(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Write the phases of each traced compile, its headers and the include edges."""
         by_command: dict[str, ActionNode] = {}
         for node in ctx.nodes("action"):
             if isinstance(node, ActionNode) and node.kind == "compile":
                 for command_id in node.commands:
                     by_command[command_id] = node
-        # Many compiles include the same headers, and rooting was a third of enrich time.
-        rooted = lru_cache(maxsize=None)(ctx.roots.rooted)
+        # Many compiles include the same headers, and rooting them was a third of the trace work.
+        rooted = lru_cache(maxsize=None)(ctx.run.roots.rooted)
         warnings: list[str] = []
         traced: set[str] = set()
         for command in ctx.run.commands:
@@ -180,16 +186,12 @@ class Clang:
                     f"{action.id} has more than one trace; kept the first, "
                     f"skipped the one of {command.id}"
                 )
-            elif self._enrich_one(ctx, command.trace, action, command, rooted, warnings):
+            elif self._add_trace(ctx, command.trace, action, command, rooted, warnings):
                 traced.add(action.id)
         return tuple(warnings)
 
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Rank the headers and compiles by the time the traces measured.
-
-        Its enrich ran first in the same command: when that did not end ``ok``,
-        this hook is not called and there is no section.
-        """
+    def _write_section(self, ctx: AnalyzeContext) -> None:
+        """Rank the headers and compiles by the time the traces measured."""
         traced: dict[str, _ActionExt] = {}
         sources: dict[str, RootedPath | None] = {}
         untraced = 0
@@ -252,7 +254,6 @@ class Clang:
             ),
             version=SECTION_VERSION,
         )
-        return ()
 
     def export(self, ctx: ExportContext) -> tuple[str, ...]:
         """Draw the section as a table for the terminal and Markdown.
@@ -280,9 +281,9 @@ class Clang:
         ctx.render(ID, text)
         return ()
 
-    def _enrich_one(
+    def _add_trace(
         self,
-        ctx: EnrichContext,
+        ctx: AnalyzeContext,
         trace: Path,
         action: ActionNode,
         command: Command,

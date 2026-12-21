@@ -1,51 +1,123 @@
-"""What an analyze plugin may read and write, and what happens when it fails."""
+"""What a plugin may read and write through its context, and what is removed when it fails."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
 from typing import cast
 
 import pytest
 
-from longpole.enriched import ActionNode, PluginNode, Reason
+from longpole.errors import PluginError
+from longpole.graphtypes import (
+    ActionNode,
+    FileNode,
+    PluginNode,
+    Reason,
+    compile_id,
+    file_node_id,
+    link_id,
+)
 from longpole.model import PluginStatus
-from longpole.paths import RootedPath
+from longpole.paths import PathRoots, RootedPath
 from longpole.plugins import core_actions
-from longpole.plugins.api import AnalyzeContext, EnrichContext, Plugin
-from longpole.report import Report
-from longpole.run import Run
-from tests.support.runs import HEADER, analysed, command, run_of, target
+from longpole.plugins.api import AnalyzeContext, Plugin
+from longpole.run import (
+    Command,
+    Output,
+    Run,
+    Source,
+    Target,
+    TargetEdge,
+    TargetGraph,
+)
+from tests.support.runs import HEADER, Analysed, analysed, command, run_of, target
+
+OBJ = RootedPath(root="build", path="a.o")
+LIB = RootedPath(root="build", path="liba.a")
+GEN = RootedPath(root="build", path="gen.c")
+SRC = RootedPath(root="source", path="a.c")
+
+
+def _command(id_: str, start: int, duration: int, *outputs: Output) -> Command:
+    return Command(
+        id=id_,
+        session="build",
+        role="compile",
+        command_line=None,
+        argv=None,
+        working_dir=RootedPath(root="build", path="."),
+        result=0,
+        start_ms=start,
+        duration_ms=duration,
+        outputs=outputs,
+        target=None,
+        source=None,
+        language=None,
+        config=None,
+        test_name=None,
+        metrics=None,
+        host_load=None,
+        extra={},
+    )
+
+
+def _run() -> Run:
+    """Two commands writing ``liba.a``, the later-ending one with the size that counts."""
+    target = Target(
+        id="a::@1",
+        name="a",
+        type="STATIC_LIBRARY",
+        imported=False,
+        labels=(),
+        defined_at=(),
+        artifacts=(LIB,),
+        sources=(Source(path=GEN, generated=True, language="C"),),
+    )
+    return Run(
+        header=HEADER,
+        roots=PathRoots(source=("/s",), build=("/b",)),
+        sessions=(),
+        targets=TargetGraph(
+            nodes=(target,),
+            edges=(
+                TargetEdge(
+                    kind="links", target="a::@1", dependency=None, fragment="-lm", backtrace=()
+                ),
+            ),
+        ),
+        commands=(
+            _command("build:0", 0, 10, Output(path=OBJ, size=5)),
+            _command("build:1", 10, 10, Output(path=LIB, size=100)),
+            _command("build:2", 30, 10, Output(path=LIB, size=120)),
+            _command("build:3", 5, 1, Output(path=GEN, size=7)),
+        ),
+        tests=(),
+        warnings=(),
+    )
 
 
 @dataclass
 class Probe:
-    """A plugin whose hooks are functions of the test; a missing body means no such hook."""
+    """A plugin whose analyze hook is a function of the test."""
 
     id: str
-    on_analyze: Callable[[AnalyzeContext], object] | None = None
-    on_enrich: Callable[[EnrichContext], object] | None = None
+    body: Callable[[AnalyzeContext], object]
     reads: tuple[str, ...] = ()
     writes: tuple[str, ...] = ()
     version: str = "1"
     api_version: int = 1
-    calls: list[str] = field(default_factory=lambda: [])
+    calls: int = 0
 
-    def __getattr__(self, name: str) -> Callable[..., tuple[str, ...]]:
-        """Offer a hook only when its body is set, since a hook is detected by its name."""
-        body = {"analyze": self.on_analyze, "enrich": self.on_enrich}.get(name)
-        if body is None:
-            raise AttributeError(name)
-
-        def hook(ctx: object) -> tuple[str, ...]:
-            self.calls.append(name)
-            result = cast("Callable[[object], object]", body)(ctx)
-            return cast("tuple[str, ...]", result) if result is not None else ()
-
-        return hook
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+        """Run the test's body and count the call."""
+        self.calls += 1
+        result = self.body(ctx)
+        return cast("tuple[str, ...]", result) if result is not None else ()
 
 
-def _run() -> Run:
+def _compiled() -> Run:
+    """A compile and a link of one target, for ``core.actions`` to make actions of."""
     return run_of(
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
         command("build:2", "link", start=20, target="a", outputs=("liba.a",)),
@@ -53,12 +125,329 @@ def _run() -> Run:
     )
 
 
-def _analyze(*plugins: Plugin, top: int = 5) -> Report:
-    return analysed(_run(), *plugins, top=top).report
+def _analyze(*plugins: Plugin, run: Run | None = None, top: int = 5) -> Analysed:
+    return analysed(run or _run(), *plugins, top=top)
 
 
-def _status(report: Report, plugin_id: str) -> PluginStatus:
-    return next(s for s in report.plugins if s.id == plugin_id)
+def _reason(*facts: str) -> Reason:
+    return Reason(text="because", facts=facts or ("command:build:0",))
+
+
+def _link(ctx: AnalyzeContext) -> str:
+    action = ActionNode(
+        id=link_id("a::@1"),
+        kind="link",
+        session="build",
+        commands=("build:1",),
+        source=None,
+        language=None,
+        outputs=(LIB,),
+        test=None,
+        config=None,
+        passed=None,
+    )
+    ctx.add_node(action)
+    return action.id
+
+
+def _status(result: Analysed, plugin_id: str) -> PluginStatus:
+    return next(s for s in result.report.plugins if s.id == plugin_id)
+
+
+def test_a_plugin_reads_the_run_it_is_given_with_roots_that_never_resolve() -> None:
+    """The run is the one given, except that its roots never ask the file system.
+
+    The report has a status for each plugin given, and no other.
+    """
+    seen: list[Run] = []
+
+    def body(ctx: AnalyzeContext) -> None:
+        seen.append(ctx.run)
+
+    result = _analyze(Probe("acme.a", body))
+    given = _run()
+    assert seen == [replace(given, roots=replace(given.roots, resolve=False))]
+    assert [s.id for s in result.report.plugins] == ["acme.a"]
+
+
+def test_file_and_target_nodes_are_derived_from_the_run_and_the_same_for_everyone() -> None:
+    """Size is the last writer's; a written file and a generated source count as generated."""
+    seen: dict[str, object] = {}
+
+    def first(ctx: AnalyzeContext) -> None:
+        seen["lib"] = ctx.file(LIB)
+        seen["again"] = ctx.file(LIB)
+        seen["target"] = ctx.target("a::@1")
+        seen["src"] = ctx.file(SRC)
+        seen["gen"] = ctx.file(GEN)
+
+    def second(ctx: AnalyzeContext) -> None:
+        seen["other"] = ctx.file(LIB)
+
+    result = _analyze(
+        Probe("acme.a", first, writes=("file", "target")),
+        Probe("acme.b", second, writes=("file",)),
+    )
+    entries = {e.node.id: e for e in result.graph.nodes}
+    files = {i: e.node for i, e in entries.items() if isinstance(e.node, FileNode)}
+    assert seen["lib"] == seen["again"] == seen["other"] == file_node_id(LIB)
+    assert entries[file_node_id(LIB)].by == "acme.a"
+    assert (files[file_node_id(LIB)].size, files[file_node_id(LIB)].generated) == (120, True)
+    assert (files[file_node_id(SRC)].size, files[file_node_id(SRC)].generated) == (None, False)
+    assert files[file_node_id(GEN)].generated is True
+    assert entries["target:a::@1"].by == "acme.a"
+
+
+def test_an_unknown_target_is_a_value_error() -> None:
+    """The File API id must be one of the run's."""
+
+    def body(ctx: AnalyzeContext) -> None:
+        ctx.target("nope::@9")
+
+    result = _analyze(Probe("acme.a", body))
+    assert _status(result, "acme.a").status == "failed"
+    assert "unknown target" in (_status(result, "acme.a").message or "")
+
+
+def test_an_edge_records_origin_reason_author_and_a_plugin_can_add_its_own_type() -> None:
+    """Facts of every kind resolve; the edge keeps its reason as given."""
+
+    def body(ctx: AnalyzeContext) -> None:
+        link = _link(ctx)
+        out = ctx.file(LIB)
+        ctx.add_edge("writes", link, out, origin="measured", reason=_reason("command:build:1"))
+        ctx.add_edge(
+            "acme.a.cites",
+            link,
+            ctx.target("a::@1"),
+            origin="modeled",
+            reason=_reason("target:a::@1", "target_edge:0"),
+        )
+
+    result = _analyze(Probe("acme.a", body))
+    assert _status(result, "acme.a").status == "ok"
+    kinds = {e.edge.type: e for e in result.graph.edges}
+    assert kinds["writes"].edge.origin == "measured"
+    assert kinds["writes"].by == "acme.a"
+    assert kinds["acme.a.cites"].edge.reason.facts[1] == "target_edge:0"
+
+
+def test_set_ext_touches_only_the_plugins_own_key() -> None:
+    """Two plugins write on one node and one edge; each entry stays its own."""
+
+    def first(ctx: AnalyzeContext) -> None:
+        link = _link(ctx)
+        edge = ctx.add_edge(
+            "writes", link, ctx.file(LIB), origin="measured", reason=_reason("command:build:1")
+        )
+        ctx.set_ext(link, {"n": 1})
+        ctx.set_ext(edge, {"m": 1})
+
+    def second(ctx: AnalyzeContext) -> None:
+        link = link_id("a::@1")
+        edge = ctx.edges("writes")[0]
+        ctx.set_ext(link, {"n": 2})
+        ctx.set_ext(edge, {"m": 2})
+        assert ctx.ext(link) == {"acme.a": {"n": 1}, "acme.b": {"n": 2}}
+        ctx.set_ext(link, {"n": 3})
+
+    result = _analyze(
+        Probe("acme.a", first, writes=("action", "file", "writes", "ext:acme.a")),
+        Probe(
+            "acme.b",
+            second,
+            reads=("writes", "ext:acme.a", "ext:acme.b"),
+            writes=("ext:acme.b",),
+        ),
+    )
+    node = next(e for e in result.graph.nodes if e.node.id == link_id("a::@1"))
+    assert node.ext == {"acme.a": {"n": 1}, "acme.b": {"n": 3}}
+    assert result.graph.edges[0].ext == {"acme.a": {"m": 1}, "acme.b": {"m": 2}}
+
+
+def test_ext_that_json_cannot_hold_and_unknown_elements_are_refused() -> None:
+    """The failure belongs to the plugin that wrote it."""
+
+    def body(ctx: AnalyzeContext) -> None:
+        link = _link(ctx)
+        with pytest.raises(ValueError, match="not JSON"):
+            ctx.set_ext(link, {"x": object()})
+        with pytest.raises(KeyError):
+            ctx.set_ext("action:missing", {})
+
+    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
+
+
+def _unprefixed(ctx: AnalyzeContext) -> None:
+    ctx.add_node(PluginNode(id="thing:1", type="thing", attrs={}))
+
+
+def _foreign(ctx: AnalyzeContext) -> None:
+    ctx.add_node(PluginNode(id="acme.b.t:1", type="acme.b.t", attrs={}))
+
+
+def _bad_id(ctx: AnalyzeContext) -> None:
+    ctx.add_node(PluginNode(id="x:1", type="acme.a.t", attrs={}))
+
+
+def _twice(ctx: AnalyzeContext) -> None:
+    _link(ctx)
+    _link(ctx)
+
+
+@pytest.mark.parametrize("add", [_unprefixed, _foreign, _bad_id, _twice])
+def test_nodes_with_the_wrong_type_or_id_are_refused(add: Callable[[AnalyzeContext], None]) -> None:
+    """Plugin types are the plugin's own, ids start with the type, ids are unique."""
+
+    def body(ctx: AnalyzeContext) -> None:
+        with pytest.raises(PluginError):
+            add(ctx)
+
+    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
+
+
+def test_a_prefixed_node_type_is_accepted() -> None:
+    """``<plugin id>.<name>`` with an id that starts ``<type>:``."""
+
+    def body(ctx: AnalyzeContext) -> None:
+        ctx.add_node(PluginNode(id="acme.a.thing:1", type="acme.a.thing", attrs={"k": 1}))
+
+    result = _analyze(Probe("acme.a", body))
+    assert result.graph.nodes[0].node.id == "acme.a.thing:1"
+
+
+def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
+    """The id starts with the kind; commands are ids of the run."""
+
+    def body(ctx: AnalyzeContext) -> None:
+        good = ActionNode(
+            id="compile:x",
+            kind="compile",
+            session="build",
+            commands=("build:0",),
+            source=None,
+            language=None,
+            outputs=(),
+            test=None,
+            config=None,
+            passed=None,
+        )
+        with pytest.raises(PluginError, match="its kind"):
+            ctx.add_node(replace(good, id="x:1"))
+        with pytest.raises(PluginError, match="unknown commands"):
+            ctx.add_node(replace(good, commands=("build:99",)))
+        ctx.add_node(good)
+        assert compile_id("a::@1", SRC).startswith("compile:")
+
+    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
+
+
+def test_edges_that_break_the_rules_are_refused() -> None:
+    """Missing end, foreign type, bad origin, no facts, unresolved fact, duplicate."""
+
+    def body(ctx: AnalyzeContext) -> None:
+        link = _link(ctx)
+        out = ctx.file(LIB)
+        good = _reason("command:build:1")
+        with pytest.raises(PluginError, match="unknown node"):
+            ctx.add_edge("writes", link, "file:nope", origin="measured", reason=good)
+        with pytest.raises(PluginError, match="its own types"):
+            ctx.add_edge("jumps_to", link, out, origin="measured", reason=good)
+        with pytest.raises(PluginError, match="its own types"):
+            ctx.add_edge("acme.b.x", link, out, origin="measured", reason=good)
+        with pytest.raises(PluginError, match="origin"):
+            ctx.add_edge("writes", link, out, origin="guessed", reason=good)  # type: ignore[arg-type]
+        with pytest.raises(PluginError, match="no facts"):
+            ctx.add_edge("writes", link, out, origin="measured", reason=Reason(text="t", facts=()))
+        for fact in ("command:build:99", "target_edge:5", "test:t", "session:build", "nonsense"):
+            with pytest.raises(PluginError, match="not in the run"):
+                ctx.add_edge("writes", link, out, origin="measured", reason=_reason(fact))
+        ctx.add_edge("writes", link, out, origin="measured", reason=good)
+        with pytest.raises(PluginError, match="twice"):
+            ctx.add_edge("writes", link, out, origin="matched", reason=good)
+
+    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
+
+
+def test_queries_see_what_earlier_plugins_added() -> None:
+    """``node``, ``nodes`` and ``edges`` filter by type, source and target."""
+    seen: dict[str, int] = {}
+
+    def first(ctx: AnalyzeContext) -> None:
+        link = _link(ctx)
+        ctx.add_edge(
+            "writes", link, ctx.file(LIB), origin="measured", reason=_reason("command:build:1")
+        )
+
+    def second(ctx: AnalyzeContext) -> None:
+        seen["actions"] = len(ctx.nodes("action"))
+        seen["files"] = len(ctx.nodes("file"))
+        seen["all"] = len(ctx.nodes())
+        seen["writes"] = len(ctx.edges("writes", source=link_id("a::@1")))
+        seen["none"] = len(ctx.edges("reads"))
+        seen["into"] = len(ctx.edges(target=ctx.file(LIB)))
+        seen["unknown"] = len(ctx.edges(source="nope")) + len(ctx.edges(target="nope"))
+        assert ctx.node("nope") is None
+        assert ctx.node(link_id("a::@1")) is not None
+
+    _analyze(
+        Probe("acme.a", first, writes=("action", "file", "writes")),
+        Probe("acme.b", second, reads=("action", "file", "writes"), writes=("file",)),
+    )
+    assert seen == {
+        "actions": 1,
+        "files": 1,
+        "all": 2,
+        "writes": 1,
+        "none": 0,
+        "into": 1,
+        "unknown": 0,
+    }
+
+
+def test_a_failing_plugin_leaves_no_nodes_edges_ext_or_section_but_others_stay() -> None:
+    """Its additions go, including its ext on nodes made by others, and the others go on."""
+
+    def good(ctx: AnalyzeContext) -> None:
+        _link(ctx)
+        ctx.set_ext(link_id("a::@1"), {"keep": 1})
+
+    def bad(ctx: AnalyzeContext) -> None:
+        link = link_id("a::@1")
+        out = ctx.file(LIB)
+        ctx.add_node(PluginNode(id="acme.bad.t:1", type="acme.bad.t", attrs={}))
+        ctx.add_edge("writes", link, out, origin="measured", reason=_reason("command:build:1"))
+        ctx.set_ext(link, {"lost": 1})
+        ctx.set_section({"lost": 1}, version=1)
+        raise RuntimeError("boom")
+
+    result = _analyze(
+        Probe("acme.a", good, writes=("action", "ext:acme.a")),
+        Probe(
+            "acme.bad",
+            bad,
+            reads=("action",),
+            writes=("file", "writes", "acme.bad.t", "ext:acme.bad", "section:acme.bad"),
+        ),
+    )
+    assert _status(result, "acme.bad").status == "failed"
+    assert _status(result, "acme.a").status == "ok"
+    assert [e.node.id for e in result.graph.nodes] == [link_id("a::@1")]
+    assert result.graph.edges == ()
+    assert result.graph.nodes[0].ext == {"acme.a": {"keep": 1}}
+    assert result.report.sections == {}
+
+
+def test_a_hook_that_returns_the_wrong_thing_is_a_failure_and_is_discarded() -> None:
+    """The engine finds it only after the hook ran; the graph is cleaned all the same."""
+
+    def body(ctx: AnalyzeContext) -> object:
+        _link(ctx)
+        return "not a tuple"
+
+    result = _analyze(Probe("acme.a", body))
+    assert _status(result, "acme.a").status == "failed"
+    assert result.graph.nodes == ()
 
 
 def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
@@ -77,7 +466,7 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
     report = _analyze(
         Probe("acme.a", first, writes=("section:acme.a",)),
         Probe("acme.b", second, writes=("section:acme.b",)),
-    )
+    ).report
     assert report.sections["acme.a"].version == 2
     assert report.sections["acme.a"].data == {"names": ["a", "b"]}
     assert report.sections["acme.b"].data == {"n": [1, None]}
@@ -85,21 +474,15 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
     assert [s.status for s in report.plugins] == ["ok", "ok"]
 
 
-def test_the_context_reads_the_graph_and_the_run() -> None:
-    """Nodes, edges, ext, commands and the run are those the enrich hooks left."""
+def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
+    """Nodes, edges, ext and commands of the graph, its own additions included, and ``top``."""
     seen: dict[str, object] = {}
 
-    def enrich(ctx: EnrichContext) -> None:
-        link = next(
-            a for a in ctx.nodes("action") if isinstance(a, ActionNode) and a.kind == "link"
-        )
-        seen["link"] = link.id
-        ctx.set_ext(link.id, {"hot": True})
-
-    def analyze(ctx: AnalyzeContext) -> None:
+    def body(ctx: AnalyzeContext) -> None:
         actions = ctx.nodes("action")
         seen["kinds"] = sorted(cast(ActionNode, a).kind for a in actions)
         link = next(a for a in actions if cast(ActionNode, a).kind == "link")
+        ctx.set_ext(link.id, {"hot": True})
         seen["ext"] = dict(ctx.ext(link.id))
         seen["node"] = ctx.node(link.id)
         seen["missing"] = ctx.node("nope")
@@ -114,13 +497,12 @@ def test_the_context_reads_the_graph_and_the_run() -> None:
 
     reader = Probe(
         "acme.reader",
-        analyze,
-        on_enrich=enrich,
+        body,
         reads=("action", "belongs_to", "ext:acme.reader"),
         writes=("ext:acme.reader",),
     )
-    report = _analyze(core_actions.PLUGIN, reader, top=7)
-    assert _status(report, "acme.reader").status == "ok", _status(report, "acme.reader")
+    result = _analyze(core_actions.PLUGIN, reader, run=_compiled(), top=7)
+    assert _status(result, "acme.reader").status == "ok", _status(result, "acme.reader")
     assert seen["kinds"] == ["compile", "link"]
     assert seen["ext"] == {"acme.reader": {"hot": True}}
     assert seen["node"] is not None and seen["missing"] is None
@@ -136,11 +518,11 @@ def test_setting_a_section_twice_is_refused() -> None:
         ctx.set_section({"a": 1}, version=1)
         ctx.set_section({"a": 2}, version=1)
 
-    report = _analyze(Probe("acme.a", twice, writes=("section:acme.a",)))
-    status = _status(report, "acme.a")
+    result = _analyze(Probe("acme.a", twice, writes=("section:acme.a",)))
+    status = _status(result, "acme.a")
     assert status.status == "failed"
     assert "twice" in (status.message or "")
-    assert report.sections == {}
+    assert result.report.sections == {}
 
 
 @pytest.mark.parametrize("bad", [{"x": {1}}, object(), float("nan")])
@@ -150,11 +532,11 @@ def test_data_that_is_not_json_fails_the_plugin(bad: object) -> None:
     def set_bad(ctx: AnalyzeContext) -> None:
         ctx.set_section(bad, version=1)
 
-    report = _analyze(Probe("acme.a", set_bad, writes=("section:acme.a",)))
-    status = _status(report, "acme.a")
+    result = _analyze(Probe("acme.a", set_bad, writes=("section:acme.a",)))
+    status = _status(result, "acme.a")
     assert status.status == "failed"
     assert "not JSON" in (status.message or "")
-    assert report.sections == {}
+    assert result.report.sections == {}
 
 
 def test_a_version_below_one_fails_the_plugin() -> None:
@@ -167,6 +549,23 @@ def test_a_version_below_one_fails_the_plugin() -> None:
     assert _status(_analyze(probe), "acme.a").status == "failed"
 
 
+def _thing(plugin_id: str) -> Callable[[AnalyzeContext], None]:
+    """A body that adds one node of the plugin's own type ``<id>.n``."""
+
+    def body(ctx: AnalyzeContext) -> None:
+        ctx.add_node(PluginNode(id=f"{plugin_id}.n:1", type=f"{plugin_id}.n", attrs={}))
+
+    return body
+
+
+def _boom(ctx: AnalyzeContext) -> None:
+    raise RuntimeError("boom")
+
+
+def _never(ctx: AnalyzeContext) -> None:
+    raise AssertionError("must not run")
+
+
 def test_a_failed_plugins_section_is_dropped_and_its_reader_skipped() -> None:
     """A later plugin never reads half of what a failed one wrote."""
 
@@ -174,20 +573,17 @@ def test_a_failed_plugins_section_is_dropped_and_its_reader_skipped() -> None:
         ctx.set_section({"half": True}, version=1)
         raise RuntimeError("boom")
 
-    def never(ctx: AnalyzeContext) -> None:
-        raise AssertionError("must not run")
-
-    reader = Probe("acme.b", never, reads=("section:acme.a",), writes=("section:acme.b",))
-    report = _analyze(Probe("acme.a", writes_then_fails, writes=("section:acme.a",)), reader)
+    reader = Probe("acme.b", _never, reads=("section:acme.a",), writes=("section:acme.b",))
+    report = _analyze(Probe("acme.a", writes_then_fails, writes=("section:acme.a",)), reader).report
     assert report.sections == {}
     assert [(s.id, s.status, s.message) for s in report.plugins] == [
         ("acme.a", "failed", "RuntimeError: boom"),
         ("acme.b", "skipped", 'needs "section:acme.a" from acme.a, which failed'),
     ]
-    assert reader.calls == []
+    assert reader.calls == 0
 
 
-def test_section_reads_what_an_earlier_analyzer_wrote() -> None:
+def test_section_reads_what_an_earlier_plugin_wrote() -> None:
     """The writer of a section runs first, whatever the ids, and its section is there to read."""
     seen: list[tuple[int, object] | None] = []
 
@@ -205,44 +601,26 @@ def test_section_reads_what_an_earlier_analyzer_wrote() -> None:
     assert seen == [(4, {"n": 3})]
 
 
-def _thing(plugin_id: str) -> Callable[[EnrichContext], None]:
-    """An enrich body that adds one node of the plugin's own type ``<id>.n``."""
-
-    def body(ctx: EnrichContext) -> None:
-        ctx.add_node(PluginNode(id=f"{plugin_id}.n:1", type=f"{plugin_id}.n", attrs={}))
-
-    return body
-
-
-def _boom(ctx: EnrichContext) -> None:
-    raise RuntimeError("no graph")
-
-
-def _never(ctx: AnalyzeContext) -> None:
-    raise AssertionError("must not run")
-
-
-def test_a_reader_of_what_a_failed_enrich_wrote_is_skipped_naming_the_type() -> None:
+def test_a_reader_of_what_a_failed_plugin_wrote_to_the_graph_is_skipped_naming_the_type() -> None:
     """The skip names the type, the writer and that it failed."""
-    broken = Probe("acme.graph", on_enrich=_boom, writes=("acme.graph.n",))
+    broken = Probe("acme.graph", _boom, writes=("acme.graph.n",))
     dependent = Probe("acme.use", _never, reads=("acme.graph.n",), writes=("section:acme.use",))
-    report = _analyze(broken, dependent)
-    status = _status(report, "acme.use")
+    status = _status(_analyze(broken, dependent), "acme.use")
     assert (status.status, status.message) == (
         "skipped",
         'needs "acme.graph.n" from acme.graph, which failed',
     )
-    assert dependent.calls == []
+    assert dependent.calls == 0
 
 
 def test_a_skip_goes_down_the_chain_and_names_the_root_failure() -> None:
     """A skipped plugin wrote nothing, so its readers are skipped too, naming the first failure."""
-    root = Probe("acme.a", on_enrich=_boom, writes=("acme.a.n",))
-    middle = Probe("acme.b", on_enrich=_thing("acme.b"), reads=("acme.a.n",), writes=("acme.b.n",))
+    root = Probe("acme.a", _boom, writes=("acme.a.n",))
+    middle = Probe("acme.b", _thing("acme.b"), reads=("acme.a.n",), writes=("acme.b.n",))
     last = Probe("acme.c", _never, reads=("acme.b.n",), writes=("section:acme.c",))
-    report = _analyze(root, middle, last)
+    report = _analyze(root, middle, last).report
     assert [(s.id, s.status, s.message) for s in report.plugins] == [
-        ("acme.a", "failed", "RuntimeError: no graph"),
+        ("acme.a", "failed", "RuntimeError: boom"),
         ("acme.b", "skipped", 'needs "acme.a.n" from acme.a, which failed'),
         (
             "acme.c",
@@ -250,14 +628,14 @@ def test_a_skip_goes_down_the_chain_and_names_the_root_failure() -> None:
             'needs "acme.b.n" from acme.b, which was skipped because acme.a failed',
         ),
     ]
-    assert middle.calls == [] and last.calls == []
+    assert middle.calls == 0 and last.calls == 0
 
 
 def test_one_failed_writer_of_a_type_skips_its_readers_though_another_ended_ok() -> None:
     """Part of the type is missing, so a reader would see an incomplete graph."""
     reason = Reason(text="because", facts=("command:build:1",))
 
-    def fine(ctx: EnrichContext) -> None:
+    def fine(ctx: AnalyzeContext) -> None:
         compile_ = ctx.nodes("action")[0].id
         ctx.add_edge(
             "reads",
@@ -267,70 +645,19 @@ def test_one_failed_writer_of_a_type_skips_its_readers_though_another_ended_ok()
             reason=reason,
         )
 
-    good = Probe("acme.good", on_enrich=fine, reads=("action",), writes=("file", "reads"))
-    bad = Probe("acme.bad", on_enrich=_boom, writes=("reads",))
+    good = Probe("acme.good", fine, reads=("action",), writes=("file", "reads"))
+    bad = Probe("acme.bad", _boom, writes=("reads",))
     reader = Probe("acme.reader", _never, reads=("reads",), writes=("section:acme.reader",))
-    report = _analyze(core_actions.PLUGIN, good, bad, reader)
-    assert _status(report, "acme.good").status == "ok"
-    assert _status(report, "acme.reader").message == 'needs "reads" from acme.bad, which failed'
+    result = _analyze(core_actions.PLUGIN, good, bad, reader, run=_compiled())
+    assert _status(result, "acme.good").status == "ok"
+    assert _status(result, "acme.reader").message == 'needs "reads" from acme.bad, which failed'
 
 
 def test_a_direct_failure_is_named_before_a_skip() -> None:
     """Of two missing types, the one whose writer failed itself is named, whatever the names."""
-    first = Probe("acme.a", on_enrich=_boom, writes=("acme.a.n",))
-    skipped = Probe("acme.b", on_enrich=_thing("acme.b"), reads=("acme.a.n",), writes=("acme.b.n",))
-    failed = Probe("acme.c", on_enrich=_boom, writes=("acme.c.z",))
+    first = Probe("acme.a", _boom, writes=("acme.a.n",))
+    skipped = Probe("acme.b", _thing("acme.b"), reads=("acme.a.n",), writes=("acme.b.n",))
+    failed = Probe("acme.c", _boom, writes=("acme.c.z",))
     reader = Probe("acme.d", _never, reads=("acme.b.n", "acme.c.z"), writes=("section:acme.d",))
-    report = _analyze(first, skipped, failed, reader)
-    assert _status(report, "acme.d").message == 'needs "acme.c.z" from acme.c, which failed'
-
-
-def test_a_plugins_own_enrich_failure_skips_its_analyze_hook_and_is_reported_once() -> None:
-    """The analyze hook would build on a graph without the plugin's part; one failed status."""
-    calls: list[str] = []
-
-    def analyze(ctx: AnalyzeContext) -> None:
-        calls.append("analyze")
-        ctx.set_section({}, version=1)
-
-    both = Probe("acme.both", analyze, on_enrich=_boom, writes=("section:acme.both",))
-    report = _analyze(both)
-    assert calls == []
-    assert "acme.both" not in report.sections
-    assert [(s.id, s.status, s.message) for s in report.plugins] == [
-        ("acme.both", "failed", "RuntimeError: no graph")
-    ]
-
-
-def test_a_failed_analyze_hook_keeps_the_plugins_graph_and_loses_only_its_section() -> None:
-    """Its part of the graph was read by later enrich hooks already; only the section is gone."""
-
-    def fails(ctx: AnalyzeContext) -> None:
-        raise RuntimeError("no section")
-
-    def reads_both(ctx: AnalyzeContext) -> None:
-        ctx.set_section({"n": len(ctx.nodes("acme.a.n"))}, version=1)
-
-    plugin = Probe(
-        "acme.a", fails, on_enrich=_thing("acme.a"), writes=("acme.a.n", "section:acme.a")
-    )
-    graph_reader = Probe("acme.b", reads_both, reads=("acme.a.n",), writes=("section:acme.b",))
-    section_reader = Probe("acme.c", _never, reads=("section:acme.a",), writes=("section:acme.c",))
-    report = _analyze(plugin, graph_reader, section_reader)
-    assert report.sections["acme.b"].data == {"n": 1}
-    assert _status(report, "acme.c").message == 'needs "section:acme.a" from acme.a, which failed'
-
-
-def test_a_plugin_with_both_hooks_gets_one_status_with_its_warnings_joined() -> None:
-    """One status per plugin: ok in both stages is ok, with both stages' warnings in order."""
-
-    def enrich(ctx: EnrichContext) -> tuple[str, ...]:
-        return ("from enrich",)
-
-    def analyze(ctx: AnalyzeContext) -> tuple[str, ...]:
-        ctx.set_section({}, version=1)
-        return ("from analyze",)
-
-    both = Probe("acme.both", analyze, on_enrich=enrich, writes=("section:acme.both",))
-    (status,) = _analyze(both).plugins
-    assert (status.status, status.warnings) == ("ok", ("from enrich", "from analyze"))
+    result = _analyze(first, skipped, failed, reader)
+    assert _status(result, "acme.d").message == 'needs "acme.c.z" from acme.c, which failed'

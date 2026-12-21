@@ -1,4 +1,4 @@
-"""The ``clang`` plugin's enrich hook: traces become phases, header nodes and include edges."""
+"""How the ``clang`` plugin builds its part of the graph: phases, header nodes, include edges."""
 
 from __future__ import annotations
 
@@ -169,7 +169,7 @@ def test_header_ids_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> N
     """The source dir was configured as ``link``, which is resolved to ``real`` in the run.
 
     The trace spells headers through ``link``. The link does not exist at
-    enrich, and the ids are still ``source:``, from the spellings the run's roots kept.
+    analyze, and the ids are still ``source:``, from the spellings the run's roots kept.
     """
     link, real = tmp_path / "link", tmp_path / "real"
     spelled = trace(*pair(f"{link}/include/x.hpp", 0, 10))
@@ -179,14 +179,14 @@ def test_header_ids_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> N
     assert ids == {"clang.header:source:include/x.hpp"}
 
 
-def test_enrich_never_asks_the_file_system_about_a_path(
+def test_the_plugin_never_asks_the_file_system_about_a_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A header outside both trees is external, as written and normalized, without realpath."""
     import os
 
     def refuse(path: str) -> str:
-        raise AssertionError(f"realpath({path!r}) at enrich")
+        raise AssertionError(f"realpath({path!r}) at analyze")
 
     monkeypatch.setattr(os.path, "realpath", refuse)
     text = trace(*pair("/sdk/x/../y.h", 0, 10), *pair("/s/include/z.h", 0, 10))

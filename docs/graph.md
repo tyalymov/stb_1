@@ -2,11 +2,11 @@
 
 `longpole analyze` reads one build and the operations that belong with it from
 the store into a run. This is core code (`longpole.records`), not a plugin.
-The enrich plugins build the execution graph over the run, and the analyze
-plugins read both and write the report. All of this
-happens in memory: nothing between the stages is written to disk. This page
+Plugins build the execution graph over the run, read both, and write the
+report. All of this happens in memory: nothing but the report is written to
+disk. This page
 describes what a plugin sees. The Python types are in `longpole.run` (the run)
-and `longpole.enriched` (the graph); how a plugin reaches them is in
+and `longpole.graphtypes` (the graph); how a plugin reaches them is in
 [plugins.md](plugins.md).
 
 ## The run
@@ -130,7 +130,7 @@ A wrapper would otherwise dominate any longest path. The one exception is
 `cmakeInstall` command is the install action, because it is all there is.
 
 An action has no weight of its own. Its span is from the earliest start to the
-latest end of its commands, and `longpole.enriched.action_span` computes it.
+latest end of its commands, and `longpole.graphtypes.action_span` computes it.
 
 ### Ids
 
@@ -192,8 +192,8 @@ A plugin's own node and edge types are prefixed with its id, as in
 
 ### Core plugins
 
-`analyze` runs the enrich hooks of the plugins matched by `--plugins` (default
-`core.*`). Each core plugin adds one kind of fact. The run order follows
+`analyze` runs the plugins matched by `--plugins` (default `core.*`). Each
+core plugin below adds one kind of fact. The run order follows
 `requires`.
 
 | Plugin | Requires | Adds |
@@ -285,12 +285,11 @@ listing entry, waits dropped by the time check.
 
 A plugin that raises, or adds something the graph refuses (an unprefixed
 node type, an edge without facts, a fact that does not resolve), is `failed`.
-Everything it added and every `ext` entry it wrote is removed before the next
-plugin runs, the other plugins keep their parts, the report is still written
-and the exit code is 1. A plugin is `skipped` when a plugin it requires failed
-or was skipped. A requirement on a plugin that has no hook in the stage is met
-only when the enrich stage recorded that plugin `ok`. [plugins.md](plugins.md)
-gives the whole rule.
+Everything it added, every `ext` entry it wrote and its section are removed
+before the next plugin runs, the other plugins keep their parts, the report is
+still written and the exit code is 1. A plugin is `skipped` when it reads a
+type that a failed or skipped plugin writes. [plugins.md](plugins.md) gives the
+whole rule.
 
 Node and edge types of non-core plugins are documented by the plugin; see
 [plugins.md](plugins.md) and [plugins/clang.md](plugins/clang.md).

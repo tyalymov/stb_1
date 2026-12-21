@@ -9,9 +9,9 @@ target's artifact are one node, because both name the same rooted path.
 from __future__ import annotations
 
 from longpole import __version__
-from longpole.enriched import ActionNode, Reason
+from longpole.graphtypes import ActionNode, Reason
 from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import Command
 
 ID = "core.files"
@@ -34,7 +34,7 @@ class CoreFiles:
     reads: tuple[str, ...] = ("action",)
     writes: tuple[str, ...] = ("file", "target", "writes", "reads", "artifact_of")
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add ``writes``, ``reads`` and ``artifact_of`` edges; warn on a file with two writers."""
         writers: dict[RootedPath, list[str]] = {}
         commands = {command.id: command for command in ctx.run.commands}
@@ -75,7 +75,7 @@ class CoreFiles:
 
 
 def _add_writes(
-    ctx: EnrichContext,
+    ctx: AnalyzeContext,
     action: ActionNode,
     commands: dict[str, Command],
     writers: dict[RootedPath, list[str]],

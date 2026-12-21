@@ -1,4 +1,4 @@
-"""A sample run taken through enrich and analyze in memory, for tests of analyzers and renderers."""
+"""A sample run analyzed in memory, for tests of the section writers and the renderers."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from tests.support.schemas import report_errors
 
 EPOCH_MS = 1_700_000_000_000
 
-ENRICHERS: tuple[Plugin, ...] = (
+BUILDERS: tuple[Plugin, ...] = (
     core_actions.PLUGIN,
     core_files.PLUGIN,
     core_custom.PLUGIN,
@@ -41,7 +41,7 @@ ENRICHERS: tuple[Plugin, ...] = (
     core_schedule.PLUGIN,
     core_tests.PLUGIN,
 )
-"""The built-in enrich plugins."""
+"""The built-in plugins that build the graph."""
 
 
 def session(kind: SessionKind, start: int, duration: int) -> Session:
@@ -168,10 +168,10 @@ def failing(run: Run, command_id: str, result: int) -> Run:
 
 
 def analyzed(run: Run, *analyzers: Plugin, top: int = 10) -> Report:
-    """Run the built-in enrich plugins and the analyzers over the run; enrich must end ``ok``."""
-    report = analysed(run, *ENRICHERS, *analyzers, top=top).report
-    enrichers = {plugin.id for plugin in ENRICHERS}
-    assert [s.id for s in report.plugins if s.id in enrichers and s.status != "ok"] == []
+    """Run the built-in graph builders and the analyzers over the run; builders must end ``ok``."""
+    report = analysed(run, *BUILDERS, *analyzers, top=top).report
+    builders = {plugin.id for plugin in BUILDERS}
+    assert [s.id for s in report.plugins if s.id in builders and s.status != "ok"] == []
     return report
 
 

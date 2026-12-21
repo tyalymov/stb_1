@@ -31,8 +31,8 @@ from itertools import pairwise
 from typing import Literal
 
 from longpole import __version__
-from longpole.enriched import ActionNode, FileNode, Reason, TargetNode, action_span
-from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
+from longpole.graphtypes import ActionNode, FileNode, Reason, TargetNode, action_span
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.plugins.core_critical_path import describe
 from longpole.run import Backtrace, Command, TargetEdge
 
@@ -122,7 +122,7 @@ class CoreSchedule:
     reads: tuple[str, ...] = ("action", "file", "target", "belongs_to", "reads", "writes")
     writes: tuple[str, ...] = ("waited_for",)
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add one ``waited_for`` edge per pair of actions that the rules and the times agree on."""
         actions = {a.id: a for a in ctx.nodes("action") if isinstance(a, ActionNode)}
         commands = {c.id: c for c in ctx.run.commands}
@@ -164,7 +164,9 @@ def _label(action: ActionNode, commands: dict[str, Command]) -> str:
     return name
 
 
-def _file_waits(ctx: EnrichContext, actions: dict[str, ActionNode], labels: _Labels) -> list[_Wait]:
+def _file_waits(
+    ctx: AnalyzeContext, actions: dict[str, ActionNode], labels: _Labels
+) -> list[_Wait]:
     """An action that reads a file waits for each action that wrote it.
 
     Any plugin may add ``reads`` and ``writes`` from a node of its own; those
@@ -199,7 +201,7 @@ def _file_waits(ctx: EnrichContext, actions: dict[str, ActionNode], labels: _Lab
 
 
 def _target_waits(
-    ctx: EnrichContext,
+    ctx: AnalyzeContext,
     actions: dict[str, ActionNode],
     spans: dict[str, tuple[int, int]],
     labels: _Labels,
@@ -271,7 +273,7 @@ def _target_waits(
     return waits
 
 
-def _members(ctx: EnrichContext, actions: dict[str, ActionNode]) -> dict[str, _Members]:
+def _members(ctx: AnalyzeContext, actions: dict[str, ActionNode]) -> dict[str, _Members]:
     """The actions of each target, from the ``belongs_to`` edges."""
     found: dict[str, dict[str, list[str]]] = {}
     for edge in ctx.edges("belongs_to"):

@@ -10,8 +10,8 @@ File API's object dependencies, which the run does not carry yet.
 from __future__ import annotations
 
 from longpole import __version__
-from longpole.enriched import ActionNode, Reason
-from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
+from longpole.graphtypes import ActionNode, Reason
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 
 ID = "core.link_inputs"
 
@@ -33,7 +33,7 @@ class CoreLinkInputs:
     reads: tuple[str, ...] = ("action", "belongs_to", "reads")
     writes: tuple[str, ...] = ("file", "reads")
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add ``reads`` edges from compile outputs to the links of the same target."""
         actions = {a.id: a for a in ctx.nodes("action") if isinstance(a, ActionNode)}
         for link in actions.values():

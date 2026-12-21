@@ -19,7 +19,7 @@ from pathlib import PurePosixPath
 from typing import Literal
 
 from longpole import __version__
-from longpole.enriched import ActionNode, FileNode, TargetNode
+from longpole.graphtypes import ActionNode, FileNode, TargetNode
 from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 

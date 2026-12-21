@@ -16,7 +16,7 @@ from tests.support.runs import (
 APP = target("app::@1", "app", type_="EXECUTABLE", artifacts=("app",))
 
 
-def _enrich(run: Run) -> Analysed:
+def _analyze(run: Run) -> Analysed:
     plugins = [core_actions.PLUGIN, core_files.PLUGIN, core_tests.PLUGIN]
     return analysed(run, *plugins)
 
@@ -31,7 +31,7 @@ def _own(result: Analysed, type_: str) -> dict[tuple[str, str], tuple[str, tuple
 
 def test_a_test_running_a_built_program_belongs_to_its_target_and_reads_it() -> None:
     """The listing's program is the target's artifact: matched, with the test as a fact."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("test:1", "test", session="test", test_name="smoke"),
             targets=[APP],
@@ -45,7 +45,7 @@ def test_a_test_running_a_built_program_belongs_to_its_target_and_reads_it() -> 
 
 def test_a_script_test_belongs_to_no_target_and_reads_no_program() -> None:
     """A program that no target produces gives neither edge."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("test:1", "test", session="test", test_name="script"),
             targets=[APP],
@@ -58,7 +58,7 @@ def test_a_script_test_belongs_to_no_target_and_reads_no_program() -> None:
 
 def test_defined_in_points_at_the_add_test_frame() -> None:
     """The edge goes to CMakeLists.txt; its reason carries the frame for the line number."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("test:1", "test", session="test", test_name="smoke"),
             tests=[listed_test("smoke", line=12)],
@@ -74,7 +74,7 @@ def test_defined_in_points_at_the_add_test_frame() -> None:
 
 def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge() -> None:
     """Only the listing says where a test is defined."""
-    result = _enrich(run_of(command("test:1", "test", session="test", test_name="ghost")))
+    result = _analyze(run_of(command("test:1", "test", session="test", test_name="ghost")))
     assert _own(result, "defined_in") == {}
     (status,) = [s for s in result.report.plugins if s.id == "core.tests"]
     assert status.status == "ok"
@@ -83,7 +83,7 @@ def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge() -> Non
 
 def test_a_listed_test_that_did_not_run_makes_no_node_and_no_warning() -> None:
     """The listing alone adds nothing to the graph."""
-    result = _enrich(run_of(targets=[APP], tests=[listed_test("later", "app", line=14)]))
+    result = _analyze(run_of(targets=[APP], tests=[listed_test("later", "app", line=14)]))
     assert [e.node.id for e in result.graph.nodes if e.node.id.startswith("test:")] == []
     (status,) = [s for s in result.report.plugins if s.id == "core.tests"]
     assert status.warnings == ()

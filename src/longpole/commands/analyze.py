@@ -25,7 +25,7 @@ from longpole.errors import UsageError
 from longpole.export import export_report
 from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import ANALYZE, ENRICH
+from longpole.plugins.api import ANALYZE
 from longpole.report import Report, report_document
 from longpole.store import Store
 
@@ -74,7 +74,7 @@ def analyze(
     """
     if top < 1:
         raise UsageError("--top must be at least 1")
-    chosen = engine.order(engine.select(plugins, ENRICH, ANALYZE))
+    chosen = engine.order(engine.select(plugins, ANALYZE))
     where = Store(store)
     found = where.find_build(build)
     run = records.load(where, found, repo_root=repo_root)

@@ -12,6 +12,9 @@ from longpole.jsonfields import load_dataclass
 from longpole.paths import RootedPath
 from longpole.plugins import core_markdown, core_terminal
 from longpole.plugins.clang import (
+    HEADER_TYPE,
+    ID,
+    INCLUDES_EDGE,
     NO_HEADERS_HINT,
     NO_TRACES_HINT,
     PLUGIN,
@@ -146,20 +149,22 @@ def test_traces_of_files_without_includes_give_no_granularity_hint(tmp_path: Pat
     assert _section(result).hints == ()
 
 
-def test_a_failed_enrich_leaves_no_section_and_one_failed_status(
+def test_a_failure_after_the_graph_is_built_leaves_nothing_of_the_plugin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The analyze hook is not called; the report names the enrich failure once."""
+    """Its headers, include edges and ext go with the section; the report names the failure."""
 
-    def boom(ctx: object) -> tuple[str, ...]:
+    def boom(ctx: object) -> None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(PLUGIN, "enrich", boom)
-    report = _both(tmp_path).report
-    assert "clang" not in report.sections
-    assert [(s.status, s.message) for s in report.plugins if s.id == "clang"] == [
+    monkeypatch.setattr(PLUGIN, "_write_section", boom)
+    result = _both(tmp_path)
+    assert "clang" not in result.report.sections
+    assert [(s.status, s.message) for s in result.report.plugins if s.id == "clang"] == [
         ("failed", "RuntimeError: boom")
     ]
+    assert [e for e in result.graph.nodes if e.node.type == HEADER_TYPE or ID in e.ext] == []
+    assert [e for e in result.graph.edges if e.edge.type == INCLUDES_EDGE] == []
 
 
 def test_the_section_is_in_a_report_the_schema_and_a_reader_accept(tmp_path: Path) -> None:

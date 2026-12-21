@@ -21,13 +21,11 @@ longpole but not built in, so you select it.
    $ longpole export  --plugins "core.*,clang"
    ```
 
-`analyze` runs the plugin's enrich hook, then its analyze hook. When the enrich
-hook fails, the analyze hook does not run, and the report has no `clang`
-section.
+`analyze` runs the plugin once. It adds what the traces measured to the
+graph, then writes the `clang` section from it. When the plugin fails, nothing
+it added is kept, and the report has no `clang` section.
 
-In `export`, `--plugins=clang` alone draws only the `clang` section. Its
-requirement on `core.actions` is checked against the plugin statuses that
-`report.json` carries.
+In `export`, `--plugins=clang` alone draws only the `clang` section.
 
 ## Granularity
 
@@ -43,9 +41,9 @@ include edges. The default granularity keeps about a fifth of the include
 pairs. For a large build use the default or a value of 100 to 500
 microseconds; keep 0 for a small project or a single target.
 
-## What enrich writes
+## What the plugin adds to the graph
 
-Enrich opens the `trace` file of each compile command
+The plugin opens the `trace` file of each compile command
 ([../graph.md](../graph.md#compile-traces)) and writes:
 
 - `ext["clang"]` on each compile action: `compiler_us`, `frontend_us`,

@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from longpole.analyze import analyze_run
-from longpole.enriched import Edge, Node
 from longpole.graph import ExecutionGraph
+from longpole.graphtypes import Edge, Node
 from longpole.model import BuildHeader, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins import engine
@@ -240,7 +240,7 @@ class Analysed:
     """What an in-memory analyze left.
 
     Attributes:
-        graph: The graph the enrich plugins built, as :func:`snapshot` gives it.
+        graph: The graph the plugins built, as :func:`snapshot` gives it.
         report: The report, with one status per plugin.
     """
 

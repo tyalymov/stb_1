@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from graphlib import TopologicalSorter
 
 from longpole import __version__
-from longpole.enriched import ActionNode, Reason, TargetNode, action_span
+from longpole.graphtypes import ActionNode, Reason, TargetNode, action_span
 from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import Command, SessionKind

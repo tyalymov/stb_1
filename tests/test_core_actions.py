@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from longpole.enriched import ActionNode
+from longpole.graphtypes import ActionNode
 from longpole.plugins.core_actions import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
@@ -17,7 +17,7 @@ from tests.support.runs import (
 )
 
 
-def _enrich(run: Run) -> Analysed:
+def _analyze(run: Run) -> Analysed:
     return analysed(run, PLUGIN)
 
 
@@ -34,7 +34,7 @@ LIB = target("a::@1", "a", artifacts=("liba.a",))
 
 def test_a_compile_records_what_its_command_measured_and_belongs_to_its_target() -> None:
     """The action carries source, language and outputs; the target join is a measured edge."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command(
                 "build:1",
@@ -65,7 +65,7 @@ def test_a_compile_records_what_its_command_measured_and_belongs_to_its_target()
 
 def test_ar_and_ranlib_are_one_link() -> None:
     """Two link commands of a target make one action in the order they ran."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:2", "link", start=20, target="a", outputs=("liba.a",)),
             command("build:1", "link", start=10, target="a", outputs=("liba.a",)),
@@ -80,7 +80,7 @@ def test_ar_and_ranlib_are_one_link() -> None:
 
 def test_a_repeated_test_is_one_action_and_the_last_run_decides() -> None:
     """``ctest --repeat`` runs a test again; the last result is the verdict."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("test:1", "test", session="test", start=0, test_name="t", result=1),
             command("test:2", "test", session="test", start=10, test_name="t", result=0),
@@ -101,7 +101,7 @@ def test_a_repeated_test_is_one_action_and_the_last_run_decides() -> None:
 
 def test_custom_commands_are_keyed_by_their_outputs() -> None:
     """Same outputs, in any order, are one action; no outputs means one action per command."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", start=0, outputs=("g.c", "g.h")),
             command("build:2", "custom", start=5, outputs=("g.h", "g.c")),
@@ -123,7 +123,7 @@ def test_custom_commands_are_keyed_by_their_outputs() -> None:
 
 def test_wrappers_and_configure_make_no_action() -> None:
     """They stay in commands; nothing is said about them."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("configure:0", "configure", session="configure"),
             command("configure:1", "generate", session="configure"),
@@ -138,11 +138,11 @@ def test_wrappers_and_configure_make_no_action() -> None:
 
 def test_install_is_one_action_and_a_wrapper_stands_in_only_without_script_commands() -> None:
     """Per-script ``install`` commands win; ``cmakeInstall`` is the fallback."""
-    only_wrapper = _enrich(
+    only_wrapper = _analyze(
         run_of(command("install:0", "cmakeInstall", session="install", start=5, duration=30))
     )
     assert _actions(only_wrapper)["install"].commands == ("install:0",)
-    both = _enrich(
+    both = _analyze(
         run_of(
             command("install:0", "cmakeInstall", session="install", start=0, duration=40),
             command("install:1", "install", session="install", start=5),
@@ -156,7 +156,7 @@ def test_install_is_one_action_and_a_wrapper_stands_in_only_without_script_comma
 
 def test_a_target_the_run_does_not_know_falls_back_to_its_name_with_a_warning() -> None:
     """Without a target graph the ids still exist, and nothing is claimed about a target."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "compile", target="ghost", source="g.c"),
             command("build:2", "compile", target="ghost", source="h.c"),
@@ -176,7 +176,7 @@ def test_a_target_the_run_does_not_know_falls_back_to_its_name_with_a_warning() 
 
 def test_commands_that_cannot_be_grouped_are_named_in_warnings() -> None:
     """A compile with no source, a test with no name and an unknown role warn; the rest goes on."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "compile", target="a"),
             command("test:1", "test", session="test"),
@@ -197,7 +197,7 @@ def test_commands_that_cannot_be_grouped_are_named_in_warnings() -> None:
 def test_a_name_shared_by_two_targets_ties_no_commands() -> None:
     """The snippet gives a name; with two targets of that name it cannot say which."""
     twin = target("a::@2", "a")
-    result = _enrich(run_of(command("build:1", "link", target="a"), targets=[LIB, twin]))
+    result = _analyze(run_of(command("build:1", "link", target="a"), targets=[LIB, twin]))
     assert set(_actions(result)) == {"link:a"}
     assert result.graph.edges == ()
     assert any("belongs to several targets" in w for w in _warnings(result))
@@ -205,7 +205,7 @@ def test_a_name_shared_by_two_targets_ties_no_commands() -> None:
 
 def test_the_same_key_in_two_sessions_is_two_actions() -> None:
     """The later session's id gets a suffix, and the plugin says so."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", start=0, outputs=("g.c",)),
             command("test:1", "custom", session="test", start=100, outputs=("g.c",)),
@@ -218,7 +218,7 @@ def test_the_same_key_in_two_sessions_is_two_actions() -> None:
 def test_targets_are_nodes_only_where_a_command_names_them() -> None:
     """An unused target gets no node; links between targets are another plugin's."""
     other = target("b::@1", "b")
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "link", target="a"),
             targets=[LIB, other],

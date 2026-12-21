@@ -13,9 +13,9 @@ makes a listed source gets no edge.
 from __future__ import annotations
 
 from longpole import __version__
-from longpole.enriched import ActionNode, Reason
+from longpole.graphtypes import ActionNode, Reason
 from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 
 ID = "core.custom"
 
@@ -40,7 +40,7 @@ class CoreCustom:
     reads: tuple[str, ...] = ("action",)
     writes: tuple[str, ...] = ("target", "belongs_to")
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add ``belongs_to`` for each custom action, measured when it can be, else matched."""
         by_name: dict[str, list[str]] = {}
         listed: dict[RootedPath, list[str]] = {}

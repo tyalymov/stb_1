@@ -1,6 +1,6 @@
 """Choosing the plugins, putting them in the order of the data they share, and running one.
 
-A plugin with the enrich or analyze hook declares ``reads`` and ``writes``,
+A plugin with the analyze hook declares ``reads`` and ``writes``,
 tuples of data types: a core node or edge type (``action``, ``waited_for``),
 a plugin's own type ``<plugin id>.<name>``, a report section
 ``section:<plugin id>`` or a plugin's ``ext`` entries ``ext:<plugin id>``.
@@ -19,8 +19,8 @@ from collections.abc import Callable, Sequence
 from itertools import pairwise
 from typing import Any, cast
 
-from longpole.enriched import CORE_EDGE_TYPES, CORE_NODE_TYPES
 from longpole.errors import PluginError, UsageError
+from longpole.graphtypes import CORE_EDGE_TYPES, CORE_NODE_TYPES
 from longpole.model import PluginStatus
 from longpole.plugins import registry
 from longpole.plugins.api import Plugin, Stage, StageSpec
@@ -32,20 +32,17 @@ log = logging.getLogger(__name__)
 _CORE_TYPES = CORE_NODE_TYPES | CORE_EDGE_TYPES
 """The data types of the core: any plugin may read and write them."""
 
-_DECLARING_HOOKS: tuple[Stage, ...] = ("enrich", "analyze")
-"""The hooks that read and write the graph and the report, so their plugins declare what."""
 
-
-def select(masks: str, *stages: StageSpec[Any]) -> tuple[Plugin, ...]:
+def select(masks: str, stage: StageSpec[Any]) -> tuple[Plugin, ...]:
     """Load the plugins a ``--plugins`` value chooses, in id order.
 
-    ``stages`` are the stages the command runs. A plain mask that matches no
+    ``stage`` is the stage the command runs. A plain mask that matches no
     known plugin (one for a later longpole) is not an error and only gets a
-    debug line. The result is the whole selection, including plugins without a
-    hook of ``stages``. Only the chosen plugins are imported.
+    debug line. The result is the whole selection, including plugins without
+    the stage's hook. Only the chosen plugins are imported.
 
     Raises:
-        UsageError: A mask is malformed, or no chosen plugin has a hook of ``stages``.
+        UsageError: A mask is malformed, or no chosen plugin has the stage's hook.
         PluginError: A chosen plugin cannot be loaded (see
             :func:`longpole.plugins.registry.load`).
     """
@@ -56,11 +53,9 @@ def select(masks: str, *stages: StageSpec[Any]) -> tuple[Plugin, ...]:
             log.debug("--plugins %s matches no known plugin", mask)
     chosen = select_ids(parsed, known)
     plugins = tuple(registry.load(known[plugin_id]) for plugin_id in chosen)
-    if not any(_has_hook(plugin, stage.name) for plugin in plugins for stage in stages):
-        *rest, last = [stage.name for stage in stages]
-        listed = f"{', '.join(rest)} or {last}" if rest else last
+    if not any(_has_hook(plugin, stage.name) for plugin in plugins):
         raise UsageError(
-            f"--plugins {masks!r} selects no {listed} plugin; known plugins: {', '.join(known)}"
+            f"--plugins {masks!r} selects no {stage.name} plugin; known plugins: {', '.join(known)}"
         )
     return plugins
 
@@ -78,13 +73,13 @@ def _has_hook(plugin: Plugin, stage: Stage) -> bool:
 def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
     """Put a selection in run order: every writer of a type before every reader, ties by id.
 
-    A plugin may read what it writes itself. A plugin without the enrich or
-    analyze hook declares nothing and goes by id. The error names the first
+    A plugin may read what it writes itself. A plugin without the analyze
+    hook declares nothing and goes by id. The error names the first
     problem found, by plugin id and then by type.
 
     Raises:
-        PluginError: Two plugins share an id; a plugin with the enrich or
-            analyze hook lacks ``reads`` or ``writes``, declares something that
+        PluginError: Two plugins share an id; a plugin with the analyze hook
+            lacks ``reads`` or ``writes``, declares something that
             is not a data type, or declares a type it may not write; a type is
             read that no selected plugin writes; or the plugins read each
             other's data in a cycle.
@@ -134,13 +129,13 @@ def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
 
 
 def _declarations(plugin: Plugin) -> tuple[frozenset[str], frozenset[str]]:
-    """What the plugin reads and writes; nothing for a plugin without enrich or analyze.
+    """What the plugin reads and writes; nothing for a plugin without the analyze hook.
 
     Raises:
         PluginError: A declaration is missing or malformed, or names a type
             the plugin may not write.
     """
-    if not any(_has_hook(plugin, hook) for hook in _DECLARING_HOOKS):
+    if not _has_hook(plugin, "analyze"):
         return frozenset(), frozenset()
     reads = _types(plugin, "reads")
     writes = _types(plugin, "writes")

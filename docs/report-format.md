@@ -38,11 +38,9 @@ The `header` has these keys:
 
 The envelope is closed: the schema rejects unknown keys.
 
-A plugin can have hooks in several stages of `analyze`; it still gets one
-status. The first stage that did not end `ok` gives the status and the
-message, the times of its stages are added up, and its warnings are kept in
-stage order. Export does not check exporters against this list: the text
-formats show a line for each plugin that did not end `ok`.
+`plugins` holds one status per plugin with the analyze hook, in the order
+they ran. Export does not check exporters against this list: the text formats
+show a line for each plugin that did not end `ok`.
 
 A plugin that failed has an entry in `plugins` and no section, so a reader can
 tell a failed analyzer from one that found nothing. Sections are written sorted
@@ -173,9 +171,9 @@ cover every artifact.
 
 ## `core.tests`
 
-Version 1. The tests that ran and how they went. The plugin has an enrich hook
-and an analyze hook under one id. When its enrich hook fails, its analyze hook
-does not run and the report has no `core.tests` section.
+Version 1. The tests that ran and how they went. The plugin ties the test
+actions to the graph, then writes this section from it. When the plugin fails,
+the report has no `core.tests` section.
 
 | Key | Meaning |
 |-----|---------|

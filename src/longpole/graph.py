@@ -1,14 +1,13 @@
-"""The execution graph enrich plugins build, kept apart from the capture path.
+"""The execution graph plugins build over a run, kept apart from the capture path.
 
 :class:`ExecutionGraph` stores nodes and edges in a ``networkx`` multigraph and
 enforces the rules of ``docs/graph.md`` as plugins add to it: ids and types are
 the plugin's own, every edge has an origin and a reason that leads to a fact in
 the run, and each element remembers its author and the ``ext`` of every plugin.
-Plugins do not touch it directly; they get an
-:class:`~longpole.plugins.api.EnrichContext`, or, once the enrich plugins are
-done, a read-only :class:`~longpole.plugins.api.AnalyzeContext` over the same
-graph. Only ``longpole.analyze`` imports this module, so ``networkx`` stays out
-of every build's import path.
+Plugins do not touch it directly; each gets an
+:class:`~longpole.plugins.api.AnalyzeContext` over the same graph. Only
+``longpole.analyze`` imports this module, so ``networkx`` stays out of every
+build's import path.
 """
 
 from __future__ import annotations
@@ -18,7 +17,8 @@ from typing import Any, cast, get_args
 
 import networkx as nx
 
-from longpole.enriched import (
+from longpole.errors import PluginError
+from longpole.graphtypes import (
     CORE_EDGE_TYPES,
     ActionNode,
     Edge,
@@ -31,7 +31,6 @@ from longpole.enriched import (
     file_node_id,
     target_node_id,
 )
-from longpole.errors import PluginError
 from longpole.paths import RootedPath
 from longpole.run import Command, Run
 
@@ -39,7 +38,7 @@ _EdgeKey = tuple[str, str, str]
 
 
 class ExecutionGraph:
-    """Nodes and edges of one enrich pass, with the run they are about.
+    """Nodes and edges of one analyze pass, with the run they are about.
 
     Each node and edge is stored with its author (``by``) and its ``ext``,
     one entry per plugin. Methods take the id of the plugin that acts, so the

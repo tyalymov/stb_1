@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from longpole import __version__
-from longpole.enriched import ActionNode, TargetNode
+from longpole.graphtypes import ActionNode, TargetNode
 from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import WRAPPER_ROLES, Command, Session, SessionKind

@@ -15,7 +15,7 @@ from longpole.plugins import core_critical_path as cp
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import (
-    ENRICHERS,
+    BUILDERS,
     EPOCH_MS,
     analyzed,
     sample_run,
@@ -146,7 +146,7 @@ def test_a_wait_across_sessions_is_ignored() -> None:
     """A test that reads a program the build wrote waited for the session, not for the link."""
     run = sample_run()
     run = replace(run, tests=(listed_test("t1", "libc.dylib", line=12),))
-    graph = analysed(run, *ENRICHERS).graph
+    graph = analysed(run, *BUILDERS).graph
     crossing = [
         e.edge for e in graph.edges if e.edge.type == "waited_for" and e.edge.source == "test:t1"
     ]

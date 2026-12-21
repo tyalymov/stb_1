@@ -16,7 +16,7 @@ from longpole.run import Run
 from tests.support.runs import Analysed, analysed, command, run_of, target
 
 
-def _enrich(run: Run) -> Analysed:
+def _analyze(run: Run) -> Analysed:
     plugins = [
         core_actions.PLUGIN,
         core_files.PLUGIN,
@@ -38,7 +38,7 @@ def _edges(
 
 def test_a_link_reads_the_objects_its_own_target_compiled() -> None:
     """Matched from the target of each command, not from the link's command line."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "compile", target="a", source="x.c", outputs=("x.o",)),
             command("build:2", "compile", target="a", source="y.c", outputs=("y.o",)),
@@ -58,7 +58,7 @@ def test_a_link_reads_the_objects_its_own_target_compiled() -> None:
 
 def test_objects_of_another_target_are_not_guessed() -> None:
     """An OBJECT library's objects reach a link only through a fact the run lacks."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "compile", target="obj", source="o.c", outputs=("o.o",)),
             command("build:2", "link", start=50, target="a", outputs=("a.out",)),
@@ -70,7 +70,7 @@ def test_objects_of_another_target_are_not_guessed() -> None:
 
 def test_a_custom_command_naming_its_target_is_measured() -> None:
     """A build-event snippet carries the target name."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", target="a", outputs=("post.txt",)),
             targets=[target("a::@1", "a")],
@@ -83,7 +83,7 @@ def test_a_custom_command_naming_its_target_is_measured() -> None:
 
 def test_a_custom_command_making_a_generated_source_is_matched() -> None:
     """No target in the snippet; the target lists the output as a generated source."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", outputs=("gen.c",)),
             targets=[target("a::@1", "a", generated=("gen.c",))],
@@ -99,7 +99,7 @@ def test_a_custom_command_making_a_generated_source_is_matched() -> None:
 
 def test_a_custom_command_shared_by_two_targets_belongs_to_both() -> None:
     """One edge per target that lists the file."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", outputs=("gen.h",)),
             targets=[
@@ -116,7 +116,7 @@ def test_a_custom_command_shared_by_two_targets_belongs_to_both() -> None:
 
 def test_an_unmatched_custom_command_has_no_edge() -> None:
     """Nothing says whose it is, so nothing is claimed."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", outputs=("stray.txt",)),
             command("build:2", "custom"),
@@ -128,7 +128,7 @@ def test_an_unmatched_custom_command_has_no_edge() -> None:
 
 def test_a_custom_command_behind_a_custom_target_is_matched_through_its_rule_file() -> None:
     """The target lists ``hdr.h.rule`` and not ``hdr.h``; the ``.rule`` names the output."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", outputs=("sub/hdr.h",)),
             targets=[
@@ -149,7 +149,7 @@ def test_a_custom_command_behind_a_custom_target_is_matched_through_its_rule_fil
 
 def test_a_target_listing_both_the_output_and_its_rule_gets_one_edge() -> None:
     """The listed source is the stronger fact; the rule adds nothing."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", outputs=("gen.h",)),
             targets=[target("a::@1", "a", generated=("gen.h", "gen.h.rule"))],
@@ -166,7 +166,7 @@ def _warnings(result: Analysed) -> tuple[str, ...]:
 
 def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
     """No edge for either, and the warning says which."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "custom", target="ghost", outputs=("x.txt",)),
             command("build:2", "custom", target="twin", outputs=("y.txt",)),
@@ -180,7 +180,7 @@ def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
     )
 
 
-def test_one_target_with_two_thousand_compiles_enriches_in_seconds() -> None:
+def test_one_target_with_two_thousand_compiles_is_analyzed_in_seconds() -> None:
     """Edge lookups are indexed, so the work grows with the run and not with its square."""
     count = 2000
     compiles = [
@@ -202,4 +202,4 @@ def test_one_target_with_two_thousand_compiles_enriches_in_seconds() -> None:
     elapsed = time.monotonic() - started
     assert len(_edges(result, "reads", "core.link_inputs")) == count
     assert all(s.status == "ok" for s in result.report.plugins)
-    assert elapsed < 10, f"enrich took {elapsed:.1f} s"
+    assert elapsed < 10, f"analyze took {elapsed:.1f} s"

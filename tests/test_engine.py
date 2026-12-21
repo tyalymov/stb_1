@@ -11,11 +11,8 @@ from longpole.errors import PluginError
 from longpole.plugins import engine
 from longpole.plugins.api import (
     ANALYZE,
-    ENRICH,
     AnalyzeContext,
     AnalyzeHook,
-    EnrichContext,
-    EnrichHook,
     ExportContext,
     Plugin,
 )
@@ -33,22 +30,6 @@ class Fake:
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Do nothing; only the order is tested here."""
-        del ctx
-        return ()
-
-
-@dataclass
-class Builder:
-    """A plugin with the enrich hook only, which declares as well."""
-
-    id: str
-    reads: tuple[str, ...] = ()
-    writes: tuple[str, ...] = ()
-    version: str = "1"
-    api_version: int = 1
-
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
-        """Do nothing."""
         del ctx
         return ()
 
@@ -104,8 +85,8 @@ def test_every_writer_of_a_type_runs_before_every_reader_and_ties_go_by_id() -> 
     plugins = [
         Fake("acme.m", reads=("file",), writes=("section:acme.m",)),
         Fake("acme.b", reads=("file",), writes=("section:acme.b",)),
-        Builder("acme.z", writes=("file",)),
-        Builder("acme.c", writes=("file",)),
+        Fake("acme.z", writes=("file",)),
+        Fake("acme.c", writes=("file",)),
         Fake("acme.free", writes=("section:acme.free",)),
     ]
     assert _ids(plugins) == ["acme.c", "acme.free", "acme.z", "acme.b", "acme.m"]
@@ -152,8 +133,8 @@ def test_a_cycle_of_three_is_named_and_the_plugins_that_wait_on_it_are_not() -> 
 def test_a_cycle_through_core_types_is_refused_too() -> None:
     """Core types are shared, so two plugins can tie each other through them."""
     plugins = [
-        Builder("acme.a", reads=("file",), writes=("target",)),
-        Builder("acme.b", reads=("target",), writes=("file",)),
+        Fake("acme.a", reads=("file",), writes=("target",)),
+        Fake("acme.b", reads=("target",), writes=("file",)),
     ]
     assert _refused(plugins) == (
         "plugins read each other's data in a cycle: "
@@ -190,6 +171,7 @@ def test_a_type_no_selected_plugin_writes_is_refused_by_reader_then_type() -> No
             'plugin acme.x: writes holds "blob:acme.x", which is not a data type',
         ),
         (Undeclared("acme.x"), "plugin acme.x has no reads tuple of strings"),
+        (Fake("acme.x", writes=None), "plugin acme.x has no writes tuple of strings"),
     ],
 )
 def test_malformed_declarations_are_refused(plugin: Any, message: str) -> None:
@@ -215,24 +197,8 @@ def test_a_plugin_may_write_core_types_and_its_own() -> None:
     assert _ids([Fake("acme.x", reads=own, writes=own)]) == ["acme.x"]
 
 
-def test_an_enrich_plugin_must_declare_too() -> None:
-    """Both hooks that touch the graph or the report need the declarations."""
-
-    class Forgetful:
-        id = "acme.x"
-        version = "1"
-        api_version = 1
-        reads = ()
-
-        def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
-            del ctx
-            return ()
-
-    assert _refused([Forgetful()]) == "plugin acme.x has no writes tuple of strings"
-
-
 def test_an_exporter_declares_nothing_and_goes_by_id() -> None:
-    """A plugin without enrich or analyze has no place in the data, only an id."""
+    """A plugin without the analyze hook has no place in the data, only an id."""
     plugins = [
         Exporter("acme.draw"),
         Fake("acme.b", reads=("acme.c.x",)),
@@ -250,8 +216,8 @@ def test_two_plugins_with_one_id_are_refused_by_name() -> None:
 
 def test_the_built_ins_and_clang_run_in_the_order_of_their_data() -> None:
     """The graph builders first, each after the writers of what it reads, then the sections."""
-    chosen = engine.order(engine.select("core.*,clang", ENRICH, ANALYZE))
-    assert [p.id for p in chosen if isinstance(p, EnrichHook | AnalyzeHook)] == [
+    chosen = engine.order(engine.select("core.*,clang", ANALYZE))
+    assert [p.id for p in chosen if isinstance(p, AnalyzeHook)] == [
         "core.actions",
         "clang",
         "core.custom",

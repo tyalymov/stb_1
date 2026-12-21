@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from longpole.enriched import FileNode
+from longpole.graphtypes import FileNode
 from longpole.plugins import core_actions, core_files
-from longpole.plugins.api import EnrichContext
+from longpole.plugins.api import AnalyzeContext
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
@@ -16,7 +16,7 @@ from tests.support.runs import (
 )
 
 
-def _enrich(run: Run) -> Analysed:
+def _analyze(run: Run) -> Analysed:
     plugins = [core_actions.PLUGIN, core_files.PLUGIN]
     return analysed(run, *plugins)
 
@@ -38,7 +38,7 @@ LIB = target("a::@1", "a", artifacts=("liba.a",))
 
 def test_a_compile_reads_its_source_and_writes_its_object() -> None:
     """Both edges are measured and point at the command that did it."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
             targets=[LIB],
@@ -58,7 +58,7 @@ def test_a_compile_reads_its_source_and_writes_its_object() -> None:
 
 def test_the_link_output_and_the_artifact_are_one_node() -> None:
     """The File API's artifact and the link's output name the same path."""
-    result = _enrich(
+    result = _analyze(
         run_of(command("build:1", "link", target="a", outputs=("liba.a",)), targets=[LIB])
     )
     assert _edges(result, "writes") == {
@@ -72,7 +72,7 @@ def test_the_link_output_and_the_artifact_are_one_node() -> None:
 
 def test_every_command_that_wrote_a_file_is_a_fact_of_its_edge() -> None:
     """``ar`` and ``ranlib`` both write the archive."""
-    result = _enrich(
+    result = _analyze(
         run_of(
             command("build:1", "link", start=0, target="a", outputs=("liba.a",)),
             command("build:2", "link", start=20, target="a", outputs=("liba.a",)),
@@ -89,7 +89,7 @@ def test_a_file_written_by_two_actions_warns_and_takes_its_size_from_the_later()
     """Two custom commands with different outputs list one file; the last to end sizes it."""
     first = command("build:1", "custom", start=0, outputs=("g.c", "shared.h"))
     second = command("build:2", "custom", start=50, outputs=("h.c", "shared.h"))
-    result = _enrich(run_of(first, second))
+    result = _analyze(run_of(first, second))
     assert len(_edges(result, "writes")) == 4
     warnings = next(s.warnings for s in result.report.plugins if s.id == "core.files")
     assert warnings == (
@@ -103,14 +103,14 @@ def test_the_size_comes_from_the_writer_that_ended_last() -> None:
     """The file is as the last writer left it, whichever was listed first."""
     early = command("build:1", "custom", start=0, duration=10, outputs=("x.h",))
     late = command("build:2", "custom", start=100, duration=10, outputs=("x.h", "y.h"))
-    result = _enrich(run_of(late, early))
+    result = _analyze(run_of(late, early))
     assert _files(result)["file:build:x.h"].size == 100
 
 
 def test_an_imported_target_has_no_artifact_edge_and_a_test_listing_adds_nothing() -> None:
     """Imported artifacts are outside the build; tests are not this plugin's business."""
     imported = target("i::@2", "i", imported=True, artifacts=("libi.a",))
-    result = _enrich(run_of(targets=[imported], tests=[listed_test("t")]))
+    result = _analyze(run_of(targets=[imported], tests=[listed_test("t")]))
     assert result.graph.edges == ()
     assert result.graph.nodes == ()
 
@@ -124,7 +124,7 @@ class _FailsAfterAddingFiles:
     reads: tuple[str, ...] = ("action",)
     writes: tuple[str, ...] = ("file",)
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         for action in ctx.nodes("action"):
             for output in getattr(action, "outputs", ()):
                 ctx.file(output)

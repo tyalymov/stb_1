@@ -83,10 +83,10 @@ def test_the_report_is_written_under_the_key_valid_and_printed_as_tables(
     assert f"longpole: wrote {path}: 6 sections, 0 plugins not ok" in err
 
 
-def test_every_plugin_gets_one_status_over_its_stages(
+def test_every_plugin_with_the_analyze_hook_gets_one_status(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """core.tests enriches and analyzes, and is listed once; exporters are not listed."""
+    """Each analyze plugin is listed once; exporters are not listed."""
     store = _store(tmp_path)
     assert _analyze(capsys, "--store", str(store.root))[0] == 0
     ids = [status.id for status in read_report(_report_path(store)).plugins]
@@ -166,7 +166,7 @@ def test_repo_root_moves_the_source_root(
     assert "does not contain the source directory" in err
 
 
-def test_an_enrich_failure_skips_the_readers_of_its_data_and_the_report_still_stands(
+def test_a_failed_plugin_skips_the_readers_of_its_data_and_the_report_still_stands(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A failed core.schedule leaves no waits, so no critical path and no timeline."""
@@ -174,7 +174,7 @@ def test_an_enrich_failure_skips_the_readers_of_its_data_and_the_report_still_st
     def boom(ctx: object) -> tuple[str, ...]:
         raise RuntimeError("no schedule")
 
-    monkeypatch.setattr(core_schedule.PLUGIN, "enrich", boom)
+    monkeypatch.setattr(core_schedule.PLUGIN, "analyze", boom)
     store = _store(tmp_path)
     code, out, err = _analyze(capsys, "--store", str(store.root))
     assert code == 1
@@ -245,7 +245,7 @@ def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
 
 
 _PROBE = """
-from longpole.enriched import PluginNode
+from longpole.graphtypes import PluginNode
 
 class Probe:
     id = "acme.probe"
@@ -254,14 +254,10 @@ class Probe:
     reads = ("action", "acme.probe.thing", "ext:acme.probe")
     writes = ("acme.probe.thing", "ext:acme.probe", "section:acme.probe")
 
-    def enrich(self, ctx):
+    def analyze(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
         ctx.set_ext(action.id, {"seen": True})
         ctx.add_node(PluginNode(id="acme.probe.thing:1", type="acme.probe.thing", attrs={"n": 1}))
-        return ()
-
-    def analyze(self, ctx):
-        action = next(n for n in ctx.nodes("action") if n.kind == "compile")
         ctx.set_section(
             {
                 "ext": ctx.ext(action.id).get("acme.probe"),
@@ -276,7 +272,7 @@ PLUGIN = Probe()
 """
 
 _BAD_TYPE = """
-from longpole.enriched import PluginNode
+from longpole.graphtypes import PluginNode
 
 class Bad:
     id = "acme.bad"
@@ -285,14 +281,11 @@ class Bad:
     reads = ("action",)
     writes = ("ext:acme.bad", "section:acme.bad")
 
-    def enrich(self, ctx):
+    def analyze(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
         ctx.set_ext(action.id, {"seen": True})
-        ctx.add_node(PluginNode(id="thing:1", type="thing", attrs={}))
-        return ()
-
-    def analyze(self, ctx):
         ctx.set_section({}, version=1)
+        ctx.add_node(PluginNode(id="thing:1", type="thing", attrs={}))
         return ()
 
 PLUGIN = Bad()
@@ -302,7 +295,7 @@ PLUGIN = Bad()
 def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A plugin's analyze reads what its enrich added; an unprefixed type fails only that plugin."""
+    """A plugin reads back what it added; an unprefixed type fails only that plugin, whole."""
     site = tmp_path / "site"
     install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
     install_plugin(site, monkeypatch, plugin_id="acme.bad", source=_BAD_TYPE)

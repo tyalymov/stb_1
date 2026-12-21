@@ -17,7 +17,7 @@ def plugin_source(
     writes: tuple[str, ...] = (),
     hook: bool = True,
 ) -> str:
-    """Source of a plugin module whose enrich hook, if it has one, does nothing."""
+    """Source of a plugin module whose analyze hook, if it has one, does nothing."""
     source = f"""
 class Probe:
     id = {plugin_id!r}
@@ -28,7 +28,7 @@ class Probe:
 """
     if hook:
         source += """
-    def enrich(self, ctx):
+    def analyze(self, ctx):
         return ()
 """
     return source + "\n\nPLUGIN = Probe()\n"

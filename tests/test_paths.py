@@ -105,7 +105,7 @@ def test_realpath_is_asked_only_when_the_path_as_written_is_in_no_tree(
 
 
 def test_roots_without_resolve_never_call_realpath(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The enrich form: an outside path is external as written, normalized."""
+    """The form plugins get: an outside path is external as written, normalized."""
     import os
 
     def refuse(path: str) -> str:

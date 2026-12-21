@@ -2,10 +2,9 @@
 
 longpole records what CMake writes with `longpole capture`, the callback,
 which is core code. The `analyze` command reads what was recorded for one
-build into a run, which is core code too. It then runs two stages over the
-run in memory, enrich and analyze, and writes the report. The `export`
-command runs the third stage, export. Every piece of work in the stages is
-done by a plugin. The built-in plugins
+build into a run, which is core code too. It then runs the analyze stage
+over the run in memory and writes the report. The `export` command runs the
+export stage. Every piece of work in the stages is done by a plugin. The built-in plugins
 (`core.*`) and the plugins other packages install have the same rights and go
 through the same checks. The `clang`
 plugin is a worked example that lives in this repository: see
@@ -13,7 +12,7 @@ plugin is a worked example that lives in this repository: see
 
 The project is pre-alpha. The only API this page promises is what
 `longpole.plugins.api` defines, and the model types it names:
-`longpole.enriched`, `longpole.run`, `longpole.report`, `longpole.paths`,
+`longpole.graphtypes`, `longpole.run`, `longpole.report`, `longpole.paths`,
 `longpole.model.BuildHeader` (in `Run.header` and `Report.header`) and
 `longpole.errors.PluginError`, which context methods raise.
 Everything else may change.
@@ -27,11 +26,10 @@ A plugin is an object, not a class, with these attributes:
 | `id` | A dotted name that matches `[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*`, for example `acme.slow`. |
 | `version` | The plugin's own version, a string. |
 | `api_version` | `1`. It must equal `PLUGIN_API_VERSION` in `longpole.plugins.api`. longpole checks this when it loads the plugin. |
-| `reads`, `writes` | With the `enrich` or `analyze` hook: tuples of the data types the plugin reads and writes. Either can be empty. |
+| `reads`, `writes` | With the `analyze` hook: tuples of the data types the plugin reads and writes. Either can be empty. |
 
 A plugin takes part in a stage by having a method with the name of the stage:
-`enrich`, `analyze` or `export`. All hooks are optional;
-use the ones you need. A hook gets one context object and returns a tuple of
+`analyze` or `export`. Both hooks are optional; use the ones you need. A hook gets one context object and returns a tuple of
 warning strings, empty if there are none.
 
 A data type is a core node type (`action`, `file`, `target`), a core edge
@@ -131,12 +129,20 @@ needs to store something CMake does not write, such as Ninja's `.ninja_log`
 or the statistics of a distributed build, a capture hook can come back as an
 extension of the plugin API.
 
-### Enrich
+### Analyze
 
-Enrich builds the execution graph over the run, in memory. `EnrichContext` has:
+Analyze builds the execution graph over the run, in memory, and writes
+`report.json`. Each plugin with the `analyze` hook is called once, in the
+order of the data it declares. It reads what earlier plugins added to the
+graph, adds its own part, and writes its one section. `AnalyzeContext` has:
 
-- `run`: the run, read-only, and `roots`: its path roots, which classify a
-  path without asking the file system.
+- `run`: the run, read-only: header, path roots, sessions, targets, commands
+  and tests. `run.roots` classify a path by its text and never ask the file
+  system, so root paths with them. `top`: how many entries a "slowest ..."
+  list should hold (`--top`).
+- `command(id)`: one command of the run.
+- `node(id)`, `nodes(type)` and `edges(type, source=, target=)`: read the
+  graph, including what earlier plugins and this one added.
 - `add_node(node)`: add an `ActionNode`, or a `PluginNode` whose `type` is
   `<plugin id>.<name>` and whose `id` starts with `<type>:`.
 - `file(path)` and `target(fileapi_id)`: the id of a file or target node; the
@@ -144,27 +150,14 @@ Enrich builds the execution graph over the run, in memory. `EnrichContext` has:
 - `add_edge(type, source, target, origin=..., reason=...)`: add an edge.
 - `set_ext(node_or_edge, data)` and `ext(node_or_edge)`: write this plugin's
   entry, and read every plugin's entries.
-- `node(id)`, `nodes(type)` and `edges(type, source=, target=)`: read the
-  graph, including what earlier plugins added.
+- `section(plugin_id)`: the section an earlier plugin wrote, or `None`.
+  Declare `section:<plugin id>` in `reads` if you rely on it.
+- `set_section(data, version=...)`: write this plugin's one section. `data`
+  is a dataclass or plain JSON. You can call it once.
 
 A compile command's `trace` is the path of its compile trace in the store, or
 `None`. Open the file yourself; a prune may have removed it since `analyze`
 read the store ([graph.md](graph.md#compile-traces)).
-
-### Analyze
-
-Analyze reads the graph enrich built and writes one section of `report.json`.
-`AnalyzeContext` has:
-
-- `run`: the run, read-only, as enrich saw it: header, sessions, targets,
-  commands and tests. `top`: how many entries a "slowest ..." list should hold
-  (`--top`).
-- `node(id)`, `nodes(type)`, `edges(...)`, `ext(element)` and `command(id)`:
-  read the graph and the commands. The graph is read-only here.
-- `section(plugin_id)`: the section an earlier analyzer wrote, or `None`.
-  Declare `section:<plugin id>` in `reads` if you rely on it.
-- `set_section(data, version=...)`: write this plugin's one section. `data`
-  is a dataclass or plain JSON. You can call it once.
 
 ### Export
 
@@ -197,8 +190,8 @@ plugin's prefix, the plugin has failed.
 
 ## ext
 
-A plugin keeps its own data in `ext[<plugin id>]` on nodes and edges in
-enrich. A plugin cannot write another plugin's key,
+A plugin keeps its own data in `ext[<plugin id>]` on nodes and edges. A
+plugin cannot write another plugin's key,
 because the context writes for its own plugin only. The data must be JSON.
 Every plugin can read all keys.
 
@@ -234,9 +227,9 @@ envelope: [report-format.md](report-format.md).
 A hook fails when it raises, when it calls `sys.exit`, or when it returns
 anything other than a tuple of strings. longpole then does this:
 
-- It drops everything the plugin wrote. In enrich it is nodes, edges and
-  `ext`, removed before the next plugin runs. In analyze it is the section.
-  In export it is the text.
+- It drops everything the plugin wrote. In analyze it is nodes, edges,
+  `ext` and the section, removed before the next plugin runs. In export it is
+  the text.
 - It marks the plugin `failed`. A plugin that reads a type the failed plugin
   writes is marked `skipped`, and so is a reader of what a skipped plugin
   writes. The message names the type, its writer and the failure. The other
@@ -244,9 +237,7 @@ anything other than a tuple of strings. longpole then does this:
 - `analyze` still writes the report, with the statuses in `plugins`. The exit
   code is 1 if any plugin failed or was skipped.
 
-A plugin that failed or was skipped in enrich is not called in analyze. The
-report gives it one status, from the first stage that did not end `ok`. In
-`export` nothing is skipped: each exporter runs, and one that lacks the data it
+In `export` nothing is skipped: each exporter runs, and one that lacks the data it
 needs fails.
 
 Some errors stop the whole command before anything is written: a plugin that
@@ -277,10 +268,10 @@ $ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & 
 
 ## A complete example
 
-`acme.slow` finds the slowest compiles. Enrich adds up the time of the commands
-of each compile action and stores it in `ext`. Analyze ranks the compiles and
-writes a section. Export draws the section as plain text for the terminal and
-for Markdown.
+`acme.slow` finds the slowest compiles. Analyze adds up the time of the
+commands of each compile action, stores it in `ext` for other plugins to read,
+ranks the compiles and writes a section. Export draws the section as plain
+text for the terminal and for Markdown.
 
 ```python
 from __future__ import annotations
@@ -288,8 +279,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from longpole.enriched import ActionNode
-from longpole.plugins.api import AnalyzeContext, EnrichContext, ExportContext
+from longpole.graphtypes import ActionNode
+from longpole.plugins.api import AnalyzeContext, ExportContext
 
 ID = "acme.slow"
 SECTION_VERSION = 1
@@ -310,23 +301,18 @@ class Slow:
     id = ID
     version = "0.1"
     api_version = 1
-    reads = ("action", "ext:acme.slow")
+    reads = ("action",)
     writes = ("ext:acme.slow", "section:acme.slow")
     formats = ("terminal", "markdown")
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
-        duration = {command.id: command.duration_ms for command in ctx.run.commands}
-        for node in ctx.nodes("action"):
-            if isinstance(node, ActionNode) and node.kind == "compile":
-                ctx.set_ext(node.id, {"ms": sum(duration[c] for c in node.commands)})
-        return ()
-
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+        duration = {command.id: command.duration_ms for command in ctx.run.commands}
         found: list[SlowCompile] = []
         for node in ctx.nodes("action"):
-            mine: Any = ctx.ext(node.id).get(ID)
-            if mine is not None:
-                found.append(SlowCompile(action=node.id, ms=mine["ms"]))
+            if isinstance(node, ActionNode) and node.kind == "compile":
+                ms = sum(duration[c] for c in node.commands)
+                ctx.set_ext(node.id, {"ms": ms})
+                found.append(SlowCompile(action=node.id, ms=ms))
         found.sort(key=lambda item: (-item.ms, item.action))
         ctx.set_section(SlowSection(compiles=tuple(found[: ctx.top])), version=SECTION_VERSION)
         return ()
@@ -364,7 +350,7 @@ correct.
 In this repository, `tests/support/plugins.py` has `install_plugin(root,
 monkeypatch, plugin_id=..., source=...)`. It writes a module and a `dist-info`
 directory onto `sys.path`, so `importlib.metadata` finds the entry point the
-way it finds an installed package. `plugin_source()` makes a small enrich
+way it finds an installed package. `plugin_source()` makes a small analyze
 plugin for probes.
 
 Then drive the command line through `longpole.cli.main([...])` with `tmp_path`

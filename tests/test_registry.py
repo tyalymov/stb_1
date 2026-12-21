@@ -12,7 +12,7 @@ import pytest
 from longpole.cli import main
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import engine, registry
-from longpole.plugins.api import ANALYZE, ENRICH
+from longpole.plugins.api import ANALYZE
 from longpole.store import Store
 from tests.support.captures import sample_pass
 from tests.support.plugins import install_plugin, plugin_source
@@ -32,7 +32,7 @@ def _install(
 
 
 def _ids(masks: str) -> list[str]:
-    return [plugin.id for plugin in engine.select(masks, ENRICH)]
+    return [plugin.id for plugin in engine.select(masks, ANALYZE)]
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(
@@ -174,23 +174,15 @@ def test_a_plugin_that_cannot_be_imported_or_lacks_attributes_is_refused(
 def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Selecting only plugins for other stages (or none) cannot run enrich."""
+    """Selecting only plugins for another stage (or none) cannot run analyze."""
     _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
     with pytest.raises(
-        UsageError, match=r"selects no enrich plugin; known plugins: .*acme\.later.*core\.actions"
+        UsageError, match=r"selects no analyze plugin; known plugins: .*acme\.later.*core\.actions"
     ):
         _ids("acme.later")
-    with pytest.raises(UsageError, match="selects no enrich plugin"):
+    with pytest.raises(UsageError, match="selects no analyze plugin"):
         _ids("core.*,-core.*")
     assert _ids("acme.later,core.actions") == ["acme.later", "core.actions"]
-
-
-def test_a_command_of_several_stages_selects_a_plugin_of_either() -> None:
-    """The analyze command runs two stages; a plugin of one of them is enough."""
-    stages = (ENRICH, ANALYZE)
-    with pytest.raises(UsageError, match="selects no enrich or analyze plugin"):
-        engine.select("core.terminal", *stages)
-    assert [p.id for p in engine.select("core.summary", *stages)] == ["core.summary"]
 
 
 def test_a_malformed_declaration_refuses_analyze_before_anything_runs(
@@ -234,7 +226,6 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
         "import sys\n"
         "import longpole.plugins.registry\n"
         "from longpole.plugins import api, engine\n"
-        "engine.select('core.*', api.ENRICH)\n"
         "engine.select('core.*', api.ANALYZE)\n"
         "engine.select('core.*', api.EXPORT)\n"
         "import longpole.plugins.core_summary\n"
@@ -245,6 +236,7 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
         "import longpole.plugins.core_markdown\n"
         "import longpole.plugins.core_perfetto\n"
         "import longpole.plugins.core_terminal\n"
+        "import longpole.graphtypes\n"
         "import longpole.cli\n"
         "assert 'networkx' not in sys.modules\n"
     )

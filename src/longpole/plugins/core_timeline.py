@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from longpole import __version__
-from longpole.enriched import ActionNode, TargetNode
+from longpole.graphtypes import ActionNode, TargetNode
 from longpole.model import ProcessMetrics
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.plugins.core_critical_path import describe

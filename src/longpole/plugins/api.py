@@ -2,19 +2,19 @@
 
 A plugin module is imported by every command that selects the plugin, so
 keep the import cheap: no ``networkx`` or other heavy imports at module
-level. The enrich and analyze contexts reach the graph, which uses
-``networkx``, only through its type, imported for the type checker alone.
+level. The analyze context reaches the graph, which uses ``networkx``,
+only through its type, imported for the type checker alone.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, runtime_checkable
 
-from longpole.enriched import ActionNode, Edge, Node, Origin, PluginNode, Reason
 from longpole.errors import PluginError
-from longpole.paths import PathRoots, RootedPath
+from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, Reason
+from longpole.paths import RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
 from longpole.run import Command, Run
 
@@ -28,32 +28,66 @@ PLUGIN_API_VERSION = 1
 ENTRY_POINT_GROUP = "longpole.plugins"
 """Entry point group an installed package registers its plugins in."""
 
-Stage = Literal["enrich", "analyze", "export"]
+Stage = Literal["analyze", "export"]
 """The stages plugins take part in, in the order they run."""
 
 
 @dataclass(frozen=True, kw_only=True)
-class EnrichContext:
-    """What an enrich plugin gets: the run, read-only, and a checked way to add to the graph.
+class AnalyzeContext:
+    """What an analyze plugin gets: the run, the graph to read and add to, and one section.
 
     Every call acts as :attr:`plugin_id`, so a plugin can write only its own
-    ``ext`` entry and is the author of what it adds. Plugins run one after
-    another; what an earlier one added can be read. If a plugin fails, all it
-    added and wrote is removed.
+    ``ext`` entry and section, and is the author of what it adds. Plugins run
+    one after another in the order of the data they declare; what an earlier
+    one added can be read. If a plugin fails, all it added and wrote is removed.
 
     Attributes:
         plugin_id: The plugin this context was made for.
-        run: The run being enriched.
+        top: How many entries a "slowest ..." list should hold.
     """
 
     plugin_id: str
-    run: Run
+    top: int
     _graph: ExecutionGraph
+    _draft: ReportDraft
 
     @property
-    def roots(self) -> PathRoots:
-        """The path roots of the run; classifying a path never asks the file system."""
-        return replace(self.run.roots, resolve=False)
+    def run(self) -> Run:
+        """The run: header, path roots, sessions, targets, commands and tests.
+
+        Its ``roots`` classify a path without asking the file system.
+        """
+        return self._graph.run
+
+    def command(self, id: str) -> Command:
+        """The command with this id.
+
+        Raises:
+            KeyError: The run has no such command.
+        """
+        return self._graph.command(id)
+
+    def node(self, id: str) -> Node | None:
+        """The node with this id, or ``None``."""
+        return self._graph.node(id)
+
+    def nodes(self, type: str | None = None) -> tuple[Node, ...]:
+        """Every node, or those of one type, in the order they were added."""
+        return self._graph.nodes(type)
+
+    def edges(
+        self, type: str | None = None, *, source: str | None = None, target: str | None = None
+    ) -> tuple[Edge, ...]:
+        """Every edge matching the filters, in the order they were added."""
+        return self._graph.edges(type, source=source, target=target)
+
+    def ext(self, element: str | Edge) -> Mapping[str, object]:
+        """The ``ext`` of a node or edge, every plugin's entry.
+
+        Raises:
+            KeyError: The node or edge does not exist.
+        """
+        return self._graph.ext(element)
 
     def add_node(self, node: ActionNode | PluginNode) -> None:
         """Add an action, or a node of type ``<plugin id>.<name>`` with an id ``<type>:...``.
@@ -100,85 +134,8 @@ class EnrichContext:
         """
         self._graph.set_ext(self.plugin_id, element, data)
 
-    def ext(self, element: str | Edge) -> Mapping[str, object]:
-        """The ``ext`` of a node or edge, every plugin's entry.
-
-        Raises:
-            KeyError: The node or edge does not exist.
-        """
-        return self._graph.ext(element)
-
-    def node(self, id: str) -> Node | None:
-        """The node with this id, or ``None``."""
-        return self._graph.node(id)
-
-    def nodes(self, type: str | None = None) -> tuple[Node, ...]:
-        """Every node, or those of one type, in the order they were added."""
-        return self._graph.nodes(type)
-
-    def edges(
-        self, type: str | None = None, *, source: str | None = None, target: str | None = None
-    ) -> tuple[Edge, ...]:
-        """Every edge matching the filters, in the order they were added."""
-        return self._graph.edges(type, source=source, target=target)
-
-
-@dataclass(frozen=True, kw_only=True)
-class AnalyzeContext:
-    """What an analyze plugin gets: the run and its graph, read-only, and one section to write.
-
-    Plugins run one after another; the section of an earlier one can be read,
-    and a plugin that needs it declares ``section:<id>`` in ``reads``. If a
-    plugin fails, its section is removed. A plugin whose enrich did not end
-    ``ok`` is not called.
-
-    Attributes:
-        plugin_id: The plugin this context was made for.
-        top: How many entries a "slowest ..." list should hold.
-    """
-
-    plugin_id: str
-    top: int
-    _graph: ExecutionGraph
-    _draft: ReportDraft
-
-    @property
-    def run(self) -> Run:
-        """The run being analyzed: its header, sessions, targets, commands and tests."""
-        return self._graph.run
-
-    def node(self, id: str) -> Node | None:
-        """The node with this id, or ``None``."""
-        return self._graph.node(id)
-
-    def nodes(self, type: str | None = None) -> tuple[Node, ...]:
-        """Every node, or those of one type, in the order they were added."""
-        return self._graph.nodes(type)
-
-    def edges(
-        self, type: str | None = None, *, source: str | None = None, target: str | None = None
-    ) -> tuple[Edge, ...]:
-        """Every edge matching the filters, in the order they were added."""
-        return self._graph.edges(type, source=source, target=target)
-
-    def ext(self, element: str | Edge) -> Mapping[str, object]:
-        """The ``ext`` of a node or edge, every plugin's entry.
-
-        Raises:
-            KeyError: The node or edge does not exist.
-        """
-        return self._graph.ext(element)
-
-    def command(self, id: str) -> Command:
-        """The command with this id.
-
-        Raises:
-            KeyError: The run has no such command.
-        """
-        return self._graph.command(id)
-
     def section(self, plugin_id: str) -> Section | None:
-        """The section an earlier analyzer wrote, or ``None``.
+        """The section an earlier plugin wrote, or ``None``.
 
         A plugin that uses it declares ``section:<id>`` in ``reads``.
         """
@@ -253,13 +210,13 @@ class ExportContext:
 
 
 class Plugin(Protocol):
-    """A part of longpole that takes part in one or more stages.
+    """A part of longpole that takes part in one stage or both.
 
     ``id`` names the plugin. ``api_version`` is the plugin API the plugin was
     written for. A plugin takes part in a stage by having the stage's hook, a
     method named after the stage; the hooks are optional. A plugin with the
-    enrich or analyze hook also declares the data types it reads and writes,
-    as :class:`EnrichHook` and :class:`AnalyzeHook` say.
+    analyze hook also declares the data types it reads and writes, as
+    :class:`AnalyzeHook` says.
     """
 
     id: str
@@ -268,40 +225,23 @@ class Plugin(Protocol):
 
 
 @runtime_checkable
-class EnrichHook(Plugin, Protocol):
-    """A plugin with the enrich hook: add nodes, edges and ext to the execution graph.
-
-    ``enrich`` writes through ``ctx`` and returns warnings; raising means the
-    plugin failed and nothing it added is kept.
-
-    ``reads`` and ``writes`` are the data types the plugin reads and writes in
-    either of its hooks: core node and edge types, its own ``<id>.<name>``
-    types, ``section:<id>`` and ``ext:<id>``. Writers of a type run before its
-    readers (see :func:`longpole.plugins.engine.order`).
-    """
-
-    reads: tuple[str, ...]
-    writes: tuple[str, ...]
-
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
-        """Add this plugin's part of the graph described by ``ctx``."""
-        ...
-
-
-@runtime_checkable
 class AnalyzeHook(Plugin, Protocol):
-    """A plugin with the analyze hook: write one section of the report.
+    """A plugin with the analyze hook: add to the execution graph and write a section.
 
     ``analyze`` writes through ``ctx`` and returns warnings; raising means the
-    plugin failed and its section is not kept. ``reads`` and ``writes`` are
-    declared as for :class:`EnrichHook`; the section is ``section:<id>``.
+    plugin failed and nothing it added or wrote is kept.
+
+    ``reads`` and ``writes`` are the data types the plugin reads and writes:
+    core node and edge types, its own ``<id>.<name>`` types, ``section:<id>``
+    and ``ext:<id>``. Writers of a type run before its readers (see
+    :func:`longpole.plugins.engine.order`).
     """
 
     reads: tuple[str, ...]
     writes: tuple[str, ...]
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Write this plugin's section for the run in ``ctx``."""
+        """Add this plugin's part of the graph and write its section, for the run in ``ctx``."""
         ...
 
 
@@ -337,10 +277,6 @@ class StageSpec(Generic[H]):
 
     name: Stage
     hook: type[H]
-
-
-ENRICH = StageSpec(name="enrich", hook=EnrichHook)
-"""The enrich stage."""
 
 
 ANALYZE = StageSpec(name="analyze", hook=AnalyzeHook)

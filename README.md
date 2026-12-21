@@ -248,18 +248,18 @@ works in a CI job that recorded nothing.
 
 ## Plugins
 
-Capture and reading what it stored into a run are core code; every stage
-after that runs plugins. The built-in plugins:
+Capture and reading what it stored into a run are core code; everything
+after that is done by plugins. The built-in plugins:
 
-| Stage | Plugins |
-|-------|---------|
-| enrich | `core.actions`, `core.files`, `core.link_inputs`, `core.custom`, `core.tests`, `core.schedule` |
-| analyze | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
-| export | `core.terminal`, `core.markdown`, `core.perfetto` |
+| Command | What the plugins do | Plugins |
+|---------|---------------------|---------|
+| `analyze` | build the execution graph | `core.actions`, `core.files`, `core.link_inputs`, `core.custom`, `core.tests`, `core.schedule` |
+| `analyze` | write report sections | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
+| `export` | draw the report | `core.terminal`, `core.markdown`, `core.perfetto` |
 
 `analyze` and `export` take `--plugins`, a comma-separated list of glob
-masks. `analyze` runs the enrich and analyze stages, `export` the
-export stage. A mask adds the plugins it
+masks. `analyze` runs the plugins with the analyze hook, `export` those with
+the export hook. A mask adds the plugins it
 matches, and `-mask` removes them. The default is `core.*`. Write
 `--plugins=MASKS` when the list starts with `-`. Each command has its own
 list. Give both the same list.

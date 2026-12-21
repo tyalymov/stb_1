@@ -9,7 +9,7 @@ spans its children would outweigh every one of them on a longest path. The one e
 when CMake recorded no per-script ``install`` commands, the ``cmakeInstall``
 wrapper is the install action, as it is all there is.
 
-Ids come from facts, not from order (see :mod:`longpole.enriched`), so the
+Ids come from facts, not from order (see :mod:`longpole.graphtypes`), so the
 same build gives the same ids. A compile or link also gets its
 ``belongs_to`` edge to its target, measured from the target name the
 snippet carries.
@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from longpole import __version__
-from longpole.enriched import (
+from longpole.graphtypes import (
     INSTALL_ID,
     ActionKind,
     ActionNode,
@@ -33,7 +33,7 @@ from longpole.enriched import (
     unkeyed_custom_id,
 )
 from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import Command
 
 ID = "core.actions"
@@ -77,7 +77,7 @@ class CoreActions:
     reads: tuple[str, ...] = ()
     writes: tuple[str, ...] = ("action", "target", "belongs_to")
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add one action per group of commands, and ``belongs_to`` for compiles and links."""
         warnings: list[str] = []
         ids = _ids_of_targets(ctx, warnings)
@@ -107,7 +107,7 @@ class CoreActions:
         return tuple(warnings)
 
 
-def _ids_of_targets(ctx: EnrichContext, warnings: list[str]) -> dict[str, str]:
+def _ids_of_targets(ctx: AnalyzeContext, warnings: list[str]) -> dict[str, str]:
     """File API ids by target name, for the names that are unambiguous."""
     found: dict[str, list[str]] = {}
     for target in ctx.run.targets.nodes:

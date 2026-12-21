@@ -13,7 +13,7 @@ from longpole.plugins import engine
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import (
-    ENRICHERS,
+    BUILDERS,
     analyzed,
     sample_run,
     validate_report,
@@ -76,7 +76,7 @@ def test_waits_are_carried_with_their_reason_by_waiter_session() -> None:
 
 def test_a_selection_without_schedule_is_refused_since_the_timeline_reads_the_waits() -> None:
     """The waits are part of the section, so their writer must be selected."""
-    plugins = [p for p in ENRICHERS if p.id != "core.schedule"]
+    plugins = [p for p in BUILDERS if p.id != "core.schedule"]
     with pytest.raises(
         PluginError,
         match=r'plugin core\.timeline reads "waited_for", which no selected plugin writes',
