@@ -22,7 +22,7 @@ from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import BuildHeader, Environment, Manifest, Tree
 from longpole.paths import PathRoots
 from longpole.run import Command, Host, Run, Session, SessionKind, TargetGraph, TestDefinition
-from longpole.store import CTEST, FILEAPI, Operation, Store
+from longpole.store import CTEST, FILEAPI, TREE, Operation, Store
 
 _LOG = logging.getLogger(__name__)
 
@@ -74,8 +74,8 @@ def select(store: Store, build_ref: str) -> Selection:
     """Pick the pass of the build ``build_ref`` names (:meth:`Store.find_build`).
 
     ``latest`` in a store without a build gives a selection with a warning, not an
-    error. A build whose configure was not recorded gives a pass without one and a
-    warning.
+    error; the warning says whether the store holds anything else. A build whose
+    configure or ``tree.json`` was not recorded gives a pass without it and a warning.
 
     Raises:
         UnknownReferenceError: ``build_ref`` names no single build.
@@ -84,15 +84,23 @@ def select(store: Store, build_ref: str) -> Selection:
     build = store.find_build(build_ref)
     if build is None:
         warning = f"no build recorded in {store.root}"
+        if store.keys():
+            # The callback works here, so the PATH is not the cause: the build was never
+            # run, or it was a plain ninja or make run that no hook has delivered yet.
+            warning += "; it holds other operations, such as a configure or a test run"
         _LOG.warning("%s", warning)
         return Selection(build=None, tree=None, operations=(), warnings=(warning,))
     found = store.pass_for(build)
-    warnings: tuple[str, ...] = ()
+    tree = store.tree(build.key)
+    warnings: list[str] = []
     if found.configure is None:
-        warnings = (
-            f"configure of {build.key} not recorded: reconfigure once; the run has no targets",
+        warnings.append(
+            f"configure of {build.key} not recorded: reconfigure once; the run has no targets"
         )
-        _LOG.warning("%s", warnings[0])
+    if tree is None:
+        warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
+    for warning in warnings:
+        _LOG.warning("%s", warning)
     chosen: list[tuple[SessionKind, Operation | None]] = [
         ("configure", found.configure),
         ("build", found.build),
@@ -101,9 +109,9 @@ def select(store: Store, build_ref: str) -> Selection:
     ]
     return Selection(
         build=build,
-        tree=store.tree(build.key),
+        tree=tree,
         operations=tuple((kind, op) for kind, op in chosen if op is not None),
-        warnings=warnings,
+        warnings=tuple(warnings),
     )
 
 
@@ -228,7 +236,8 @@ def _session(
     operation's folder, and a warning when it is not.
 
     Raises:
-        SnippetFormatError: A snippet is not v1 data; the message names the file.
+        SnippetFormatError: A snippet is not v1 data, or the operation has none; the
+            message names the file or the operation.
         StoreFormatError: The host in the manifest has a field of the wrong type.
     """
     documents: list[tuple[Path, Json]] = []
@@ -237,6 +246,8 @@ def _session(
             documents.append((path, load_object(path)))
         except FieldError as exc:
             raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
+    if not documents:
+        raise SnippetFormatError(f"{operation.id} has no snippets")
     documents.sort(key=lambda found: _start(found[1]))
     commands: list[Command] = []
     for position, (path, document) in enumerate(documents):

@@ -322,8 +322,28 @@ def test_an_empty_store_gets_a_report_that_says_so_and_export_reads_it(
     assert [s.status for s in report.plugins] == ["ok"] * len(report.plugins)
     assert "no build recorded" in out and f"wrote {path}" in err
     assert main(["export", "--store", str(store)]) == 0
-    printed = capsys.readouterr().out
+    printed = " ".join(capsys.readouterr().out.split())  # the hint is wrapped to the terminal
     assert "no build recorded" in printed and "run cmake on it once" in printed
+    trace, snapshot = tmp_path / "trace.json", tmp_path / "run.md"
+    argv = ["export", "--store", str(store), "--perfetto", str(trace), "--markdown", str(snapshot)]
+    assert main(argv) == 0
+    assert json.loads(trace.read_text("utf-8"))["otherData"]["build"] is None
+    assert snapshot.read_text("utf-8").startswith("## longpole: no build recorded")
+
+
+def test_a_store_with_no_build_but_a_configure_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The callback ran, so the warning tells the case apart from a store that stayed empty."""
+    store = _store(tmp_path, kinds=("configure", "test"))
+    code, _, err = _analyze(capsys, "--store", str(store.root))
+    report = read_report(store.report_path(None))
+    assert code == 0
+    assert report.warnings == (
+        f"no build recorded in {store.root}; "
+        "it holds other operations, such as a configure or a test run",
+    )
+    assert "it holds other operations" in err
 
 
 def test_a_build_without_its_configure_gets_a_warning_and_the_hint(
@@ -355,9 +375,9 @@ def test_an_unknown_build_is_an_error(tmp_path: Path, capsys: pytest.CaptureFixt
     """A reference that names no build is a one-line error, not a traceback."""
     store = _store(tmp_path)
     code, _, err = _analyze(capsys, "--store", str(store.root), "--build", "label:nope")
-    assert code == 1 and "no operation labelled 'nope'" in err
+    assert code == 1 and "no build labelled 'nope'" in err
     code, _, err = _analyze(capsys, "--store", str(tmp_path / "empty"), "--build", "latest~1")
-    assert code == 1 and "has only 0 operation" in err
+    assert code == 1 and "the store has only 0 build(s)" in err
 
 
 @pytest.mark.cmake

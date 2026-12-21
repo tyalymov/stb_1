@@ -41,9 +41,11 @@ PHASE_ORDER: tuple[str, ...] = (
 """Display order of the leaf roles; roles CMake adds later sort after these."""
 
 NO_BUILD_HINT = (
-    "No build was recorded in this store. If you built after `longpole enable`, the callback "
-    "could not run: `longpole` was probably not on the PATH of the process that ran CMake, and "
-    "CMake then prints only 'no such file or directory'. A tree configured before "
+    "No build was recorded in this store. A plain `ninja` or `make` run is stored only when "
+    "the next `cmake` or `ctest` command fires a hook, so analyze after one. If the store is "
+    "empty although you built after `longpole enable`, the callback could not run: `longpole` "
+    "was probably not on the PATH of the process that ran CMake, and CMake then prints only "
+    "'no such file or directory'. A tree configured before "
     "`longpole enable` records nothing until it is configured again: run cmake on it once. "
     "Visual Studio and Xcode generators record nothing. With the CMake module, the store is "
     "`.longpole` in the build directory; pass it with --store."

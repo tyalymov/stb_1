@@ -66,6 +66,9 @@ enabled: build/.cmake/instrumentation/v1/query/longpole.json
   `.gitignore`.
 - A tree that was configured before `enable` records nothing until you run
   `cmake` on it again. The callback says so after each build.
+- A plain `ninja` or `make` in the build tree is recorded, but it reaches the
+  store only when the next `cmake` or `ctest` command fires a hook. Until
+  then `analyze` does not see it.
 - The query is written for the CMake that configured the tree. If you
   configure the tree later with another CMake, run `longpole enable` again.
 - The callback is a bare `longpole capture`, found on the `PATH` of whatever

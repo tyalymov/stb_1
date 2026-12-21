@@ -52,6 +52,8 @@ These things only warn, and the warning goes to `warnings`:
 - the build's configure was not recorded, which leaves `targets` empty;
 - a configure reply that cannot be read, which leaves `targets` empty and
   `source_dir` `None`;
+- the key has no `tree.json`, which leaves `build_dir` `None` and `tests`
+  empty;
 - a test listing that cannot be read, which leaves `tests` empty;
 - a content file that cannot be read, which leaves the target `labels` empty;
 - a trace file that is not in the store (see [Compile traces](#compile-traces)).
@@ -61,7 +63,10 @@ file and writes no report: the store is broken, and the operation has to be
 fixed or pruned.
 
 A store with no build gives an empty run: no sessions, no `build_dir` and a
-warning.
+warning. The warning says when the store holds other operations, such as a
+configure or a test run. Then the callback works, and the build either never
+ran or was a plain `ninja` or `make` run that waits for the next `cmake` or
+`ctest` command to deliver it.
 
 ### Targets and tests
 
@@ -282,8 +287,10 @@ node type, an edge without facts, a fact that does not resolve), is `failed`.
 Everything it added and every `ext` entry it wrote is removed before the next
 plugin runs, the other plugins keep their parts, the report is still written
 and the exit code is 1. A plugin is `skipped` when a plugin it requires failed
-or was skipped, or, for a required plugin without an enrich hook, when the run
-does not record it as `ok`.
+or was skipped. A requirement on a plugin that has no hook in the stage is met
+only when an earlier stage recorded that plugin `ok`: the enrich stage for the
+analyze stage, the report for `export`. [plugins.md](plugins.md) gives the
+whole rule.
 
 Node and edge types of non-core plugins are documented by the plugin; see
 [plugins.md](plugins.md) and [plugins/clang.md](plugins/clang.md).

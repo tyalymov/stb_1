@@ -446,11 +446,14 @@ class Store:
         except (FieldError, FileNotFoundError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
-    def resolve(self, ref: str, kinds: Sequence[OperationKind] = ALL_KINDS) -> Operation:
+    def resolve(
+        self, ref: str, kinds: Sequence[OperationKind] = ALL_KINDS, *, noun: str = "operation"
+    ) -> Operation:
         """Turn a reference into one operation of the given kinds.
 
         A reference is ``latest``, ``latest~N``, ``label:<x>``, or a name or a unique prefix
-        of one; the configure of a key is named by its key.
+        of one; the configure of a key is named by its key. ``noun`` is what the errors call
+        the operations, so that a reference to a build says it found no build.
 
         Raises:
             UnknownReferenceError: Nothing matches, or a prefix matches more than one.
@@ -462,7 +465,7 @@ class Store:
             ref,
             names,
             lambda i: self.manifest(found[i]).labels,
-            "operation",
+            noun,
             shown=[op.id for op in found],
         )
         return found[position]
@@ -571,7 +574,7 @@ class Store:
         """
         if ref == "latest" and not self.operations(("build",)):
             return None
-        return self.resolve(ref, ("build",))
+        return self.resolve(ref, ("build",), noun="build")
 
     def report_path(self, build: Operation | None) -> Path:
         """Where the report of a build lies: ``<key>/reports/<build>/report.json``.

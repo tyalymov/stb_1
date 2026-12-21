@@ -175,7 +175,7 @@ def prune(
     if keep is not None and keep < 0:
         raise UsageError("store prune: --keep must not be negative")
     opened = Store(store)
-    builds = [opened.resolve(ref, ("build",)) for ref in build]
+    builds = [opened.resolve(ref, ("build",), noun="build") for ref in build]
     keys = [opened.resolve_key(ref) for ref in key]
     deleted = [path for found in builds for path in opened.prune_build(found)]
     deleted += opened.prune_keys(keep=keep, older_than=older_than, keys=keys)

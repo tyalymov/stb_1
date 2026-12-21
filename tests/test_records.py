@@ -118,7 +118,7 @@ def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
 def test_a_reference_that_names_no_build_is_refused(tmp_path: Path) -> None:
     """A configure key is not a build."""
     ids = _pass(tmp_path, kinds=("configure",))
-    with pytest.raises(UnknownReferenceError, match="no operation matches"):
+    with pytest.raises(UnknownReferenceError, match="no build matches"):
         _records(Store(tmp_path / "store"), ids["configure"].split("/")[0])
 
 
@@ -129,6 +129,27 @@ def test_a_store_without_a_build_gives_an_empty_run_with_a_warning(tmp_path: Pat
     assert run.sessions == ()
     assert (run.header.build, run.header.build_dir) == (None, None)
     assert run.warnings == (f"no build recorded in {store}",)
+
+
+def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
+    tmp_path: Path,
+) -> None:
+    """Without tree.json the build directory is unknown, so the tests are too; the run says so."""
+    ids = _pass(tmp_path)
+    key = ids["build"].split("/")[0]
+    (tmp_path / "store" / key / "tree.json").unlink()
+    run = _records(Store(tmp_path / "store"))
+    assert (run.header.tree, run.tests) == (None, ())
+    assert run.warnings == (f"{key} has no tree.json: the build tree and the tests are unknown",)
+
+
+def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Path) -> None:
+    """A folder with a manifest and no snippet is a broken store, not an index error."""
+    ids = _pass(tmp_path)
+    for snippet in Store(tmp_path / "store").resolve(ids["test"].split("/")[-1]).snippet_paths():
+        snippet.unlink()
+    with pytest.raises(SnippetFormatError, match=f"{re.escape(ids['test'])} has no snippets"):
+        _records(Store(tmp_path / "store"))
 
 
 def test_the_header_names_the_build_its_key_and_its_tree(tmp_path: Path) -> None:
