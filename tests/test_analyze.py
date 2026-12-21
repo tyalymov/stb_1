@@ -260,7 +260,7 @@ class Probe:
         ctx.add_node(PluginNode(id="acme.probe.thing:1", type="acme.probe.thing", attrs={"n": 1}))
         ctx.set_section(
             {
-                "ext": ctx.ext(action.id).get("acme.probe"),
+                "ext": ctx.ext(action.id, "acme.probe"),
                 "things": [n.id for n in ctx.nodes("acme.probe.thing")],
                 "bad": ctx.node("thing:1") is not None,
             },
@@ -295,7 +295,7 @@ PLUGIN = Bad()
 def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A plugin reads back what it added; an unprefixed type fails only that plugin, whole."""
+    """A plugin reads back what it added; an undeclared write fails only that plugin, whole."""
     site = tmp_path / "site"
     install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
     install_plugin(site, monkeypatch, plugin_id="acme.bad", source=_BAD_TYPE)
@@ -303,7 +303,7 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.*")
     report = read_report(_report_path(store))
     assert code == 1
-    assert "acme.bad failed" in err
+    assert 'acme.bad failed in analyze: PluginError: plugin acme.bad writes "thing"' in err
     assert {s.id: s.status for s in report.plugins if s.id.startswith("acme.")} == {
         "acme.bad": "failed",
         "acme.probe": "ok",

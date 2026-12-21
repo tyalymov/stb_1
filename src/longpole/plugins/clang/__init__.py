@@ -198,7 +198,7 @@ class Clang:
         for node in ctx.nodes("action"):
             if not isinstance(node, ActionNode) or node.kind != "compile":
                 continue
-            data = ctx.ext(node.id).get(ID)
+            data = ctx.ext(node.id, ID)
             if data is None:
                 untraced += 1
                 continue
@@ -207,7 +207,7 @@ class Clang:
         # Per header: (total, self, compiles, max, action of max).
         sums: dict[str, tuple[int, int, int, int, str]] = {}
         for edge in ctx.edges(INCLUDES_EDGE):
-            cost = load_dataclass(_EdgeExt, ctx.ext(edge)[ID])
+            cost = load_dataclass(_EdgeExt, ctx.ext(edge, ID))
             us, self_us = cost.us, cost.self_us
             total, own, tus, top, worst = sums.get(edge.target, (0, 0, 0, -1, ""))
             if us > top or (us == top and edge.source < worst):

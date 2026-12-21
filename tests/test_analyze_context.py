@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import cast
@@ -204,7 +205,7 @@ def test_an_unknown_target_is_a_value_error() -> None:
     def body(ctx: AnalyzeContext) -> None:
         ctx.target("nope::@9")
 
-    result = _analyze(Probe("acme.a", body))
+    result = _analyze(Probe("acme.a", body, writes=("target",)))
     assert _status(result, "acme.a").status == "failed"
     assert "unknown target" in (_status(result, "acme.a").message or "")
 
@@ -224,7 +225,8 @@ def test_an_edge_records_origin_reason_author_and_a_plugin_can_add_its_own_type(
             reason=_reason("target:a::@1", "target_edge:0"),
         )
 
-    result = _analyze(Probe("acme.a", body))
+    writes = ("action", "file", "target", "writes", "acme.a.cites")
+    result = _analyze(Probe("acme.a", body, writes=writes))
     assert _status(result, "acme.a").status == "ok"
     kinds = {e.edge.type: e for e in result.graph.edges}
     assert kinds["writes"].edge.origin == "measured"
@@ -248,7 +250,7 @@ def test_set_ext_touches_only_the_plugins_own_key() -> None:
         edge = ctx.edges("writes")[0]
         ctx.set_ext(link, {"n": 2})
         ctx.set_ext(edge, {"m": 2})
-        assert ctx.ext(link) == {"acme.a": {"n": 1}, "acme.b": {"n": 2}}
+        assert (ctx.ext(link, "acme.a"), ctx.ext(link, "acme.b")) == ({"n": 1}, {"n": 2})
         ctx.set_ext(link, {"n": 3})
 
     result = _analyze(
@@ -275,15 +277,12 @@ def test_ext_that_json_cannot_hold_and_unknown_elements_are_refused() -> None:
         with pytest.raises(KeyError):
             ctx.set_ext("action:missing", {})
 
-    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
+    probe = Probe("acme.a", body, writes=("action", "ext:acme.a"))
+    assert _status(_analyze(probe), "acme.a").status == "ok"
 
 
-def _unprefixed(ctx: AnalyzeContext) -> None:
-    ctx.add_node(PluginNode(id="thing:1", type="thing", attrs={}))
-
-
-def _foreign(ctx: AnalyzeContext) -> None:
-    ctx.add_node(PluginNode(id="acme.b.t:1", type="acme.b.t", attrs={}))
+def _core_type(ctx: AnalyzeContext) -> None:
+    ctx.add_node(PluginNode(id="file:x", type="file", attrs={}))
 
 
 def _bad_id(ctx: AnalyzeContext) -> None:
@@ -295,15 +294,19 @@ def _twice(ctx: AnalyzeContext) -> None:
     _link(ctx)
 
 
-@pytest.mark.parametrize("add", [_unprefixed, _foreign, _bad_id, _twice])
+@pytest.mark.parametrize("add", [_core_type, _bad_id, _twice])
 def test_nodes_with_the_wrong_type_or_id_are_refused(add: Callable[[AnalyzeContext], None]) -> None:
-    """Plugin types are the plugin's own, ids start with the type, ids are unique."""
+    """A plugin node has the plugin's own type and an id that starts with it; ids are unique.
+
+    Declaring a core type in ``writes`` does not make a plugin node of that type.
+    """
 
     def body(ctx: AnalyzeContext) -> None:
         with pytest.raises(PluginError):
             add(ctx)
 
-    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
+    probe = Probe("acme.a", body, writes=("action", "file", "acme.a.t"))
+    assert _status(_analyze(probe), "acme.a").status == "ok"
 
 
 def test_a_prefixed_node_type_is_accepted() -> None:
@@ -312,7 +315,7 @@ def test_a_prefixed_node_type_is_accepted() -> None:
     def body(ctx: AnalyzeContext) -> None:
         ctx.add_node(PluginNode(id="acme.a.thing:1", type="acme.a.thing", attrs={"k": 1}))
 
-    result = _analyze(Probe("acme.a", body))
+    result = _analyze(Probe("acme.a", body, writes=("acme.a.thing",)))
     assert result.graph.nodes[0].node.id == "acme.a.thing:1"
 
 
@@ -339,11 +342,14 @@ def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
         ctx.add_node(good)
         assert compile_id("a::@1", SRC).startswith("compile:")
 
-    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
+    assert _status(_analyze(Probe("acme.a", body, writes=("action",))), "acme.a").status == "ok"
 
 
 def test_edges_that_break_the_rules_are_refused() -> None:
-    """Missing end, foreign type, bad origin, no facts, unresolved fact, duplicate."""
+    """Missing end, a node type, bad origin, no facts, unresolved fact, duplicate.
+
+    ``action`` may be declared in ``writes``, but it is not an edge type.
+    """
 
     def body(ctx: AnalyzeContext) -> None:
         link = _link(ctx)
@@ -352,9 +358,7 @@ def test_edges_that_break_the_rules_are_refused() -> None:
         with pytest.raises(PluginError, match="unknown node"):
             ctx.add_edge("writes", link, "file:nope", origin="measured", reason=good)
         with pytest.raises(PluginError, match="its own types"):
-            ctx.add_edge("jumps_to", link, out, origin="measured", reason=good)
-        with pytest.raises(PluginError, match="its own types"):
-            ctx.add_edge("acme.b.x", link, out, origin="measured", reason=good)
+            ctx.add_edge("action", link, out, origin="measured", reason=good)
         with pytest.raises(PluginError, match="origin"):
             ctx.add_edge("writes", link, out, origin="guessed", reason=good)  # type: ignore[arg-type]
         with pytest.raises(PluginError, match="no facts"):
@@ -366,11 +370,12 @@ def test_edges_that_break_the_rules_are_refused() -> None:
         with pytest.raises(PluginError, match="twice"):
             ctx.add_edge("writes", link, out, origin="matched", reason=good)
 
-    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
+    probe = Probe("acme.a", body, writes=("action", "file", "writes"))
+    assert _status(_analyze(probe), "acme.a").status == "ok"
 
 
 def test_queries_see_what_earlier_plugins_added() -> None:
-    """``node``, ``nodes`` and ``edges`` filter by type, source and target."""
+    """``node``, ``nodes`` and ``edges`` take a type and filter by source and target."""
     seen: dict[str, int] = {}
 
     def first(ctx: AnalyzeContext) -> None:
@@ -382,22 +387,23 @@ def test_queries_see_what_earlier_plugins_added() -> None:
     def second(ctx: AnalyzeContext) -> None:
         seen["actions"] = len(ctx.nodes("action"))
         seen["files"] = len(ctx.nodes("file"))
-        seen["all"] = len(ctx.nodes())
         seen["writes"] = len(ctx.edges("writes", source=link_id("a::@1")))
         seen["none"] = len(ctx.edges("reads"))
-        seen["into"] = len(ctx.edges(target=ctx.file(LIB)))
-        seen["unknown"] = len(ctx.edges(source="nope")) + len(ctx.edges(target="nope"))
+        seen["into"] = len(ctx.edges("writes", target=file_node_id(LIB)))
+        seen["unknown"] = len(ctx.edges("writes", source="nope")) + len(
+            ctx.edges("writes", target="nope")
+        )
         assert ctx.node("nope") is None
         assert ctx.node(link_id("a::@1")) is not None
 
-    _analyze(
-        Probe("acme.a", first, writes=("action", "file", "writes")),
-        Probe("acme.b", second, reads=("action", "file", "writes"), writes=("file",)),
+    result = _analyze(
+        Probe("acme.a", first, writes=("action", "file", "writes", "reads")),
+        Probe("acme.b", second, reads=("action", "file", "writes", "reads")),
     )
+    assert _status(result, "acme.b").status == "ok"
     assert seen == {
         "actions": 1,
         "files": 1,
-        "all": 2,
         "writes": 1,
         "none": 0,
         "into": 1,
@@ -445,8 +451,12 @@ def test_a_hook_that_returns_the_wrong_thing_is_a_failure_and_is_discarded() -> 
         _link(ctx)
         return "not a tuple"
 
-    result = _analyze(Probe("acme.a", body))
-    assert _status(result, "acme.a").status == "failed"
+    result = _analyze(Probe("acme.a", body, writes=("action",)))
+    status = _status(result, "acme.a")
+    assert (status.status, status.message) == (
+        "failed",
+        "TypeError: analyze hook returned str, not a tuple of warnings",
+    )
     assert result.graph.nodes == ()
 
 
@@ -483,7 +493,7 @@ def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
         seen["kinds"] = sorted(cast(ActionNode, a).kind for a in actions)
         link = next(a for a in actions if cast(ActionNode, a).kind == "link")
         ctx.set_ext(link.id, {"hot": True})
-        seen["ext"] = dict(ctx.ext(link.id))
+        seen["ext"] = ctx.ext(link.id, "acme.reader")
         seen["node"] = ctx.node(link.id)
         seen["missing"] = ctx.node("nope")
         seen["belongs"] = [e.target for e in ctx.edges("belongs_to", source=link.id)]
@@ -493,7 +503,7 @@ def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
         with pytest.raises(KeyError):
             ctx.command("build:99")
         with pytest.raises(KeyError):
-            ctx.ext("nope")
+            ctx.ext("nope", "acme.reader")
 
     reader = Probe(
         "acme.reader",
@@ -504,7 +514,7 @@ def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
     result = _analyze(core_actions.PLUGIN, reader, run=_compiled(), top=7)
     assert _status(result, "acme.reader").status == "ok", _status(result, "acme.reader")
     assert seen["kinds"] == ["compile", "link"]
-    assert seen["ext"] == {"acme.reader": {"hot": True}}
+    assert seen["ext"] == {"hot": True}
     assert seen["node"] is not None and seen["missing"] is None
     assert seen["belongs"] == ["target:a::@1"]
     assert (seen["command"], seen["top"]) == ("link", 7)
@@ -661,3 +671,180 @@ def test_a_direct_failure_is_named_before_a_skip() -> None:
     reader = Probe("acme.d", _never, reads=("acme.b.n", "acme.c.z"), writes=("section:acme.d",))
     result = _analyze(first, skipped, failed, reader)
     assert _status(result, "acme.d").message == 'needs "acme.c.z" from acme.c, which failed'
+
+
+def _read_node(ctx: AnalyzeContext) -> None:
+    ctx.node(_link(ctx))
+
+
+def _read_nodes(ctx: AnalyzeContext) -> None:
+    ctx.nodes("file")
+
+
+def _read_edges(ctx: AnalyzeContext) -> None:
+    ctx.edges("writes")
+
+
+def _read_ext(ctx: AnalyzeContext) -> None:
+    ctx.ext(_link(ctx), "acme.b")
+
+
+def _read_section(ctx: AnalyzeContext) -> None:
+    ctx.section("acme.b")
+
+
+def _add_node(ctx: AnalyzeContext) -> None:
+    ctx.add_node(PluginNode(id="acme.a.t:1", type="acme.a.t", attrs={}))
+
+
+def _file(ctx: AnalyzeContext) -> None:
+    ctx.file(LIB)
+
+
+def _unknown_target(ctx: AnalyzeContext) -> None:
+    ctx.target("nope::@9")
+
+
+def _add_edge(ctx: AnalyzeContext) -> None:
+    link = _link(ctx)
+    ctx.add_edge("acme.a.e", link, link, origin="modeled", reason=_reason())
+
+
+def _set_ext(ctx: AnalyzeContext) -> None:
+    ctx.set_ext(_link(ctx), {"n": 1})
+
+
+def _set_section(ctx: AnalyzeContext) -> None:
+    ctx.set_section({}, version=1)
+
+
+@pytest.mark.parametrize(
+    ("call", "refused"),
+    [
+        (_read_node, 'reads "action", which is not in its reads'),
+        (_read_nodes, 'reads "file", which is not in its reads'),
+        (_read_edges, 'reads "writes", which is not in its reads'),
+        (_read_ext, 'reads "ext:acme.b", which is not in its reads'),
+        (_read_section, 'reads "section:acme.b", which is not in its reads'),
+        (_add_node, 'writes "acme.a.t", which is not in its writes'),
+        (_file, 'writes "file", which is not in its writes'),
+        # The declaration is checked before the target is looked up.
+        (_unknown_target, 'writes "target", which is not in its writes'),
+        (_add_edge, 'writes "acme.a.e", which is not in its writes'),
+        (_set_ext, 'writes "ext:acme.a", which is not in its writes'),
+        (_set_section, 'writes "section:acme.a", which is not in its writes'),
+    ],
+)
+def test_each_graph_and_section_call_refuses_a_type_the_plugin_did_not_declare(
+    call: Callable[[AnalyzeContext], None], refused: str
+) -> None:
+    """The plugin declares only ``action`` in writes, so each call is outside its declarations."""
+    result = _analyze(Probe("acme.a", call, writes=("action",)))
+    status = _status(result, "acme.a")
+    assert (status.status, status.message) == ("failed", f"PluginError: plugin acme.a {refused}")
+    assert (result.graph.nodes, result.graph.edges, result.report.sections) == ((), (), {})
+
+
+def test_node_of_a_missing_id_is_none_and_no_read() -> None:
+    """With no node there is no type to check, so a plugin that reads nothing may ask."""
+    seen: list[object] = []
+    result = _analyze(Probe("acme.a", lambda ctx: seen.append(ctx.node("action:nope"))))
+    assert _status(result, "acme.a").status == "ok"
+    assert seen == [None]
+
+
+def _reads_own_nodes(ctx: AnalyzeContext) -> None:
+    ctx.add_node(PluginNode(id="acme.a.t:1", type="acme.a.t", attrs={}))
+    ctx.nodes("acme.a.t")
+
+
+def _reads_own_ext(ctx: AnalyzeContext) -> None:
+    ctx.add_node(PluginNode(id="acme.a.t:1", type="acme.a.t", attrs={}))
+    ctx.set_ext("acme.a.t:1", {"n": 1})
+    ctx.ext("acme.a.t:1", "acme.a")
+
+
+def _reads_own_section(ctx: AnalyzeContext) -> None:
+    ctx.set_section({"n": 1}, version=1)
+    ctx.section("acme.a")
+
+
+@pytest.mark.parametrize(
+    ("body", "type_"),
+    [
+        (_reads_own_nodes, "acme.a.t"),
+        (_reads_own_ext, "ext:acme.a"),
+        (_reads_own_section, "section:acme.a"),
+    ],
+)
+def test_reading_what_the_plugin_writes_needs_it_in_reads_too(
+    body: Callable[[AnalyzeContext], None], type_: str
+) -> None:
+    """Writing a type does not allow reading it."""
+    writes = ("acme.a.t", "ext:acme.a", "section:acme.a")
+    status = _status(_analyze(Probe("acme.a", body, writes=writes)), "acme.a")
+    assert (status.status, status.message) == (
+        "failed",
+        f'PluginError: plugin acme.a reads "{type_}", which is not in its reads',
+    )
+
+
+def test_a_plugin_that_catches_the_refusal_still_fails_and_loses_what_it_wrote() -> None:
+    """The refusal is recorded; after the hook, the plugin fails and is rolled back.
+
+    It rolls back what it wrote before the refusal and after it, its ``ext``
+    on a node of another plugin included. The other plugin keeps its own.
+    """
+
+    def good(ctx: AnalyzeContext) -> None:
+        ctx.set_ext(_link(ctx), {"keep": 1})
+
+    def sly(ctx: AnalyzeContext) -> None:
+        link = link_id("a::@1")
+        ctx.add_node(PluginNode(id="acme.sly.t:1", type="acme.sly.t", attrs={}))
+        with contextlib.suppress(PluginError):
+            ctx.nodes("file")
+        ctx.add_edge(
+            "writes", link, ctx.file(LIB), origin="measured", reason=_reason("command:build:1")
+        )
+        ctx.set_ext(link, {"lost": 1})
+        ctx.set_section({"lost": 1}, version=1)
+
+    result = _analyze(
+        Probe("acme.a", good, writes=("action", "ext:acme.a")),
+        Probe(
+            "acme.sly",
+            sly,
+            reads=("action",),
+            writes=("acme.sly.t", "file", "writes", "ext:acme.sly", "section:acme.sly"),
+        ),
+    )
+    status = _status(result, "acme.sly")
+    assert (status.status, status.message) == (
+        "failed",
+        'PluginError: plugin acme.sly reads "file", which is not in its reads',
+    )
+    assert _status(result, "acme.a").status == "ok"
+    assert [e.node.id for e in result.graph.nodes] == [link_id("a::@1")]
+    assert result.graph.edges == ()
+    assert result.graph.nodes[0].ext == {"acme.a": {"keep": 1}}
+    assert result.report.sections == {}
+
+
+def _writes_nothing(ctx: AnalyzeContext) -> None:
+    pass
+
+
+def test_a_plugin_that_declares_its_section_and_writes_none_fails() -> None:
+    """Its readers would find nothing, so it fails, and they are skipped."""
+    lazy = Probe("acme.a", _writes_nothing, writes=("section:acme.a",))
+    reader = Probe("acme.b", _never, reads=("section:acme.a",), writes=("section:acme.b",))
+    report = _analyze(lazy, reader).report
+    assert [(s.id, s.status, s.message) for s in report.plugins] == [
+        (
+            "acme.a",
+            "failed",
+            "PluginError: plugin acme.a declares section:acme.a in writes but wrote no section",
+        ),
+        ("acme.b", "skipped", 'needs "section:acme.a" from acme.a, which failed'),
+    ]

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, runtime_checkable
+from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
 
 from longpole.errors import PluginError
 from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, Reason
@@ -41,6 +41,14 @@ class AnalyzeContext:
     one after another in the order of the data they declare; what an earlier
     one added can be read. If a plugin fails, all it added and wrote is removed.
 
+    Each graph and section call reads or writes one data type, and it must be
+    in the plugin's ``reads`` or ``writes``. The order of the plugins is sound
+    only if they read and write what they declare, so a call outside them
+    raises :class:`~longpole.errors.PluginError` before it does anything, and
+    the plugin fails even if it catches the error. ``ctx.file()`` and
+    ``ctx.target()`` make nodes, so they are writes of ``file`` and
+    ``target``. Reading a type the plugin writes still needs it in ``reads``.
+
     Attributes:
         plugin_id: The plugin this context was made for.
         top: How many entries a "slowest ..." list should hold.
@@ -50,6 +58,10 @@ class AnalyzeContext:
     top: int
     _graph: ExecutionGraph
     _draft: ReportDraft
+    _reads: frozenset[str]
+    _writes: frozenset[str]
+    _violations: list[str]
+    """Every call refused so far; the caller fails the plugin for the first one."""
 
     @property
     def run(self) -> Run:
@@ -68,26 +80,40 @@ class AnalyzeContext:
         return self._graph.command(id)
 
     def node(self, id: str) -> Node | None:
-        """The node with this id, or ``None``."""
-        return self._graph.node(id)
+        """The node with this id, or ``None``; a read of the node's type.
 
-    def nodes(self, type: str | None = None) -> tuple[Node, ...]:
-        """Every node, or those of one type, in the order they were added."""
+        A missing node is no read: no type is known, and nothing was seen.
+        """
+        found = self._graph.node(id)
+        if found is not None:
+            self._check("reads", found.type)
+        return found
+
+    def nodes(self, type: str) -> tuple[Node, ...]:
+        """The nodes of one type, in the order they were added."""
+        self._check("reads", type)
         return self._graph.nodes(type)
 
     def edges(
-        self, type: str | None = None, *, source: str | None = None, target: str | None = None
+        self, type: str, *, source: str | None = None, target: str | None = None
     ) -> tuple[Edge, ...]:
-        """Every edge matching the filters, in the order they were added."""
+        """The edges of one type, with this source or target if given, in the order added.
+
+        Only the edge type is a read; the end nodes are not looked at.
+        """
+        self._check("reads", type)
         return self._graph.edges(type, source=source, target=target)
 
-    def ext(self, element: str | Edge) -> Mapping[str, object]:
-        """The ``ext`` of a node or edge, every plugin's entry.
+    def ext(self, element: str | Edge, plugin_id: str) -> Mapping[str, object] | None:
+        """One plugin's entry in the ``ext`` of a node (by id) or an edge, or ``None``.
+
+        It is a read of ``ext:<plugin_id>``.
 
         Raises:
             KeyError: The node or edge does not exist.
         """
-        return self._graph.ext(element)
+        self._check("reads", f"ext:{plugin_id}")
+        return cast("Mapping[str, object] | None", self._graph.ext(element).get(plugin_id))
 
     def add_node(self, node: ActionNode | PluginNode) -> None:
         """Add an action, or a node of type ``<plugin id>.<name>`` with an id ``<type>:...``.
@@ -97,18 +123,25 @@ class AnalyzeContext:
         Raises:
             PluginError: The id is taken, or the type, the id or a command id is wrong.
         """
+        self._check("writes", node.type)
         self._graph.add_node(self.plugin_id, node)
 
     def file(self, path: RootedPath) -> str:
-        """The id of the node of a file; made, with size and ``generated`` from the run, if new."""
+        """The id of the node of a file; made, with size and ``generated`` from the run, if new.
+
+        It is a write of ``file`` even when the node exists: whether it does
+        depends on the plugins that ran before, and the declaration must not.
+        """
+        self._check("writes", "file")
         return self._graph.file(self.plugin_id, path)
 
     def target(self, fileapi_id: str) -> str:
-        """The id of the node of a target, made if new.
+        """The id of the node of a target, made if new; a write of ``target`` all the same.
 
         Raises:
             ValueError: The run has no target with that File API id.
         """
+        self._check("writes", "target")
         return self._graph.target(self.plugin_id, fileapi_id)
 
     def add_edge(
@@ -121,6 +154,7 @@ class AnalyzeContext:
                 reason has no facts or a fact does not resolve in the run, or the
                 edge (same type, source and target) already exists.
         """
+        self._check("writes", type)
         return self._graph.add_edge(
             self.plugin_id, type, source, target, origin=origin, reason=reason
         )
@@ -132,13 +166,12 @@ class AnalyzeContext:
             KeyError: The node or edge does not exist.
             ValueError: ``data`` cannot be written as JSON.
         """
+        self._check("writes", f"ext:{self.plugin_id}")
         self._graph.set_ext(self.plugin_id, element, data)
 
     def section(self, plugin_id: str) -> Section | None:
-        """The section an earlier plugin wrote, or ``None``.
-
-        A plugin that uses it declares ``section:<id>`` in ``reads``.
-        """
+        """The section an earlier plugin wrote, or ``None``; a read of ``section:<plugin_id>``."""
+        self._check("reads", f"section:{plugin_id}")
         return self._draft.section(plugin_id)
 
     def set_section(self, data: object, *, version: int) -> None:
@@ -148,6 +181,7 @@ class AnalyzeContext:
             PluginError: The plugin already wrote its section, ``version`` is
                 below 1, or the data cannot be written as JSON.
         """
+        self._check("writes", f"section:{self.plugin_id}")
         if version < 1:
             raise PluginError(f"plugin {self.plugin_id}: section version {version} is below 1")
         try:
@@ -155,6 +189,19 @@ class AnalyzeContext:
         except (TypeError, ValueError) as exc:
             raise PluginError(f"plugin {self.plugin_id}: section data is not JSON: {exc}") from exc
         self._draft.set_section(self.plugin_id, Section(version=version, data=plain))
+
+    def _check(self, verb: Literal["reads", "writes"], type_: str) -> None:
+        """Refuse a call outside the plugin's declarations, and remember the refusal.
+
+        Raises:
+            PluginError: ``type_`` is not in the plugin's ``reads`` or ``writes``, as ``verb`` says.
+        """
+        declared = self._reads if verb == "reads" else self._writes
+        if type_ in declared:
+            return
+        message = f'plugin {self.plugin_id} {verb} "{type_}", which is not in its {verb}'
+        self._violations.append(message)
+        raise PluginError(message)
 
 
 @dataclass(frozen=True, kw_only=True)
