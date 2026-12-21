@@ -83,13 +83,15 @@ class CoreUtilization:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        requires: Ids of plugins that must have run first.
+        reads: Data types the plugin reads.
+        writes: Data types the plugin writes.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = ()
+    reads: tuple[str, ...] = ()
+    writes: tuple[str, ...] = ("section:core.utilization",)
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Sweep the leaf commands of each session."""

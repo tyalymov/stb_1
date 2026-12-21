@@ -32,7 +32,8 @@ class _Acme:
 
     reason: Reason
     id: str = "acme"
-    requires: tuple[str, ...] = ("core.files",)
+    reads: tuple[str, ...] = ()
+    writes: tuple[str, ...] = ("acme.step", "file", "writes", "reads")
     version: str = "1"
     api_version: int = 1
 

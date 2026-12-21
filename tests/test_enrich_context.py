@@ -102,7 +102,8 @@ class Probe:
 
     id: str
     body: Callable[[EnrichContext], object]
-    requires: tuple[str, ...] = ()
+    reads: tuple[str, ...] = ()
+    writes: tuple[str, ...] = ()
     version: str = "1"
     api_version: int = 1
 
@@ -112,22 +113,7 @@ class Probe:
         return cast("tuple[str, ...]", result) if result is not None else ()
 
 
-@dataclass
-class Passive:
-    """A plugin with no enrich hook, there only to be required."""
-
-    id: str
-    requires: tuple[str, ...] = ()
-    version: str = "1"
-    api_version: int = 1
-
-
-def _nothing(ctx: EnrichContext) -> None:
-    """A hook that adds nothing."""
-    assert ctx.plugin_id
-
-
-def _enrich(*plugins: Probe | Passive, run: Run | None = None) -> Analysed:
+def _enrich(*plugins: Probe, run: Run | None = None) -> Analysed:
     return analysed(run or _run(), *plugins)
 
 
@@ -182,7 +168,10 @@ def test_file_and_target_nodes_are_derived_from_the_run_and_the_same_for_everyon
     def second(ctx: EnrichContext) -> None:
         seen["other"] = ctx.file(LIB)
 
-    result = _enrich(Probe("acme.a", first), Probe("acme.b", second, requires=("acme.a",)))
+    result = _enrich(
+        Probe("acme.a", first, writes=("file", "target")),
+        Probe("acme.b", second, writes=("file",)),
+    )
     entries = {e.node.id: e for e in result.graph.nodes}
     files = {i: e.node for i, e in entries.items() if isinstance(e.node, FileNode)}
     assert seen["lib"] == seen["again"] == seen["other"] == file_node_id(LIB)
@@ -246,7 +235,15 @@ def test_set_ext_touches_only_the_plugins_own_key() -> None:
         assert ctx.ext(link) == {"acme.a": {"n": 1}, "acme.b": {"n": 2}}
         ctx.set_ext(link, {"n": 3})
 
-    result = _enrich(Probe("acme.a", first), Probe("acme.b", second, requires=("acme.a",)))
+    result = _enrich(
+        Probe("acme.a", first, writes=("action", "file", "writes", "ext:acme.a")),
+        Probe(
+            "acme.b",
+            second,
+            reads=("writes", "ext:acme.a", "ext:acme.b"),
+            writes=("ext:acme.b",),
+        ),
+    )
     node = next(e for e in result.graph.nodes if e.node.id == link_id("a::@1"))
     assert node.ext == {"acme.a": {"n": 1}, "acme.b": {"n": 3}}
     assert result.graph.edges[0].ext == {"acme.a": {"m": 1}, "acme.b": {"m": 2}}
@@ -377,7 +374,10 @@ def test_queries_see_what_earlier_plugins_added() -> None:
         assert ctx.node("nope") is None
         assert ctx.node(link_id("a::@1")) is not None
 
-    _enrich(Probe("acme.a", first), Probe("acme.b", second, requires=("acme.a",)))
+    _enrich(
+        Probe("acme.a", first, writes=("action", "file", "writes")),
+        Probe("acme.b", second, reads=("action", "file", "writes"), writes=("file",)),
+    )
     assert seen == {
         "actions": 1,
         "files": 1,
@@ -404,7 +404,15 @@ def test_a_failing_plugin_leaves_no_nodes_edges_or_ext_but_others_stay() -> None
         ctx.set_ext(link, {"lost": 1})
         raise RuntimeError("boom")
 
-    result = _enrich(Probe("acme.a", good), Probe("acme.bad", bad, requires=("acme.a",)))
+    result = _enrich(
+        Probe("acme.a", good, writes=("action", "ext:acme.a")),
+        Probe(
+            "acme.bad",
+            bad,
+            reads=("action",),
+            writes=("file", "writes", "acme.bad.t", "ext:acme.bad"),
+        ),
+    )
     assert _status(result, "acme.bad").status == "failed"
     assert _status(result, "acme.a").status == "ok"
     assert [e.node.id for e in result.graph.nodes] == [link_id("a::@1")]
@@ -422,13 +430,3 @@ def test_a_hook_that_returns_the_wrong_thing_is_a_failure_and_is_discarded() -> 
     result = _enrich(Probe("acme.a", body))
     assert _status(result, "acme.a").status == "failed"
     assert result.graph.nodes == ()
-
-
-def test_a_requirement_without_the_enrich_hook_blocks_even_when_selected() -> None:
-    """A plugin without the enrich hook wrote nothing to the graph, so nothing can rely on it."""
-    result = _enrich(Passive("acme.passive"), Probe("acme.a", _nothing, requires=("acme.passive",)))
-    status = _status(result, "acme.a")
-    assert (status.status, status.message) == (
-        "skipped",
-        "needs acme.passive, which has no record in an earlier stage",
-    )

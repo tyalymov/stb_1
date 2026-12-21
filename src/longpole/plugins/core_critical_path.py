@@ -145,13 +145,15 @@ class CoreCriticalPath:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        requires: Ids of plugins that must have run first.
+        reads: Data types the plugin reads.
+        writes: Data types the plugin writes.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = ("core.schedule",)
+    reads: tuple[str, ...] = ("action", "target", "belongs_to", "waited_for")
+    writes: tuple[str, ...] = ("section:core.critical_path",)
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Find the longest wait chain of every session.

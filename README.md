@@ -268,12 +268,12 @@ list. Give both the same list.
 longpole analyze --plugins "core.*,-core.sizes"    # a report without sizes
 ```
 
-A plugin needs the plugins it requires. If you leave one out, the command
-refuses:
+A plugin declares the data it reads and writes. If you leave out the only
+writer of what a plugin reads, the command refuses:
 
 ```
 $ longpole analyze --plugins "core.*,-core.schedule"
-ERROR: plugin core.critical_path requires core.schedule, which is installed but not selected; select it in --plugins
+ERROR: plugin core.critical_path reads "waited_for", which no selected plugin writes
 ```
 
 The `clang` plugin is installed with longpole but not built in. It reads

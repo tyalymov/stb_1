@@ -69,9 +69,10 @@ class PluginError(LongpoleError):
 
     Raised when a selected plugin cannot be imported, is a class or lacks an
     attribute the API asks for, has an id other than its entry point name,
-    was written for another plugin API version, or is provided by several
-    packages; and when the selection requires a plugin it does not contain
-    or the requirements form a cycle. The message names the plugin.
+    was written for another plugin API version, is provided by several
+    packages, or declares ``reads`` or ``writes`` that are malformed or not its
+    to write; and when a selected plugin reads a type no selected plugin writes
+    or the plugins read each other's data in a cycle. The message names the plugin.
     """
 
 

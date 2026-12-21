@@ -125,13 +125,15 @@ class CoreTimeline:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        requires: Ids of plugins that must have run first.
+        reads: Data types the plugin reads.
+        writes: Data types the plugin writes.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = ("core.actions",)
+    reads: tuple[str, ...] = ("action", "target", "belongs_to", "waited_for")
+    writes: tuple[str, ...] = ("section:core.timeline",)
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Project the commands, actions and waits of every session."""

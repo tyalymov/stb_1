@@ -112,19 +112,15 @@ class CoreSchedule:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        requires: Ids of plugins that must have run first.
+        reads: Data types the plugin reads.
+        writes: Data types the plugin writes.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = (
-        "core.actions",
-        "core.files",
-        "core.link_inputs",
-        "core.custom",
-        "core.tests",
-    )
+    reads: tuple[str, ...] = ("action", "file", "target", "belongs_to", "reads", "writes")
+    writes: tuple[str, ...] = ("waited_for",)
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Add one ``waited_for`` edge per pair of actions that the rules and the times agree on."""

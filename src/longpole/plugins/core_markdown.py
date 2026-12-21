@@ -11,7 +11,7 @@ blocks are left out. The export stage lowers it until the whole document fits.
 
 A section this plugin does not know the version of, or whose data does not fit
 the section's shape, is left to the generic tree, and the plugin says so in a
-warning. It requires nothing: an analyzer that failed has no section, and the
+warning. It needs no other plugin: an analyzer that failed has no section, and the
 rest still draws.
 """
 
@@ -47,14 +47,12 @@ class CoreMarkdown:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        requires: Ids of plugins that must have run first.
         formats: The formats this plugin draws.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = ()
     formats: tuple[str, ...] = ("markdown",)
 
     def export(self, ctx: ExportContext) -> tuple[str, ...]:

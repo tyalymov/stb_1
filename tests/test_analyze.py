@@ -166,10 +166,10 @@ def test_repo_root_moves_the_source_root(
     assert "does not contain the source directory" in err
 
 
-def test_an_enrich_failure_skips_what_needs_it_and_the_report_still_stands(
+def test_an_enrich_failure_skips_the_readers_of_its_data_and_the_report_still_stands(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A failed core.schedule leaves no critical path; the other sections are written."""
+    """A failed core.schedule leaves no waits, so no critical path and no timeline."""
 
     def boom(ctx: object) -> tuple[str, ...]:
         raise RuntimeError("no schedule")
@@ -179,10 +179,11 @@ def test_an_enrich_failure_skips_what_needs_it_and_the_report_still_stands(
     code, out, err = _analyze(capsys, "--store", str(store.root))
     assert code == 1
     assert "core.schedule failed: RuntimeError: no schedule" in err
-    assert "core.critical_path skipped: needs core.schedule, which failed" in err
+    for reader in ("core.critical_path", "core.timeline"):
+        assert f'{reader} skipped: needs "waited_for" from core.schedule, which failed' in err
     assert "slowest targets" in out
     report = read_report(_report_path(store))
-    assert set(report.sections) == SECTIONS - {"core.critical_path"}
+    assert set(report.sections) == SECTIONS - {"core.critical_path", "core.timeline"}
     validate_report(_report_path(store))
 
 
@@ -204,13 +205,28 @@ def test_a_failed_timeline_is_the_only_not_ok_plugin_of_the_terminal_report(
 
 
 def test_the_records_need_no_plugin(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Reading CMake's files is core code, so one plugin that requires nothing runs alone."""
+    """Reading CMake's files is core code, so one plugin that reads no graph runs alone."""
     store = _store(tmp_path)
     code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.utilization")
     assert code == 0, err
     report = read_report(_report_path(store))
     assert [status.id for status in report.plugins] == ["core.utilization"]
     assert list(report.sections) == ["core.utilization"]
+
+
+def test_a_selection_without_the_writer_of_a_type_is_refused_before_anything_runs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without core.schedule nothing writes the waits the critical path reads; no report.
+
+    The README quotes this refusal.
+    """
+    store = _store(tmp_path)
+    code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,-core.schedule")
+    quoted = 'ERROR: plugin core.critical_path reads "waited_for", which no selected plugin writes'
+    assert (code, out, err) == (1, "", quoted + "\n")
+    assert quoted in (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+    assert not _report_path(store).exists()
 
 
 def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
@@ -235,7 +251,8 @@ class Probe:
     id = "acme.probe"
     version = "1.0"
     api_version = 1
-    requires = ("core.actions",)
+    reads = ("action", "acme.probe.thing", "ext:acme.probe")
+    writes = ("acme.probe.thing", "ext:acme.probe", "section:acme.probe")
 
     def enrich(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
@@ -265,7 +282,8 @@ class Bad:
     id = "acme.bad"
     version = "1.0"
     api_version = 1
-    requires = ("core.actions",)
+    reads = ("action",)
+    writes = ("ext:acme.bad", "section:acme.bad")
 
     def enrich(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")

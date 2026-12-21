@@ -27,12 +27,19 @@ A plugin is an object, not a class, with these attributes:
 | `id` | A dotted name that matches `[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*`, for example `acme.slow`. |
 | `version` | The plugin's own version, a string. |
 | `api_version` | `1`. It must equal `PLUGIN_API_VERSION` in `longpole.plugins.api`. longpole checks this when it loads the plugin. |
-| `requires` | A tuple of ids of plugins that must be selected with this one and run before it. It can be empty. |
+| `reads`, `writes` | With the `enrich` or `analyze` hook: tuples of the data types the plugin reads and writes. Either can be empty. |
 
 A plugin takes part in a stage by having a method with the name of the stage:
 `enrich`, `analyze` or `export`. All hooks are optional;
 use the ones you need. A hook gets one context object and returns a tuple of
 warning strings, empty if there are none.
+
+A data type is a core node type (`action`, `file`, `target`), a core edge
+type (`belongs_to`, `writes`, `reads`, `artifact_of`, `defined_in`,
+`waited_for`), a plugin's own type `<plugin id>.<name>`, a report section
+`section:<plugin id>`, or a plugin's `ext` entries `ext:<plugin id>`. A
+plugin may write core types and its own types, section and `ext`, and nothing
+else. The run itself is always there and is not declared.
 
 ## Register the plugin
 
@@ -72,13 +79,14 @@ except `core.sizes`, and every `acme.` plugin.
 longpole imports only the plugins that a mask selects. A package that is
 installed and not selected costs nothing.
 
-Requirements count in `analyze`. A required plugin must be selected too, and
-it runs first. If it is missing, `analyze` stops and names both plugins.
-Remove `core.files` from the selection, and `analyze` stops:
+In `analyze`, each type that a selected plugin reads must have a selected
+writer. If it has none, `analyze` stops before any plugin runs, and names the
+plugin and the type. Remove `core.files` from the selection, and `analyze`
+stops:
 
 ```console
 $ longpole analyze --plugins "core.*,-core.files"
-ERROR: plugin core.custom requires core.files, which is installed but not selected; select it in --plugins
+ERROR: plugin core.schedule reads "writes", which no selected plugin writes
 ```
 
 `export` does not check how the analyzers ended. It runs every selected
@@ -96,9 +104,10 @@ ERROR: core.perfetto failed in export: PluginError: the report has no core.timel
 A plugin that fails or is skipped makes the command exit with 1; the other
 plugins still run.
 
-In `analyze`, plugins run in dependency order. A plugin that requires another
-one runs after it. When two plugins are free to run, the one with the smaller
-id goes first. A cycle in `requires` is a refusal.
+In `analyze`, every writer of a type runs before every reader of that type.
+A plugin may read what it writes itself. When two plugins are free to run, the
+one with the smaller id goes first. Plugins that read each other's data in a
+cycle are a refusal, and the message names the plugins and the types.
 
 Each command has its own `--plugins`, and a plugin runs only in the commands
 where it is selected. Give `analyze` and `export` the same list, for example
@@ -153,7 +162,7 @@ Analyze reads the graph enrich built and writes one section of `report.json`.
 - `node(id)`, `nodes(type)`, `edges(...)`, `ext(element)` and `command(id)`:
   read the graph and the commands. The graph is read-only here.
 - `section(plugin_id)`: the section an earlier analyzer wrote, or `None`.
-  Require that plugin if you rely on it.
+  Declare `section:<plugin id>` in `reads` if you rely on it.
 - `set_section(data, version=...)`: write this plugin's one section. `data`
   is a dataclass or plain JSON. You can call it once.
 
@@ -228,21 +237,23 @@ anything other than a tuple of strings. longpole then does this:
 - It drops everything the plugin wrote. In enrich it is nodes, edges and
   `ext`, removed before the next plugin runs. In analyze it is the section.
   In export it is the text.
-- It marks the plugin `failed`. Plugins that require it, directly or not, are
-  marked `skipped`. The other plugins go on.
+- It marks the plugin `failed`. A plugin that reads a type the failed plugin
+  writes is marked `skipped`, and so is a reader of what a skipped plugin
+  writes. The message names the type, its writer and the failure. The other
+  plugins go on.
 - `analyze` still writes the report, with the statuses in `plugins`. The exit
   code is 1 if any plugin failed or was skipped.
 
-A plugin that failed or was skipped in a stage is not called in the later
-stages of `analyze`, and the plugins that require it are skipped there too. The
+A plugin that failed or was skipped in enrich is not called in analyze. The
 report gives it one status, from the first stage that did not end `ok`. In
 `export` nothing is skipped: each exporter runs, and one that lacks the data it
 needs fails.
 
 Some errors stop the whole command before anything is written: a plugin that
 cannot be imported, a wrong `api_version`, a missing attribute, a class where an
-object belongs, an `id` that is not the entry point name, or a requirement that
-is not selected.
+object belongs, an `id` that is not the entry point name, `reads` or `writes`
+that are malformed or name a type the plugin may not write, a type that no
+selected plugin writes, or a cycle.
 
 ## Keep imports cheap
 
@@ -299,7 +310,8 @@ class Slow:
     id = ID
     version = "0.1"
     api_version = 1
-    requires = ("core.actions",)
+    reads = ("action", "ext:acme.slow")
+    writes = ("ext:acme.slow", "section:acme.slow")
     formats = ("terminal", "markdown")
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:

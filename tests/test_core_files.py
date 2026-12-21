@@ -121,7 +121,8 @@ class _FailsAfterAddingFiles:
     id = "acme.fails"
     version = "1"
     api_version = 1
-    requires: tuple[str, ...] = ("core.actions",)
+    reads: tuple[str, ...] = ("action",)
+    writes: tuple[str, ...] = ("file",)
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         for action in ctx.nodes("action"):

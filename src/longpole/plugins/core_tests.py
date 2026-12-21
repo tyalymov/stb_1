@@ -85,13 +85,22 @@ class CoreTests:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        requires: Ids of plugins that must have run first.
+        reads: Data types the plugin reads.
+        writes: Data types the plugin writes.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = ("core.actions",)
+    reads: tuple[str, ...] = ("action", "target", "belongs_to", "defined_in")
+    writes: tuple[str, ...] = (
+        "file",
+        "target",
+        "reads",
+        "belongs_to",
+        "defined_in",
+        "section:core.tests",
+    )
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Tie each test action to its ``add_test`` line and to the target whose program it runs."""

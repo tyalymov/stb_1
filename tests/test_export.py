@@ -18,7 +18,8 @@ class Probe:
     id = 'acme.probe'
     version = '1.0'
     api_version = 1
-    requires = ()
+    reads = ()
+    writes = ("section:acme.probe",)
 
     def analyze(self, ctx):
         ctx.set_section({"widgets": 7, "names": ["a", "b"]}, version=1)
@@ -33,7 +34,6 @@ class Draw:
     id = 'acme.draw'
     version = '1.0'
     api_version = 1
-    requires = ()
 
     def export(self, ctx):
         if ctx.format == "terminal":

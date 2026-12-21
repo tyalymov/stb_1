@@ -11,6 +11,7 @@ from longpole.enriched import Edge, Node
 from longpole.graph import ExecutionGraph
 from longpole.model import BuildHeader, Tree
 from longpole.paths import PathRoots, RootedPath
+from longpole.plugins import engine
 from longpole.plugins.api import Plugin
 from longpole.report import Report
 from longpole.run import (
@@ -248,6 +249,9 @@ class Analysed:
 
 
 def analysed(run: Run, *plugins: Plugin, top: int = 10) -> Analysed:
-    """Run the plugins, in the order given, over the run in memory, as ``analyze`` does."""
-    analysis = analyze_run(run, plugins, top=top)
+    """Order the plugins and run them over the run in memory, as ``analyze`` does.
+
+    The order is :func:`longpole.plugins.engine.order`, so a selection it refuses fails the test.
+    """
+    analysis = analyze_run(run, engine.order(plugins), top=top)
     return Analysed(graph=snapshot(analysis.graph), report=analysis.report)

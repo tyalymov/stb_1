@@ -28,7 +28,6 @@ class Exporter:
 
     id: str
     on_export: Callable[[ExportContext], object]
-    requires: tuple[str, ...] = ()
     version: str = "1"
     api_version: int = 1
     calls: list[int | None] = field(default_factory=lambda: [])

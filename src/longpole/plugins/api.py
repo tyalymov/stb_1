@@ -128,8 +128,9 @@ class AnalyzeContext:
     """What an analyze plugin gets: the run and its graph, read-only, and one section to write.
 
     Plugins run one after another; the section of an earlier one can be read,
-    and a plugin that needs it requires that plugin. If a plugin fails, its
-    section is removed. A plugin whose enrich did not end ``ok`` is not called.
+    and a plugin that needs it declares ``section:<id>`` in ``reads``. If a
+    plugin fails, its section is removed. A plugin whose enrich did not end
+    ``ok`` is not called.
 
     Attributes:
         plugin_id: The plugin this context was made for.
@@ -177,7 +178,10 @@ class AnalyzeContext:
         return self._graph.command(id)
 
     def section(self, plugin_id: str) -> Section | None:
-        """The section an earlier analyzer wrote, or ``None``; require the plugin to rely on it."""
+        """The section an earlier analyzer wrote, or ``None``.
+
+        A plugin that uses it declares ``section:<id>`` in ``reads``.
+        """
         return self._draft.section(plugin_id)
 
     def set_section(self, data: object, *, version: int) -> None:
@@ -252,15 +256,15 @@ class Plugin(Protocol):
     """A part of longpole that takes part in one or more stages.
 
     ``id`` names the plugin. ``api_version`` is the plugin API the plugin was
-    written for. ``requires`` lists ids of plugins that must be selected with it and
-    run before it. A plugin takes part in a stage by having the stage's hook,
-    a method named after the stage; the hooks are optional.
+    written for. A plugin takes part in a stage by having the stage's hook, a
+    method named after the stage; the hooks are optional. A plugin with the
+    enrich or analyze hook also declares the data types it reads and writes,
+    as :class:`EnrichHook` and :class:`AnalyzeHook` say.
     """
 
     id: str
     version: str
     api_version: int
-    requires: tuple[str, ...]
 
 
 @runtime_checkable
@@ -269,7 +273,15 @@ class EnrichHook(Plugin, Protocol):
 
     ``enrich`` writes through ``ctx`` and returns warnings; raising means the
     plugin failed and nothing it added is kept.
+
+    ``reads`` and ``writes`` are the data types the plugin reads and writes in
+    either of its hooks: core node and edge types, its own ``<id>.<name>``
+    types, ``section:<id>`` and ``ext:<id>``. Writers of a type run before its
+    readers (see :func:`longpole.plugins.engine.order`).
     """
+
+    reads: tuple[str, ...]
+    writes: tuple[str, ...]
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Add this plugin's part of the graph described by ``ctx``."""
@@ -281,8 +293,12 @@ class AnalyzeHook(Plugin, Protocol):
     """A plugin with the analyze hook: write one section of the report.
 
     ``analyze`` writes through ``ctx`` and returns warnings; raising means the
-    plugin failed and its section is not kept.
+    plugin failed and its section is not kept. ``reads`` and ``writes`` are
+    declared as for :class:`EnrichHook`; the section is ``section:<id>``.
     """
+
+    reads: tuple[str, ...]
+    writes: tuple[str, ...]
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Write this plugin's section for the run in ``ctx``."""

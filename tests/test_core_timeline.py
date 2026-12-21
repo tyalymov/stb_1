@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from longpole.errors import PluginError
 from longpole.jsonfields import load_dataclass
 from longpole.plugins import core_timeline as tl
 from longpole.plugins import engine
@@ -15,7 +18,6 @@ from tests.support.reports import (
     sample_run,
     validate_report,
 )
-from tests.support.runs import analysed
 
 
 def _read(report: Report) -> tl.TimelineData:
@@ -72,13 +74,14 @@ def test_waits_are_carried_with_their_reason_by_waiter_session() -> None:
     assert _session(data, "configure").waits == ()
 
 
-def test_a_run_without_schedule_still_has_a_timeline_without_waits() -> None:
-    """Waits are optional; the commands are not."""
+def test_a_selection_without_schedule_is_refused_since_the_timeline_reads_the_waits() -> None:
+    """The waits are part of the section, so their writer must be selected."""
     plugins = [p for p in ENRICHERS if p.id != "core.schedule"]
-    report = analysed(sample_run(), *engine.order([*plugins, tl.PLUGIN])).report
-    build = _session(_read(report), "build")
-    assert build.waits == ()
-    assert len(build.commands) == 8
+    with pytest.raises(
+        PluginError,
+        match=r'plugin core\.timeline reads "waited_for", which no selected plugin writes',
+    ):
+        engine.order([*plugins, tl.PLUGIN])
 
 
 def test_the_section_validates(tmp_path: Path) -> None:

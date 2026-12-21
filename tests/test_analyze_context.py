@@ -8,10 +8,11 @@ from typing import cast
 
 import pytest
 
-from longpole.enriched import ActionNode
+from longpole.enriched import ActionNode, PluginNode, Reason
 from longpole.model import PluginStatus
-from longpole.plugins import engine
-from longpole.plugins.api import ENRICH, AnalyzeContext, EnrichContext, Plugin
+from longpole.paths import RootedPath
+from longpole.plugins import core_actions
+from longpole.plugins.api import AnalyzeContext, EnrichContext, Plugin
 from longpole.report import Report
 from longpole.run import Run
 from tests.support.runs import HEADER, analysed, command, run_of, target
@@ -24,7 +25,8 @@ class Probe:
     id: str
     on_analyze: Callable[[AnalyzeContext], object] | None = None
     on_enrich: Callable[[EnrichContext], object] | None = None
-    requires: tuple[str, ...] = ()
+    reads: tuple[str, ...] = ()
+    writes: tuple[str, ...] = ()
     version: str = "1"
     api_version: int = 1
     calls: list[str] = field(default_factory=lambda: [])
@@ -52,7 +54,7 @@ def _run() -> Run:
 
 
 def _analyze(*plugins: Plugin, top: int = 5) -> Report:
-    return analysed(_run(), *engine.order(plugins), top=top).report
+    return analysed(_run(), *plugins, top=top).report
 
 
 def _status(report: Report, plugin_id: str) -> PluginStatus:
@@ -72,7 +74,10 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
     def second(ctx: AnalyzeContext) -> None:
         ctx.set_section({"n": [1, None]}, version=1)
 
-    report = _analyze(Probe("acme.a", first), Probe("acme.b", second))
+    report = _analyze(
+        Probe("acme.a", first, writes=("section:acme.a",)),
+        Probe("acme.b", second, writes=("section:acme.b",)),
+    )
     assert report.sections["acme.a"].version == 2
     assert report.sections["acme.a"].data == {"names": ["a", "b"]}
     assert report.sections["acme.b"].data == {"n": [1, None]}
@@ -107,9 +112,14 @@ def test_the_context_reads_the_graph_and_the_run() -> None:
         with pytest.raises(KeyError):
             ctx.ext("nope")
 
-    core = engine.select("core.actions", ENRICH)
-    reader = Probe("acme.reader", analyze, on_enrich=enrich, requires=("core.actions",))
-    report = _analyze(*core, reader, top=7)
+    reader = Probe(
+        "acme.reader",
+        analyze,
+        on_enrich=enrich,
+        reads=("action", "belongs_to", "ext:acme.reader"),
+        writes=("ext:acme.reader",),
+    )
+    report = _analyze(core_actions.PLUGIN, reader, top=7)
     assert _status(report, "acme.reader").status == "ok", _status(report, "acme.reader")
     assert seen["kinds"] == ["compile", "link"]
     assert seen["ext"] == {"acme.reader": {"hot": True}}
@@ -126,7 +136,7 @@ def test_setting_a_section_twice_is_refused() -> None:
         ctx.set_section({"a": 1}, version=1)
         ctx.set_section({"a": 2}, version=1)
 
-    report = _analyze(Probe("acme.a", twice))
+    report = _analyze(Probe("acme.a", twice, writes=("section:acme.a",)))
     status = _status(report, "acme.a")
     assert status.status == "failed"
     assert "twice" in (status.message or "")
@@ -140,7 +150,7 @@ def test_data_that_is_not_json_fails_the_plugin(bad: object) -> None:
     def set_bad(ctx: AnalyzeContext) -> None:
         ctx.set_section(bad, version=1)
 
-    report = _analyze(Probe("acme.a", set_bad))
+    report = _analyze(Probe("acme.a", set_bad, writes=("section:acme.a",)))
     status = _status(report, "acme.a")
     assert status.status == "failed"
     assert "not JSON" in (status.message or "")
@@ -153,81 +163,162 @@ def test_a_version_below_one_fails_the_plugin() -> None:
     def zero(ctx: AnalyzeContext) -> None:
         ctx.set_section({}, version=0)
 
-    assert _status(_analyze(Probe("acme.a", zero)), "acme.a").status == "failed"
+    probe = Probe("acme.a", zero, writes=("section:acme.a",))
+    assert _status(_analyze(probe), "acme.a").status == "failed"
 
 
-def test_a_failed_plugins_section_is_discarded_before_the_next_plugin_runs() -> None:
+def test_a_failed_plugins_section_is_dropped_and_its_reader_skipped() -> None:
     """A later plugin never reads half of what a failed one wrote."""
-    seen: list[object] = []
 
     def writes_then_fails(ctx: AnalyzeContext) -> None:
         ctx.set_section({"half": True}, version=1)
         raise RuntimeError("boom")
 
-    def reads(ctx: AnalyzeContext) -> None:
-        seen.append(ctx.section("acme.a"))
-        ctx.set_section({}, version=1)
+    def never(ctx: AnalyzeContext) -> None:
+        raise AssertionError("must not run")
 
-    report = _analyze(Probe("acme.a", writes_then_fails), Probe("acme.b", reads))
-    assert seen == [None]
-    assert sorted(report.sections) == ["acme.b"]
-    assert _status(report, "acme.a").status == "failed"
+    reader = Probe("acme.b", never, reads=("section:acme.a",), writes=("section:acme.b",))
+    report = _analyze(Probe("acme.a", writes_then_fails, writes=("section:acme.a",)), reader)
+    assert report.sections == {}
+    assert [(s.id, s.status, s.message) for s in report.plugins] == [
+        ("acme.a", "failed", "RuntimeError: boom"),
+        ("acme.b", "skipped", 'needs "section:acme.a" from acme.a, which failed'),
+    ]
+    assert reader.calls == []
 
 
 def test_section_reads_what_an_earlier_analyzer_wrote() -> None:
-    """A required plugin runs first, and its section is there to read."""
+    """The writer of a section runs first, whatever the ids, and its section is there to read."""
     seen: list[tuple[int, object] | None] = []
 
     def writes(ctx: AnalyzeContext) -> None:
         ctx.set_section({"n": 3}, version=4)
 
     def reads(ctx: AnalyzeContext) -> None:
-        found = ctx.section("acme.a")
+        found = ctx.section("acme.b")
         seen.append(None if found is None else (found.version, found.data))
-        seen.append(None if ctx.section("acme.other") is None else (0, 0))
 
-    _analyze(Probe("acme.b", reads, requires=("acme.a",)), Probe("acme.a", writes))
-    assert seen == [(4, {"n": 3}), None]
+    _analyze(
+        Probe("acme.a", reads, reads=("section:acme.b",)),
+        Probe("acme.b", writes, writes=("section:acme.b",)),
+    )
+    assert seen == [(4, {"n": 3})]
 
 
-def test_a_plugin_that_failed_in_enrich_skips_its_dependent() -> None:
-    """A failure in the enrich hooks skips an analyzer that needs the plugin."""
+def _thing(plugin_id: str) -> Callable[[EnrichContext], None]:
+    """An enrich body that adds one node of the plugin's own type ``<id>.n``."""
 
-    def boom(ctx: EnrichContext) -> None:
-        raise RuntimeError("no graph")
+    def body(ctx: EnrichContext) -> None:
+        ctx.add_node(PluginNode(id=f"{plugin_id}.n:1", type=f"{plugin_id}.n", attrs={}))
 
-    def never(ctx: AnalyzeContext) -> None:
-        raise AssertionError("must not run")
+    return body
 
-    broken = Probe("acme.graph", on_enrich=boom)
-    dependent = Probe("acme.use", never, requires=("acme.graph",))
+
+def _boom(ctx: EnrichContext) -> None:
+    raise RuntimeError("no graph")
+
+
+def _never(ctx: AnalyzeContext) -> None:
+    raise AssertionError("must not run")
+
+
+def test_a_reader_of_what_a_failed_enrich_wrote_is_skipped_naming_the_type() -> None:
+    """The skip names the type, the writer and that it failed."""
+    broken = Probe("acme.graph", on_enrich=_boom, writes=("acme.graph.n",))
+    dependent = Probe("acme.use", _never, reads=("acme.graph.n",), writes=("section:acme.use",))
     report = _analyze(broken, dependent)
     status = _status(report, "acme.use")
     assert (status.status, status.message) == (
         "skipped",
-        "needs acme.graph, which failed in an earlier stage",
+        'needs "acme.graph.n" from acme.graph, which failed',
     )
     assert dependent.calls == []
+
+
+def test_a_skip_goes_down_the_chain_and_names_the_root_failure() -> None:
+    """A skipped plugin wrote nothing, so its readers are skipped too, naming the first failure."""
+    root = Probe("acme.a", on_enrich=_boom, writes=("acme.a.n",))
+    middle = Probe("acme.b", on_enrich=_thing("acme.b"), reads=("acme.a.n",), writes=("acme.b.n",))
+    last = Probe("acme.c", _never, reads=("acme.b.n",), writes=("section:acme.c",))
+    report = _analyze(root, middle, last)
+    assert [(s.id, s.status, s.message) for s in report.plugins] == [
+        ("acme.a", "failed", "RuntimeError: no graph"),
+        ("acme.b", "skipped", 'needs "acme.a.n" from acme.a, which failed'),
+        (
+            "acme.c",
+            "skipped",
+            'needs "acme.b.n" from acme.b, which was skipped because acme.a failed',
+        ),
+    ]
+    assert middle.calls == [] and last.calls == []
+
+
+def test_one_failed_writer_of_a_type_skips_its_readers_though_another_ended_ok() -> None:
+    """Part of the type is missing, so a reader would see an incomplete graph."""
+    reason = Reason(text="because", facts=("command:build:1",))
+
+    def fine(ctx: EnrichContext) -> None:
+        compile_ = ctx.nodes("action")[0].id
+        ctx.add_edge(
+            "reads",
+            ctx.file(RootedPath(root="build", path="x.h")),
+            compile_,
+            origin="measured",
+            reason=reason,
+        )
+
+    good = Probe("acme.good", on_enrich=fine, reads=("action",), writes=("file", "reads"))
+    bad = Probe("acme.bad", on_enrich=_boom, writes=("reads",))
+    reader = Probe("acme.reader", _never, reads=("reads",), writes=("section:acme.reader",))
+    report = _analyze(core_actions.PLUGIN, good, bad, reader)
+    assert _status(report, "acme.good").status == "ok"
+    assert _status(report, "acme.reader").message == 'needs "reads" from acme.bad, which failed'
+
+
+def test_a_direct_failure_is_named_before_a_skip() -> None:
+    """Of two missing types, the one whose writer failed itself is named, whatever the names."""
+    first = Probe("acme.a", on_enrich=_boom, writes=("acme.a.n",))
+    skipped = Probe("acme.b", on_enrich=_thing("acme.b"), reads=("acme.a.n",), writes=("acme.b.n",))
+    failed = Probe("acme.c", on_enrich=_boom, writes=("acme.c.z",))
+    reader = Probe("acme.d", _never, reads=("acme.b.n", "acme.c.z"), writes=("section:acme.d",))
+    report = _analyze(first, skipped, failed, reader)
+    assert _status(report, "acme.d").message == 'needs "acme.c.z" from acme.c, which failed'
 
 
 def test_a_plugins_own_enrich_failure_skips_its_analyze_hook_and_is_reported_once() -> None:
     """The analyze hook would build on a graph without the plugin's part; one failed status."""
     calls: list[str] = []
 
-    def boom(ctx: EnrichContext) -> None:
-        raise RuntimeError("no graph")
-
     def analyze(ctx: AnalyzeContext) -> None:
         calls.append("analyze")
         ctx.set_section({}, version=1)
 
-    both = Probe("acme.both", analyze, on_enrich=boom)
+    both = Probe("acme.both", analyze, on_enrich=_boom, writes=("section:acme.both",))
     report = _analyze(both)
     assert calls == []
     assert "acme.both" not in report.sections
     assert [(s.id, s.status, s.message) for s in report.plugins] == [
         ("acme.both", "failed", "RuntimeError: no graph")
     ]
+
+
+def test_a_failed_analyze_hook_keeps_the_plugins_graph_and_loses_only_its_section() -> None:
+    """Its part of the graph was read by later enrich hooks already; only the section is gone."""
+
+    def fails(ctx: AnalyzeContext) -> None:
+        raise RuntimeError("no section")
+
+    def reads_both(ctx: AnalyzeContext) -> None:
+        ctx.set_section({"n": len(ctx.nodes("acme.a.n"))}, version=1)
+
+    plugin = Probe(
+        "acme.a", fails, on_enrich=_thing("acme.a"), writes=("acme.a.n", "section:acme.a")
+    )
+    graph_reader = Probe("acme.b", reads_both, reads=("acme.a.n",), writes=("section:acme.b",))
+    section_reader = Probe("acme.c", _never, reads=("section:acme.a",), writes=("section:acme.c",))
+    report = _analyze(plugin, graph_reader, section_reader)
+    assert report.sections["acme.b"].data == {"n": 1}
+    assert _status(report, "acme.c").message == 'needs "section:acme.a" from acme.a, which failed'
 
 
 def test_a_plugin_with_both_hooks_gets_one_status_with_its_warnings_joined() -> None:
@@ -240,15 +331,6 @@ def test_a_plugin_with_both_hooks_gets_one_status_with_its_warnings_joined() -> 
         ctx.set_section({}, version=1)
         return ("from analyze",)
 
-    both = Probe("acme.both", analyze, on_enrich=enrich)
+    both = Probe("acme.both", analyze, on_enrich=enrich, writes=("section:acme.both",))
     (status,) = _analyze(both).plugins
     assert (status.status, status.warnings) == ("ok", ("from enrich", "from analyze"))
-
-
-def test_prior_states_take_the_worst_outcome_and_know_only_what_was_recorded() -> None:
-    """Failed beats skipped beats ok, across stages; a plugin in no table is not there."""
-    ok = PluginStatus(id="a", version="1", status="ok", elapsed_ms=0)
-    failed = PluginStatus(id="b", version="1", status="failed", elapsed_ms=0)
-    skipped = PluginStatus(id="b", version="1", status="skipped", elapsed_ms=0)
-    states = engine.prior_states([ok, failed], [skipped])
-    assert states == {"a": "ok", "b": "failed"}

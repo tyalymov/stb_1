@@ -15,7 +15,6 @@ from longpole.plugins import (
     core_link_inputs,
     core_schedule,
     core_tests,
-    engine,
 )
 from longpole.plugins.api import Plugin
 from longpole.report import Report
@@ -170,8 +169,7 @@ def failing(run: Run, command_id: str, result: int) -> Run:
 
 def analyzed(run: Run, *analyzers: Plugin, top: int = 10) -> Report:
     """Run the built-in enrich plugins and the analyzers over the run; enrich must end ``ok``."""
-    plugins = engine.order([*ENRICHERS, *analyzers])
-    report = analysed(run, *plugins, top=top).report
+    report = analysed(run, *ENRICHERS, *analyzers, top=top).report
     enrichers = {plugin.id for plugin in ENRICHERS}
     assert [s.id for s in report.plugins if s.id in enrichers and s.status != "ok"] == []
     return report

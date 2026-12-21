@@ -13,7 +13,8 @@ def plugin_source(
     plugin_id: str,
     *,
     api_version: int = 1,
-    requires: tuple[str, ...] = (),
+    reads: tuple[str, ...] = (),
+    writes: tuple[str, ...] = (),
     hook: bool = True,
 ) -> str:
     """Source of a plugin module whose enrich hook, if it has one, does nothing."""
@@ -22,7 +23,8 @@ class Probe:
     id = {plugin_id!r}
     version = "1.0"
     api_version = {api_version!r}
-    requires = {requires!r}
+    reads = {reads!r}
+    writes = {writes!r}
 """
     if hook:
         source += """

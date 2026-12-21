@@ -9,9 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from longpole.cli import main
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import engine, registry
 from longpole.plugins.api import ANALYZE, ENRICH
+from longpole.store import Store
+from tests.support.captures import sample_pass
 from tests.support.plugins import install_plugin, plugin_source
 
 
@@ -40,24 +43,24 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
     assert "acme.probe" in registry.available()
     assert _ids("core.*") == [
         "core.actions",
-        "core.files",
+        "core.critical_path",
         "core.custom",
+        "core.files",
         "core.link_inputs",
         "core.markdown",
         "core.perfetto",
+        "core.schedule",
         "core.sizes",
         "core.summary",
         "core.terminal",
         "core.tests",
-        "core.schedule",
-        "core.critical_path",
         "core.timeline",
         "core.utilization",
     ]
     assert module not in sys.modules
 
 
-def test_a_selected_plugin_loads_and_runs_in_id_order(
+def test_a_selected_plugin_loads_in_id_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The default-style mask and an explicit id together give both, ordered by id."""
@@ -65,17 +68,17 @@ def test_a_selected_plugin_loads_and_runs_in_id_order(
     assert _ids("core.*,acme.probe") == [
         "acme.probe",
         "core.actions",
-        "core.files",
+        "core.critical_path",
         "core.custom",
+        "core.files",
         "core.link_inputs",
         "core.markdown",
         "core.perfetto",
+        "core.schedule",
         "core.sizes",
         "core.summary",
         "core.terminal",
         "core.tests",
-        "core.schedule",
-        "core.critical_path",
         "core.timeline",
         "core.utilization",
     ]
@@ -126,17 +129,17 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
     )
     assert _ids("core.*") == [
         "core.actions",
-        "core.files",
+        "core.critical_path",
         "core.custom",
+        "core.files",
         "core.link_inputs",
         "core.markdown",
         "core.perfetto",
+        "core.schedule",
         "core.sizes",
         "core.summary",
         "core.terminal",
         "core.tests",
-        "core.schedule",
-        "core.critical_path",
         "core.timeline",
         "core.utilization",
     ]
@@ -168,20 +171,6 @@ def test_a_plugin_that_cannot_be_imported_or_lacks_attributes_is_refused(
         _ids("acme.bare")
 
 
-def test_requirements_are_checked_over_the_selection(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A requirement that is installed but not selected says so; once selected it orders."""
-    _install(
-        tmp_path, monkeypatch, "acme.probe", plugin_source("acme.probe", requires=("core.actions",))
-    )
-    with pytest.raises(
-        PluginError, match=r"acme\.probe requires core\.actions.*installed but not selected"
-    ):
-        _ids("acme.probe")
-    assert _ids("core.actions,acme.probe") == ["core.actions", "acme.probe"]
-
-
 def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -196,17 +185,28 @@ def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     assert _ids("acme.later,core.actions") == ["acme.later", "core.actions"]
 
 
-def test_a_command_of_several_stages_checks_requirements_across_them() -> None:
-    """The analyze command runs two stages; a requirement in either of them must be selected."""
+def test_a_command_of_several_stages_selects_a_plugin_of_either() -> None:
+    """The analyze command runs two stages; a plugin of one of them is enough."""
     stages = (ENRICH, ANALYZE)
-    with pytest.raises(
-        PluginError, match=r"core\.summary requires core\.actions.*installed but not selected"
-    ):
-        engine.select("core.summary", *stages)
     with pytest.raises(UsageError, match="selects no enrich or analyze plugin"):
         engine.select("core.terminal", *stages)
-    chosen = [p.id for p in engine.select("core.actions,core.summary", *stages)]
-    assert chosen == ["core.actions", "core.summary"]
+    assert [p.id for p in engine.select("core.summary", *stages)] == ["core.summary"]
+
+
+def test_a_malformed_declaration_refuses_analyze_before_anything_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The order is checked before the store is read, so no report is written."""
+    source = plugin_source("acme.probe").replace("reads = ()", 'reads = ("actions",)')
+    _install(tmp_path, monkeypatch, "acme.probe", source)
+    store = Store(tmp_path / "store")
+    sample_pass(store, tmp_path / "src" / "build")
+    code = main(["analyze", "--store", str(store.root), "--plugins=core.*,acme.probe"])
+    assert code == 1
+    assert capsys.readouterr().err == (
+        'ERROR: plugin acme.probe: reads holds "actions", which is not a data type\n'
+    )
+    assert not store.report_path(store.find_build()).exists()
 
 
 def test_a_class_instead_of_a_plugin_object_is_refused(
@@ -271,17 +271,17 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
     with caplog.at_level(logging.DEBUG, logger="longpole"):
         assert _ids("core.*,acme.later") == [
             "core.actions",
-            "core.files",
+            "core.critical_path",
             "core.custom",
+            "core.files",
             "core.link_inputs",
             "core.markdown",
             "core.perfetto",
+            "core.schedule",
             "core.sizes",
             "core.summary",
             "core.terminal",
             "core.tests",
-            "core.schedule",
-            "core.critical_path",
             "core.timeline",
             "core.utilization",
         ]
@@ -291,7 +291,6 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
 @pytest.mark.parametrize(
     ("original", "wrong"),
     [
-        ("requires = ()", 'requires = ["core.actions"]'),
         ("id = 'acme.probe'", "id = 5"),
         ('version = "1.0"', "version = 1"),
     ],
@@ -299,7 +298,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
 def test_attributes_of_the_wrong_type_are_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, original: str, wrong: str
 ) -> None:
-    """Requires must be a tuple, id and version strings; anything else is refused."""
+    """Id and version must be strings; anything else is refused."""
     source = plugin_source("acme.probe").replace(original, wrong)
     assert source != plugin_source("acme.probe")
     _install(tmp_path, monkeypatch, "acme.probe", source)

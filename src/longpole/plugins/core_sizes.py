@@ -114,13 +114,15 @@ class CoreSizes:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        requires: Ids of plugins that must have run first.
+        reads: Data types the plugin reads.
+        writes: Data types the plugin writes.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = ("core.files",)
+    reads: tuple[str, ...] = ("action", "file", "target", "belongs_to", "writes")
+    writes: tuple[str, ...] = ("section:core.sizes",)
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Collect the sized files that an action wrote and rank them."""

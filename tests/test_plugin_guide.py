@@ -76,16 +76,13 @@ def test_export_with_only_the_plugin_draws_its_section_as_the_guide_says(
     assert "critical path" not in out
 
 
-def test_a_missing_requirement_in_the_command_is_refused_with_the_guides_message(
+def test_a_read_without_a_selected_writer_is_refused_with_the_guides_message(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The message quoted in the guide is the one analyze prints."""
     store = _store(tmp_path)
     assert main(["analyze", "--store", str(store.root), "--plugins=core.*,-core.files"]) == 1
-    quoted = (
-        "plugin core.custom requires core.files, "
-        "which is installed but not selected; select it in --plugins"
-    )
+    quoted = 'plugin core.schedule reads "writes", which no selected plugin writes'
     assert quoted in GUIDE.read_text(encoding="utf-8")
     assert quoted in capsys.readouterr().err
 

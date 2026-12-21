@@ -64,7 +64,9 @@ def analyze(
         UsageError: --top is less than 1, a mask is malformed, the masks select no
             plugin of analyze, or the repo root does not contain the source directory.
         UnknownReferenceError: ``--build`` names no single build.
-        PluginError: A selected plugin cannot be loaded, or its requirements are not met.
+        PluginError: A selected plugin cannot be loaded, its reads or writes are
+            malformed or not allowed, it reads a type no selected plugin writes, or
+            the plugins read each other's data in a cycle; nothing is written.
         SnippetFormatError: A snippet of the build's operations cannot be read;
             nothing is written.
         StoreFormatError: A manifest of the build's operations is malformed.
@@ -72,7 +74,7 @@ def analyze(
     """
     if top < 1:
         raise UsageError("--top must be at least 1")
-    chosen = engine.select(plugins, ENRICH, ANALYZE)
+    chosen = engine.order(engine.select(plugins, ENRICH, ANALYZE))
     where = Store(store)
     found = where.find_build(build)
     run = records.load(where, found, repo_root=repo_root)

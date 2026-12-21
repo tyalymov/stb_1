@@ -30,13 +30,15 @@ class CoreCustom:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        requires: Ids of plugins that must have run first.
+        reads: Data types the plugin reads.
+        writes: Data types the plugin writes.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = ("core.files",)
+    reads: tuple[str, ...] = ("action",)
+    writes: tuple[str, ...] = ("target", "belongs_to")
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Add ``belongs_to`` for each custom action, measured when it can be, else matched."""

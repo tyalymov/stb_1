@@ -82,7 +82,8 @@ BUILTIN = (
 
 Named by literals so that importing this module does not import any plugin."""
 
-_ID = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
+ID_PATTERN = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
+"""What a plugin id looks like; a plugin's own data types are ids too, ``<plugin id>.<name>``."""
 
 
 def available() -> dict[str, tuple[EntryPoint, ...]]:
@@ -97,7 +98,7 @@ def available() -> dict[str, tuple[EntryPoint, ...]]:
     """
     found: dict[str, list[EntryPoint]] = {ep.name: [ep] for ep in BUILTIN}
     for ep in entry_points(group=ENTRY_POINT_GROUP):
-        if not _ID.fullmatch(ep.name):
+        if not ID_PATTERN.fullmatch(ep.name):
             log.warning(
                 "plugin entry point %r (%s) ignored: not a valid plugin id", ep.name, ep.value
             )
@@ -115,9 +116,9 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
 
     Raises:
         PluginError: Several packages provide the id, the import fails, the
-            object is a class, lacks ``id``, ``version``, ``api_version`` or ``requires``
-            or has them with the wrong types, its ``id`` is not the entry
-            point name, or it was written for another plugin API version.
+            object is a class, lacks ``id``, ``version`` or ``api_version`` or
+            has them with the wrong types, its ``id`` is not the entry point
+            name, or it was written for another plugin API version.
     """
     name = entries[0].name
     if len(entries) > 1:
@@ -148,9 +149,6 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
     for attribute in ("id", "version"):
         if not isinstance(getattr(loaded, attribute, None), str):
             raise PluginError(f"plugin {name} has no string {attribute}")
-    requires = getattr(loaded, "requires", None)
-    if not isinstance(requires, tuple) or not all(isinstance(item, str) for item in requires):  # pyright: ignore[reportUnknownVariableType]
-        raise PluginError(f"plugin {name} has no requires tuple of strings")
     if loaded.id != name:
         raise PluginError(f"plugin entry point {name} holds a plugin whose id is {loaded.id!r}")
     return loaded
