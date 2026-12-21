@@ -81,14 +81,6 @@ def test_a_run_without_schedule_still_has_a_timeline_without_waits() -> None:
     assert len(build.commands) == 8
 
 
-def test_ext_of_an_action_is_carried() -> None:
-    """What another plugin wrote on an action rides along, by plugin id."""
-    run = sample_run()
-    graph = analysed(run, *engine.order(ENRICHERS)).graph
-    assert next(e.ext for e in graph.nodes if e.node.id == "link:b::@1") == {}
-    assert _session(_data(run), "build").actions[0].ext == {}
-
-
 def test_the_section_validates(tmp_path: Path) -> None:
     """The written file obeys the published schema."""
     write_report(tmp_path / REPORT_FILE, analyzed(sample_run(), tl.PLUGIN))

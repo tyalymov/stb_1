@@ -1092,9 +1092,6 @@
           "items": {
             "type": "string"
           }
-        },
-        "ext": {
-          "type": "object"
         }
       },
       "required": [
@@ -1102,8 +1099,7 @@
         "kind",
         "target",
         "name",
-        "commands",
-        "ext"
+        "commands"
       ],
       "additionalProperties": false
     },

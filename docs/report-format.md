@@ -209,9 +209,8 @@ A session has `kind`, `start_ms` and three lists:
 - `commands`: every command of the session, wrappers included, ordered by start.
   Each has `id`, `role`, `start_ms`, `duration_ms`, `result`, `argv`, `outputs`
   (`path` and `size`) and `metrics` (or `null`).
-- `actions`: `id`, `kind`, `target`, `name` (named as in `core.critical_path`),
-  `commands` (ids, in the order they ran) and `ext` (what other plugins wrote on
-  the action, by plugin id).
+- `actions`: `id`, `kind`, `target`, `name` (named as in `core.critical_path`)
+  and `commands` (ids, in the order they ran).
 - `waits`: `waiter`, `waited` and `reason` (the sentence of the edge). The
   waiter belongs to this session. The action it waited for may belong to an
   earlier one.

@@ -310,7 +310,6 @@ def _command_event(header: BuildHeader, item: _Placed, origin_ms: int) -> Event:
         args["action"] = action.id
         if action.target is not None:
             args["target"] = action.target
-        args.update(_flatten_ext(action.ext))
     return {
         "name": _name(command, action),
         "cat": command.role,
@@ -321,18 +320,6 @@ def _command_event(header: BuildHeader, item: _Placed, origin_ms: int) -> Event:
         "tid": item.tid,
         "args": args,
     }
-
-
-def _flatten_ext(ext: Mapping[str, object]) -> dict[str, object]:
-    """What plugins wrote on an action, as ``ext.<plugin>.<key>`` entries."""
-    flat: dict[str, object] = {}
-    for plugin, value in ext.items():
-        if isinstance(value, dict):
-            for key, inner in cast("dict[str, object]", value).items():
-                flat[f"ext.{plugin}.{key}"] = inner
-        else:
-            flat[f"ext.{plugin}"] = value
-    return flat
 
 
 def _name(command: core_timeline.TimedCommand, action: core_timeline.TimedAction | None) -> str:

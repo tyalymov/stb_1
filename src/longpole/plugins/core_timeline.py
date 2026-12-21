@@ -12,7 +12,7 @@ a timeline still draws, only without arrows.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from longpole import __version__
 from longpole.enriched import ActionNode, TargetNode
@@ -62,7 +62,6 @@ class TimedAction:
         target: Name of the target it belongs to, if any.
         name: A source path, the output files or a test name.
         commands: Ids of its commands, in the order they ran.
-        ext: What other plugins wrote on the action, one key per plugin id.
     """
 
     id: str
@@ -70,7 +69,6 @@ class TimedAction:
     target: str | None
     name: str
     commands: tuple[str, ...]
-    ext: dict[str, object] = field(default_factory=dict[str, object])
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -147,7 +145,7 @@ class CoreTimeline:
                 owners.setdefault(edge.source, names.get(node.target, node.target))
         actions = [a for a in ctx.nodes("action") if isinstance(a, ActionNode)]
         kinds = {a.id: a.session for a in actions}
-        timed = {a.id: _action(ctx, a, commands, owners.get(a.id)) for a in actions}
+        timed = {a.id: _action(a, commands, owners.get(a.id)) for a in actions}
         waits = [
             Wait(waiter=e.source, waited=e.target, reason=e.reason.text)
             for e in ctx.edges("waited_for")
@@ -171,17 +169,14 @@ class CoreTimeline:
         return ()
 
 
-def _action(
-    ctx: AnalyzeContext, action: ActionNode, commands: dict[str, Command], target: str | None
-) -> TimedAction:
-    """An action with the ``ext`` other plugins wrote on it."""
+def _action(action: ActionNode, commands: dict[str, Command], target: str | None) -> TimedAction:
+    """An action with its target's name and a name a person looks for."""
     return TimedAction(
         id=action.id,
         kind=action.kind,
         target=target,
         name=describe(action, commands)[0],
         commands=action.commands,
-        ext=dict(ctx.ext(action.id)),
     )
 
 

@@ -248,20 +248,6 @@ def test_other_data_names_the_build() -> None:
     assert (other["cmake_version"], other["generator"]) == ("4.4.4", "Ninja")
 
 
-def test_action_ext_is_flattened_into_args() -> None:
-    """What a plugin wrote on an action shows as ``ext.<plugin>.<key>``."""
-    report = _sample()
-    sections = dict(report.sections)
-    data = copy.deepcopy(sections["core.timeline"].data)
-    action = cast("dict[str, Any]", data)["sessions"][1]["actions"][0]
-    action["ext"] = {"acme.sccache": {"hit": True}, "acme.flag": 3}
-    sections["core.timeline"] = Section(version=1, data=data)
-    events = _events(replace(report, sections=sections))
-    args = next(e["args"] for e in _slices(events) if e["args"].get("action") == action["id"])
-    assert args["ext.acme.sccache.hit"] is True
-    assert args["ext.acme.flag"] == 3
-
-
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_real_chain_trace_has_a_slice_per_command_and_the_path(
