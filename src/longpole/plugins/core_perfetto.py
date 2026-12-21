@@ -9,10 +9,10 @@ format is a stack: a slice must nest inside or sit beside its neighbours, never
 straddle them. Every wait of the timeline becomes a flow arrow, and the
 critical path gets a process of its own, one lane per link.
 
-The plugin reads ``core.timeline``, which it requires, and ``core.critical_path``
-when the report has it; without the second the trace has no critical path
-process. A section in a version this plugin does not know fails the plugin,
-since a trace cannot be drawn from a guess.
+The plugin reads ``core.timeline`` and fails without it, and reads
+``core.critical_path`` when the report has it; without the second the trace has
+no critical path process. A timeline in a version this plugin does not know
+fails the plugin too, since a trace cannot be drawn from a guess.
 
 The format is documented at
 https://docs.google.com/document/d/1CvAClvFfyA5R-PhYUmn5OOQtYMH4h6I0nSsKchNAySU.
@@ -84,7 +84,7 @@ class CorePerfetto:
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    requires: tuple[str, ...] = (core_timeline.ID,)
+    requires: tuple[str, ...] = ()
     formats: tuple[str, ...] = ("perfetto",)
 
     def export(self, ctx: ExportContext) -> tuple[str, ...]:

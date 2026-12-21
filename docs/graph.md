@@ -289,9 +289,8 @@ Everything it added and every `ext` entry it wrote is removed before the next
 plugin runs, the other plugins keep their parts, the report is still written
 and the exit code is 1. A plugin is `skipped` when a plugin it requires failed
 or was skipped. A requirement on a plugin that has no hook in the stage is met
-only when an earlier stage recorded that plugin `ok`: the enrich stage for the
-analyze stage, the report for `export`. [plugins.md](plugins.md) gives the
-whole rule.
+only when the enrich stage recorded that plugin `ok`. [plugins.md](plugins.md)
+gives the whole rule.
 
 Node and edge types of non-core plugins are documented by the plugin; see
 [plugins.md](plugins.md) and [plugins/clang.md](plugins/clang.md).

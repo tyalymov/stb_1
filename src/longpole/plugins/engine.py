@@ -1,9 +1,10 @@
 """Running the plugins of one stage in dependency order.
 
-Every stage works the same way: the plugins a ``--plugins`` selection chose
-are put in one order, the one ``requires`` dictates, and the stage runs the
-ones that have its hook. ``analyze`` runs two stages, enrich and analyze, over
-one selection; ``export`` runs one.
+The plugins a ``--plugins`` selection chose are put in one order, the one
+``requires`` dictates. ``analyze`` runs two stages, enrich and analyze, over
+that selection, and each stage runs the plugins that have its hook. ``export``
+ignores the requirements at run time: it calls :func:`run` for each exporter
+on its own.
 
 A requirement means one of two things. If the required plugin has the
 stage's hook too, it is a dependency inside the stage: it must be selected,
@@ -20,6 +21,7 @@ import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from importlib.metadata import EntryPoint
 from types import MappingProxyType
 from typing import Any, cast
@@ -159,10 +161,9 @@ def run_stage(
     """Run ``invoke`` for each plugin that has the stage's hook, in the order given.
 
     ``plugins`` must already be in run order (see :func:`order`). ``invoke``
-    gets the plugin as its hook and returns warnings; raising marks the
-    plugin failed, since one plugin failing must not stop the others or lose
-    what the stage already wrote. A hook that returns anything but a tuple of
-    strings has failed. Plugins without the hook get no status.
+    gets the plugin as its hook and returns warnings; it runs through
+    :func:`run`, which says when the plugin failed. Plugins without the hook
+    get no status.
 
     A plugin is skipped when a requirement is not met. One with the stage's
     hook must have ended ``ok`` here; the reason then names the failure it
@@ -179,41 +180,56 @@ def run_stage(
     for plugin in plugins:
         if not isinstance(plugin, stage.hook):
             continue
-        hook = cast("H", plugin)
         unmet = _unmet(plugin, here, cause, prior)
-        started = time.monotonic()
-        warnings: tuple[str, ...] = ()
-        message: str | None = None
-        state: PluginState = "ok"
         if unmet is not None:
-            state = "skipped"
-            message = unmet.message
             cause[plugin.id] = unmet
-        else:
-            try:
-                warnings = _checked(stage.name, invoke(hook))
-            except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
-                state = "failed"
-                message = f"{type(exc).__name__}: {exc}"
-            if state == "failed":
-                cause[plugin.id] = _Unmet(plugin.id, "failed", earlier=False)
-                if on_failure is not None:
-                    on_failure(plugin.id)
-        for warning in warnings:
-            log.warning("%s: %s", plugin.id, warning)
-        if state != "ok":
-            log.error("%s %s in %s: %s", plugin.id, state, stage.name, message)
-        statuses.append(
-            PluginStatus(
-                id=plugin.id,
-                version=plugin.version,
-                status=state,
-                elapsed_ms=round((time.monotonic() - started) * 1000),
-                message=message,
-                warnings=warnings,
+            log.error("%s skipped in %s: %s", plugin.id, stage.name, unmet.message)
+            statuses.append(
+                PluginStatus(
+                    id=plugin.id,
+                    version=plugin.version,
+                    status="skipped",
+                    elapsed_ms=0,
+                    message=unmet.message,
+                )
             )
-        )
+            continue
+        status = run(stage.name, plugin, partial(invoke, cast("H", plugin)))
+        if status.status == "failed":
+            cause[plugin.id] = _Unmet(plugin.id, "failed", earlier=False)
+            if on_failure is not None:
+                on_failure(plugin.id)
+        statuses.append(status)
     return tuple(statuses)
+
+
+def run(stage: Stage, plugin: Plugin, call: Callable[[], tuple[str, ...]]) -> PluginStatus:
+    """Run one plugin's hook through ``call``, time it and say how it ended.
+
+    Raising, exiting or returning anything but a tuple of strings marks the
+    plugin failed: one plugin failing must not stop the others. Undoing what a
+    failed plugin wrote is the caller's job. Warnings and the failure are logged.
+    """
+    started = time.monotonic()
+    warnings: tuple[str, ...] = ()
+    message: str | None = None
+    try:
+        warnings = _checked(stage, call())
+    except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
+        message = f"{type(exc).__name__}: {exc}"
+    elapsed_ms = round((time.monotonic() - started) * 1000)
+    for warning in warnings:
+        log.warning("%s: %s", plugin.id, warning)
+    if message is not None:
+        log.error("%s failed in %s: %s", plugin.id, stage, message)
+    return PluginStatus(
+        id=plugin.id,
+        version=plugin.version,
+        status="ok" if message is None else "failed",
+        elapsed_ms=elapsed_ms,
+        message=message,
+        warnings=warnings,
+    )
 
 
 def prior_states(*stages: Sequence[PluginStatus]) -> dict[str, PluginState]:

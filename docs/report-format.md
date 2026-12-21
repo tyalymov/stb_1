@@ -41,8 +41,8 @@ The envelope is closed: the schema rejects unknown keys.
 A plugin can have hooks in several stages of `analyze`; it still gets one
 status. The first stage that did not end `ok` gives the status and the
 message, the times of its stages are added up, and its warnings are kept in
-stage order. Export checks an exporter's requirements against this list: a
-required plugin without an export hook must be recorded `ok` here.
+stage order. Export does not check exporters against this list: the text
+formats show a line for each plugin that did not end `ok`.
 
 A plugin that failed has an entry in `plugins` and no section, so a reader can
 tell a failed analyzer from one that found nothing. Sections are written sorted

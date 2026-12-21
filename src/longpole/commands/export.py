@@ -42,8 +42,8 @@ def export(
     plugins draw it. --perfetto writes a Chrome JSON trace that ui.perfetto.dev
     opens directly; --markdown writes a snapshot for a CI job summary or check
     run. With neither, the terminal tables are printed. Only the plugins that
-    draw a requested format count: when one fails or is skipped the other
-    formats are still written, and the exit code is 1.
+    draw a requested format count: when one fails the other formats are still
+    written, and the exit code is 1.
 
     Args:
         build: Build whose report to draw: latest, latest~N, label:<name> or a prefix

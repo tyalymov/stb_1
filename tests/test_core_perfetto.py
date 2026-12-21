@@ -19,13 +19,12 @@ from longpole.plugins import (
     core_summary,
     core_timeline,
     core_utilization,
-    engine,
 )
 from longpole.plugins.api import Plugin
 from longpole.report import Report, Section
 from longpole.store import Store
 from tests.support.cmake import CMakeProject
-from tests.support.reports import ENRICHERS, analyzed, sample_run
+from tests.support.reports import analyzed, sample_run
 
 ANALYZERS: tuple[Plugin, ...] = (
     core_summary.PLUGIN,
@@ -38,12 +37,7 @@ ANALYZERS: tuple[Plugin, ...] = (
 Event = dict[str, Any]
 
 
-def _plugins(analyzers: tuple[Plugin, ...]) -> tuple[Plugin, ...]:
-    """The whole selection in run order, so ``requires`` can be followed through enrich."""
-    return tuple(engine.order([*ENRICHERS, *analyzers, core_perfetto.PLUGIN]))
-
-
-_PLUGINS = _plugins(ANALYZERS)
+_PLUGINS: tuple[Plugin, ...] = (core_perfetto.PLUGIN,)
 
 
 def _trace(report: Report) -> dict[str, Any]:
@@ -191,22 +185,26 @@ def test_without_core_critical_path_there_is_no_track() -> None:
     """The timeline alone still draws commands and arrows."""
     analyzers = tuple(p for p in ANALYZERS if p.id in ("core.timeline", "core.summary"))
     report = analyzed(sample_run(), *analyzers)
-    text, statuses = export_report(report, "perfetto", _plugins(analyzers))
+    text, statuses = export_report(report, "perfetto", _PLUGINS)
     assert text is not None and statuses[-1].status == "ok"
     events = json.loads(text)["traceEvents"]
     assert _slices(events, path=True) == []
     assert len(_slices(events)) == 11
 
 
-def test_a_failed_timeline_skips_the_exporter() -> None:
-    """``requires`` reaches into the analyze stage: no timeline, no trace."""
+def test_a_missing_timeline_fails_the_exporter_by_name() -> None:
+    """No timeline, no trace: the failure names the section, whatever the statuses say."""
     report = _sample()
-    failed = tuple(
-        replace(p, status="failed") if p.id == "core.timeline" else p for p in report.plugins
-    )
-    text, statuses = export_report(replace(report, plugins=failed), "perfetto", _PLUGINS)
+    sections = {k: v for k, v in report.sections.items() if k != "core.timeline"}
+    text, statuses = export_report(replace(report, sections=sections), "perfetto", _PLUGINS)
     assert text is None
-    assert [(s.id, s.status) for s in statuses] == [("core.perfetto", "skipped")]
+    assert [(s.id, s.status, s.message) for s in statuses] == [
+        (
+            "core.perfetto",
+            "failed",
+            "PluginError: the report has no core.timeline section in a known version",
+        )
+    ]
 
 
 def test_an_unknown_timeline_version_fails_the_exporter() -> None:

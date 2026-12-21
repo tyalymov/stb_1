@@ -33,7 +33,7 @@ class Draw:
     id = 'acme.draw'
     version = '1.0'
     api_version = 1
-    requires = ('acme.probe',)
+    requires = ()
 
     def export(self, ctx):
         if ctx.format == "terminal":
@@ -97,7 +97,7 @@ def test_formats_go_to_files_or_stdout(tmp_path: Path, capsys: pytest.CaptureFix
 def test_a_single_exporter_is_enough_without_listing_the_analyzers(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The analyzers it requires are not selected; the report says how they ended."""
+    """No analyzer is selected: an exporter needs only the report."""
     store = _analyzed_store(tmp_path, capsys)
     trace = tmp_path / "trace.json"
     assert main(["export", "--store", str(store), "--plugins=core.perfetto"]) == 0
@@ -109,7 +109,7 @@ def test_a_single_exporter_is_enough_without_listing_the_analyzers(
     assert json.loads(trace.read_text("utf-8"))["traceEvents"]
 
 
-def test_a_missing_timeline_skips_perfetto_and_writes_nothing(
+def test_a_missing_timeline_fails_perfetto_and_writes_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Analyzing without core.timeline leaves no trace, a message, and exit 1."""
@@ -137,7 +137,11 @@ def test_a_missing_timeline_skips_perfetto_and_writes_nothing(
     ]
     assert main(argv) == 1
     err = capsys.readouterr().err
-    assert "core.perfetto skipped" in err and "perfetto document; nothing written" in err
+    assert (
+        "core.perfetto failed in export: PluginError: the report has no core.timeline section"
+        in err
+    )
+    assert "perfetto document; nothing written" in err
     assert not trace.exists()
 
 
@@ -209,7 +213,7 @@ def test_a_report_without_a_timeline_exports_text_formats_with_exit_0(
     capsys.readouterr()
     assert main(["export", "--store", str(store.root), "--perfetto", "-"]) == 1
     captured = capsys.readouterr()
-    assert "core.perfetto skipped" in captured.err
+    assert "core.perfetto failed" in captured.err
 
 
 def test_standard_output_takes_one_format(

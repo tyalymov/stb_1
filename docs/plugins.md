@@ -72,36 +72,33 @@ except `core.sizes`, and every `acme.` plugin.
 longpole imports only the plugins that a mask selects. A package that is
 installed and not selected costs nothing.
 
-A requirement means one of two things, depending on the command.
-
-If the required plugin has a hook in a stage the command runs, the requirement
-is inside the command: the required plugin must be selected too, and it runs
-first. If it is missing, the command stops and names both plugins. Remove
-`core.files` from the selection, and `analyze` stops:
+Requirements count in `analyze`. A required plugin must be selected too, and
+it runs first. If it is missing, `analyze` stops and names both plugins.
+Remove `core.files` from the selection, and `analyze` stops:
 
 ```console
 $ longpole analyze --plugins "core.*,-core.files"
 ERROR: plugin core.custom requires core.files, which is installed but not selected; select it in --plugins
 ```
 
-If the required plugin has no hook in the stages the command runs, the
-requirement is on the command's input. The required plugin must have done its
-part before, so the input must record it as `ok`. Whether it is selected now
-makes no difference, since it does nothing here. The report carries the plugin
-statuses of `analyze`, so `export` sees what `analyze` did. Analyze without
-`core.timeline`, and `export` skips the Perfetto trace:
+`export` does not check how the analyzers ended. It runs every selected
+exporter that draws the format, in id order. The report is finished, so an
+exporter that needs a section the report does not have fails, and says which
+section. Analyze without `core.timeline`, and `export` cannot draw the
+Perfetto trace:
 
 ```console
 $ longpole analyze --plugins "core.*,-core.timeline"
 $ longpole export --plugins core.perfetto --perfetto trace.json
-ERROR: core.perfetto skipped in export: needs core.timeline, which has no record in an earlier stage
+ERROR: core.perfetto failed in export: PluginError: the report has no core.timeline section in a known version
 ```
 
-A skipped plugin makes the command exit with 1; the other plugins still run.
+A plugin that fails or is skipped makes the command exit with 1; the other
+plugins still run.
 
-Plugins run in dependency order. A plugin that requires another one runs after
-it. When two plugins are free to run, the one with the smaller id goes first.
-A cycle in `requires` is a refusal.
+In `analyze`, plugins run in dependency order. A plugin that requires another
+one runs after it. When two plugins are free to run, the one with the smaller
+id goes first. A cycle in `requires` is a refusal.
 
 Each command has its own `--plugins`, and a plugin runs only in the commands
 where it is selected. Give `analyze` and `export` the same list, for example
@@ -239,8 +236,8 @@ anything other than a tuple of strings. longpole then does this:
 A plugin that failed or was skipped in a stage is not called in the later
 stages of `analyze`, and the plugins that require it are skipped there too. The
 report gives it one status, from the first stage that did not end `ok`. In
-`export`, a plugin that requires one that is not recorded `ok` in the report is
-skipped.
+`export` nothing is skipped: each exporter runs, and one that lacks the data it
+needs fails.
 
 Some errors stop the whole command before anything is written: a plugin that
 cannot be imported, a wrong `api_version`, a missing attribute, a class where an

@@ -63,7 +63,7 @@ def test_the_guides_example_runs_through_analyze_and_export(
 def test_export_with_only_the_plugin_draws_its_section_as_the_guide_says(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The report records core.actions as ok, so the plugin alone is enough."""
+    """Export needs only the report, so the plugin alone is enough."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
     store = _store(tmp_path)
     base = ["--store", str(store.root)]
@@ -90,10 +90,10 @@ def test_a_missing_requirement_in_the_command_is_refused_with_the_guides_message
     assert quoted in capsys.readouterr().err
 
 
-def test_a_requirement_analyze_did_not_record_skips_with_the_guides_message(
+def test_a_section_the_report_lacks_fails_the_exporter_with_the_guides_message(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Analyze without core.timeline, and export skips the Perfetto trace."""
+    """Analyze without core.timeline, and export cannot draw the Perfetto trace."""
     store = _store(tmp_path)
     base = ["--store", str(store.root)]
     assert main(["analyze", *base, "--plugins=core.*,-core.timeline"]) == 0
@@ -101,8 +101,8 @@ def test_a_requirement_analyze_did_not_record_skips_with_the_guides_message(
     trace = tmp_path / "trace.json"
     assert main(["export", *base, "--plugins", "core.perfetto", "--perfetto", str(trace)]) == 1
     quoted = (
-        "core.perfetto skipped in export: "
-        "needs core.timeline, which has no record in an earlier stage"
+        "core.perfetto failed in export: "
+        "PluginError: the report has no core.timeline section in a known version"
     )
     assert quoted in GUIDE.read_text(encoding="utf-8")
     assert quoted in capsys.readouterr().err

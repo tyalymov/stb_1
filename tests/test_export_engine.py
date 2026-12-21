@@ -178,28 +178,34 @@ def test_a_plugin_that_does_not_know_the_version_leaves_the_tree() -> None:
     assert text == "acme.a\n  n: 1\n"
 
 
-def test_an_exporter_is_skipped_when_its_analyzer_did_not_end_ok() -> None:
-    """``requires`` reaches back into the analyze stage."""
+def test_an_exporter_runs_whatever_the_report_says_about_the_analyzers() -> None:
+    """Nothing is skipped in export: a failed analyzer is shown, not a reason to stop."""
     report = replace(
         _report(),
         plugins=(PluginStatus(id="acme.a", version="1", status="failed", elapsed_ms=1),),
     )
-    exporter = Exporter("acme.draw", lambda c: c.write("{}"), requires=("acme.a",))
-    analyzer = _AnalyzerStub("acme.a")
-    text, statuses = export_report(
-        report, "perfetto", cast("tuple[Plugin, ...]", (analyzer, exporter))
-    )
-    assert text is None
-    assert [(s.id, s.status) for s in statuses] == [("acme.draw", "skipped")]
-    assert exporter.calls == []
+    exporter = Exporter("acme.draw", lambda c: c.write("{}"))
+    text, statuses = _export(report, "perfetto", exporter)
+    assert text == "{}"
+    assert [(s.id, s.status) for s in statuses] == [("acme.draw", "ok")]
+    assert exporter.calls == [None]
+
+
+def test_exporters_run_in_id_order_whatever_order_they_come_in() -> None:
+    """The order decides who draws a section first, so it does not depend on the caller."""
+    report = _report(**{"acme.a": {"n": 1}})
+    later = Exporter("acme.zz", lambda ctx: ctx.render("acme.a", "ZZ"))
+    first = Exporter("acme.aa", lambda ctx: ctx.render("acme.a", "AA"))
+    text, statuses = _export(report, "terminal", later, first)
+    assert text == "AA\n"
+    assert [(s.id, s.status) for s in statuses] == [("acme.aa", "ok"), ("acme.zz", "failed")]
 
 
 @dataclass
 class _AnalyzerStub:
-    """A plugin with no export hook, there only to be required."""
+    """A plugin with no export hook, part of the selection export is given."""
 
     id: str
-    requires: tuple[str, ...] = ()
     version: str = "1"
     api_version: int = 1
 
@@ -307,21 +313,18 @@ class _Perfetto(Exporter):
 
 
 def test_only_the_plugins_of_the_requested_format_run_and_report() -> None:
-    """A plugin of another format is not called, and cannot fail this one; no formats means all."""
-    report = replace(
-        _report(**{"acme.a": {"n": 1}}),
-        plugins=(PluginStatus(id="acme.t", version="1", status="failed", elapsed_ms=1),),
-    )
-    other = _Perfetto("acme.trace", lambda c: c.write("{}"), requires=("acme.t",))
+    """A plugin of another format is not called, and cannot fail this one; no formats means all.
+
+    A plugin without the export hook gets no status at all.
+    """
+    report = _report(**{"acme.a": {"n": 1}})
+    other = _Perfetto("acme.trace", lambda c: c.write("{}"))
     any_format = Exporter("acme.any", lambda _: None)
-    analyzer = _AnalyzerStub("acme.t")
-    text, statuses = export_report(
-        report, "terminal", cast("tuple[Plugin, ...]", (analyzer, any_format, other))
-    )
+    selection = cast("tuple[Plugin, ...]", (_AnalyzerStub("acme.t"), any_format, other))
+    text, statuses = export_report(report, "terminal", selection)
     assert text is not None
     assert [(s.id, s.status) for s in statuses] == [("acme.any", "ok")]
     assert other.calls == []
-    _, statuses = export_report(
-        report, "perfetto", cast("tuple[Plugin, ...]", (analyzer, any_format, other))
-    )
-    assert [(s.id, s.status) for s in statuses] == [("acme.any", "ok"), ("acme.trace", "skipped")]
+    text, statuses = export_report(report, "perfetto", selection)
+    assert text == "{}"
+    assert [(s.id, s.status) for s in statuses] == [("acme.any", "ok"), ("acme.trace", "ok")]

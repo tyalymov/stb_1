@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Collection, Sequence
+from functools import partial
 from typing import Final, cast
 
 from longpole.errors import PluginError
 from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import EXPORT, ExportContext, ExportHook, Plugin
+from longpole.plugins.api import ExportContext, ExportHook, Plugin
 from longpole.report import Report
 
 SECTION_FORMATS: Final = frozenset({"terminal", "markdown"})
@@ -120,15 +121,14 @@ def export_report(
 ) -> tuple[str | None, tuple[PluginStatus, ...]]:
     """Render the report in one format with the export plugins.
 
-    ``plugins`` must be in run order and hold the whole selection. Only the
-    export plugins that draw ``format`` run and get a status (see
-    :class:`longpole.plugins.api.ExportHook`), so another format's plugin
-    cannot fail this one. A plugin is skipped, and recorded in the statuses,
-    when a plugin it requires failed here or is not recorded ``ok`` in the
-    report's ``plugins``.
+    Of ``plugins``, only the export plugins that draw ``format`` run (see
+    :class:`longpole.plugins.api.ExportHook`), in id order, and only they get a
+    status, so another format's plugin cannot fail this one. None is skipped:
+    the report is finished, and an exporter that needs a section the report
+    lacks fails. What a failed plugin drew is dropped.
     A section format is always produced; a one-document format gives ``None``
-    when no plugin wrote the document. Markdown is run again with fewer rows per table until it fits
-    ``limit_bytes``.
+    when no plugin wrote the document. Markdown is run again with fewer rows per
+    table until it fits ``limit_bytes``.
     """
     if format != "markdown":
         return _export_once(report, format, plugins, rows=None, truncated=False)
@@ -151,19 +151,19 @@ def _export_once(
 ) -> tuple[str | None, tuple[PluginStatus, ...]]:
     """One pass of the export stage with a fixed row limit."""
     draft = ExportDraft(format, tuple(report.sections))
-
-    def invoke(plugin: ExportHook) -> tuple[str, ...]:
+    drawing = [p for p in plugins if isinstance(p, ExportHook) and _draws(p, format)]
+    statuses: list[PluginStatus] = []
+    for plugin in sorted(drawing, key=lambda p: p.id):
         context = ExportContext(
             plugin_id=plugin.id, report=report, format=format, rows=rows, _out=draft
         )
-        return plugin.export(context)
-
-    prior = engine.prior_states(report.plugins)
-    drawing = [p for p in plugins if not isinstance(p, ExportHook) or _draws(p, format)]
-    statuses = engine.run_stage(EXPORT, drawing, invoke, prior, on_failure=draft.discard)
+        status = engine.run("export", plugin, partial(plugin.export, context))
+        if status.status == "failed":
+            draft.discard(plugin.id)
+        statuses.append(status)
     if format not in SECTION_FORMATS:
-        return draft.document(), statuses
-    return _joined(report, format, draft, rows=rows, truncated=truncated), statuses
+        return draft.document(), tuple(statuses)
+    return _joined(report, format, draft, rows=rows, truncated=truncated), tuple(statuses)
 
 
 def _draws(plugin: ExportHook, format: str) -> bool:

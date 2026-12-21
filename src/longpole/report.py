@@ -51,7 +51,7 @@ class Report:
             even when the summary section is missing.
         sections: Analyzer id to its section; a failed analyzer has none.
         plugins: How each plugin that ran in analyze ended, one status per plugin.
-            Export checks an exporter's requirements against these.
+            Text exports show a line for each one that did not end ``ok``.
         warnings: What analyze noticed; every text export shows one line for each.
     """
 
