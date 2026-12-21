@@ -52,6 +52,18 @@ def test_listing_shows_each_key_with_its_tree_and_operations(
     assert len(lines) == 7
 
 
+def test_listing_says_one_snippet_and_keeps_the_labels_in_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The install of the sample pass has one snippet; its labels start where the others do."""
+    store = Store(tmp_path / "store")
+    sample_pass(store, tmp_path / "one", kinds=("build", "install"), labels=("ci:42",))
+    assert main(["store", "--store", str(store.root)]) == 0
+    build, install = capsys.readouterr().out.splitlines()[1:]
+    assert install.split()[2:] == ["1", "snippet", "ci:42"]
+    assert build.index("ci:42") == install.index("ci:42")
+
+
 def test_listing_as_json_names_every_operation(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

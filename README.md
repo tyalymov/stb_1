@@ -320,9 +320,10 @@ the target graph comes from. Next to them are the list of the tree's tests
 capture time: the hook, the machine, your labels and warnings about files that
 could not be copied. The callback copies and stops. Parsing happens later, in
 `analyze`. The layout is described in
-[docs/store-format.md](docs/store-format.md). The one file longpole writes
-there itself is the report of each analyzed build, under its configure key:
-[docs/report-format.md](docs/report-format.md). What `analyze` reads out of
+[docs/store-format.md](docs/store-format.md). Besides the copies, `capture`
+writes the manifests, the test listings and a `tree.json` per configure key,
+and `analyze` writes the report of each build it reads, under its configure
+key: [docs/report-format.md](docs/report-format.md). What `analyze` reads out of
 a build, and the graph its plugins build, stay in memory; plugins see them
 as [docs/graph.md](docs/graph.md) describes.
 

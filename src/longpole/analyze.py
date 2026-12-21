@@ -29,7 +29,7 @@ class Analysis:
 
     Attributes:
         report: The report of the build.
-        graph: The graph the plugins built, for a test to look at.
+        graph: The graph the plugins built. Only tests read it.
     """
 
     report: Report

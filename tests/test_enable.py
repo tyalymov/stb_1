@@ -88,7 +88,7 @@ def test_a_quote_or_backslash_in_a_label_or_the_store_is_refused(
 
 
 @pytest.mark.cmake
-def test_enable_writes_query_graph_request_and_store_marker(
+def test_enable_writes_the_query_and_the_file_api_request(
     tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Enabling a tree leaves exactly the files CMake and longpole need, with the right minor."""
@@ -151,7 +151,7 @@ def _module_query(build: Path) -> None:
 def test_enable_refuses_a_tree_the_module_records(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A second callback would double every capture, so nothing is written."""
+    """A second callback would store every operation twice, so nothing is written."""
     build = tmp_path / "build"
     _module_query(build)
     assert main(["enable", str(build), "--store", str(tmp_path / "s")]) == 1
@@ -186,7 +186,7 @@ def test_other_generated_queries_are_not_the_module(tmp_path: Path) -> None:
 def test_enable_with_label_and_store_records_there_with_the_label(
     tmp_path: Path, cmake_on_path: Path
 ) -> None:
-    """What enable was given reaches every run; an explicit store leaves no in-tree one."""
+    """The store and the label given to enable reach every operation CMake records."""
     project = make_project("chain", tmp_path, cmake_on_path)
     store_dir = tmp_path / "my store"
     assert (

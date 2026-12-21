@@ -202,6 +202,8 @@ class ExecutionGraph:
     def author(self, element: str | Edge) -> str:
         """Id of the plugin that added a node (by id) or an edge.
 
+        Only tests call this, to check which plugin made what.
+
         Raises:
             KeyError: The node or edge does not exist.
         """
@@ -215,15 +217,15 @@ class ExecutionGraph:
             return None
         return cast(Node, self._graph.nodes[node_id]["node"])
 
-    def nodes(self, type_: str | None = None) -> tuple[Node, ...]:
-        """Every node, or those of one type, in the order they were added."""
+    def nodes(self, type_: str) -> tuple[Node, ...]:
+        """The nodes of one type, in the order they were added."""
         found = (cast(Node, data["node"]) for _, data in self._node_items())
-        return tuple(node for node in found if type_ is None or node.type == type_)
+        return tuple(node for node in found if node.type == type_)
 
     def edges(
-        self, type_: str | None = None, *, source: str | None = None, target: str | None = None
+        self, type_: str, *, source: str | None = None, target: str | None = None
     ) -> tuple[Edge, ...]:
-        """Every edge that matches the given type, source and target, in the order added.
+        """The edges of one type, with this source or target if given, in the order added.
 
         With a source or a target it reads that node's adjacency, so the cost is
         the node's degree and not the size of the graph.
@@ -300,11 +302,9 @@ class ExecutionGraph:
         return False
 
 
-def _matches(
-    edge: Edge, type_: str | None, source: str | None = None, target: str | None = None
-) -> bool:
+def _matches(edge: Edge, type_: str, source: str | None, target: str | None) -> bool:
     return (
-        (type_ is None or edge.type == type_)
+        edge.type == type_
         and (source is None or edge.source == source)
         and (target is None or edge.target == target)
     )

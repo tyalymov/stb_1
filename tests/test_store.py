@@ -338,13 +338,6 @@ def test_pruning_a_build_takes_its_report_tests_and_installs(tmp_path: Path) -> 
     assert store.pass_for(first).test == first_test
 
 
-def test_prune_refuses_a_negative_keep(tmp_path: Path) -> None:
-    """The store guards the count itself, whoever calls it."""
-    store = Store(tmp_path / "store")
-    with pytest.raises(ValueError, match="keep must not be negative"):
-        store.prune_keys(keep=-1)
-
-
 def test_a_configure_key_is_cmakes_utc_time_and_a_hash_of_the_build_dir() -> None:
     """The time is copied digit for digit; the suffix tells two trees apart."""
     content = "content/cmake-2026-12-20T19-46-44-0911.json"

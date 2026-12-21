@@ -3,7 +3,7 @@
 Two facts drive everything else: which data version a given CMake writes
 (to request the right query minor), and what a build tree's cache says.
 The cache names the ``cmake`` that ``enable`` asks for that data version,
-the generator and CMake version recorded with each capture, and the
+the generator and CMake version recorded with each operation, and the
 ``ctest`` that lists the tests.
 """
 

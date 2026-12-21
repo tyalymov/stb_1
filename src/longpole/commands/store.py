@@ -193,14 +193,16 @@ def _key_lines(entry: _Key) -> str:
         header = [entry.key, tree.build_dir, tree.generator or "", tree.cmake_version or ""]
     lines = ["  ".join(field for field in header if field)]
     for op, manifest in entry.operations:
+        count = len(op.snippet_paths())
         fields = [
             op.kind.ljust(len("configure")),
             (op.name or "").ljust(_NAME_WIDTH),
-            f"{len(op.snippet_paths()):>5} snippets",
+            # Padded to the plural, so the labels line up after "1 snippet".
+            f"{count:>5} snippet{'s' if count != 1 else ''}".ljust(len("    0 snippets")),
         ]
         if manifest.labels:
             fields.append(", ".join(manifest.labels))
-        lines.append("  " + "  ".join(fields))
+        lines.append(("  " + "  ".join(fields)).rstrip())
     return "\n".join(lines)
 
 

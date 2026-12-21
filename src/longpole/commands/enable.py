@@ -43,7 +43,7 @@ class EnableResult:
 
     Attributes:
         query: Path of the query file written.
-        callback: Command line CMake will capture.
+        callback: Command line CMake runs at each hook.
         file_api_query: File API query file written next to it.
     """
 
@@ -65,7 +65,7 @@ def enable(
     Write the query file that makes CMake record every step and call
     'longpole capture' afterwards, and ask the File API for the target
     graph. The store and any labels are written into the callback, so every
-    capture it records goes there and carries them.
+    operation it stores goes there and carries them.
     Nothing in the project changes. 'longpole disable' undoes it.
 
     The query is written for the CMake that configured the tree, or for the
@@ -75,7 +75,7 @@ def enable(
     Args:
         build_dir: Build tree to instrument; may not exist yet.
         store: Store the callback writes to.
-        label: Label every recorded capture; may be repeated.
+        label: Label every operation; may be repeated.
         output_format: text, or json for a program.
 
     Raises:

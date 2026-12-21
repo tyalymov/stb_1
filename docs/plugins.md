@@ -124,6 +124,24 @@ first. A plugin without the `analyze` hook has no place in this order.
 [graph.md](graph.md#core-plugins) lists what each core plugin reads and
 writes, in the order they run.
 
+Some core plugins read a core type and write it too. `core.tests` reads and
+writes `target`, `belongs_to` and `defined_in`, and `core.link_inputs` reads
+and writes `reads`. If `core.*` is selected, a plugin that reads a type a core
+plugin writes and writes a type that core plugin reads makes a cycle, and
+`analyze` refuses the selection. These plugins make a cycle:
+
+- A plugin that reads `target` and writes `belongs_to`:
+  `plugins read each other's data in a cycle: acme writes belongs_to, which core.tests reads; core.tests writes target, which acme reads`.
+- A plugin that reads `file` and writes `reads`, because `core.link_inputs`
+  writes `file` and reads `reads`.
+- A plugin that calls `ctx.target()` and `ctx.nodes("target")`, so it reads
+  and writes `target`.
+
+To avoid the cycle, take the targets from the records in `ctx.run` and get
+their node ids with `ctx.target()`, so `target` is a write only. Keep the
+other core types that core plugins read as writes only too. Or put what the
+plugin adds in its own `<plugin id>.<name>` types.
+
 ### Refusals
 
 `analyze` checks the declarations of the whole selection before any plugin
@@ -187,8 +205,9 @@ the graph and the report do not change.
 
 `run` and `command()` give the run itself, not a copy. Every plugin gets the
 same run, and longpole does not roll back a change to it when a plugin fails.
-So a plugin must not change the run, the dicts in it included:
-`Command.extra`, `TestDefinition.properties` and the `host` of the header.
+So a plugin must not change the run. Most of it is frozen, but two dicts are
+not: `Command.extra` and `TestDefinition.properties`. Do not change them or
+the values in them.
 
 Whether `file()` or `target()` makes a node depends on the plugins that ran
 before, and a declaration must not depend on that. So both calls are always

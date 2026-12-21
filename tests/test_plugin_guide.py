@@ -157,6 +157,18 @@ def test_declarations_are_refused_with_the_guides_messages(
     assert str(caught.value) == _quoted(message)
 
 
+def test_a_plugin_that_reads_target_and_writes_belongs_to_makes_the_guides_cycle() -> None:
+    """With core.* selected, core.tests closes the cycle the guide quotes."""
+    acme = Probe("acme", reads=("action", "target"), writes=("belongs_to",))
+    with pytest.raises(PluginError) as caught:
+        engine.order([*engine.select("core.*", "analyze"), cast("Plugin", acme)])
+    message = (
+        "plugins read each other's data in a cycle: acme writes belongs_to, which core.tests "
+        "reads; core.tests writes target, which acme reads"
+    )
+    assert str(caught.value) == _quoted(message)
+
+
 @pytest.mark.parametrize(
     ("plugin", "message"),
     [

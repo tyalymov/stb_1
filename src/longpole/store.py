@@ -265,16 +265,6 @@ def _listed(operations: Sequence[Operation]) -> list[Operation]:
     return sorted(operations, key=order)
 
 
-def _check_keep(keep: int | None) -> None:
-    """Refuse a negative count, which would delete everything and more.
-
-    Raises:
-        ValueError: ``keep`` is negative.
-    """
-    if keep is not None and keep < 0:
-        raise ValueError(f"keep must not be negative, got {keep}")
-
-
 def _write_json(path: Path, document: object) -> None:
     """Write one JSON document with stable key order, atomically.
 
@@ -535,11 +525,9 @@ class Store:
         """Delete whole keys: beyond the ``keep`` newest, older than ``older_than``, or named.
 
         A key's age is that of its newest operation. Returns the deleted keys, oldest first.
-
-        Raises:
-            ValueError: ``keep`` is negative.
+        ``keep`` must not be negative: a negative count would delete every key. The
+        ``store prune`` command refuses one before it gets here.
         """
-        _check_keep(keep)
         newest = {key: key_time(key) for key in self.keys()}
         for op in self.operations():
             newest[op.key] = max(newest[op.key], op.started)

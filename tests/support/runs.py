@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -221,10 +221,18 @@ class Graph:
     edges: tuple[EdgeEntry, ...]
 
 
-def snapshot(graph: ExecutionGraph) -> Graph:
-    """The nodes and edges of the graph with their authors and ``ext``."""
-    nodes = sorted(graph.nodes(), key=lambda node: node.id)
-    edges = sorted(graph.edges(), key=lambda edge: (edge.type, edge.source, edge.target))
+def snapshot(graph: ExecutionGraph, types: Iterable[str]) -> Graph:
+    """The nodes and edges of the given types, with their authors and ``ext``.
+
+    Give the types the plugins declare in ``writes``: a plugin can add a node
+    or an edge of those types only, so the snapshot holds the whole graph.
+    """
+    kinds = set(types)
+    nodes = sorted((n for t in kinds for n in graph.nodes(t)), key=lambda node: node.id)
+    edges = sorted(
+        (e for t in kinds for e in graph.edges(t)),
+        key=lambda edge: (edge.type, edge.source, edge.target),
+    )
     return Graph(
         nodes=tuple(
             NodeEntry(node=node, by=graph.author(node.id), ext=graph.ext(node.id)) for node in nodes
@@ -253,5 +261,7 @@ def analysed(run: Run, *plugins: Plugin, top: int = 10) -> Analysed:
 
     The order is :func:`longpole.plugins.engine.order`, so a selection it refuses fails the test.
     """
-    analysis = analyze_run(run, engine.order(plugins), top=top)
-    return Analysed(graph=snapshot(analysis.graph), report=analysis.report)
+    ordered = engine.order(plugins)
+    analysis = analyze_run(run, ordered, top=top)
+    types = (t for plugin in ordered for t in plugin.writes)
+    return Analysed(graph=snapshot(analysis.graph, types), report=analysis.report)
