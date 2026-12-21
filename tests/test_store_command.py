@@ -120,16 +120,18 @@ def test_show_finds_a_configure_by_its_key_as_json(
     assert shown["tree"]["build_dir"] == str((tmp_path / "one").resolve())
 
 
-def test_show_by_a_prefix_of_the_start_and_by_label(
+def test_show_by_a_prefix_of_the_start_by_label_and_by_id(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An op time prefix and label:<x> name operations; a reference to nothing fails."""
+    """An op time prefix, label:<x> and the id name operations; a reference to nothing fails."""
     store, first, _ = _store(tmp_path)
     root = str(store.root)
     test_name = first["test"].split("/")[-1]
     assert main(["store", "show", test_name[:19], "--store", root]) == 0
     assert first["test"] in capsys.readouterr().out
     assert main(["store", "show", "label:ci:42", "--store", root]) == 0
+    assert first["test"] in capsys.readouterr().out
+    assert main(["store", "show", first["test"], "--store", root]) == 0, "the id it prints"
     assert first["test"] in capsys.readouterr().out
     assert main(["store", "show", "latest~9", "--store", root]) == 1
     assert "the store has only 5 operation(s)" in capsys.readouterr().err

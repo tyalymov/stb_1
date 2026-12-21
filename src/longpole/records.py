@@ -71,13 +71,14 @@ def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Ru
     for kind, operation in _operations(found):
         manifest = store.manifest(operation)
         labels.update(dict.fromkeys(manifest.labels))
+        warnings.extend(f"{operation.id}: {warning}" for warning in manifest.warnings)
         session, read = _session(kind, operation, manifest, roots, warnings)
         sessions.append(session)
         commands.extend(read)
     targets = TargetGraph()
     if configure is not None and reply is not None and written is not None:
         targets = _targets(configure, reply, written, commands, roots, warnings)
-    tests = _tests(found, tree, roots, warnings)
+    tests = _tests(store, found, tree, roots, warnings)
     for warning in warnings:
         _LOG.warning("%s", warning)
     header = BuildHeader(
@@ -283,21 +284,40 @@ def _labels(
 
 
 def _tests(
-    found: Pass | None, tree: Tree | None, roots: PathRoots, warnings: list[str]
+    store: Store, found: Pass | None, tree: Tree | None, roots: PathRoots, warnings: list[str]
 ) -> tuple[TestDefinition, ...]:
-    """The test listing of the build of the pass, else the configure's.
+    """The tests of the listing :func:`_listed_by` picks for the pass.
 
     A listing that cannot be read gives no tests and a warning.
     """
     if found is None or tree is None:
         return ()
-    for operation in (found.build, found.configure):
-        if operation is None or not (operation.path / CTEST).is_file():
-            continue
-        try:
-            listing = load_object(operation.path / CTEST)
-            return ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
-        except (FieldError, CMakeToolError) as exc:
-            warnings.append(f"{operation.id}: tests not read: {exc}")
-            return ()
-    return ()
+    operation = _listed_by(store, found)
+    if operation is None:
+        return ()
+    try:
+        listing = load_object(operation.path / CTEST)
+        return ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
+    except (FieldError, CMakeToolError) as exc:
+        warnings.append(f"{operation.id}: tests not read: {exc}")
+        return ()
+
+
+def _listed_by(store: Store, found: Pass) -> Operation | None:
+    """The operation whose ``ctest.json`` gives the tests, or ``None`` when the key has none.
+
+    The build's own listing comes first, then that of the newest earlier build of the key,
+    then the configure's. A plain ``ninja`` or ``make`` build arrives with a later hook and
+    has no listing of its own, and the configure's lacks the command of every test whose
+    program was not built yet (``docs/cmake-behaviors.md``, row 16).
+    """
+    build = found.build
+    earlier = [
+        op
+        for op in store.operations(("build",))
+        if op.key == build.key and op.started <= build.started and op != build
+    ]
+    for operation in (build, *reversed(earlier), found.configure):
+        if operation is not None and (operation.path / CTEST).is_file():
+            return operation
+    return None

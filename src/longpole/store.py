@@ -13,8 +13,9 @@ Every command gets the store's path explicitly through ``--store``; nothing
 looks for it in the environment or the working directory.
 
 Operations are addressed by references: ``latest``, ``latest~N``,
-``label:<name>`` or a prefix of a name. Names are compared by the times they
-hold, never as strings (:func:`key_time`, :func:`operation_time`).
+``label:<name>``, an operation's id or a prefix of a name. Names are
+compared by the times they hold, never as strings (:func:`key_time`,
+:func:`operation_time`).
 """
 
 from __future__ import annotations
@@ -451,15 +452,19 @@ class Store:
     ) -> Operation:
         """Turn a reference into one operation of the given kinds.
 
-        A reference is ``latest``, ``latest~N``, ``label:<x>``, or a name or a unique prefix
-        of one; the configure of a key is named by its key. ``noun`` is what the errors call
-        the operations, so that a reference to a build says it found no build.
+        A reference is ``latest``, ``latest~N``, ``label:<x>``, an operation's id
+        (:attr:`Operation.id`, as ``store show`` prints it), or a name or a unique prefix of
+        one; the configure of a key is named by its key. ``noun`` is what the errors call the
+        operations, so that a reference to a build says it found no build.
 
         Raises:
             UnknownReferenceError: Nothing matches, or a prefix matches more than one.
             StoreFormatError: ``label:`` met a manifest it cannot read.
         """
         found = self.operations(kinds)
+        by_id = next((op for op in found if op.id == ref), None)
+        if by_id is not None:
+            return by_id
         names = [op.key if op.name is None else op.name for op in found]
         position = _pick(
             ref,

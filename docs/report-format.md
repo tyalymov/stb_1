@@ -22,7 +22,7 @@ build and the file is left alone.
 | `header` | The build the report describes; see below. Carried so an exporter can name the build and resolve paths even when the summary section is missing. |
 | `sections` | One entry per plugin that wrote a section and ended `ok`, keyed by plugin id. |
 | `plugins` | One status per plugin that ran in `analyze`: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
-| `warnings` | What `analyze` noticed while reading the build from the store, such as a configure that was not recorded; the terminal and Markdown exports show one line for each. A plugin's own warnings are in its status. |
+| `warnings` | What `analyze` noticed while reading the build from the store, such as a configure that was not recorded, and the manifest warnings of the operations it read, each after the operation's id; the terminal and Markdown exports show one line for each. A plugin's own warnings are in its status. |
 
 The `header` has these keys:
 

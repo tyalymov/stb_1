@@ -14,9 +14,11 @@ from pathlib import Path
 
 import pytest
 
+from longpole import records
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.jsonfields import Fields
+from longpole.paths import RootedPath
 from longpole.store import Operation, Store, operation_name
 from tests.conftest import FIXTURES, cmake_version_of, make_project
 from tests.support.captures import (
@@ -187,6 +189,66 @@ def test_a_plain_build_tool_run_is_stored_with_the_next_hook(
     assert _roles(build) == {"build": 1, "compile": 1, "link": 1}
     assert build.name == operation_name(_head_start(build, "build"))
     assert store.pass_for(build).test == test
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_plain_build_after_a_cmake_build_takes_that_builds_test_listing(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """The plain run has no listing; the earlier build's names the test's program.
+
+    The configure listed the tests before ``hello`` existed, so its listing has no command
+    (docs/cmake-behaviors.md, row 16).
+    """
+    project = make_project("workflow", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, *EVERY_HOOK)
+    project.configure()
+    project.build()
+    source = project.source_dir / "hello.c"
+    source.write_text(source.read_text(encoding="utf-8") + "\n/* changed */\n", encoding="utf-8")
+    project.run_build_tool()
+    project.waited_snippet("build")
+    project.run_ctest()
+
+    store = Store(store_dir)
+    configure, _, plain, _ = store.operations()
+    assert _roles(plain) == {"build": 1, "compile": 1, "link": 1}
+    assert not (plain.path / "ctest.json").exists()
+    (listed,) = json.loads((configure.path / "ctest.json").read_text("utf-8"))["tests"]
+    assert "command" not in listed
+    (test,) = records.load(store, plain, repo_root=None).tests
+    assert test.program == RootedPath(root="build", path="hello")
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_plain_build_followed_at_once_by_an_install_loses_its_steps_and_says_so(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """``ninja && cmake --install``: the install's hook fires before ninja's build snippet.
+
+    The compile and link are dropped then with a warning; the build snippet comes with the
+    next hook as a build of its own, whose manifest and run say that steps may be lost
+    (docs/cmake-behaviors.md, row 22).
+    """
+    project = make_project("workflow", tmp_path, cmake_binary)
+    store_dir = tmp_path / "store"
+    _instrument(project, store_dir, *EVERY_HOOK)
+    project.configure()
+    project.run_build_tool()
+    installed = project.install(tmp_path / "prefix")
+    if "no build, test run or install holds them" not in installed.stderr:
+        pytest.skip("the build snippet was written before the install's hook fired this time")
+    project.run_ctest()
+
+    store = Store(store_dir)
+    (build,) = store.operations(("build",))
+    assert _roles(build) == {"build": 1}
+    (warning,) = store.manifest(build).warnings
+    assert "row 22" in warning
+    assert f"{build.id}: {warning}" in records.load(store, build, repo_root=None).warnings
 
 
 @pytest.mark.cmake
@@ -568,6 +630,43 @@ def test_an_unknown_role_is_stored_under_other_with_one_warning(tmp_path: Path) 
     assert other.kind == "other"
     assert recording.warnings == ("roles this longpole does not know: cpack",)
     assert store.manifest(other).warnings == recording.warnings
+
+
+@pytest.mark.parametrize(
+    ("head", "members", "warned"),
+    [
+        ("build", (), True),
+        ("build", ("compile", "link"), False),
+        ("build", ("install",), True),
+        ("cmakeBuild", (), False),
+    ],
+    ids=["plain-run-alone", "plain-run-with-steps", "plain-run-installing", "cmake-build-alone"],
+)
+def test_a_plain_build_run_without_steps_warns_that_they_may_be_lost(
+    tmp_path: Path, head: str, members: tuple[str, ...], warned: bool
+) -> None:
+    """A ``build`` snippet with no step may have lost its steps to an earlier hook (row 22).
+
+    ``cmake --build`` fires its own hook after its steps, so its head alone is a build
+    with nothing to do.
+    """
+    build_dir = fake_tree(tmp_path / "build")
+    first, step, *_ = sample_steps("build", build_dir)
+    held = tuple(replace(step, role=role) for role in members)
+    store = Store(tmp_path / "store")
+    recording = record_index(
+        store, build_dir, IndexSpec(hook="postCTest", steps=(replace(first, role=head), *held))
+    )
+    (build,) = recording.stored
+    lost = [w for w in store.manifest(build).warnings if "no compile, link or custom" in w]
+    assert len(lost) == int(warned)
+    if warned:
+        assert lost[0].startswith(
+            "no compile, link or custom step came with this ninja or make run: "
+            "either nothing was out of date, or a hook fired before"
+        )
+        assert lost[0].endswith("(docs/cmake-behaviors.md, row 22)")
+        assert lost[0] in recording.warnings
 
 
 def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> None:

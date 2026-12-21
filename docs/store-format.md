@@ -126,7 +126,7 @@ One per operation, written last.
 | `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`, ...). A plain `ninja` build arrives with the next hook. |
 | `labels` | array of strings | What `enable --label` or `LONGPOLE_LABELS` gave the callback. |
 | `host` | object or null | The index's `staticSystemInformation` as CMake wrote it: OS, host name, processor, `numberOfLogicalCPU`, memory. |
-| `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. In `other/`, also the roles this longpole does not know. |
+| `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. In `other/`, also the roles this longpole does not know. In a build of a plain `ninja` or `make` run without a `compile`, `link` or `custom` snippet, a note that either nothing was out of date or the steps reached an earlier hook before the run's `build` snippet and were dropped there (`docs/cmake-behaviors.md`, row 22). `analyze` copies the warnings of the operations it reads into the report. |
 
 ## The files of an operation
 
@@ -175,6 +175,11 @@ instrumentation lock. Working directories in it name the build tree, not the
 copy. A test whose program was not built yet has no `command` in the configure's
 listing, so the build's is the complete one. When `ctest` cannot be found or
 fails, the file is absent and the manifest's `warnings` say why.
+
+A plain `ninja` or `make` build arrives with the hook of the next command, so
+it has no listing of its own. A reader takes the newest listing of the key
+taken at or before the build: the build's own, else that of the newest earlier
+build, else the configure's.
 
 ## Order
 

@@ -191,6 +191,20 @@ def test_references_find_operations(tmp_path: Path) -> None:
     assert store.resolve_key("latest") == KEY_A
 
 
+def test_an_operation_id_as_store_show_prints_it_is_a_reference(tmp_path: Path) -> None:
+    """``<key>/<kind>/<name>`` and ``<key>/configure`` name one operation; so does a whole key."""
+    store = Store(tmp_path / "store")
+    configure = _write(store, KEY_A, "configure", START)
+    first = _write(store, KEY_A, "build", START + 1000)
+    second = _write(store, KEY_A, "build", START + 1000)
+    for operation in (configure, first, second):
+        assert store.resolve(operation.id) == operation
+    assert store.resolve(KEY_A) == configure
+    assert store.resolve(first.id, ("build",), noun="build") == first
+    with pytest.raises(UnknownReferenceError, match="no build matches"):
+        store.resolve(configure.id, ("build",), noun="build")
+
+
 def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
     """Nothing found, too far back, no such label and an ambiguous prefix are distinct."""
     store = Store(tmp_path / "store")
@@ -221,6 +235,7 @@ def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
     assert str(caught.value) == (
         f"{name!r} is ambiguous: {KEY_A}/build/{name}, {KEY_B}/build/{name}"
     )
+    assert store.resolve(f"{KEY_B}/build/{name}").key == KEY_B, "the id tells them apart"
 
 
 def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> None:

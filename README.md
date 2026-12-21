@@ -303,8 +303,10 @@ longpole disable build                 # stop recording a tree set up with enabl
 longpole cmake-module --protocol       # the module protocol this longpole speaks
 ```
 
-An operation is named by `latest`, `latest~N`, `label:<name>`, or a prefix of
-its UTC start such as `2026-12-20_19-46`; a configure by a prefix of its key.
+An operation is named by `latest`, `latest~N`, `label:<name>`, its id as
+`store show` prints it (`<key>/build/<start>`), or a prefix of its UTC start
+such as `2026-12-20_19-46`; a configure by its id (`<key>/configure`) or a
+prefix of its key.
 `analyze --build` and the argument of `export` take a build the same way.
 `store prune --key` takes `latest`, `latest~N` or a prefix of a key.
 

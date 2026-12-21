@@ -48,6 +48,10 @@ that started after the build started and before the next build of the key
 started. A `ctest -N` run lists tests and runs none, so it is passed over.
 These things only warn, and the warning goes to `warnings`:
 
+- a warning in the manifest of an operation of the pass, prefixed with the
+  operation's id: a file that capture could not copy, tests it could not list,
+  or a plain `ninja` or `make` build that brought no step
+  ([store-format.md](store-format.md#manifestjson));
 - the build's configure was not recorded, which leaves `targets` empty;
 - a configure reply that cannot be read, which leaves `targets` empty and
   `source_dir` `None`;
@@ -72,8 +76,13 @@ ran or was a plain `ninja` or `make` run that waits for the next `cmake` or
 `targets` comes from the File API reply the configure kept. A target's
 `labels` come from the content file the configure snippet names, since the
 reply does not carry them. Without a configure, or without a reply in it,
-`targets` is empty and `warnings` says so. `tests` comes from the `ctest.json`
-of the build, or of the configure when the build has none.
+`targets` is empty and `warnings` says so. `tests` comes from the newest
+`ctest.json` of the key taken at or before the build: the build's own, else
+that of the newest earlier build, else the configure's. A plain `ninja` or
+`make` build arrives with a later hook and has no listing of its own. The
+configure's listing is the last choice because it was taken before anything
+was built, and a test whose program did not exist yet has no command in it
+(`docs/cmake-behaviors.md`, row 16).
 
 Interface and imported targets are nodes like the others, so no edge points at
 a missing node. An `INTERFACE` library has type `INTERFACE_LIBRARY`, an

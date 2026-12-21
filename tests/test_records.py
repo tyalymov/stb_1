@@ -33,6 +33,15 @@ def _records(store: Store, build: str = "latest", repo_root: Path | None = None)
     return records.load(store, store.find_build(build), repo_root=repo_root)
 
 
+_NO_CTEST = "tests not listed: the build cache names no ctest"
+"""The manifest warning of every sample configure and build: the fake tree names no ctest."""
+
+
+def _warnings(run: Run) -> tuple[str, ...]:
+    """The run's warnings without the sample tree's :data:`_NO_CTEST`."""
+    return tuple(warning for warning in run.warnings if not warning.endswith(_NO_CTEST))
+
+
 def _pass(
     tmp_path: Path,
     *,
@@ -145,7 +154,7 @@ def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
     (tmp_path / "store" / key / "tree.json").unlink()
     run = _records(Store(tmp_path / "store"))
     assert (run.header.tree, run.tests) == (None, ())
-    assert run.warnings == (f"{key} has no tree.json: the build tree and the tests are unknown",)
+    assert _warnings(run) == (f"{key} has no tree.json: the build tree and the tests are unknown",)
 
 
 def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Path) -> None:
@@ -165,7 +174,7 @@ def test_the_header_names_the_build_its_key_and_its_tree(tmp_path: Path) -> None
     assert (run.header.build, run.header.key) == (name, key)
     assert run.header.tree is not None
     assert run.header.tree.generator == "Ninja"
-    assert run.warnings == ()
+    assert _warnings(run) == ()
 
 
 def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Path) -> None:
@@ -174,7 +183,7 @@ def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Pat
     run = _records(Store(tmp_path / "store"))
     key = ids["build"].split("/")[0]
     assert run.targets.nodes == ()
-    assert run.warnings == (
+    assert _warnings(run) == (
         f"configure of {key} not recorded: reconfigure once; the run has no targets",
     )
 
@@ -224,7 +233,7 @@ def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(tmp_path:
     assert run.header.source_dir is None
     assert run.targets.nodes == ()
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
-    (warning,) = run.warnings
+    (warning,) = _warnings(run)
     assert warning.startswith("no targets and no source directory: File API reply in")
 
 
@@ -237,7 +246,7 @@ def test_a_target_file_without_a_field_costs_the_targets_only(tmp_path: Path) ->
     run = _records(Store(tmp_path / "store"))
     assert run.header.source_dir == str(tmp_path.resolve())
     assert run.targets.nodes == ()
-    (warning,) = run.warnings
+    (warning,) = _warnings(run)
     assert warning.startswith("no targets: File API codemodel in")
 
 
@@ -256,7 +265,7 @@ def test_an_unreadable_test_listing_costs_the_tests_only(
     assert run.tests == ()
     assert len(run.targets.nodes) == 3
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
-    (warning,) = run.warnings
+    (warning,) = _warnings(run)
     assert warning.startswith(f"{ids['build']}: tests not read: ")
     assert cause in warning
 
@@ -270,7 +279,7 @@ def test_an_unreadable_content_file_costs_the_labels_only(tmp_path: Path) -> Non
     run = _records(Store(tmp_path / "store"))
     assert len(run.targets.nodes) == 3
     assert all(t.labels == () for t in run.targets.nodes)
-    (warning,) = run.warnings
+    (warning,) = _warnings(run)
     assert warning.startswith(f"{content.name}: target labels not read: ")
 
 
@@ -309,7 +318,10 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
     assert (build.path / "trace" / "a.json").is_file()
     assert second.trace is None
     assert third.trace is None
-    assert run.warnings == (f"{second.id}: trace file trace/b.json is not in {build.id}",)
+    assert _warnings(run) == (
+        f"{build.id}: trace/b.json: referenced but missing, not copied",
+        f"{second.id}: trace file trace/b.json is not in {build.id}",
+    )
 
 
 def test_repo_root_moves_the_root_source_paths_are_relative_to(tmp_path: Path) -> None:
@@ -328,3 +340,62 @@ def test_a_repo_root_that_is_not_an_ancestor_is_refused(tmp_path: Path) -> None:
     _pass(tmp_path)
     with pytest.raises(UsageError, match="/elsewhere"):
         _records(Store(tmp_path / "store"), repo_root=Path("/elsewhere"))
+
+
+def test_the_manifest_warnings_of_the_pass_reach_the_run_with_their_operation(
+    tmp_path: Path,
+) -> None:
+    """What capture noted about an operation is in the run, so the report shows it."""
+    ids = _pass(tmp_path, kinds=("configure", "build"))
+    run = _records(Store(tmp_path / "store"))
+    assert run.warnings == (
+        f"{ids['configure']}: {_NO_CTEST}",
+        f"{ids['build']}: {_NO_CTEST}",
+    )
+
+
+def test_a_plain_build_that_brought_no_steps_says_so_in_the_run(tmp_path: Path) -> None:
+    """Its manifest's warning, that the steps may have been dropped, reaches the run."""
+    store = Store(tmp_path / "store")
+    sample_pass(store, tmp_path / "build", kinds=("configure",))
+    tree = (tmp_path / "build").resolve()
+    head = replace(sample_steps("build", tree, start_ms=START_MS + 10_000)[0], role="build")
+    (build,) = record_index(store, tree, IndexSpec(hook="postCTest", steps=(head,))).stored
+    (warning,) = _warnings(_records(store))
+    assert warning.startswith(f"{build.id}: no compile, link or custom step came with this ")
+    assert "row 22" in warning
+
+
+def _write_listing(operation: Path, command: list[str] | None) -> None:
+    """Write a ``ctest.json`` listing one test, ``t``, with or without a command."""
+    test: dict[str, object] = {"name": "t", "properties": []}
+    if command is not None:
+        test["command"] = command
+    listing = {"kind": "ctestInfo", "tests": [test]}
+    (operation / "ctest.json").write_text(json.dumps(listing), encoding="utf-8")
+
+
+def test_a_build_without_a_listing_takes_the_newest_one_taken_before_it(tmp_path: Path) -> None:
+    """A plain ninja build has no listing of its own; an earlier build's beats the configure's.
+
+    The configure's listing lacks the command of a test whose program was not built yet, and
+    a later build's listing is not the one the build ran with.
+    """
+    first = _pass(tmp_path, kinds=("configure", "build"))
+    second = _pass(tmp_path, kinds=("build",), start_ms=START_MS + 60_000)
+    third = _pass(tmp_path, kinds=("build",), start_ms=START_MS + 120_000)
+    store = Store(tmp_path / "store")
+    tree = (tmp_path / "build").resolve()
+    _write_listing(store.root / first["configure"], None)
+    _write_listing(store.root / first["build"], [f"{tree}/c"])
+    _write_listing(store.root / third["build"], [f"{tree}/c", "--new"])
+
+    def argv(build: str) -> tuple[str, ...] | None:
+        (test,) = _records(store, build.rsplit("/", 1)[1]).tests
+        return test.argv
+
+    assert argv(first["build"]) == (f"{tree}/c",)
+    assert argv(second["build"]) == (f"{tree}/c",)
+    assert argv(third["build"]) == (f"{tree}/c", "--new")
+    (store.root / first["build"] / "ctest.json").unlink()
+    assert argv(second["build"]) is None, "the configure's listing is the last resort"

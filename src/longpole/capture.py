@@ -60,6 +60,9 @@ _MEMBER_HEADS: Final[Mapping[str, frozenset[str]]] = {
 
 _CONFIGURE_ROLES: Final = frozenset({"configure", "generate"})
 
+_BUILD_STEPS: Final = frozenset({"compile", "link", "custom"})
+"""Roles of the steps a build runs; a plain run without them may have lost them."""
+
 
 @dataclass(frozen=True, kw_only=True)
 class Snippet:
@@ -391,9 +394,15 @@ def _store_operation(
     notes: list[str] = []
     if not store.keep_content(key, index.data_dir / operation.content):
         notes.append(f"{operation.content}: referenced but missing, not stored")
+    roles = {snippet.role for snippet in operation.snippets}
     if operation.kind == "other":
-        roles = sorted({snippet.role for snippet in operation.snippets})
-        notes.append(f"roles this longpole does not know: {', '.join(roles)}")
+        notes.append(f"roles this longpole does not know: {', '.join(sorted(roles))}")
+    if "build" in roles and not roles & _BUILD_STEPS:
+        notes.append(
+            "no compile, link or custom step came with this ninja or make run: either "
+            "nothing was out of date, or a hook fired before the run wrote its build snippet "
+            "and its steps were dropped then with a warning (docs/cmake-behaviors.md, row 22)"
+        )
 
     def fill(staging: Path) -> Manifest:
         for snippet in operation.snippets:
