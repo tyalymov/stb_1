@@ -127,6 +127,15 @@ def test_a_store_without_a_build_gives_an_empty_run_with_a_warning(tmp_path: Pat
     assert run.warnings == (f"no build recorded in {store}",)
 
 
+def test_a_key_left_empty_by_a_prune_is_not_a_recorded_operation(tmp_path: Path) -> None:
+    """A key folder whose only build was pruned holds no operation, so the plain warning stands."""
+    ids = _pass(tmp_path, kinds=("build",))
+    store = Store(tmp_path / "store")
+    store.prune_build(store.resolve(ids["build"].split("/")[-1]))
+    run = _records(store)
+    assert run.warnings == (f"no build recorded in {store.root}",)
+
+
 def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
     tmp_path: Path,
 ) -> None:

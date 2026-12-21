@@ -48,7 +48,7 @@ def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Ru
     tree: Tree | None = None
     if build is None:
         warning = f"no build recorded in {store.root}"
-        if store.keys():
+        if store.operations():
             # The callback works here, so the PATH is not the cause: the build was never
             # run, or it was a plain ninja or make run that no hook has delivered yet.
             warning += "; it holds other operations, such as a configure or a test run"
