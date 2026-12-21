@@ -8,12 +8,13 @@ only through its type, imported for the type checker alone.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast, runtime_checkable
 
 from longpole.errors import PluginError
-from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, Reason
+from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, Reason, node_type
 from longpole.paths import RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
 from longpole.run import Command, Run
@@ -48,6 +49,11 @@ class AnalyzeContext:
     the plugin fails even if it catches the error. ``ctx.file()`` and
     ``ctx.target()`` make nodes, so they are writes of ``file`` and
     ``target``. Reading a type the plugin writes still needs it in ``reads``.
+    The node or edge an ``ext`` call or an edge end names must be of a type
+    in ``reads`` or ``writes``.
+
+    What a read returns is a copy: changing it changes nothing in the graph
+    or the report, so no plugin can alter another's data past the checks.
 
     Attributes:
         plugin_id: The plugin this context was made for.
@@ -85,14 +91,15 @@ class AnalyzeContext:
         A missing node is no read: no type is known, and nothing was seen.
         """
         found = self._graph.node(id)
-        if found is not None:
-            self._check("reads", found.type)
-        return found
+        if found is None:
+            return None
+        self._check("reads", found.type)
+        return _copied(found)
 
     def nodes(self, type: str) -> tuple[Node, ...]:
         """The nodes of one type, in the order they were added."""
         self._check("reads", type)
-        return self._graph.nodes(type)
+        return tuple(_copied(node) for node in self._graph.nodes(type))
 
     def edges(
         self, type: str, *, source: str | None = None, target: str | None = None
@@ -107,13 +114,16 @@ class AnalyzeContext:
     def ext(self, element: str | Edge, plugin_id: str) -> Mapping[str, object] | None:
         """One plugin's entry in the ``ext`` of a node (by id) or an edge, or ``None``.
 
-        It is a read of ``ext:<plugin_id>``.
+        It is a read of ``ext:<plugin_id>``, and the node or edge must be of a
+        type the plugin reads or writes.
 
         Raises:
             KeyError: The node or edge does not exist.
         """
         self._check("reads", f"ext:{plugin_id}")
-        return cast("Mapping[str, object] | None", self._graph.ext(element).get(plugin_id))
+        self._check_element(element)
+        entry = self._graph.ext(element).get(plugin_id)
+        return cast("Mapping[str, object] | None", copy.deepcopy(entry))
 
     def add_node(self, node: ActionNode | PluginNode) -> None:
         """Add an action, or a node of type ``<plugin id>.<name>`` with an id ``<type>:...``.
@@ -124,6 +134,8 @@ class AnalyzeContext:
             PluginError: The id is taken, or the type, the id or a command id is wrong.
         """
         self._check("writes", node.type)
+        if isinstance(node, PluginNode):  # the plugin keeps its dict and may change it later
+            node = replace(node, attrs=copy.deepcopy(node.attrs))
         self._graph.add_node(self.plugin_id, node)
 
     def file(self, path: RootedPath) -> str:
@@ -149,12 +161,16 @@ class AnalyzeContext:
     ) -> Edge:
         """Add an edge of a core type or of type ``<plugin id>.<name>``.
 
+        Both ends must be nodes of types the plugin reads or writes.
+
         Raises:
             PluginError: An end is not a node, the type or origin is not allowed, the
                 reason has no facts or a fact does not resolve in the run, or the
                 edge (same type, source and target) already exists.
         """
         self._check("writes", type)
+        self._check_element(source)
+        self._check_element(target)
         return self._graph.add_edge(
             self.plugin_id, type, source, target, origin=origin, reason=reason
         )
@@ -162,17 +178,23 @@ class AnalyzeContext:
     def set_ext(self, element: str | Edge, data: dict[str, object]) -> None:
         """Replace this plugin's entry in the ``ext`` of a node (by id) or an edge.
 
+        The node or edge must be of a type the plugin reads or writes.
+
         Raises:
             KeyError: The node or edge does not exist.
             ValueError: ``data`` cannot be written as JSON.
         """
         self._check("writes", f"ext:{self.plugin_id}")
+        self._check_element(element)
         self._graph.set_ext(self.plugin_id, element, data)
 
     def section(self, plugin_id: str) -> Section | None:
         """The section an earlier plugin wrote, or ``None``; a read of ``section:<plugin_id>``."""
         self._check("reads", f"section:{plugin_id}")
-        return self._draft.section(plugin_id)
+        found = self._draft.section(plugin_id)
+        if found is None:
+            return None
+        return Section(version=found.version, data=copy.deepcopy(found.data))
 
     def set_section(self, data: object, *, version: int) -> None:
         """Write this plugin's section: a dataclass or a plain JSON value, and its data version.
@@ -197,11 +219,43 @@ class AnalyzeContext:
             PluginError: ``type_`` is not in the plugin's ``reads`` or ``writes``, as ``verb`` says.
         """
         declared = self._reads if verb == "reads" else self._writes
-        if type_ in declared:
-            return
-        message = f'plugin {self.plugin_id} {verb} "{type_}", which is not in its {verb}'
+        if type_ not in declared:
+            self._refuse(f'plugin {self.plugin_id} {verb} "{type_}", which is not in its {verb}')
+
+    def _check_element(self, element: str | Edge) -> None:
+        """Refuse a node or an edge of a type the plugin neither reads nor writes.
+
+        A node's type comes from its id, so the outcome is the same whether
+        or not the node exists yet, whatever the plugins before it did.
+
+        Raises:
+            PluginError: The type is in neither ``reads`` nor ``writes``.
+        """
+        if isinstance(element, Edge):
+            type_, name = element.type, f"an edge of type {element.type}"
+        else:
+            type_ = node_type(element)
+            name = f'node "{element}" of type {type_}'
+        if type_ not in self._reads and type_ not in self._writes:
+            self._refuse(
+                f'plugin {self.plugin_id} uses {name}; declare "{type_}" in its reads or writes'
+            )
+
+    def _refuse(self, message: str) -> None:
+        """Remember the refusal, so the plugin fails even if it catches the error.
+
+        Raises:
+            PluginError: Always, with ``message``.
+        """
         self._violations.append(message)
         raise PluginError(message)
+
+
+def _copied(node: Node) -> Node:
+    """The node with its own copy of ``attrs``; the other node types cannot be changed."""
+    if isinstance(node, PluginNode):
+        return replace(node, attrs=copy.deepcopy(node.attrs))
+    return node
 
 
 @dataclass(frozen=True, kw_only=True)

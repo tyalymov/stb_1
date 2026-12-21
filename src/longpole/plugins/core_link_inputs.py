@@ -30,19 +30,23 @@ class CoreLinkInputs:
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ("action", "belongs_to", "reads")
+    reads: tuple[str, ...] = ("action", "target", "belongs_to", "reads")
     writes: tuple[str, ...] = ("file", "reads")
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add ``reads`` edges from compile outputs to the links of the same target."""
         actions = {a.id: a for a in ctx.nodes("action") if isinstance(a, ActionNode)}
+        # Another plugin may tie actions to nodes of its own with belongs_to; only targets count.
+        targets = {t.id for t in ctx.nodes("target")}
         for link in actions.values():
             if link.kind != "link":
                 continue
             for belongs in ctx.edges("belongs_to", source=link.id):
+                if belongs.target not in targets:
+                    continue
                 for member in ctx.edges("belongs_to", target=belongs.target):
-                    compile_ = actions[member.source]
-                    if compile_.kind != "compile":
+                    compile_ = actions.get(member.source)
+                    if compile_ is None or compile_.kind != "compile":
                         continue
                     for output in compile_.outputs:
                         file_id = ctx.file(output)

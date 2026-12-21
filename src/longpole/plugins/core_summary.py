@@ -231,11 +231,12 @@ def _slowest_targets(
     """Targets ranked by the commands of the build actions that belong to them."""
     names = {t.id: t.name for t in ctx.run.targets.nodes}
     by_id = {a.id: a for a in actions if a.kind != "test"}
+    targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
     owned: dict[str, list[Command]] = {}
     for edge in ctx.edges("belongs_to"):
-        action, node = by_id.get(edge.source), ctx.node(edge.target)
-        if action is not None and isinstance(node, TargetNode):
-            owned.setdefault(names.get(node.target, node.target), []).extend(
+        action, target = by_id.get(edge.source), targets.get(edge.target)
+        if action is not None and target is not None:
+            owned.setdefault(names.get(target.target, target.target), []).extend(
                 commands[command_id] for command_id in action.commands
             )
     return _rank(owned, lambda _: None, _role_mix_detail, ctx.top)

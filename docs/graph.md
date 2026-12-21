@@ -205,7 +205,7 @@ plugin that reads it, and ties go by id ([plugins.md](plugins.md#order)).
 | `core.custom` | `action` | `target`, `belongs_to` | `belongs_to` from a custom command to a target: measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists, or an output `<path>` for which the target lists `<path>.rule` (how CMake shows a custom target whose `DEPENDS` has the output). |
 | `core.files` | `action` | `file`, `target`, `writes`, `reads`, `artifact_of` | File nodes, and `writes`, `reads` (a compile reads its source) and `artifact_of`, all measured. |
 | `core.tests` | `action`, `target`, `belongs_to`, `defined_in` | `file`, `target`, `reads`, `belongs_to`, `defined_in`, `section:core.tests` | `defined_in` (the `add_test` line, measured); `belongs_to` and `reads` when the test's program is a target's artifact (matched). Then the `core.tests` section. |
-| `core.link_inputs` | `action`, `belongs_to`, `reads` | `file`, `reads` | `reads` from the objects a target compiled to its own link, matched. |
+| `core.link_inputs` | `action`, `target`, `belongs_to`, `reads` | `file`, `reads` | `reads` from the objects a target compiled to its own link, matched. |
 | `core.schedule` | `action`, `file`, `target`, `belongs_to`, `reads`, `writes` | `waited_for` | `waited_for`, modeled. |
 | `core.critical_path` | `action`, `target`, `belongs_to`, `waited_for` | `section:core.critical_path` | The longest chain of waits in each session. |
 | `core.sizes` | `action`, `file`, `target`, `belongs_to`, `writes` | `section:core.sizes` | The sizes of what the build wrote. |

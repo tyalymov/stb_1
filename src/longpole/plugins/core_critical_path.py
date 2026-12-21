@@ -201,7 +201,7 @@ class CoreCriticalPath:
             CriticalPathData(
                 chains=tuple(chains),
                 unavailable=_unavailable(chains, has_actions=bool(actions), no_graph=no_graph),
-                unattributed=_unattributed(ctx, actions, commands),
+                unattributed=_unattributed(actions, commands, targets, ctx.top),
             ),
             version=SECTION_VERSION,
         )
@@ -296,19 +296,22 @@ def describe(action: ActionNode, commands: Mapping[str, Command]) -> tuple[str, 
 def _target_names(ctx: AnalyzeContext) -> dict[str, str]:
     """The target name of each action that belongs to one."""
     names = {t.id: t.name for t in ctx.run.targets.nodes}
+    targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
     found: dict[str, str] = {}
     for edge in ctx.edges("belongs_to"):
-        node = ctx.node(edge.target)
-        if isinstance(node, TargetNode):
-            found.setdefault(edge.source, names.get(node.target, node.target))
+        target = targets.get(edge.target)
+        if target is not None:
+            found.setdefault(edge.source, names.get(target.target, target.target))
     return found
 
 
 def _unattributed(
-    ctx: AnalyzeContext, actions: Sequence[ActionNode], commands: Mapping[str, Command]
+    actions: Sequence[ActionNode],
+    commands: Mapping[str, Command],
+    targets: Mapping[str, str],
+    top: int,
 ) -> tuple[Unattributed, ...]:
-    """Custom actions with no ``belongs_to`` edge, longest first."""
-    owned = {e.source for e in ctx.edges("belongs_to")}
+    """Custom actions that belong to no target (not in ``targets``), longest first."""
     found = [
         Unattributed(
             action=a.id,
@@ -316,10 +319,10 @@ def _unattributed(
             duration_ms=sum(commands[c].duration_ms for c in a.commands),
         )
         for a in actions
-        if a.kind == "custom" and a.id not in owned
+        if a.kind == "custom" and a.id not in targets
     ]
     found.sort(key=lambda u: (-u.duration_ms, u.action))
-    return tuple(found[: ctx.top])
+    return tuple(found[:top])
 
 
 def _unavailable(chains: Sequence[Chain], *, has_actions: bool, no_graph: bool) -> str | None:

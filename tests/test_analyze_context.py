@@ -12,6 +12,7 @@ import pytest
 from longpole.errors import PluginError
 from longpole.graphtypes import (
     ActionNode,
+    Edge,
     FileNode,
     PluginNode,
     Reason,
@@ -23,6 +24,7 @@ from longpole.model import PluginStatus
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins import core_actions
 from longpole.plugins.api import AnalyzeContext, Plugin
+from longpole.report import Section
 from longpole.run import (
     Command,
     Output,
@@ -258,7 +260,7 @@ def test_set_ext_touches_only_the_plugins_own_key() -> None:
         Probe(
             "acme.b",
             second,
-            reads=("writes", "ext:acme.a", "ext:acme.b"),
+            reads=("action", "writes", "ext:acme.a", "ext:acme.b"),
             writes=("ext:acme.b",),
         ),
     )
@@ -503,7 +505,7 @@ def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
         with pytest.raises(KeyError):
             ctx.command("build:99")
         with pytest.raises(KeyError):
-            ctx.ext("nope", "acme.reader")
+            ctx.ext(link_id("b::@1"), "acme.reader")
 
     reader = Probe(
         "acme.reader",
@@ -848,3 +850,88 @@ def test_a_plugin_that_declares_its_section_and_writes_none_fails() -> None:
         ),
         ("acme.b", "skipped", 'needs "section:acme.a" from acme.a, which failed'),
     ]
+
+
+def _set_ext_on_file(ctx: AnalyzeContext) -> None:
+    ctx.set_ext(file_node_id(SRC), {"n": 1})
+
+
+def _ext_of_file(ctx: AnalyzeContext) -> None:
+    ctx.ext(file_node_id(SRC), ctx.plugin_id)
+
+
+def _edge_from_file(ctx: AnalyzeContext) -> None:
+    ctx.add_edge("reads", file_node_id(SRC), file_node_id(SRC), origin="measured", reason=_reason())
+
+
+def _ext_of_edge(ctx: AnalyzeContext) -> None:
+    edge = Edge(type="writes", source="x", target="y", origin="measured", reason=_reason())
+    ctx.ext(edge, ctx.plugin_id)
+
+
+@pytest.mark.parametrize(
+    ("call", "refused"),
+    [
+        (_set_ext_on_file, 'node "file:source:a.c" of type file; declare "file"'),
+        (_ext_of_file, 'node "file:source:a.c" of type file; declare "file"'),
+        (_edge_from_file, 'node "file:source:a.c" of type file; declare "file"'),
+        (_ext_of_edge, 'an edge of type writes; declare "writes"'),
+    ],
+)
+def test_a_node_or_edge_of_an_undeclared_type_is_refused_whether_it_exists_or_not(
+    call: Callable[[AnalyzeContext], None], refused: str
+) -> None:
+    """``acme.m`` makes the file between ``acme.a`` and ``acme.z``; both get the same refusal.
+
+    The type comes from the id, so the outcome does not depend on the order.
+    """
+
+    def make(ctx: AnalyzeContext) -> None:
+        ctx.file(SRC)
+
+    probes = [
+        Probe(id_, call, reads=(f"ext:{id_}",), writes=(f"ext:{id_}", "reads"))
+        for id_ in ("acme.a", "acme.z")
+    ]
+    result = _analyze(probes[0], Probe("acme.m", make, writes=("file",)), probes[1])
+    assert [(s.id, s.status, s.message) for s in result.report.plugins] == [
+        ("acme.a", "failed", f"PluginError: plugin acme.a uses {refused} in its reads or writes"),
+        ("acme.m", "ok", None),
+        ("acme.z", "failed", f"PluginError: plugin acme.z uses {refused} in its reads or writes"),
+    ]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_reader_that_changes_what_it_read_changes_nothing_stored(fails: bool) -> None:
+    """Reads return copies of attrs, ext and section, so no check or rollback is passed by.
+
+    The writer gets no handle on its node either: the graph keeps a copy of
+    the attrs it was given.
+    """
+
+    def write(ctx: AnalyzeContext) -> None:
+        attrs: dict[str, object] = {"n": [1]}
+        ctx.add_node(PluginNode(id="acme.a.t:1", type="acme.a.t", attrs=attrs))
+        attrs["late"] = True
+        ctx.set_ext("acme.a.t:1", {"k": [1]})
+        ctx.set_section({"rows": [1]}, version=1)
+
+    def tamper(ctx: AnalyzeContext) -> None:
+        node = cast(PluginNode, ctx.node("acme.a.t:1"))
+        cast("list[int]", node.attrs["n"]).append(2)
+        cast(PluginNode, ctx.nodes("acme.a.t")[0]).attrs["evil"] = True
+        ext = cast("dict[str, list[int]]", ctx.ext("acme.a.t:1", "acme.a"))
+        ext["k"].append(2)
+        section = cast("Section", ctx.section("acme.a"))
+        cast("dict[str, list[object]]", section.data)["rows"].append("evil")
+        if fails:
+            raise RuntimeError("fails after the changes")
+
+    writer = Probe("acme.a", write, writes=("acme.a.t", "ext:acme.a", "section:acme.a"))
+    reader = Probe("acme.b", tamper, reads=("acme.a.t", "ext:acme.a", "section:acme.a"))
+    result = _analyze(writer, reader)
+    assert _status(result, "acme.b").status == ("failed" if fails else "ok")
+    [entry] = result.graph.nodes
+    assert entry.node == PluginNode(id="acme.a.t:1", type="acme.a.t", attrs={"n": [1]})
+    assert entry.ext == {"acme.a": {"k": [1]}}
+    assert result.report.sections["acme.a"].data == {"rows": [1]}

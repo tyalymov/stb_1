@@ -15,7 +15,7 @@ from __future__ import annotations
 import heapq
 import logging
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from itertools import pairwise
 from typing import Any, cast
 
@@ -79,10 +79,11 @@ def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
 
     Raises:
         PluginError: Two plugins share an id; a plugin with the analyze hook
-            lacks ``reads`` or ``writes``, declares something that
-            is not a data type, or declares a type it may not write; a type is
-            read that no selected plugin writes; or the plugins read each
-            other's data in a cycle.
+            lacks ``reads`` or ``writes``, declares something that is not a
+            data type, or declares a type it may not write, such as one of
+            a selected plugin whose id extends its own; a type is read that
+            no selected plugin writes; or the plugins read each other's
+            data in a cycle.
     """
     by_id = {plugin.id: plugin for plugin in plugins}
     if len(by_id) < len(plugins):
@@ -91,7 +92,7 @@ def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
     reads: dict[str, frozenset[str]] = {}
     writes: dict[str, frozenset[str]] = {}
     for plugin_id in sorted(by_id):
-        reads[plugin_id], writes[plugin_id] = _declarations(by_id[plugin_id])
+        reads[plugin_id], writes[plugin_id] = _declarations(by_id[plugin_id], by_id.keys())
     writers: dict[str, set[str]] = {}
     for plugin_id, types in writes.items():
         for type_ in types:
@@ -128,8 +129,11 @@ def order(plugins: Sequence[Plugin]) -> tuple[Plugin, ...]:
     return tuple(ordered)
 
 
-def _declarations(plugin: Plugin) -> tuple[frozenset[str], frozenset[str]]:
+def _declarations(plugin: Plugin, selected: Iterable[str]) -> tuple[frozenset[str], frozenset[str]]:
     """What the plugin reads and writes; nothing for a plugin without the analyze hook.
+
+    A type ``a.b.t`` belongs to ``a.b`` when both ``a`` and ``a.b`` are
+    among the ``selected`` ids, so ``a`` may not write it.
 
     Raises:
         PluginError: A declaration is missing or malformed, or names a type
@@ -145,6 +149,12 @@ def _declarations(plugin: Plugin) -> tuple[frozenset[str], frozenset[str]]:
             raise PluginError(
                 f'plugin {plugin.id} declares writes "{type_}"; a plugin writes core types and '
                 f"its own {plugin.id}.*, section:{plugin.id} and ext:{plugin.id} only"
+            )
+        owners = [other for other in selected if type_.startswith(f"{other}.")]
+        owner = max(owners, key=len, default=plugin.id)
+        if owner != plugin.id:
+            raise PluginError(
+                f'plugin {plugin.id} declares writes "{type_}", which belongs to plugin {owner}'
             )
     return frozenset(reads), frozenset(writes)
 

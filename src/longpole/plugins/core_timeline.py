@@ -140,11 +140,12 @@ class CoreTimeline:
         run = ctx.run
         commands = {c.id: c for c in run.commands}
         names = {t.id: t.name for t in run.targets.nodes}
+        targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
         owners: dict[str, str] = {}
         for edge in ctx.edges("belongs_to"):
-            node = ctx.node(edge.target)
-            if isinstance(node, TargetNode):
-                owners.setdefault(edge.source, names.get(node.target, node.target))
+            target = targets.get(edge.target)
+            if target is not None:
+                owners.setdefault(edge.source, names.get(target.target, target.target))
         actions = [a for a in ctx.nodes("action") if isinstance(a, ActionNode)]
         kinds = {a.id: a.session for a in actions}
         timed = {a.id: _action(a, commands, owners.get(a.id)) for a in actions}

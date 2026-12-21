@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import ClassVar, Final, Literal
+from typing import ClassVar, Final, Literal, get_args
 
 from longpole.paths import RootedPath
 from longpole.run import Backtrace, Command, SessionKind
@@ -154,6 +154,17 @@ class Edge:
     target: str
     origin: Origin
     reason: Reason
+
+
+def node_type(node_id: str) -> str:
+    """The type of the node with this id, whether or not the node exists.
+
+    The rules for ids (``docs/graph.md``) put the type in front of the first
+    ``:``, or the kind for an action. An id that breaks them gets the type its
+    prefix names, which no node has.
+    """
+    prefix = node_id.partition(":")[0]
+    return ActionNode.type if prefix in get_args(ActionKind) else prefix
 
 
 def target_node_id(fileapi_id: str) -> str:

@@ -191,6 +191,14 @@ def test_a_plugin_may_not_write_what_belongs_to_another(written: str) -> None:
     )
 
 
+def test_a_type_belongs_to_the_longest_selected_id_it_starts_with() -> None:
+    """With ``acme.b`` selected, ``acme.b.t`` is its type, though it starts with ``acme.`` too."""
+    assert _refused([Fake("acme", writes=("acme.b.t",)), Fake("acme.b")]) == (
+        'plugin acme declares writes "acme.b.t", which belongs to plugin acme.b'
+    )
+    assert _ids([Fake("acme", writes=("acme.b.t",)), Fake("acme.c")]) == ["acme", "acme.c"]
+
+
 def test_a_plugin_may_write_core_types_and_its_own() -> None:
     """Everything the rule allows passes."""
     own = ("action", "waited_for", "acme.x.thing", "section:acme.x", "ext:acme.x")

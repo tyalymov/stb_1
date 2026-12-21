@@ -166,18 +166,20 @@ def _artifacts(ctx: AnalyzeContext) -> list[Artifact]:
 
     A file with several writers goes to the one that wrote it last in graph order.
     """
+    actions = {a.id: a for a in ctx.nodes("action") if isinstance(a, ActionNode)}
+    targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
     writers: dict[str, ActionNode] = {}
     for edge in ctx.edges("writes"):
-        action = ctx.node(edge.source)
-        if isinstance(action, ActionNode):
+        action = actions.get(edge.source)
+        if action is not None:
             writers[edge.target] = action
     names = {t.id: t.name for t in ctx.run.targets.nodes}
     types = {t.id: t.type for t in ctx.run.targets.nodes}
     owners: dict[str, str] = {}
     for edge in ctx.edges("belongs_to"):
-        node = ctx.node(edge.target)
-        if isinstance(node, TargetNode):
-            owners.setdefault(edge.source, node.target)
+        target = targets.get(edge.target)
+        if target is not None:
+            owners.setdefault(edge.source, target.target)
     found: list[Artifact] = []
     for node in ctx.nodes("file"):
         writer = writers.get(node.id)

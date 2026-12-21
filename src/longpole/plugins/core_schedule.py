@@ -170,8 +170,10 @@ def _file_waits(
     """An action that reads a file waits for each action that wrote it.
 
     Any plugin may add ``reads`` and ``writes`` from a node of its own; those
-    are not actions, have no span, and so no wait.
+    are not actions, have no span, and so no wait. An action that reads such
+    a node still waits for the actions that wrote it.
     """
+    files = {f.id: f for f in ctx.nodes("file") if isinstance(f, FileNode)}
     writers: dict[str, list[tuple[str, Reason]]] = {}
     for edge in ctx.edges("writes"):
         if edge.source in actions:
@@ -180,8 +182,8 @@ def _file_waits(
     for read in ctx.edges("reads"):
         if read.target not in actions:
             continue
-        node = ctx.node(read.source)
-        label = node.path.path if isinstance(node, FileNode) else read.source
+        file = files.get(read.source)
+        label = file.path.path if file is not None else read.source
         for writer, reason in writers.get(read.source, []):
             if writer == read.target:
                 continue
@@ -275,10 +277,11 @@ def _target_waits(
 
 def _members(ctx: AnalyzeContext, actions: dict[str, ActionNode]) -> dict[str, _Members]:
     """The actions of each target, from the ``belongs_to`` edges."""
+    targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
     found: dict[str, dict[str, list[str]]] = {}
     for edge in ctx.edges("belongs_to"):
-        action, target = actions.get(edge.source), ctx.node(edge.target)
-        if action is None or not isinstance(target, TargetNode):
+        action, target = actions.get(edge.source), targets.get(edge.target)
+        if action is None or target is None:
             continue
         groups = found.setdefault(target.target, {})
         if action.kind == "compile":

@@ -128,7 +128,9 @@ plugin does not declare them.
 A plugin may read any data type. It may write the core types, its own
 `<plugin id>.<name>` types, its own `section:<plugin id>` and its own
 `ext:<plugin id>`, and nothing else. Several plugins may write one core type:
-`core.files`, `core.tests` and `core.link_inputs` all make `file` nodes.
+`core.files`, `core.tests` and `core.link_inputs` all make `file` nodes. When
+the ids of two selected plugins nest, as `acme` and `acme.b`, the types
+`acme.b.<name>` belong to `acme.b`, and `acme` may not write them.
 
 ### Order
 
@@ -183,13 +185,13 @@ The plugin then fails, even if it catches the error.
 | `node(id)` | A read of the type of the node it finds. When no node has the id, the call returns `None` and reads nothing. |
 | `nodes(type)` | A read of `type`. |
 | `edges(type, source=, target=)` | A read of `type`. The nodes at the ends are not read. |
-| `ext(node_or_edge, plugin_id)` | A read of `ext:<plugin_id>`. |
+| `ext(node_or_edge, plugin_id)` | A read of `ext:<plugin_id>`. The type of the node or edge must be in `reads` or `writes`. |
 | `section(plugin_id)` | A read of `section:<plugin_id>`. |
 | `add_node(node)` | A write of the type of the node: `action` for an `ActionNode`. |
 | `file(path)` | A write of `file`, also when the node exists. |
 | `target(fileapi_id)` | A write of `target`, also when the node exists. |
-| `add_edge(type, ...)` | A write of `type`. |
-| `set_ext(node_or_edge, data)` | A write of `ext:<own id>`. |
+| `add_edge(type, source, target, ...)` | A write of `type`. The types of both end nodes must be in `reads` or `writes`. |
+| `set_ext(node_or_edge, data)` | A write of `ext:<own id>`. The type of the node or edge must be in `reads` or `writes`. |
 | `set_section(data, version=...)` | A write of `section:<own id>`. |
 
 `file()` and `target()` give the id of a node and make the node if it is new.
@@ -197,6 +199,17 @@ Whether it is new depends on the plugins that ran before, and a declaration
 must not depend on that. So both calls are always writes, and a plugin that
 reads `file` runs after every plugin that can make a file node.
 `tests/test_ctx_file_is_a_write.py` shows both rules.
+
+The type of a node follows from its id (see [graph.md](graph.md#ids)), so
+`ext()`, `set_ext()` and `add_edge()` check the type of a node even when no
+node has the id yet. The message names the type to declare:
+
+```text
+plugin acme.slow uses node "file:source:a.c" of type file; declare "file" in its reads or writes
+```
+
+A read gives a copy. A plugin may change what `node()`, `nodes()`, `ext()`
+and `section()` return, and the graph and the report do not change.
 
 A write does not allow a read. A plugin that reads back what it wrote must
 declare the type in `reads` as well. For example, `clang` adds `clang.includes`
@@ -279,7 +292,11 @@ Export reads `report.json` and nothing else. `ExportContext` has:
 Node types are `target`, `action` and `file` from the core, and your own
 `<plugin id>.<name>`. Edge types are the core ones (`belongs_to`, `writes`,
 `reads`, `artifact_of`, `defined_in`, `waited_for`) and your own
-`<plugin id>.<name>`. A plugin may add an edge of a core type.
+`<plugin id>.<name>`. A plugin may add an edge of a core type, also from or
+to a node of its own. The core plugins skip an end whose type is not the one
+the [table of core edges](graph.md#edges) gives. The one exception is
+`core.schedule`: an action that reads such a node waits for the actions that
+write it.
 
 An edge has an `origin`: `measured`, `matched` or `modeled`. It has a
 `Reason(text, facts, at)`. The `facts` must not be empty, and each one must
