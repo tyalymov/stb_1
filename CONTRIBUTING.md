@@ -175,9 +175,13 @@ These are the rules for plugins in this repository.
   writer produces against the schema, so the two cannot drift apart. What
   `analyze` builds in memory, the run and the graph, is described for plugin
   authors in `docs/graph.md`.
-- A change to the envelope of the report raises `REPORT_FORMAT_VERSION`.
-  Change the schema and the page in the same commit. A reader refuses another
-  version.
+- Every format and protocol stays at version 1 until the first release:
+  `STORE_FORMAT_VERSION`, `REPORT_FORMAT_VERSION`, the section versions,
+  `PLUGIN_API_VERSION` and `MODULE_PROTOCOL`. Nobody holds data of an older
+  layout yet, so a breaking change before the release keeps the number.
+- After the release, a change to the envelope of the report raises
+  `REPORT_FORMAT_VERSION`. Change the schema and the page in the same commit.
+  A reader refuses another version.
 - The `version` of a core section changes on its own, when the shape of that
   section's `data` changes. `report.schema.json` changes with it.
 - The store layout is described in `docs/store-format.md`. Its version is

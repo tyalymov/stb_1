@@ -1,4 +1,4 @@
-# Report format, version 2
+# Report format, version 1
 
 `longpole analyze` reads a build and the operations that belong with it from
 the store and writes one report per build:
@@ -18,7 +18,7 @@ build and the file is left alone.
 
 | Key | Meaning |
 |-----|---------|
-| `format_version` | `2`. A reader refuses any other number. |
+| `format_version` | `1`. A reader refuses any other number. |
 | `header` | The build the report describes; see below. Carried so an exporter can name the build and resolve paths even when the summary section is missing. |
 | `sections` | One entry per plugin that wrote a section and ended `ok`, keyed by plugin id. |
 | `plugins` | One status per plugin that ran in `analyze`: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |

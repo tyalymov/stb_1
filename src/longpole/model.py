@@ -17,7 +17,7 @@ from typing import Final, Literal
 
 from longpole.paths import RootedPath
 
-STORE_FORMAT_VERSION: Final = 5
+STORE_FORMAT_VERSION: Final = 1
 """Version of the store layout described in ``docs/store-format.md``."""
 
 

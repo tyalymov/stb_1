@@ -244,8 +244,8 @@ def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> Non
     build = _write(store, KEY_A, "build", START)
     path = build.path / "manifest.json"
     document = json.loads(path.read_text())
-    path.write_text(json.dumps({**document, "format_version": 4}))
-    with pytest.raises(StoreFormatError, match="is store format 4; this longpole reads format 5"):
+    path.write_text(json.dumps({**document, "format_version": 2}))
+    with pytest.raises(StoreFormatError, match="is store format 2; this longpole reads format 1"):
         store.manifest(build)
     path.write_text(json.dumps({**document, "hook": 7}))
     with pytest.raises(StoreFormatError, match="hook"):

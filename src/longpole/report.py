@@ -20,7 +20,7 @@ from longpole.errors import PluginError, ReportFormatError
 from longpole.jsonfields import FieldError, Fields, load_dataclass, load_object
 from longpole.model import BuildHeader, PluginStatus
 
-REPORT_FORMAT_VERSION: Final = 2
+REPORT_FORMAT_VERSION: Final = 1
 """Version of the ``report.json`` layout in ``docs/report-format.md``."""
 
 REPORT_FILE: Final = "report.json"

@@ -100,11 +100,11 @@ def test_sections_are_written_sorted_so_the_same_findings_give_the_same_bytes(
 
 
 def test_the_schema_rejects_unknown_keys_and_another_format_version(tmp_path: Path) -> None:
-    """The envelope and its header are closed and pinned to version 2; so is a section."""
+    """The envelope and its header are closed and pinned to version 1; so is a section."""
     write_report(tmp_path / REPORT_FILE, sample())
     data = document(tmp_path / REPORT_FILE)
     assert report_errors({**data, "surprise": 1})
-    assert report_errors({**data, "format_version": 1})
+    assert report_errors({**data, "format_version": 2})
     assert report_errors({**data, "header": {**data["header"], "id": "x"}})
     assert report_errors({**data, "header": {**data["header"], "tree": {"build_dir": "/b"}}})
     data["sections"]["core.summary"]["colour"] = "red"
@@ -144,7 +144,7 @@ def test_another_format_version_is_refused(tmp_path: Path) -> None:
     write_report(
         tmp_path / REPORT_FILE, replace(sample(), format_version=REPORT_FORMAT_VERSION + 1)
     )
-    with pytest.raises(ReportFormatError, match="format version 3, this longpole reads 2"):
+    with pytest.raises(ReportFormatError, match="format version 2, this longpole reads 1"):
         read_report(tmp_path / REPORT_FILE)
 
 

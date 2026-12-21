@@ -1,4 +1,4 @@
-# Store format, version 5
+# Store format, version 1
 
 The store is where `longpole capture` puts what CMake records, and where
 `longpole analyze` reads it. It is a directory: `--store`, which defaults to
@@ -121,7 +121,7 @@ One per operation, written last.
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `format_version` | integer | `5` for this layout. A reader refuses any other number. |
+| `format_version` | integer | `1` for this layout. A reader refuses any other number. |
 | `tool_version` | string | longpole version that stored the operation. |
 | `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`, ...). A plain `ninja` build arrives with the next hook. |
 | `labels` | array of strings | What `enable --label` or `LONGPOLE_LABELS` gave the callback. |

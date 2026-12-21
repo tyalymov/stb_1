@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://longpole.invalid/report.schema.json",
-  "title": "longpole report.json, format version 2",
+  "title": "longpole report.json, format version 1",
   "type": "object",
   "properties": {
     "format_version": {
-      "const": 2
+      "const": 1
     },
     "header": {
       "$ref": "#/$defs/header"
