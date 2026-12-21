@@ -153,9 +153,13 @@ These are the rules for plugins in this repository.
 - A plugin talks to longpole only through its context. By convention a plugin
   never imports another plugin. Drawing code that several plugins share goes
   into `longpole/tables.py` or `longpole/markdown.py`.
-- Keep imports cheap. A selected plugin is imported in every stage, even one
-  where it has no hook. Do not import `networkx` or `rich` at module level in
-  a plugin. Only `longpole/graph.py` imports `networkx`, and only
+- A plugin with the `analyze` hook declares the data types it reads and
+  writes. When a core plugin's `reads` or `writes` change, change its row in
+  the core plugins table of `docs/graph.md` too;
+  `tests/test_plugin_guide.py` compares the two.
+- Keep imports cheap. A selected plugin is imported by every command that
+  selects it, even one whose hook it does not have. Do not import `networkx`
+  or `rich` at module level in a plugin. Only `longpole/graph.py` imports `networkx`, and only
   `longpole/analyze.py` and the `analyze` command import that module, the
   command inside its function (by convention).
   `tests/test_registry.py::test_choosing_the_built_ins_imports_no_heavy_module`
@@ -215,8 +219,8 @@ Helpers in `tests/support/`:
   through the real callback code; `sample_pass` records a whole pass.
 - `runs.py`: hand-made runs for tests of the plugins, and `analysed`,
   which analyzes one in memory and keeps the graph.
-- `reports.py`: a sample run and the built-in plugins, for tests of
-  analyzers and renderers.
+- `reports.py`: a sample run and the built-in plugins, for tests of the
+  plugins that write sections and of the exporters.
 - `plugins.py`: installs a test plugin package onto `sys.path`.
 - `schemas.py`: checks a document against the published schemas and the
   vendored CMake ones.

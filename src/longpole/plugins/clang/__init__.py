@@ -16,7 +16,7 @@ It reads the trace of each compile command (``Command.trace``) and writes:
 
 All times are integer microseconds, as in the trace; a header that costs
 under a millisecond is the common case. The ``clang.includes`` edges have a
-type of their own so that no core stage takes them for a dependency.
+type of their own so that no core plugin takes them for a dependency.
 
 A trace that cannot be used is a warning, not a failure: the plugin fails
 only on its own bugs.

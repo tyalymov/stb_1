@@ -5,9 +5,9 @@ critical path: every command with its start and duration, how commands group
 into actions, and which action waited for which. This section is that
 projection of the execution graph, so an export can work from the report alone.
 
-It needs only ``core.actions``. The waits come from the ``waited_for`` edges
-when ``core.schedule`` added them; if it did not, the section has no waits and
-a timeline still draws, only without arrows.
+The waits are the ``waited_for`` edges, so the plugin reads them and runs
+after ``core.schedule``, their writer. If ``core.schedule`` fails, this plugin
+is skipped and the report has no timeline.
 """
 
 from __future__ import annotations

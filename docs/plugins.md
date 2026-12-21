@@ -2,13 +2,16 @@
 
 longpole records what CMake writes with `longpole capture`, the callback,
 which is core code. The `analyze` command reads what was recorded for one
-build into a run, which is core code too. It then runs the analyze stage
-over the run in memory and writes the report. The `export` command runs the
-export stage. Every piece of work in the stages is done by a plugin. The built-in plugins
-(`core.*`) and the plugins other packages install have the same rights and go
-through the same checks. The `clang`
-plugin is a worked example that lives in this repository: see
-[plugins/clang.md](plugins/clang.md).
+build into a run, which is core code too. Then plugins run in two stages:
+
+1. Analyze. In the `analyze` command, plugins build the execution graph over
+   the run in memory and write their sections of the report.
+2. Export. In the `export` command, plugins draw the report for a terminal,
+   a Markdown document or Perfetto.
+
+The built-in plugins (`core.*`) and the plugins other packages install have
+the same rights and go through the same checks. The `clang` plugin is a worked
+example that lives in this repository: see [plugins/clang.md](plugins/clang.md).
 
 The project is pre-alpha. The only API this page promises is what
 `longpole.plugins.api` defines, and the model types it names:
@@ -26,18 +29,13 @@ A plugin is an object, not a class, with these attributes:
 | `id` | A dotted name that matches `[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*`, for example `acme.slow`. |
 | `version` | The plugin's own version, a string. |
 | `api_version` | `1`. It must equal `PLUGIN_API_VERSION` in `longpole.plugins.api`. longpole checks this when it loads the plugin. |
-| `reads`, `writes` | With the `analyze` hook: tuples of the data types the plugin reads and writes. Either can be empty. |
+| `reads`, `writes` | With the `analyze` hook: tuples of the data types the plugin reads and writes. Either can be empty. See [Reads and writes](#reads-and-writes). |
+| `formats` | With the `export` hook, optional: a tuple of the formats the plugin draws. See [Formats](#formats). |
 
 A plugin takes part in a stage by having a method with the name of the stage:
 `analyze` or `export`. Both hooks are optional; use the ones you need. A hook gets one context object and returns a tuple of
-warning strings, empty if there are none.
-
-A data type is a core node type (`action`, `file`, `target`), a core edge
-type (`belongs_to`, `writes`, `reads`, `artifact_of`, `defined_in`,
-`waited_for`), a plugin's own type `<plugin id>.<name>`, a report section
-`section:<plugin id>`, or a plugin's `ext` entries `ext:<plugin id>`. A
-plugin may write core types and its own types, section and `ext`, and nothing
-else. The run itself is always there and is not declared.
+warning strings, empty if there are none. A plugin without the `analyze` hook
+needs no `reads` or `writes`, and longpole ignores them if it has them.
 
 ## Register the plugin
 
@@ -78,20 +76,20 @@ longpole imports only the plugins that a mask selects. A package that is
 installed and not selected costs nothing.
 
 In `analyze`, each type that a selected plugin reads must have a selected
-writer. If it has none, `analyze` stops before any plugin runs, and names the
-plugin and the type. Remove `core.files` from the selection, and `analyze`
-stops:
+writer ([Reads and writes](#reads-and-writes)). If it has none, `analyze`
+stops before any plugin runs, and names the plugin and the type. Remove
+`core.files` from the selection, and `analyze` stops:
 
 ```console
 $ longpole analyze --plugins "core.*,-core.files"
 ERROR: plugin core.schedule reads "writes", which no selected plugin writes
 ```
 
-`export` does not check how the analyzers ended. It runs every selected
-exporter that draws the format, in id order. The report is finished, so an
-exporter that needs a section the report does not have fails, and says which
-section. Analyze without `core.timeline`, and `export` cannot draw the
-Perfetto trace:
+`export` does not check how the analyze plugins ended. It runs every
+selected exporter that draws the format, in id order. The report is finished,
+so an exporter that needs a section the report does not have cannot wait for
+it. `core.perfetto` then fails and names the section. Analyze without
+`core.timeline`, and `export` cannot draw the Perfetto trace:
 
 ```console
 $ longpole analyze --plugins "core.*,-core.timeline"
@@ -102,15 +100,115 @@ ERROR: core.perfetto failed in export: PluginError: the report has no core.timel
 A plugin that fails or is skipped makes the command exit with 1; the other
 plugins still run.
 
-In `analyze`, every writer of a type runs before every reader of that type.
-A plugin may read what it writes itself. When two plugins are free to run, the
-one with the smaller id goes first. Plugins that read each other's data in a
-cycle are a refusal, and the message names the plugins and the types.
-
 Each command has its own `--plugins`, and a plugin runs only in the commands
 where it is selected. Give `analyze` and `export` the same list, for example
 `--plugins "core.*,acme.slow"`. In `export` a plugin can be selected alone:
 `--plugins acme.slow` draws only its section.
+
+## Reads and writes
+
+A plugin with the `analyze` hook declares the data it reads and writes in two
+tuples of data types. With them longpole orders the plugins and checks a
+selection before anything runs. When a plugin fails, they say which plugins
+read what it wrote and must be skipped.
+
+### Data types
+
+| Data type | What it is |
+|-----------|------------|
+| `action`, `file`, `target` | The core node types. |
+| `belongs_to`, `writes`, `reads`, `artifact_of`, `defined_in`, `waited_for` | The core edge types. |
+| `<plugin id>.<name>` | A node or edge type of a plugin, such as `clang.header`. Node types and edge types share one set of names. |
+| `section:<plugin id>` | The section of a plugin in the report. |
+| `ext:<plugin id>` | The `ext` entries of a plugin on nodes and edges. |
+
+The run (`ctx.run`, `ctx.command()`) and `ctx.top` are always there, so a
+plugin does not declare them.
+
+A plugin may read any data type. It may write the core types, its own
+`<plugin id>.<name>` types, its own `section:<plugin id>` and its own
+`ext:<plugin id>`, and nothing else. Several plugins may write one core type:
+`core.files`, `core.tests` and `core.link_inputs` all make `file` nodes.
+
+### Order
+
+In `analyze`, every plugin that writes a type runs before every plugin that
+reads it. A plugin may read what it writes itself, and that is not a cycle.
+When several plugins are free to run, the one with the smallest id goes first.
+A plugin without the `analyze` hook has no place in this order.
+[graph.md](graph.md#core-plugins) lists what each core plugin reads and
+writes, in the order they run.
+
+### Refusals
+
+`analyze` checks the declarations of the whole selection before any plugin
+runs. If a check fails, the command prints the first problem it found, writes
+no report and exits with 1. The messages:
+
+- A declaration is not a tuple of strings:
+  `plugin acme.slow has no reads tuple of strings`.
+- A declared name is not a data type, here a typo for `action`:
+  `plugin acme.slow: reads holds "actions", which is not a data type`.
+- A plugin declares a type it may not write:
+  `plugin acme.slow declares writes "section:core.summary"; a plugin writes core types and its own acme.slow.*, section:acme.slow and ext:acme.slow only`.
+- A selected plugin reads a type that no selected plugin writes. Here
+  `core.schedule`, the only writer of the waits, is left out:
+
+  ```console
+  $ longpole analyze --plugins "core.*,-core.schedule"
+  ERROR: plugin core.critical_path reads "waited_for", which no selected plugin writes
+  ```
+
+- The plugins read each other's data in a cycle. The message names each link
+  and its type:
+  `plugins read each other's data in a cycle: acme.a writes acme.a.x, which acme.b reads; acme.b writes acme.b.y, which acme.a reads`.
+
+After this check, longpole trusts the order and does not check it again.
+
+### Which calls read and write
+
+At run time the context holds the plugin to its declarations. Each call in the
+table reads or writes one data type. If the plugin did not declare that type,
+the call raises `PluginError` before it changes anything:
+
+```text
+plugin acme.slow reads "file", which is not in its reads
+```
+
+The plugin then fails, even if it catches the error.
+
+| Call | Counts as |
+|------|-----------|
+| `run`, `top`, `command(id)` | Nothing: the run is always there. |
+| `node(id)` | A read of the type of the node it finds. When no node has the id, the call returns `None` and reads nothing. |
+| `nodes(type)` | A read of `type`. |
+| `edges(type, source=, target=)` | A read of `type`. The nodes at the ends are not read. |
+| `ext(node_or_edge, plugin_id)` | A read of `ext:<plugin_id>`. |
+| `section(plugin_id)` | A read of `section:<plugin_id>`. |
+| `add_node(node)` | A write of the type of the node: `action` for an `ActionNode`. |
+| `file(path)` | A write of `file`, also when the node exists. |
+| `target(fileapi_id)` | A write of `target`, also when the node exists. |
+| `add_edge(type, ...)` | A write of `type`. |
+| `set_ext(node_or_edge, data)` | A write of `ext:<own id>`. |
+| `set_section(data, version=...)` | A write of `section:<own id>`. |
+
+`file()` and `target()` give the id of a node and make the node if it is new.
+Whether it is new depends on the plugins that ran before, and a declaration
+must not depend on that. So both calls are always writes, and a plugin that
+reads `file` runs after every plugin that can make a file node.
+`tests/test_ctx_file_is_a_write.py` shows both rules.
+
+A write does not allow a read. A plugin that reads back what it wrote must
+declare the type in `reads` as well. For example, `clang` adds `clang.includes`
+edges with entries in `ext:clang`, then reads them back to rank the headers, so
+both types are in its `reads` and in its `writes`.
+
+A plugin that declares its own section in `writes` must write it. If it ends
+without one, it fails:
+
+```text
+plugin acme.slow declares section:acme.slow in writes but wrote no section
+```
 
 ## The stages and their contexts
 
@@ -142,18 +240,23 @@ graph, adds its own part, and writes its one section. `AnalyzeContext` has:
   list should hold (`--top`).
 - `command(id)`: one command of the run.
 - `node(id)`, `nodes(type)` and `edges(type, source=, target=)`: read the
-  graph, including what earlier plugins and this one added.
+  graph, including what earlier plugins and this one added. `nodes` and
+  `edges` give one type at a time.
 - `add_node(node)`: add an `ActionNode`, or a `PluginNode` whose `type` is
   `<plugin id>.<name>` and whose `id` starts with `<type>:`.
 - `file(path)` and `target(fileapi_id)`: the id of a file or target node; the
   node is made if it is new.
 - `add_edge(type, source, target, origin=..., reason=...)`: add an edge.
-- `set_ext(node_or_edge, data)` and `ext(node_or_edge)`: write this plugin's
-  entry, and read every plugin's entries.
+- `set_ext(node_or_edge, data)`: write this plugin's entry in the `ext` of
+  a node or an edge. `ext(node_or_edge, plugin_id)`: the entry of one plugin,
+  this one or another, or `None`.
 - `section(plugin_id)`: the section an earlier plugin wrote, or `None`.
-  Declare `section:<plugin id>` in `reads` if you rely on it.
 - `set_section(data, version=...)`: write this plugin's one section. `data`
   is a dataclass or plain JSON. You can call it once.
+
+Every call but `run`, `top` and `command` reads or writes a data type, and the
+type must be in the plugin's declarations
+([Which calls read and write](#which-calls-read-and-write)).
 
 A compile command's `trace` is the path of its compile trace in the store, or
 `None`. Open the file yourself; a prune may have removed it since `analyze`
@@ -193,7 +296,9 @@ plugin's prefix, the plugin has failed.
 A plugin keeps its own data in `ext[<plugin id>]` on nodes and edges. A
 plugin cannot write another plugin's key,
 because the context writes for its own plugin only. The data must be JSON.
-Every plugin can read all keys.
+Any plugin can read the entries of a plugin with
+`ctx.ext(node_or_edge, plugin_id)` if it declares `ext:<plugin id>` in
+`reads`.
 
 ## Formats
 
@@ -225,26 +330,52 @@ envelope: [report-format.md](report-format.md).
 ## When a plugin fails
 
 A hook fails when it raises, when it calls `sys.exit`, or when it returns
-anything other than a tuple of strings. longpole then does this:
+anything other than a tuple of strings. In analyze it also fails when it made
+a call outside its declarations, or declared its section and wrote none
+([Which calls read and write](#which-calls-read-and-write)). longpole then
+does this:
 
 - It drops everything the plugin wrote. In analyze it is nodes, edges,
   `ext` and the section, removed before the next plugin runs. In export it is
   the text.
-- It marks the plugin `failed`. A plugin that reads a type the failed plugin
-  writes is marked `skipped`, and so is a reader of what a skipped plugin
-  writes. The message names the type, its writer and the failure. The other
-  plugins go on.
+- It marks the plugin `failed`, and the other plugins go on.
 - `analyze` still writes the report, with the statuses in `plugins`. The exit
   code is 1 if any plugin failed or was skipped.
 
-In `export` nothing is skipped: each exporter runs, and one that lacks the data it
-needs fails.
+In analyze, a plugin that reads a type the failed plugin writes does not run
+and is marked `skipped`. A skipped plugin writes nothing, so a reader of what
+it writes is skipped too, and so on down the chain. A type is missing when one
+of its writers failed or was skipped, even if another writer of it ended
+`ok`. The message names the type, the plugin that did not write it, and the
+plugin whose failure started the chain. If `core.schedule` fails,
+`core.critical_path` and `core.timeline` are skipped with:
 
-Some errors stop the whole command before anything is written: a plugin that
-cannot be imported, a wrong `api_version`, a missing attribute, a class where an
-object belongs, an `id` that is not the entry point name, `reads` or `writes`
-that are malformed or name a type the plugin may not write, a type that no
-selected plugin writes, or a cycle.
+```text
+needs "waited_for" from core.schedule, which failed
+```
+
+Say `acme.b` reads `acme.a.n` and `acme.c` reads `acme.b.n`. If `acme.a`
+fails, `acme.b` is skipped with a message like the one above, and `acme.c`
+with:
+
+```text
+needs "acme.b.n" from acme.b, which was skipped because acme.a failed
+```
+
+When several types a plugin reads are missing, the message names one whose
+writer failed itself before one whose writer was skipped.
+
+Export has no order of data, and nothing in it is skipped. Each selected
+exporter that draws the format runs, as [Select plugins](#select-plugins)
+says.
+
+These errors stop the whole command before anything is written:
+
+- a plugin that cannot be imported;
+- a wrong `api_version` or a missing attribute;
+- a class where an object belongs;
+- an `id` that is not the entry point name;
+- a [refusal](#refusals) of the declarations.
 
 ## Keep imports cheap
 
@@ -270,8 +401,10 @@ $ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & 
 
 `acme.slow` finds the slowest compiles. Analyze adds up the time of the
 commands of each compile action, stores it in `ext` for other plugins to read,
-ranks the compiles and writes a section. Export draws the section as plain
-text for the terminal and for Markdown.
+ranks the compiles and writes a section. It reads `action` nodes and writes
+`ext:acme.slow` and `section:acme.slow`, so it runs after `core.actions`, the
+writer of the actions. Export draws the section as plain text for the terminal
+and for Markdown.
 
 ```python
 from __future__ import annotations

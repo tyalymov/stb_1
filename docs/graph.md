@@ -192,18 +192,32 @@ A plugin's own node and edge types are prefixed with its id, as in
 
 ### Core plugins
 
-`analyze` runs the plugins matched by `--plugins` (default `core.*`). Each
-core plugin below adds one kind of fact. The run order follows
-`requires`.
+`analyze` runs the plugins matched by `--plugins` (default `core.*`). The
+first six core plugins below build the graph, and each adds one kind of fact.
+The other five read the graph and write a section of the report, as
+[report-format.md](report-format.md) describes; `core.tests` does both. The
+table is in run order: every plugin that writes a type runs before every
+plugin that reads it, and ties go by id ([plugins.md](plugins.md#order)).
 
-| Plugin | Requires | Adds |
-|--------|----------|------|
-| `core.actions` | none | Action nodes, and `belongs_to` from each compile and link to its target, measured from the target name in the snippet. |
-| `core.files` | `core.actions` | `writes`, `reads` (a compile reads its source) and `artifact_of`, all measured. |
-| `core.link_inputs` | `core.files` | `reads` from the objects a target compiled to its own link, matched. |
-| `core.custom` | `core.files` | `belongs_to` from a custom command to a target: measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists, or an output `<path>` for which the target lists `<path>.rule` (how CMake shows a custom target whose `DEPENDS` has the output). |
-| `core.tests` | `core.actions` | `defined_in` (the `add_test` line, measured); `belongs_to` and `reads` when the test's program is a target's artifact (matched). |
-| `core.schedule` | all of the above | `waited_for`, modeled. |
+| Plugin | Reads | Writes | Adds |
+|--------|-------|--------|------|
+| `core.actions` | none | `action`, `target`, `belongs_to` | Action nodes, and `belongs_to` from each compile and link to its target, measured from the target name in the snippet. |
+| `core.custom` | `action` | `target`, `belongs_to` | `belongs_to` from a custom command to a target: measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists, or an output `<path>` for which the target lists `<path>.rule` (how CMake shows a custom target whose `DEPENDS` has the output). |
+| `core.files` | `action` | `file`, `target`, `writes`, `reads`, `artifact_of` | File nodes, and `writes`, `reads` (a compile reads its source) and `artifact_of`, all measured. |
+| `core.tests` | `action`, `target`, `belongs_to`, `defined_in` | `file`, `target`, `reads`, `belongs_to`, `defined_in`, `section:core.tests` | `defined_in` (the `add_test` line, measured); `belongs_to` and `reads` when the test's program is a target's artifact (matched). Then the `core.tests` section. |
+| `core.link_inputs` | `action`, `belongs_to`, `reads` | `file`, `reads` | `reads` from the objects a target compiled to its own link, matched. |
+| `core.schedule` | `action`, `file`, `target`, `belongs_to`, `reads`, `writes` | `waited_for` | `waited_for`, modeled. |
+| `core.critical_path` | `action`, `target`, `belongs_to`, `waited_for` | `section:core.critical_path` | The longest chain of waits in each session. |
+| `core.sizes` | `action`, `file`, `target`, `belongs_to`, `writes` | `section:core.sizes` | The sizes of what the build wrote. |
+| `core.summary` | `action`, `target`, `belongs_to` | `section:core.summary` | The totals and the slowest work. |
+| `core.timeline` | `action`, `target`, `belongs_to`, `waited_for` | `section:core.timeline` | Every command with its times, and the waits. |
+| `core.utilization` | none | `section:core.utilization` | How many commands ran at once. It reads only the run. |
+
+`core.files`, `core.tests` and `core.link_inputs` all write `file`, so
+`core.schedule` and `core.sizes`, which read it, run after all three. A
+`target` is written by every plugin that asks for the node of a target,
+because the node is made the first time a plugin asks for it.
+`tests/test_plugin_guide.py` checks this table against the plugins.
 
 No plugin reads a command line. Links between commands come from CMake's own
 facts: the target graph, the test listing and the outputs the snippets
@@ -283,12 +297,15 @@ that plugin's `warnings` in the report. Examples: a target name the File API
 does not know, a file written by two actions, a test that ran without a
 listing entry, waits dropped by the time check.
 
-A plugin that raises, or adds something the graph refuses (an unprefixed
-node type, an edge without facts, a fact that does not resolve), is `failed`.
-Everything it added, every `ext` entry it wrote and its section are removed
-before the next plugin runs, the other plugins keep their parts, the report is
-still written and the exit code is 1. A plugin is `skipped` when it reads a
-type that a failed or skipped plugin writes. [plugins.md](plugins.md) gives the
+A plugin is `failed` when it raises or reads or writes a type it did not
+declare. It also fails when it adds something the graph refuses: an
+unprefixed node type, an edge without facts, a fact that does not resolve. Everything it
+added, every `ext` entry it wrote and its section are removed before the next
+plugin runs. The other plugins keep their parts, the report is still written
+and the exit code is 1. A plugin is `skipped`, and does not run, when it reads
+a type that a failed or skipped plugin writes. If `core.schedule` fails, for
+example, `core.critical_path` and `core.timeline` are skipped, because both
+read `waited_for`. [plugins.md](plugins.md#when-a-plugin-fails) gives the
 whole rule.
 
 Node and edge types of non-core plugins are documented by the plugin; see

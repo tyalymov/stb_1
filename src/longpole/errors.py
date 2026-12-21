@@ -65,14 +65,20 @@ class UnknownReferenceError(LongpoleError):
 
 
 class PluginError(LongpoleError):
-    """A selection of plugins cannot be used.
+    """A selection of plugins cannot be used, or a running plugin did what it may not.
 
-    Raised when a selected plugin cannot be imported, is a class or lacks an
-    attribute the API asks for, has an id other than its entry point name,
-    was written for another plugin API version, is provided by several
-    packages, or declares ``reads`` or ``writes`` that are malformed or not its
-    to write; and when a selected plugin reads a type no selected plugin writes
-    or the plugins read each other's data in a cycle. The message names the plugin.
+    The command is refused when a selected plugin cannot be imported, is a
+    class or lacks an attribute the API asks for, has an id other than its
+    entry point name, was written for another plugin API version, is provided
+    by several packages, or declares ``reads`` or ``writes`` that are malformed
+    or not its to write; and when a selected plugin reads a type no selected
+    plugin writes or the plugins read each other's data in a cycle. These
+    messages name the plugin.
+
+    The context of a running plugin raises it too: in analyze for a call
+    outside the plugin's ``reads`` and ``writes`` or for what the graph or the
+    report refuses, in export for text the plugin may not draw. That fails the
+    plugin, not the command.
     """
 
 
