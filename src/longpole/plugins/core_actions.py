@@ -1,18 +1,64 @@
 """The ``core.actions`` plugin: groups a run's commands into actions.
 
-One action is one thing the build did, however many commands it took: a
-compile, a link (a static library's ``rm``, ``ar``, ``ranlib`` and ``touch`` are
-one), a custom command, a test (``ctest --repeat`` is one) or the install.
-Commands that only wrap others (``configure``, ``generate``, ``build``,
-``cmakeBuild``, ``cmakeInstall``, ``ctest``) make no action, since a wrapper that
-spans its children would outweigh every one of them on a longest path. The one exception is install:
-when CMake recorded no per-script ``install`` commands, the ``cmakeInstall``
-wrapper is the install action, as it is all there is.
+The run holds one command for each snippet CMake wrote. A person thinks in actions
+instead: "compiled util.c", "linked libutil.a". One action is one thing the build
+did, however many commands it took. This plugin is the first to run: it reads only
+``ctx.run`` and writes the ``action`` and ``target`` nodes and the ``belongs_to``
+edges that every other analyzer starts from.
 
-Ids come from facts, not from order (see :mod:`longpole.graphtypes`), so the
-same build gives the same ids. A compile or link also gets its
-``belongs_to`` edge to its target, measured from the target name the
-snippet carries.
+Example, a ``cmake --build`` of a static library ``util`` and a program ``app``
+that links it, then ``ctest`` and ``cmake --install``. The run's commands::
+
+    id           role          target  command                               ms
+    configure:0  configure     -       cmake -S src -B build -G Ninja       199
+    configure:1  generate      -       cmake -S src -B build -G Ninja        14
+    build:0      cmakeBuild    -       cmake --build build                  155
+    build:1      compile       app     cc ... -c src/main.c                  19
+    build:2      compile       util    cc ... -c src/util.c                  19
+    build:3      link          util    cmake -E rm -f libutil.a               6
+    build:4      link          util    ar qc libutil.a util.c.o              14
+    build:5      link          util    ranlib libutil.a                      11
+    build:6      link          util    cmake -E touch libutil.a               6
+    build:7      link          app     cc ... -o app                         29
+    test:0       ctest         -       ctest --test-dir build               133
+    test:1       test          -       build/app  (test app_runs)           120
+    install:0    cmakeInstall  -       cmake --install build --prefix inst    4
+
+become six actions, two targets and four edges::
+
+    action                      kind     commands                     outputs
+    compile:app:source:main.c   compile  build:1                      .../main.c.o
+    compile:util:source:util.c  compile  build:2                      .../util.c.o
+    link:util                   link     build:3 build:4 build:5      libutil.a
+                                         build:6
+    link:app                    link     build:7                      app
+    test:app_runs               test     test:1                       (passed)
+    install                     install  install:0
+
+    compile:app:source:main.c   --belongs_to-->  target:app   "build:1 names target app"
+    compile:util:source:util.c  --belongs_to-->  target:util  "build:2 names target util"
+    link:util                   --belongs_to-->  target:util  "build:3 names target util"
+    link:app                    --belongs_to-->  target:app   "build:7 names target app"
+
+The rules behind it:
+
+* Wrappers make no action. ``configure``, ``generate``, ``build``, ``cmakeBuild``
+  and ``ctest`` enclose other commands; a wrapper spans its children, so on a
+  longest path it would outweigh every one of them. The configure session
+  therefore has no actions; its time is in ``ctx.run`` for those who want it.
+* Commands of one session with the same key are one action. The key of a compile
+  is its target and source, of a link its target (so ``rm``, ``ar``, ``ranlib``
+  and ``touch`` are one link), of a custom command its outputs, of a test its
+  name (so ``ctest --repeat`` is one action), and an install is one per session.
+* Ids come from those facts, never from order (see :mod:`longpole.graphtypes`),
+  so the same build gives the same ids and two builds can be compared by them.
+* Install: when CMake recorded per-script ``install`` commands they are the
+  action. When it recorded none, as for ``cmake --install``, the ``cmakeInstall``
+  wrapper is the action, as it is all there is.
+* Targets: a compile or link snippet names its target, which the File API
+  resolves to an id (``app::@6890...``). That gives the ``target`` node and a
+  measured ``belongs_to`` edge. A name that several File API targets share ties
+  no command and gives a warning.
 """
 
 from __future__ import annotations
