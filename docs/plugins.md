@@ -127,10 +127,10 @@ writes, in the order they run.
 
 `core.graph` builds the graph from `ctx.run` alone and reads nothing. No
 plugin has to run before it, and no plugin can make a cycle with it. A plugin
-that reads core types and writes core types runs after `core.graph`, because
-it reads what `core.graph` writes. It runs before the core analyzers that read
-what it writes. A plugin that reads `file` and writes `belongs_to`, for
-example, runs between `core.graph` and `core.schedule`.
+that reads core types and writes core types runs after `core.graph` and
+before the core analyzers that read what it writes. A plugin that reads
+`file` and writes `belongs_to`, for example, runs between `core.graph` and
+`core.schedule`.
 
 A cycle with core analyzers is still possible. It happens when a plugin reads
 data that a core analyzer makes from a type the plugin writes. `core.schedule`

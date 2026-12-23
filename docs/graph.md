@@ -220,10 +220,10 @@ ties go by id ([plugins.md](plugins.md#order)).
 | `core.utilization` | none | `section:core.utilization` | How many commands ran at once. It reads only the run. |
 
 `core.graph` reads nothing, so no plugin has to run before it. It adds files
-and edges only for the actions it made itself; a plugin that adds actions of
-its own adds their edges too. A `target` is written by every plugin that asks
-for the node of a target, because the node is made the first time a plugin
-asks for it. `tests/test_plugin_guide.py` checks this table against the
+and edges only for the actions it made itself, so a plugin that adds actions
+of its own has to add their files and edges itself. A `target` is written by
+every plugin that asks for the node of a target, because the node is made the
+first time a plugin asks for it. `tests/test_plugin_guide.py` checks this table against the
 plugins.
 
 No plugin reads a command line. Links between commands come from CMake's own
