@@ -22,7 +22,7 @@ from tests.support.runs import EdgeEntry, Graph, analysed
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
-PLUGINS = "--plugins=core.*,clang"
+PLUGINS = "--plugins=clang"
 
 
 def _is_compile(node: object) -> bool:

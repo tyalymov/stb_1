@@ -19,7 +19,7 @@ from tests.support.plugins import install_plugin
 
 DOCS = Path(__file__).parent.parent / "docs"
 GUIDE = DOCS / "plugins.md"
-SELECTION = "--plugins=core.*,acme.slow"
+SELECTION = "--plugins=acme.slow"
 
 
 def _quoted(message: str) -> str:
@@ -71,22 +71,6 @@ def test_the_guides_example_runs_through_analyze_and_export(
     assert "24 ms  compile:a::@1:build:gen_a.c" in capsys.readouterr().out
 
 
-def test_export_with_only_the_plugin_draws_its_section_as_the_guide_says(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Export needs only the report, so the plugin alone is enough."""
-    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
-    store = _store(tmp_path)
-    base = ["--store", str(store.root)]
-    assert main(["analyze", *base, SELECTION]) == 0
-    capsys.readouterr()
-
-    assert main(["export", *base, "--plugins=acme.slow"]) == 0
-    out = capsys.readouterr().out
-    assert "Slowest compiles (acme.slow)" in out
-    assert "critical path" not in out
-
-
 def test_a_section_the_report_lacks_fails_the_exporter_with_the_guides_message(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -100,7 +84,7 @@ def test_a_section_the_report_lacks_fails_the_exporter_with_the_guides_message(
     del document["sections"]["core.timeline"]
     path.write_text(json.dumps(document), encoding="utf-8")
     trace = tmp_path / "trace.json"
-    assert main(["export", *base, "--plugins", "core.perfetto", "--perfetto", str(trace)]) == 1
+    assert main(["export", *base, "--perfetto", str(trace)]) == 1
     message = (
         "core.perfetto failed in export: "
         "PluginError: the report has no core.timeline section in a known version"

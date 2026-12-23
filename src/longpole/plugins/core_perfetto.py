@@ -9,7 +9,7 @@ graph.
 Example: the project of :mod:`longpole.core.graph`, built with clang,
 then analyzed and written with:
 
-    longpole analyze --store store --plugins 'core.*,clang'
+    longpole analyze --store store --plugins clang
     longpole export --store store --perfetto trace.json
 
 The ``core.timeline`` section holds every command of every session, the actions

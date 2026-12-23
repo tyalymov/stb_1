@@ -195,7 +195,7 @@ def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
 
 
 def test_clang_is_installed_but_not_built_in() -> None:
-    """It is found through the package's entry point, so a plain ``core.*`` never selects it."""
+    """It is found through the package's entry point, so it runs only when selected."""
     entries = registry.available()["clang"]
     assert [ep.value for ep in entries] == ["longpole.plugins.clang:PLUGIN"]
     assert "clang" not in {ep.name for ep in registry.BUILTIN}

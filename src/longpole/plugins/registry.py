@@ -48,8 +48,8 @@ def available() -> dict[str, tuple[EntryPoint, ...]]:
     """Entry points of every known plugin, by plugin id, nothing imported.
 
     The ids ``core`` and ``core.*`` belong to built-ins: an installed package
-    claiming one is ignored, since the default mask ``core.*`` would
-    otherwise switch its code on without anyone selecting it. Names that are
+    claiming one is ignored, since the built-ins are always loaded and would
+    switch its code on without anyone selecting it. Names that are
     not valid ids are ignored too. Both get a warning. Several packages may
     claim one id; that is kept here and refused by :func:`load`, so it hurts
     only a run that selects that id.
@@ -60,13 +60,18 @@ def available() -> dict[str, tuple[EntryPoint, ...]]:
             log.warning(
                 "plugin entry point %r (%s) ignored: not a valid plugin id", ep.name, ep.value
             )
-        elif ep.name == "core" or ep.name.startswith("core."):
+        elif is_core(ep.name):
             log.warning(
                 "plugin entry point %r (%s) ignored: core.* ids are reserved", ep.name, ep.value
             )
         elif ep not in found.setdefault(ep.name, []):
             found[ep.name].append(ep)
     return {plugin_id: tuple(found[plugin_id]) for plugin_id in sorted(found)}
+
+
+def is_core(name: str) -> bool:
+    """Whether ``name`` is ``core`` or under it, the ids only built-ins may have."""
+    return name == "core" or name.startswith("core.")
 
 
 def load(entries: Sequence[EntryPoint]) -> Plugin:

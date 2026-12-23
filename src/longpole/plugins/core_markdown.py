@@ -12,8 +12,8 @@ a Gantt chart, and folds the long tables away.
 Example: the project of :mod:`longpole.core.graph`, built with clang and
 ``-ftime-trace``, then analyzed and written with:
 
-    longpole analyze --store store --plugins 'core.*,clang'
-    longpole export --store store --plugins 'core.*,clang' --markdown summary.md
+    longpole analyze --store store --plugins clang
+    longpole export --store store --plugins clang --markdown summary.md
 
 The report holds a section per core step; the build chain of
 ``core.critical_path`` has five links, from ``util.c`` (26 ms) to ``app``

@@ -1,8 +1,9 @@
 """Choosing plugins by glob masks, the way clang-tidy chooses checks.
 
-``--plugins "core.*,-core.ctest,clang"`` is a comma-separated list read left
+``--plugins "acme.*,-acme.slow,clang"`` is a comma-separated list read left
 to right. A plain mask adds every plugin id it matches, a mask with a
-leading ``-`` removes the ones it matches from what was added so far.
+leading ``-`` removes the ones it matches from what was added so far. An
+empty value chooses nothing.
 """
 
 from __future__ import annotations
@@ -14,12 +15,14 @@ from longpole.errors import UsageError
 
 
 def parse_masks(text: str) -> tuple[str, ...]:
-    """Split a ``--plugins`` value into masks.
+    """Split a ``--plugins`` value into masks; an empty value is no masks.
 
     Raises:
         UsageError: An item is empty (``a,,b``, a trailing comma, or just ``-``),
             or contains a quote or whitespace.
     """
+    if text == "":
+        return ()
     masks = tuple(item.strip() for item in text.split(","))
     for mask in masks:
         if mask in ("", "-"):

@@ -1,6 +1,6 @@
 """The ``clang`` plugin: where Clang spends its compile time, from ``-ftime-trace``.
 
-It is not built in: select it with ``--plugins "core.*,clang"``. CMake stores
+It is not built in: select it with ``--plugins clang``. CMake stores
 the trace of a compile only when the project passes ``-ftime-trace`` to Clang
 and CMake is 4.4 or newer; see ``docs/cmake-behaviors.md``.
 
@@ -37,7 +37,7 @@ configured in /tmp/lp-g0 with clang and with ``-ftime-trace
 -ftime-trace-granularity=0`` in ``CMAKE_C_FLAGS``, so that the trace keeps
 every event, built and measured as in that module, then analyzed with:
 
-    longpole analyze --store store --plugins 'core.*,clang'
+    longpole analyze --store store --plugins clang
 
 Before the plugin, the graph has the two compile actions, each reading only its
 source, and the run has a trace for each compile command. ``@6890...`` is the

@@ -7,15 +7,20 @@ import pytest
 from longpole.errors import UsageError
 from longpole.plugins.masks import parse_masks, select
 
-IDS = ["core.actions", "core.ctest", "clang", "clang.timing"]
+IDS = ["acme.actions", "acme.ctest", "clang", "clang.timing"]
 
 
 def test_masks_are_split_on_commas_and_trimmed() -> None:
     """Spaces around a comma are harmless; the masks come out in order."""
-    assert parse_masks("core.*, -core.ctest ,clang") == ("core.*", "-core.ctest", "clang")
+    assert parse_masks("acme.*, -acme.ctest ,clang") == ("acme.*", "-acme.ctest", "clang")
 
 
-@pytest.mark.parametrize("text", ["", ",", "a,,b", "a,", "-", "a,-", 'a"b', "a b"])
+def test_an_empty_value_is_no_masks() -> None:
+    """The default of --plugins: nothing chosen."""
+    assert parse_masks("") == ()
+
+
+@pytest.mark.parametrize("text", [",", "a,,b", "a,", "-", "a,-", 'a"b', "a b"])
 def test_bad_masks_are_usage_errors(text: str) -> None:
     """An empty item, a bare minus, a quote or a space inside a mask is refused."""
     with pytest.raises(UsageError, match="--plugins"):
@@ -25,15 +30,15 @@ def test_bad_masks_are_usage_errors(text: str) -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("core.*", ["core.actions", "core.ctest"]),
+        ("acme.*", ["acme.actions", "acme.ctest"]),
         ("*", sorted(IDS)),
-        ("core.*,-core.ctest", ["core.actions"]),
-        ("-core.ctest,core.*", ["core.actions", "core.ctest"]),
-        ("core.*,clang", ["clang", "core.actions", "core.ctest"]),
+        ("acme.*,-acme.ctest", ["acme.actions"]),
+        ("-acme.ctest,acme.*", ["acme.actions", "acme.ctest"]),
+        ("acme.*,clang", ["acme.actions", "acme.ctest", "clang"]),
         ("clang*,-*.timing", ["clang"]),
-        ("core.act?ons", ["core.actions"]),
+        ("acme.act?ons", ["acme.actions"]),
         ("nothing", []),
-        ("CORE.*", []),
+        ("ACME.*", []),
     ],
 )
 def test_select_applies_masks_left_to_right(text: str, expected: list[str]) -> None:

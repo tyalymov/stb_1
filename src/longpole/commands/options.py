@@ -26,16 +26,17 @@ Output = Annotated[
 ]
 """``--output-format FORMAT``."""
 
-DEFAULT_PLUGIN_MASKS = "core.*"
-"""Masks used when ``--plugins`` is not given; the type matches :data:`PluginMasks`."""
+DEFAULT_PLUGIN_MASKS = ""
+"""Masks used when ``--plugins`` is not given: no plugin, only the core; the type matches
+:data:`PluginMasks`."""
 
 PluginMasks = Annotated[
     str,
     Parameter(
         name="--plugins",
         help=(
-            "plugins, comma-separated glob masks; -mask excludes (default: core.*); "
-            "write --plugins=MASKS when the list starts with -"
+            "plugins to run besides the core, comma-separated glob masks; -mask excludes "
+            "(default: none); write --plugins=MASKS when the list starts with -"
         ),
     ),
 ]

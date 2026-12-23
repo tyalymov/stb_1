@@ -62,8 +62,8 @@ def analyze(
         output_format: text, or json for a program.
 
     Raises:
-        UsageError: --top is less than 1, a mask is malformed, or the repo root
-            does not contain the source directory.
+        UsageError: --top is less than 1, a mask is malformed or names the core, or
+            the repo root does not contain the source directory.
         UnknownReferenceError: ``--build`` names no single build.
         PluginError: A selected plugin cannot be loaded; nothing is written.
         SnippetFormatError: A snippet of the build's operations cannot be read;

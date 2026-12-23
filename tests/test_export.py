@@ -104,19 +104,18 @@ def test_formats_go_to_files_or_stdout(tmp_path: Path, capsys: pytest.CaptureFix
     assert "```mermaid" in capsys.readouterr().out
 
 
-def test_a_single_exporter_is_enough_without_listing_the_analyzers(
+def test_the_exporters_need_no_plugins_and_a_core_mask_is_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """No analyzer is selected: an exporter needs only the report."""
+    """The built-in exporters are always on; a mask naming the core says it does nothing."""
     store = _analyzed_store(tmp_path, capsys)
     trace = tmp_path / "trace.json"
-    assert main(["export", "--store", str(store), "--plugins=core.perfetto"]) == 0
-    capsys.readouterr()
-    assert (
-        main(["export", "--store", str(store), "--plugins=core.perfetto", "--perfetto", str(trace)])
-        == 0
-    )
+    assert main(["export", "--store", str(store), "--perfetto", str(trace)]) == 0
     assert json.loads(trace.read_text("utf-8"))["traceEvents"]
+    for masks in ("core.*,clang", "-core.perfetto"):
+        assert main(["export", "--store", str(store), f"--plugins={masks}"]) == 1
+        err = capsys.readouterr().err
+        assert "names the core, which is always on; --plugins chooses only plugins" in err
 
 
 def test_a_missing_timeline_fails_perfetto_and_writes_nothing(
@@ -129,7 +128,6 @@ def test_a_missing_timeline_fails_perfetto_and_writes_nothing(
         "export",
         "--store",
         str(store.root),
-        "--plugins=core.perfetto",
         "--perfetto",
         str(trace),
     ]
@@ -182,9 +180,9 @@ def test_a_section_nobody_draws_is_shown_as_a_tree_and_a_plugin_can_draw_its_own
     """An analyze-only plugin's section gets the generic tree; an exporter replaces it."""
     store = _recorded_store(tmp_path)
     install_plugin(tmp_path / "pkg", monkeypatch, plugin_id="acme.probe", source=ANALYZE_ONLY)
-    assert main(["analyze", "--store", str(store.root), "--plugins=core.*,acme.probe"]) == 0
+    assert main(["analyze", "--store", str(store.root), "--plugins=acme.probe"]) == 0
     capsys.readouterr()
-    assert main(["export", "--store", str(store.root), "--plugins=core.*,acme.probe"]) == 0
+    assert main(["export", "--store", str(store.root), "--plugins=acme.probe"]) == 0
     out = capsys.readouterr().out
     assert "acme.probe\n  names: a, b\n  widgets: 7" in out
 

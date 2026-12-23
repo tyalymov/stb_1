@@ -90,7 +90,7 @@ def test_every_selected_plugin_with_the_analyze_hook_gets_one_status(
     """Each analyze plugin is listed once; the core and the exporters are not listed."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=_PROBE)
     store = _store(tmp_path)
-    assert _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.probe")[0] == 0
+    assert _analyze(capsys, "--store", str(store.root), "--plugins=acme.probe")[0] == 0
     ids = [status.id for status in read_report(_report_path(store)).plugins]
     assert ids == ["acme.probe"]
 
@@ -188,7 +188,7 @@ def test_a_failed_plugin_is_the_only_not_ok_plugin_of_the_terminal_report(
     """The perfetto plugin does not draw the terminal, so it cannot add a failure of its own."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.boom", source=_BOOM)
     store = _store(tmp_path)
-    code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.boom")
+    code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.boom")
     assert code == 1
     assert "slowest targets" in out
     assert "acme.boom failed" in err and "core.perfetto" not in err
@@ -286,7 +286,7 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
     install_plugin(site, monkeypatch, plugin_id="acme.bad", source=_BAD_TYPE)
     store = _store(tmp_path)
-    code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.*")
+    code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.*")
     report = read_report(_report_path(store))
     assert code == 1
     assert "acme.bad failed in analyze: PluginError: acme.bad added an edge of type" in err
