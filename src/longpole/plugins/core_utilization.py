@@ -7,11 +7,57 @@ of concurrent commands, which the start and end times of the leaf commands
 give directly. Wrapper commands (``cmakeBuild`` and friends) enclose the
 others and are left out, as they are everywhere else.
 
-One entry is made for each session that ran leaf commands, apart from the
-configure session: CMake's configure step is serial by nature, and a
-recommendation about its cores would mislead. A command with no measurable
-duration takes no time and is left out. The plugin reads commands and
-sessions only, so it needs no other plugin.
+The plugin reads the sessions and commands of ``ctx.run`` only, so it needs no
+other plugin. It writes only its section.
+
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+command that generates ``version.h``, built with clang on a machine with 16
+logical cores. The build session ran eight leaf commands. Times are
+milliseconds after the session start; ``build:0`` is the ``cmakeBuild``
+wrapper and is left out:
+
+    id       role     start  end  0    50   100  150  200  250  300
+    build:1  compile     23   49    ===
+    build:2  link        67   76        ==
+    build:3  link        87  119          ====
+    build:4  link       130  146               ==
+    build:5  link       157  167                 ==
+    build:6  custom     182  191                    ==
+    build:7  compile    205  234                      ====
+    build:8  link       249  286                          =====
+
+No two commands overlapped. The custom command waited for the link of
+``util``, and ``main.c`` waited for ``version.h``, so Ninja had nothing to run
+in parallel. After the plugin, the ``core.utilization`` section holds:
+
+    kind   cpu_count  peak  average  active_ms  idle_ms  tail_ms
+    build         16     1      1.0        168       95      168
+    test          16     1      1.0        256        0      256
+
+with this ``recommendation`` for both: "At most 1 of 16 cores were busy at once
+(1.0 on average): either the job count was below the core count, or there was
+no more independent work. 100% of the active time ran a single command."
+
+``active_ms`` is the 168 ms during which a command ran. ``idle_ms`` is the 95 ms
+between the first leaf command's start (23) and the last one's end (286) when
+nothing ran. All of the active time had exactly one command, so ``tail_ms`` is
+168 too. The test session ran one test, ``test:1``, for 256 ms. The configure
+session has no entry, and neither has the install session: ``cmake --install``
+recorded only its ``cmakeInstall`` wrapper.
+
+The rules behind it:
+
+* One entry is made for each session that ran leaf commands, apart from the
+  configure session: CMake's configure step is serial by nature, and a
+  recommendation about its cores would mislead.
+* A command with no measurable duration takes no time and is left out.
+* At an instant where one command ends and another starts, the end counts
+  first, so the two do not overlap.
+* The average is weighted by time over the active time only, so idle gaps do
+  not lower it.
+* The recommendation compares the peak with the core count from CMake's host
+  description. A peak at the core count means more jobs would not help on this
+  machine. Without a core count it gives the numbers only.
 """
 
 from __future__ import annotations
