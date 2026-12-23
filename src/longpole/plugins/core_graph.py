@@ -4,8 +4,8 @@ The run holds facts: one command for each snippet CMake wrote, the targets of
 the File API and the test listing. This plugin turns them into the graph that
 every other analyzer reads: ``action``, ``target`` and ``file`` nodes joined by
 ``belongs_to``, ``writes``, ``reads``, ``artifact_of`` and ``defined_in``
-edges. It reads only ``ctx.run`` and declares no reads, so it runs first and
-no other plugin can form a cycle with it.
+edges. It reads only ``ctx.run`` and declares no reads, so no plugin has to
+run before it and no other plugin can form a cycle with it.
 
 Example, a project of four files:
 

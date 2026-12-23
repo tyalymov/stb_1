@@ -125,23 +125,27 @@ first. A plugin without the `analyze` hook has no place in this order.
 [graph.md](graph.md#core-plugins) lists what each core plugin reads and
 writes, in the order they run.
 
-`core.graph` builds the graph from `ctx.run` alone and reads nothing, so it
-runs first and no plugin can make a cycle with it. A plugin that reads core
-types and writes core types runs after `core.graph` and before the core
-analyzers that read what it writes. A plugin that reads `file` and writes
-`belongs_to`, for example, runs between `core.graph` and `core.schedule`.
+`core.graph` builds the graph from `ctx.run` alone and reads nothing. No
+plugin has to run before it, and no plugin can make a cycle with it. A plugin
+that reads core types and writes core types runs after `core.graph`, because
+it reads what `core.graph` writes. It runs before the core analyzers that read
+what it writes. A plugin that reads `file` and writes `belongs_to`, for
+example, runs between `core.graph` and `core.schedule`.
 
-A cycle with a core plugin is still possible in one way: a plugin reads what a
-core analyzer writes and writes a type that analyzer reads. `core.schedule`
+A cycle with core analyzers is still possible. It happens when a plugin reads
+data that a core analyzer makes from a type the plugin writes. `core.schedule`
 reads `action`, `file`, `target`, `belongs_to`, `reads` and `writes`, and
-writes `waited_for`. The other core analyzers write only their sections. These
-plugins make a cycle:
+writes `waited_for`. `core.critical_path` and `core.timeline` read
+`waited_for`. The other core analyzers write only their sections. So a
+plugin makes a cycle in two cases:
 
-- A plugin that reads `waited_for` and writes `belongs_to`:
+- It reads `waited_for`, `section:core.critical_path` or
+  `section:core.timeline`, and writes a type that `core.schedule` reads. For
+  a plugin that reads `waited_for` and writes `belongs_to`, `analyze` says:
   `plugins read each other's data in a cycle: acme writes belongs_to, which core.schedule reads; core.schedule writes waited_for, which acme reads`.
-- A plugin that reads `section:core.tests` and writes `defined_in`, because
-  `core.tests` reads `defined_in`. The same holds for the section of any core
-  analyzer and a type that analyzer reads.
+- It reads the section of a core analyzer and writes a type that analyzer
+  reads, such as `section:core.tests` and `defined_in`.
+  [graph.md](graph.md#core-plugins) lists what each analyzer reads.
 
 To avoid the cycle, add to the graph from what `core.graph` made, or put what
 the plugin adds in its own `<plugin id>.<name>` types.

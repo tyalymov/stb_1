@@ -189,6 +189,18 @@ def test_a_plugin_that_reads_a_core_section_and_writes_what_its_writer_reads_is_
     )
 
 
+def test_a_plugin_that_reads_the_critical_path_and_writes_file_is_a_cycle_of_three() -> None:
+    """The guide's first case through a section: core.critical_path reads waited_for."""
+    acme = Probe("acme", reads=("section:core.critical_path",), writes=("file",))
+    with pytest.raises(PluginError) as caught:
+        engine.order([*engine.select("core.*", "analyze"), cast("Plugin", acme)])
+    assert str(caught.value) == (
+        "plugins read each other's data in a cycle: acme writes file, which core.schedule reads; "
+        "core.schedule writes waited_for, which core.critical_path reads; "
+        "core.critical_path writes section:core.critical_path, which acme reads"
+    )
+
+
 @pytest.mark.parametrize(
     ("plugin", "message"),
     [

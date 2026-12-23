@@ -219,7 +219,7 @@ ties go by id ([plugins.md](plugins.md#order)).
 | `core.timeline` | `action`, `target`, `belongs_to`, `waited_for` | `section:core.timeline` | Every command with its times, and the waits. |
 | `core.utilization` | none | `section:core.utilization` | How many commands ran at once. It reads only the run. |
 
-`core.graph` writes every core type but `waited_for`, so it runs first. A
+`core.graph` reads nothing, so no plugin has to run before it. A
 `target` is written by every plugin that asks for the node of a target,
 because the node is made the first time a plugin asks for it.
 `tests/test_plugin_guide.py` checks this table against the plugins.
