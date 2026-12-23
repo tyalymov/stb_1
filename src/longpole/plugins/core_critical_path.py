@@ -5,17 +5,68 @@ about wall-clock time. What does is the longest chain of actions that had to
 wait for each other: with any number of cores the session cannot end before that
 chain does. The plugin finds the chain over the ``waited_for`` edges that
 ``core.schedule`` modeled, one chain for each session that ran actions (a build,
-a test run, an install), and says why each link waited for the one before.
+a test run, an install), and says why each link waited for the one before. It
+reads the actions, their targets and the waits, and writes the
+``core.critical_path`` section of the report.
 
-A wait never crosses sessions. Sessions run one after another, so a test that
-reads a program the build wrote is always satisfied by the session boundary,
-and a bound over both would include the gap between them.
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+command that generates version.h (included by main.c), built with clang and
+analyzed with ``longpole analyze --store store --plugins 'core.*,clang'``. The
+plugin reads the build actions, each with its span in ms after
+``cmake --build`` started, and the ``waited_for`` edges of
+:mod:`longpole.plugins.core_schedule` between them. ``@6890...`` is the File
+API id of the ``src`` directory, shortened:
 
-A link weighs its action's span, from its first command's start to its last
-command's end. ``sum_ms`` is the commands' durations added up; the two differ
-when commands of one action overlap or leave gaps. The edges are modeled and the
-measured times may overlap by a few milliseconds, so the bound can exceed the
-session's span by up to 2 ms per link.
+    action                                start   end  waited_for
+    compile:util::@6890...:source:util.c     23    49  -
+    link:util::@6890...                      67   167  compile util.c
+    custom:build:version.h                  182   191  link util
+    compile:app::@6890...:source:main.c     205   234  custom version.h
+    link:app::@6890...                      249   286  compile main.c, link util
+
+The test session has ``test:app_runs`` (426 to 682), and its edge to the link
+of app crosses into the build session, so it is left out. The install session
+has ``install`` (798 to 802). A link of a chain weighs its action's span. Of
+the two waits of the app link, compile main.c finishes later on the chain
+(26 + 100 + 9 + 29 = 164 ms against 126 ms), so the chain goes through it.
+
+The section it writes has one chain per session. ``share`` is a property of a
+chain, computed from the fields, and is not in the JSON. The link of util weighs
+100 ms, while its four commands (``rm``, ``ar``, ``ranlib``, ``touch``) add up
+to 67 ms: 11 ms passed between each two of them:
+
+    build: lower_bound_ms 201, span_ms 292, sum_ms 168 (share 0.69)
+    |-- compile util.c      util  model_start_ms   0  weight_ms  26  sum_ms 26
+    |-- link libutil.a      util  model_start_ms  26  weight_ms 100  sum_ms 67
+    |     link libutil.a reads CMakeFiles/util.dir/util.c.o, written by compile util.c
+    |-- custom version.h    app   model_start_ms 126  weight_ms   9  sum_ms  9
+    |     app links util (CMakeLists.txt:9 target_link_libraries);
+    |     custom command version.h is a command of app
+    |-- compile main.c      app   model_start_ms 135  weight_ms  29  sum_ms 29
+    |     compile main.c waits for custom command version.h, a command of its own target
+    `-- link app            app   model_start_ms 164  weight_ms  37  sum_ms 37
+          link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c
+    test: lower_bound_ms 256, span_ms 270, sum_ms 256 (share 0.95)
+    `-- test app_runs       app   model_start_ms   0  weight_ms 256  sum_ms 256
+    install: lower_bound_ms 4, span_ms 4, sum_ms 4 (share 1.0)
+    `-- install             -     model_start_ms   0  weight_ms   4  sum_ms  4
+    unattributed: none (core.custom gives version.h to app); unavailable: null
+
+The build could not end before 201 ms with any number of cores; it took
+292 ms. The other 91 ms are the gaps between the actions of the chain and the
+time ``cmake --build`` spent before the first compile and after the last link.
+
+The rules behind it:
+
+* A wait never crosses sessions. Sessions run one after another, so a test
+  that reads a program the build wrote is always satisfied by the session
+  boundary, and a bound over both would include the gap between them.
+* A link weighs its action's span, from its first command's start to its last
+  command's end. ``sum_ms`` is the commands' durations added up; the two differ
+  when commands of one action overlap or leave gaps.
+* The edges are modeled and the measured times may overlap by a few
+  milliseconds, so the bound can exceed the session's span by up to 2 ms per
+  link.
 """
 
 from __future__ import annotations
