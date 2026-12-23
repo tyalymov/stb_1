@@ -1,18 +1,100 @@
 """The ``core.perfetto`` plugin: the timeline as a Perfetto trace, in the Chrome JSON format.
 
 Perfetto (https://ui.perfetto.dev) opens JSON trace files directly, so this is
-the cheapest way to look at a build on a timeline. Each target becomes a
-process, each role of command a thread within it, and each command a complete
-event with its command line, result and outputs in ``args``. Commands that
-overlap in time go on separate lanes of the same role, because a thread in this
-format is a stack: a slice must nest inside or sit beside its neighbours, never
-straddle them. Every wait of the timeline becomes a flow arrow, and the
-critical path gets a process of its own, one lane per link.
+the cheapest way to look at a build on a timeline. ``longpole export --perfetto
+PATH`` writes the trace. The plugin reads the ``core.timeline`` section and,
+when the report has it, the ``core.critical_path`` section; it never reads the
+graph.
 
-The plugin reads ``core.timeline`` and fails without it, and reads
-``core.critical_path`` when the report has it; without the second the trace has
-no critical path process. A timeline in a version this plugin does not know
-fails the plugin too, since a trace cannot be drawn from a guess.
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom command
+that generates version.h, built with clang, then analyzed and written with:
+
+    longpole analyze --store store --plugins 'core.*,clang'
+    longpole export --store store --perfetto trace.json
+
+The ``core.timeline`` section holds every command of every session, the actions
+made of them and the waits between actions. A part of the build session
+(``@6890...`` is the File API id of the ``src`` directory, shortened):
+
+    "targets": ["app", "util"]
+    command  build:6  custom   9 ms  cmake -E copy .../version.h.in version.h
+    command  build:7  compile 29 ms  clang ... -c /tmp/lp-demo2/src/main.c
+    action   custom:build:version.h                  target app, commands build:6
+    action   compile:app::@6890...:source:main.c     target app, commands build:7
+    wait     compile:app::@6890...:source:main.c  --waits for-->  custom:build:version.h
+             "compile main.c waits for custom command version.h, a command of its own target"
+
+The plugin writes a trace of 63 events. Drawn as Perfetto shows it, with each
+slice as its start and length in ms from the first command:
+
+    cmake (pid 0)
+    |-- configure     configure 0+465
+    |-- generate      generate 470+18
+    |-- cmakeBuild    cmakeBuild 637+292
+    |-- cmakeInstall  cmakeInstall 1435+4
+    `-- ctest         ctest 1054+270
+    critical path (pid 1)
+    |-- util compile     660+26
+    |-- util link        704+100
+    |-- app custom       819+9
+    |-- app compile      842+29
+    |-- app link         886+37
+    |-- app test         1063+256
+    `-- install install  1435+4
+    tests (pid 2)                            (empty: the one test belongs to app)
+    custom commands outside targets (pid 3)  (empty)
+    app (pid 10)
+    |-- custom   version.h 819+9
+    |-- compile  main.c 842+29
+    |-- link     app 886+37
+    `-- test     app_runs 1063+256
+    util (pid 11)
+    |-- compile  util.c 660+26
+    `-- link     libutil.a 704+9, 724+32, 767+16, 794+10
+
+and six flow arrows, one per wait, each named after its reason. The wait above
+becomes an arrow from the end of ``version.h`` to the start of ``main.c``:
+
+    start   {"name": "compile main.c waits for custom command version.h, a command of its
+            own target", "cat": "dependency", "id": 1, "ph": "s", "ts": 827999, "pid": 10,
+            "tid": 1}
+    finish  {"name": <the same>, "cat": "dependency", "id": 1, "ph": "f", "bp": "e",
+            "ts": 842000, "pid": 10, "tid": 2}
+
+The slice of ``main.c`` carries the command in ``args``:
+
+    slice   {"name": "main.c", "cat": "compile", "ph": "X", "ts": 842000, "dur": 29000,
+            "pid": 10, "tid": 2, "args": {"role": "compile", "result": 0,
+            "argv": ["/usr/bin/clang", ...], "outputs": [".../CMakeFiles/app.dir/main.c.o"],
+            "output_sizes": [576], "action": "compile:app::@6890...:source:main.c",
+            "target": "app"}}
+
+The rules behind it:
+
+* Each target is a process, from pid 10 in the order of ``targets``. Four fixed
+  processes come first: ``cmake`` for the wrappers and other commands of no target,
+  ``critical path``, ``tests`` for tests of no target, and custom commands outside
+  targets. They are named even when empty.
+* Each role of command is a thread of its process. Commands that overlap in time
+  go on separate lanes of the same role, named ``compile #2`` and so on, because
+  a thread in this format is a stack: a slice must nest inside or sit beside its
+  neighbours, never straddle them.
+* A slice is named the way a person looks for it: a compile by its source file,
+  a test by its name, anything else by its first output, or by its role.
+* Every wait whose two actions have commands becomes a flow arrow from the last
+  command of the action waited for to the first command of the waiter. A wait may
+  cross sessions, as ``test app_runs`` waits for ``link app``. The arrow starts
+  1 us before its slice ends, since at the very end it binds to nothing.
+* The critical path process has one lane per link of every chain, at the time the
+  action really ran: links of one chain overlap in real time.
+* Times are microseconds from the earliest command, so the trace begins at zero;
+  ``otherData`` keeps the build, its key, CMake's version and generator and the
+  start of each session.
+* Without ``core.timeline``, or with one in a version or shape this plugin does
+  not know, the plugin fails: a trace cannot be drawn from a guess. A
+  ``core.critical_path`` in a version it does not know leaves the critical path
+  process empty, with a warning; one whose data does not fit its shape fails the
+  plugin.
 
 The format is documented at
 https://docs.google.com/document/d/1CvAClvFfyA5R-PhYUmn5OOQtYMH4h6I0nSsKchNAySU.
