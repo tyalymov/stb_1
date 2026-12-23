@@ -291,11 +291,9 @@ Export reads `report.json` and nothing else. `ExportContext` has:
 
 ## The graph
 
-A plugin may add an edge of a core type, also from or to a node of its own.
-The core plugins skip an end whose type is not the one the
-[table of core edges](graph.md#edges) gives. The one exception is
-`core.schedule`: an action that reads such a node waits for the actions that
-write it.
+A plugin may add an edge of a core type between nodes of the types the
+[table of core edges](graph.md#edges) gives; the graph refuses any other end,
+a node of the plugin's own type included.
 
 An edge has an `origin`: `measured`, `matched` or `modeled`. It has a
 `Reason(text, facts, at)`. The `facts` must not be empty, and each one must

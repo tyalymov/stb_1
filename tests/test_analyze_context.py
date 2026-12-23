@@ -304,7 +304,7 @@ def test_a_prefixed_node_type_is_accepted() -> None:
 
 
 def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
-    """The id starts with the kind; commands are ids of the run."""
+    """The id starts with the kind; it has commands, and they are ids of the run."""
 
     def body(ctx: AnalyzeContext) -> None:
         good = ActionNode(
@@ -323,6 +323,8 @@ def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
             ctx.add_node(replace(good, id="x:1"))
         with pytest.raises(PluginError, match="unknown commands"):
             ctx.add_node(replace(good, commands=("build:99",)))
+        with pytest.raises(PluginError, match="no commands"):
+            ctx.add_node(replace(good, commands=()))
         ctx.add_node(good)
         assert compile_id("a::@1", SRC).startswith("compile:")
 
@@ -330,14 +332,27 @@ def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
 
 
 def test_edges_that_break_the_rules_are_refused() -> None:
-    """Missing end, a node type, bad origin, no facts, unresolved fact, duplicate."""
+    """Missing end, wrong end types, a node type, bad origin, no facts, unresolved fact, duplicate.
+
+    A core edge goes between the node types of ``EDGE_ENDS``; a node of the
+    plugin's own type fits no end of one.
+    """
 
     def body(ctx: AnalyzeContext) -> None:
         link = _link(ctx)
         out = ctx.file(LIB)
         good = _reason("command:build:1")
+        ctx.add_node(PluginNode(id="acme.a.unit:1", type="acme.a.unit"))
         with pytest.raises(PluginError, match="unknown node"):
             ctx.add_edge("writes", link, "file:nope", origin="measured", reason=good)
+        for type_, source, target_ in (
+            ("writes", out, link),
+            ("reads", "acme.a.unit:1", link),
+            ("belongs_to", link, out),
+            ("defined_in", link, ctx.target("a::@1")),
+        ):
+            with pytest.raises(PluginError, match=f"a {type_} edge goes from"):
+                ctx.add_edge(type_, source, target_, origin="measured", reason=good)
         with pytest.raises(PluginError, match="its own types"):
             ctx.add_edge("action", link, out, origin="measured", reason=good)
         with pytest.raises(PluginError, match="origin"):
@@ -353,6 +368,38 @@ def test_edges_that_break_the_rules_are_refused() -> None:
 
     probe = Probe("acme.a", body)
     assert _status(_analyze(probe), "acme.a").status == "ok"
+
+
+def test_a_plugin_that_adds_an_action_with_no_commands_fails_and_the_analysis_goes_on() -> None:
+    """The graph refuses it, so the schedule never meets an action without a span.
+
+    Before the refusal, such an action crashed the schedule and with it the
+    whole analyze. Now the core's sections and graph are those of a run
+    without the plugin.
+    """
+
+    def body(ctx: AnalyzeContext) -> None:
+        ctx.add_node(
+            ActionNode(
+                id="custom:#none",
+                kind="custom",
+                session="build",
+                commands=(),
+                source=None,
+                language=None,
+                outputs=(),
+                test=None,
+                config=None,
+                passed=None,
+            )
+        )
+
+    alone = _analyze(run=_compiled())
+    result = _analyze(Probe("acme.a", body), run=_compiled())
+    assert _status(result, "acme.a").status == "failed"
+    assert "no commands" in (_status(result, "acme.a").message or "")
+    assert result.report.sections == alone.report.sections
+    assert result.graph == alone.graph
 
 
 def test_queries_see_what_earlier_plugins_added() -> None:

@@ -22,10 +22,17 @@ Origin = Literal["measured", "matched", "modeled"]
 
 ActionKind = Literal["compile", "link", "custom", "test", "install"]
 
-CORE_EDGE_TYPES: Final = frozenset(
-    {"belongs_to", "writes", "reads", "artifact_of", "defined_in", "waited_for"}
-)
-"""Edge types of the core. A plugin's own types are prefixed with its id."""
+EDGE_ENDS: Final[Mapping[str, tuple[frozenset[str], frozenset[str]]]] = {
+    "belongs_to": (frozenset({"action"}), frozenset({"target"})),
+    "writes": (frozenset({"action"}), frozenset({"file"})),
+    "reads": (frozenset({"file"}), frozenset({"action"})),
+    "artifact_of": (frozenset({"file"}), frozenset({"target"})),
+    "defined_in": (frozenset({"action", "target"}), frozenset({"file"})),
+    "waited_for": (frozenset({"action"}), frozenset({"action"})),
+}
+"""Edge types of the core, each with the node types its source and its target may have.
+
+A plugin's own edge types are prefixed with its id and have no such rule."""
 
 INSTALL_ID: Final = "install"
 """Id of the install action; a run has at most one."""

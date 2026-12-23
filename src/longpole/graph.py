@@ -19,7 +19,7 @@ import networkx as nx
 
 from longpole.errors import PluginError
 from longpole.graphtypes import (
-    CORE_EDGE_TYPES,
+    EDGE_ENDS,
     ActionNode,
     Edge,
     FileNode,
@@ -92,7 +92,8 @@ class ExecutionGraph:
         Raises:
             PluginError: The id is taken; a plugin node's type is not
                 ``<plugin id>.<name>`` or its id does not start with ``<type>:``; an
-                action's id does not start with its kind or names an unknown command.
+                action's id does not start with its kind, or it has no commands or
+                names an unknown one.
         """
         if self._graph.has_node(node.id):
             raise PluginError(f"plugin {by} added node {node.id!r}, which already exists")
@@ -107,6 +108,9 @@ class ExecutionGraph:
         else:
             if node.id != node.kind and not node.id.startswith(f"{node.kind}:"):
                 raise PluginError(f"action id {node.id!r} must start with its kind {node.kind!r}")
+            # Every step after the graph takes an action's span from its commands.
+            if not node.commands:
+                raise PluginError(f"{by} added action {node.id!r} with no commands")
             unknown = [c for c in node.commands if c not in self._commands]
             if unknown:
                 raise PluginError(f"action {node.id!r} names unknown commands {unknown}")
@@ -154,15 +158,26 @@ class ExecutionGraph:
 
         Raises:
             PluginError: An end is not a node; the type is neither core nor the
-                plugin's own; the origin is unknown; the reason has no facts, or a
-                fact does not lead anywhere in the run; the edge already exists.
+                plugin's own; an end of a core edge has a type that
+                :data:`~longpole.graphtypes.EDGE_ENDS` does not allow; the origin
+                is unknown; the reason has no facts, or a fact does not lead
+                anywhere in the run; the edge already exists.
         """
         for end in (source, target):
             if not self._graph.has_node(end):
                 raise PluginError(f"plugin {by} added an edge to unknown node {end!r}")
-        if type_ not in CORE_EDGE_TYPES and not type_.startswith(f"{by}."):
+        ends = EDGE_ENDS.get(type_)
+        if ends is None and not type_.startswith(f"{by}."):
             raise PluginError(
                 f"plugin {by} added an edge of type {type_!r}; its own types start with '{by}.'"
+            )
+        if ends is not None and any(
+            cast(Node, self._graph.nodes[end]["node"]).type not in allowed
+            for end, allowed in zip((source, target), ends, strict=True)
+        ):
+            raise PluginError(
+                f"{by} added edge {type_} {source} -> {target}; a {type_} edge goes from "
+                f"{' or '.join(sorted(ends[0]))} to {' or '.join(sorted(ends[1]))}"
             )
         if origin not in get_args(Origin):
             raise PluginError(f"edge origin {origin!r} is not one of {get_args(Origin)}")

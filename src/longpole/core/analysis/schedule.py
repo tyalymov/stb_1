@@ -202,7 +202,7 @@ def add_waits(graph: ExecutionGraph) -> tuple[str, ...]:
     labels = {a.id: _label(a, commands) for a in actions.values()}
     found: dict[tuple[str, str], _Wait] = {}
     for wait in [
-        *_file_waits(graph, actions, labels),
+        *_file_waits(graph, labels),
         *_target_waits(graph, actions, spans, labels),
         *_session_waits(actions, spans),
     ]:
@@ -236,26 +236,15 @@ def _label(action: ActionNode, commands: dict[str, Command]) -> str:
     return name
 
 
-def _file_waits(
-    graph: ExecutionGraph, actions: dict[str, ActionNode], labels: _Labels
-) -> list[_Wait]:
-    """An action that reads a file waits for each action that wrote it.
-
-    Any plugin may add ``reads`` and ``writes`` from a node of its own; those
-    are not actions, have no span, and so no wait. An action that reads such
-    a node still waits for the actions that wrote it.
-    """
+def _file_waits(graph: ExecutionGraph, labels: _Labels) -> list[_Wait]:
+    """An action that reads a file waits for each action that wrote it."""
     files = {f.id: f for f in graph.nodes("file") if isinstance(f, FileNode)}
     writers: dict[str, list[tuple[str, Reason]]] = {}
     for edge in graph.edges("writes"):
-        if edge.source in actions:
-            writers.setdefault(edge.target, []).append((edge.source, edge.reason))
+        writers.setdefault(edge.target, []).append((edge.source, edge.reason))
     waits: list[_Wait] = []
     for read in graph.edges("reads"):
-        if read.target not in actions:
-            continue
-        file = files.get(read.source)
-        label = file.path.path if file is not None else read.source
+        label = files[read.source].path.path
         for writer, reason in writers.get(read.source, []):
             if writer == read.target:
                 continue
@@ -352,9 +341,7 @@ def _members(graph: ExecutionGraph, actions: dict[str, ActionNode]) -> dict[str,
     targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     found: dict[str, dict[str, list[str]]] = {}
     for edge in graph.edges("belongs_to"):
-        action, target = actions.get(edge.source), targets.get(edge.target)
-        if action is None or target is None:
-            continue
+        action, target = actions[edge.source], targets[edge.target]
         groups = found.setdefault(target.target, {})
         if action.kind == "compile":
             groups.setdefault("compiles", []).append(action.id)

@@ -192,7 +192,7 @@ Core edge types:
 | `writes` | action to file | The action produced the file. |
 | `reads` | file to action | The action consumed the file. |
 | `artifact_of` | file to target | The file is an artifact of the target. |
-| `defined_in` | test action to file | The `CMakeLists.txt` that holds its `add_test`. |
+| `defined_in` | test action or target to file | The `CMakeLists.txt` that holds the test's `add_test`, or that defines the target. The core makes it for tests only. |
 | `waited_for` | waiter to waited-for | The waiter could not start before the other ended. |
 
 A plugin's own node and edge types are prefixed with its id, as in

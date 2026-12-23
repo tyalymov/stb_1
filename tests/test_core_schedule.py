@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
-from longpole.graphtypes import Edge, PluginNode, Reason
-from longpole.plugins.api import AnalyzeContext
+from longpole.graphtypes import Edge
 from longpole.run import Command, Run
 from tests.support.runs import (
     Analysed,
@@ -17,24 +16,6 @@ from tests.support.runs import (
     target,
     target_edge,
 )
-
-
-@dataclass
-class _Acme:
-    """A plugin with a step of its own that reads and writes a file the core knows."""
-
-    reason: Reason
-    id: str = "acme"
-    version: str = "1"
-    api_version: int = 1
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        step = "acme.step:1"
-        ctx.add_node(PluginNode(id=step, type="acme.step", attrs={}))
-        file = ctx.file(build_file("liba.a"))
-        ctx.add_edge("writes", step, file, origin="modeled", reason=self.reason)
-        ctx.add_edge("reads", file, step, origin="modeled", reason=self.reason)
-        return ()
 
 
 def _analyze(run: Run) -> Analysed:
@@ -265,18 +246,6 @@ def test_a_custom_command_waits_for_what_the_targets_of_its_target_end_with() ->
     edge = _waits(result)[("custom:build:gen.c", "link:a::@1")]
     assert edge.reason.text == "CMake orders b after a; custom command gen.c is a command of b"
     assert edge.reason.facts == ("target_edge:0", "command:build:2")
-
-
-def test_a_node_of_another_plugin_that_reads_or_writes_a_file_is_not_waited_for() -> None:
-    """Any plugin may add ``reads`` and ``writes``; the schedule models actions only."""
-    run = run_of(
-        command("build:1", "compile", start=0, target="a", source="a.c", outputs=("a.o",)),
-        command("build:2", "link", start=20, target="a", outputs=("liba.a",)),
-        targets=[target("a::@1", "a", artifacts=("liba.a",))],
-    )
-    fact = Reason(text="acme says so", facts=("command:build:1",))
-    result = analysed(run, _Acme(fact))
-    assert set(_waits(result)) == {("link:a::@1", "compile:a::@1:source:a.c")}
 
 
 def test_a_build_event_waits_for_the_link_of_its_target() -> None:
