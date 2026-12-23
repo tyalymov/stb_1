@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from longpole.core.graph import PLUGIN
 from longpole.graphtypes import ActionNode, Edge
 from longpole.run import Run
 from tests.support.runs import (
@@ -10,6 +9,7 @@ from tests.support.runs import (
     analysed,
     build_file,
     command,
+    core_warnings,
     links,
     run_of,
     source_file,
@@ -18,7 +18,7 @@ from tests.support.runs import (
 
 
 def _analyze(run: Run) -> Analysed:
-    return analysed(run, PLUGIN)
+    return analysed(run)
 
 
 def _actions(result: Analysed) -> dict[str, ActionNode]:
@@ -31,7 +31,7 @@ def _belongs(result: Analysed) -> tuple[Edge, ...]:
 
 
 def _warnings(result: Analysed) -> tuple[str, ...]:
-    return next(s.warnings for s in result.report.plugins if s.id == "core.execution_graph")
+    return core_warnings(result.report, "graph")
 
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))

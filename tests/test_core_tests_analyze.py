@@ -21,8 +21,6 @@ def _read(report: Report) -> ct.TestsData:
 
 def _data(run: Run, *, top: int = 10) -> ct.TestsData:
     report = report_of(run, top=top)
-    status = next(s for s in report.plugins if s.id == "core.tests")
-    assert status.status == "ok", status.message
     return _read(report)
 
 

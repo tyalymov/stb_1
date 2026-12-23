@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from longpole.core import graph as core_execution_graph
-from longpole.core.analysis import schedule as core_schedule
 from longpole.graphtypes import Edge, PluginNode, Reason
 from longpole.plugins.api import AnalyzeContext
 from longpole.run import Command, Run
@@ -14,6 +12,8 @@ from tests.support.runs import (
     analysed,
     build_file,
     command,
+    core_failures,
+    core_warnings,
     run_of,
     target,
     target_edge,
@@ -41,8 +41,7 @@ class _Acme:
 
 
 def _analyze(run: Run) -> Analysed:
-    plugins = [core_execution_graph.PLUGIN, core_schedule.PLUGIN]
-    return analysed(run, *plugins)
+    return analysed(run)
 
 
 def _waits(result: Analysed) -> dict[tuple[str, str], Edge]:
@@ -54,9 +53,7 @@ def _waits(result: Analysed) -> dict[tuple[str, str], Edge]:
 
 
 def _warnings(result: Analysed) -> tuple[str, ...]:
-    (status,) = [s for s in result.report.plugins if s.id == "core.schedule"]
-    assert status.status == "ok"
-    return status.warnings
+    return core_warnings(result.report, "schedule")
 
 
 def _generated(id_: str, source: str, **kwargs: object) -> Command:
@@ -281,13 +278,8 @@ def test_a_node_of_another_plugin_that_reads_or_writes_a_file_is_not_waited_for(
         targets=[target("a::@1", "a", artifacts=("liba.a",))],
     )
     fact = Reason(text="acme says so", facts=("command:build:1",))
-    result = analysed(
-        run,
-        core_execution_graph.PLUGIN,
-        _Acme(fact),
-        core_schedule.PLUGIN,
-    )
-    assert {s.id: s.status for s in result.report.plugins}["core.schedule"] == "ok"
+    result = analysed(run, _Acme(fact))
+    assert core_failures(result.report) == []
     assert set(_waits(result)) == {("link:a::@1", "compile:a::@1:source:a.c")}
 
 

@@ -17,9 +17,7 @@ from tests.support.schemas import report_errors
 
 
 def _data(run: Run, *, top: int = 10) -> core_summary.SummaryData:
-    report = report_of(run, core_summary.PLUGIN, top=top)
-    status = next(s for s in report.plugins if s.id == "core.summary")
-    assert status.status == "ok", status.message
+    report = report_of(run, top=top)
     return _read(report)
 
 
@@ -171,13 +169,13 @@ def test_a_test_only_run_gets_the_configure_hint() -> None:
 
 def test_the_section_obeys_the_report_schema(tmp_path: Path) -> None:
     """What the plugin writes is what the published schema describes."""
-    write_report(tmp_path / REPORT_FILE, report_of(sample_run(), core_summary.PLUGIN))
+    write_report(tmp_path / REPORT_FILE, report_of(sample_run()))
     validate_report(tmp_path / REPORT_FILE)
 
 
 def test_a_section_that_breaks_the_schema_is_caught(tmp_path: Path) -> None:
     """The schema is strict about the summary, so a drifting writer fails the test."""
-    report = report_of(sample_run(), core_summary.PLUGIN)
+    report = report_of(sample_run())
     write_report(tmp_path / REPORT_FILE, report)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
     document["sections"]["core.summary"]["data"]["surprise"] = 1

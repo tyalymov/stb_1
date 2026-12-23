@@ -12,7 +12,7 @@ import pytest
 from longpole import records
 from longpole.cli import main
 from longpole.graphtypes import ActionNode
-from longpole.plugins import engine
+from longpole.plugins import clang
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
@@ -88,9 +88,8 @@ def _build(
     report = json.loads(capsys.readouterr().out)
     where = Store(store)
     validate_report(where.report_path(where.find_build()))
-    plugins = engine.select(PLUGINS.removeprefix("--plugins="), "analyze")
     run = records.load(where, where.find_build(), repo_root=None)
-    graph = analysed(run, *plugins).graph
+    graph = analysed(run, clang.PLUGIN).graph
     return Built(store=store, run=run, graph=graph, report=report)
 
 

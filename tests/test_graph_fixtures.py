@@ -9,11 +9,10 @@ import pytest
 
 from longpole import records
 from longpole.cli import main
-from longpole.plugins import engine
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
-from tests.support.runs import Graph, analysed
+from tests.support.runs import Graph, analysed, core_failures
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -30,10 +29,9 @@ def _pipeline(
         project.run_ctest()
     if install:
         project.install(tmp_path / "prefix")
-    plugins = engine.select("core.*", "analyze")
     run = records.load(store, store.find_build(), repo_root=None)
-    result = analysed(run, *plugins)
-    assert [(s.id, s.status) for s in result.report.plugins if s.status != "ok"] == []
+    result = analysed(run)
+    assert core_failures(result.report) == []
     return result.graph
 
 

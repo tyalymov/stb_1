@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from longpole.core.graph import PLUGIN
 from longpole.graphtypes import FileNode
 from longpole.plugins.api import AnalyzeContext
 from longpole.run import Run
@@ -10,14 +9,16 @@ from tests.support.runs import (
     Analysed,
     analysed,
     command,
+    core_warnings,
     listed_test,
+    plugin_statuses,
     run_of,
     target,
 )
 
 
 def _analyze(run: Run) -> Analysed:
-    return analysed(run, PLUGIN)
+    return analysed(run)
 
 
 def _edges(result: Analysed, type_: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
@@ -90,8 +91,7 @@ def test_a_file_written_by_two_actions_warns_and_takes_its_size_from_the_later()
     second = command("build:2", "custom", start=50, outputs=("h.c", "shared.h"))
     result = _analyze(run_of(first, second))
     assert len(_edges(result, "writes")) == 4
-    warnings = next(s.warnings for s in result.report.plugins if s.id == "core.execution_graph")
-    assert warnings == (
+    assert core_warnings(result.report, "graph") == (
         "build:shared.h is written by "
         "custom:build:g.c,build:shared.h, custom:build:h.c,build:shared.h",
     )
@@ -136,11 +136,8 @@ def test_a_failed_plugin_does_not_take_the_files_of_core_execution_graph_with_it
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
         targets=[target("a::@1", "a")],
     )
-    result = analysed(run, PLUGIN, _FailsAfterTouchingFiles())
-    assert {s.id: s.status for s in result.report.plugins} == {
-        "core.execution_graph": "ok",
-        "acme.fails": "failed",
-    }
+    result = analysed(run, _FailsAfterTouchingFiles())
+    assert [(s.id, s.status) for s in plugin_statuses(result.report)] == [("acme.fails", "failed")]
     writes = {(e.edge.source, e.edge.target) for e in result.graph.edges if e.edge.type == "writes"}
     assert writes == {("compile:a::@1:source:a.c", "file:build:a.o")}
     assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {

@@ -12,7 +12,7 @@ from longpole.errors import PluginError
 from longpole.plugins import engine
 from longpole.plugins.api import AnalyzeContext
 from tests.support.plugins import Probe
-from tests.support.runs import analysed, build_file, run_of, source_file
+from tests.support.runs import analysed, build_file, plugin_statuses, run_of, source_file
 
 SRC = source_file("a.c")
 
@@ -46,12 +46,12 @@ def test_an_undeclared_ctx_file_fails_the_plugin() -> None:
         Probe("acme.sneak", sneak, reads=("file",), writes=("section:acme.sneak",)),
     )
     assert seen == ["file:build:b.o"]
-    [_, status] = result.report.plugins
+    [_, status] = plugin_statuses(result.report)
     assert status.status == "failed"
     assert status.message == (
         'PluginError: plugin acme.sneak writes "file", which is not in its writes'
     )
-    assert result.report.sections == {}
+    assert "acme.sneak" not in result.report.sections
 
 
 def test_a_reader_of_file_runs_after_every_plugin_that_creates_files() -> None:
@@ -71,7 +71,7 @@ def test_a_reader_of_file_runs_after_every_plugin_that_creates_files() -> None:
     )
     assert [plugin.id for plugin in engine.order(plugins)] == ["acme.a", "acme.z", "acme.m"]
     report = analysed(run_of(), *plugins).report
-    assert [s.status for s in report.plugins] == ["ok", "ok", "ok"]
+    assert [s.status for s in plugin_statuses(report)] == ["ok", "ok", "ok"]
     assert report.sections["acme.m"].data == ["file:build:a.o", "file:build:z.o"]
 
     core = engine.order(engine.select("core.*", "analyze"))

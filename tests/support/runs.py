@@ -1,15 +1,26 @@
-"""Hand-made runs for tests of the plugins, and a way to analyze one in memory."""
+"""Hand-made runs for tests of the plugins, and a way to analyze one in memory.
+
+:func:`analysed` always runs the core around the plugins a test chooses, as
+``analyze`` will. Tests read what the core reports through
+:func:`core_warnings` and :func:`core_failures`, and the statuses of their own
+plugins through :func:`plugin_statuses`, so they do not depend on the core
+being a set of plugins.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from longpole.analyze import analyze_run
+from longpole.core import graph as core_graph
+from longpole.core.analysis import critical_path, schedule, sizes, summary, timeline, utilization
+from longpole.core.analysis import tests as core_tests
 from longpole.graph import ExecutionGraph
 from longpole.graphtypes import Edge, Node
-from longpole.model import BuildHeader, Tree
+from longpole.model import BuildHeader, PluginStatus, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins import engine
 from longpole.plugins.api import Plugin
@@ -256,12 +267,50 @@ class Analysed:
     report: Report
 
 
-def analysed(run: Run, *plugins: Plugin, top: int = 10) -> Analysed:
-    """Order the plugins and run them over the run in memory, as ``analyze`` does.
+CORE: tuple[Plugin, ...] = (
+    core_graph.PLUGIN,
+    schedule.PLUGIN,
+    critical_path.PLUGIN,
+    summary.PLUGIN,
+    sizes.PLUGIN,
+    core_tests.PLUGIN,
+    timeline.PLUGIN,
+    utilization.PLUGIN,
+)
+"""The graph and analysis steps of the core, which every analyze runs."""
 
-    The order is :func:`longpole.plugins.engine.order`, so a selection it refuses fails the test.
+_CORE_IDS = frozenset(plugin.id for plugin in CORE)
+
+_STEPS = {"graph": core_graph.ID, "schedule": schedule.ID}
+"""The core steps that warn, by name."""
+
+
+def analysed(run: Run, *plugins: Plugin, top: int = 10) -> Analysed:
+    """Run the core and the plugins over the run in memory, as ``analyze`` will.
+
+    The graph is built first, then the plugins run, then the analysis steps.
+    :func:`longpole.plugins.engine.order` still checks the selection, so one
+    it refuses fails the test.
     """
-    ordered = engine.order(plugins)
+    checked = engine.order((*CORE, *plugins))
+    chosen = [p for p in checked if p.id not in _CORE_IDS]
+    steps = [p for p in checked if p.id in _CORE_IDS and p.id != core_graph.ID]
+    ordered = [core_graph.PLUGIN, *chosen, *steps]
     analysis = analyze_run(run, ordered, top=top)
     types = (t for plugin in ordered for t in plugin.writes)
     return Analysed(graph=snapshot(analysis.graph, types), report=analysis.report)
+
+
+def core_warnings(report: Report, step: Literal["graph", "schedule"]) -> tuple[str, ...]:
+    """The warnings of one core step: building the graph or the schedule."""
+    return next(s.warnings for s in report.plugins if s.id == _STEPS[step])
+
+
+def core_failures(report: Report) -> list[PluginStatus]:
+    """The core steps that did not end ``ok``; a test of a section expects none."""
+    return [s for s in report.plugins if s.id in _CORE_IDS and s.status != "ok"]
+
+
+def plugin_statuses(report: Report) -> tuple[PluginStatus, ...]:
+    """The statuses of the plugins a test chose, in run order; the core is not among them."""
+    return tuple(s for s in report.plugins if s.id not in _CORE_IDS)

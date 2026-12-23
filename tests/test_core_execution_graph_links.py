@@ -4,14 +4,20 @@ from __future__ import annotations
 
 import time
 
-from longpole.core import graph as core_execution_graph
-from longpole.core.analysis import schedule as core_schedule
 from longpole.run import Run
-from tests.support.runs import Analysed, analysed, command, run_of, target
+from tests.support.runs import (
+    Analysed,
+    analysed,
+    command,
+    core_failures,
+    core_warnings,
+    run_of,
+    target,
+)
 
 
 def _analyze(run: Run) -> Analysed:
-    return analysed(run, core_execution_graph.PLUGIN)
+    return analysed(run)
 
 
 def _edges(
@@ -151,7 +157,7 @@ def test_a_target_listing_both_the_output_and_its_rule_gets_one_edge() -> None:
 
 
 def _warnings(result: Analysed) -> tuple[str, ...]:
-    return next(s.warnings for s in result.report.plugins if s.id == "core.execution_graph")
+    return core_warnings(result.report, "graph")
 
 
 def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
@@ -180,10 +186,9 @@ def test_one_target_with_two_thousand_compiles_is_analyzed_in_seconds() -> None:
     ]
     link = command("build:link", "link", start=100, target="big", outputs=("libbig.a",))
     run = run_of(*compiles, link, targets=[target("big::@1", "big", artifacts=("libbig.a",))])
-    plugins = [core_execution_graph.PLUGIN, core_schedule.PLUGIN]
     started = time.monotonic()
-    result = analysed(run, *plugins)
+    result = analysed(run)
     elapsed = time.monotonic() - started
     assert len(_edges(result, "reads", "link")) == count
-    assert all(s.status == "ok" for s in result.report.plugins)
+    assert core_failures(result.report) == []
     assert elapsed < 10, f"analyze took {elapsed:.1f} s"

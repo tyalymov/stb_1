@@ -7,9 +7,6 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from longpole.core import graph as core_execution_graph
-from longpole.core.analysis import schedule as core_schedule
-from longpole.core.analysis import tests as core_tests
 from longpole.model import SystemInfo
 from longpole.plugins.api import Plugin
 from longpole.report import Report
@@ -19,6 +16,7 @@ from tests.support.runs import (
     HEADER,
     analysed,
     command,
+    core_failures,
     listed_test,
     run_of,
     target,
@@ -27,13 +25,6 @@ from tests.support.runs import (
 from tests.support.schemas import report_errors
 
 EPOCH_MS = 1_700_000_000_000
-
-BUILDERS: tuple[Plugin, ...] = (
-    core_execution_graph.PLUGIN,
-    core_schedule.PLUGIN,
-    core_tests.PLUGIN,
-)
-"""The built-in plugins that build the graph, and ``core.tests`` for the renderers."""
 
 
 def session(kind: SessionKind, start: int, duration: int) -> Session:
@@ -159,11 +150,10 @@ def failing(run: Run, command_id: str, result: int) -> Run:
     return replace(run, commands=tuple(swap))
 
 
-def report_of(run: Run, *analyzers: Plugin, top: int = 10) -> Report:
-    """Run the built-in graph builders and the analyzers over the run; builders must end ``ok``."""
-    report = analysed(run, *BUILDERS, *analyzers, top=top).report
-    builders = {plugin.id for plugin in BUILDERS}
-    assert [s.id for s in report.plugins if s.id in builders and s.status != "ok"] == []
+def report_of(run: Run, *plugins: Plugin, top: int = 10) -> Report:
+    """The report of the run after the core and the plugins; the core must end ``ok``."""
+    report = analysed(run, *plugins, top=top).report
+    assert core_failures(report) == []
     return report
 
 

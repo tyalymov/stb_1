@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from longpole.core.graph import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
     analysed,
     command,
+    core_warnings,
     listed_test,
     run_of,
     target,
@@ -17,7 +17,7 @@ APP = target("app::@1", "app", type_="EXECUTABLE", artifacts=("app",))
 
 
 def _analyze(run: Run) -> Analysed:
-    return analysed(run, PLUGIN)
+    return analysed(run)
 
 
 def _own(result: Analysed, type_: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
@@ -76,14 +76,13 @@ def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge() -> Non
     """Only the listing says where a test is defined."""
     result = _analyze(run_of(command("test:1", "test", session="test", test_name="ghost")))
     assert _own(result, "defined_in") == {}
-    (status,) = [s for s in result.report.plugins if s.id == "core.execution_graph"]
-    assert status.status == "ok"
-    assert status.warnings == ("test ghost ran but is not in the test listing",)
+    assert core_warnings(result.report, "graph") == (
+        "test ghost ran but is not in the test listing",
+    )
 
 
 def test_a_listed_test_that_did_not_run_makes_no_node_and_no_warning() -> None:
     """The listing alone adds nothing to the graph."""
     result = _analyze(run_of(targets=[APP], tests=[listed_test("later", "app", line=14)]))
     assert [e.node.id for e in result.graph.nodes if e.node.id.startswith("test:")] == []
-    (status,) = [s for s in result.report.plugins if s.id == "core.execution_graph"]
-    assert status.warnings == ()
+    assert core_warnings(result.report, "graph") == ()

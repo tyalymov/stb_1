@@ -24,9 +24,7 @@ def _read(report: Report) -> cu.UtilizationData:
 
 
 def _data(run: Run) -> cu.UtilizationData:
-    report = report_of(run, cu.PLUGIN)
-    status = next(s for s in report.plugins if s.id == "core.utilization")
-    assert status.status == "ok", status.message
+    report = report_of(run)
     return _read(report)
 
 
@@ -117,7 +115,7 @@ def test_a_session_of_wrappers_or_instant_commands_has_no_entry() -> None:
 
 def test_the_section_validates_and_survives_a_round_trip(tmp_path: Path) -> None:
     """The written file obeys the published schema and reads back to the same data."""
-    report = report_of(sample_run(), cu.PLUGIN)
+    report = report_of(sample_run())
     write_report(tmp_path / REPORT_FILE, report)
     validate_report(tmp_path / REPORT_FILE)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
@@ -128,7 +126,7 @@ def test_the_section_validates_and_survives_a_round_trip(tmp_path: Path) -> None
 
 def test_a_negative_count_is_refused_by_the_schema(tmp_path: Path) -> None:
     """The schema is strict about the numbers."""
-    report = report_of(sample_run(), cu.PLUGIN)
+    report = report_of(sample_run())
     write_report(tmp_path / REPORT_FILE, report)
     document = json.loads((tmp_path / REPORT_FILE).read_text("utf-8"))
     document["sections"]["core.utilization"]["data"]["sessions"][0]["idle_ms"] = -1

@@ -7,7 +7,6 @@ from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
-from longpole.core import graph as core_execution_graph
 from longpole.paths import PathRoots
 from longpole.plugins.clang import PLUGIN
 from longpole.run import Command, Run
@@ -41,8 +40,8 @@ def trace(*events: object, compiler: int = 5000) -> str:
 
 
 def with_clang(run: Run, *, top: int = 10) -> Analysed:
-    """Analyze the run with ``core.execution_graph`` and ``clang``."""
-    return analysed(run, core_execution_graph.PLUGIN, PLUGIN, top=top)
+    """Analyze the run with the core and ``clang``."""
+    return analysed(run, PLUGIN, top=top)
 
 
 def traced(

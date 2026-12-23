@@ -9,7 +9,6 @@ from typing import cast
 
 import pytest
 
-from longpole.core import graph as core_execution_graph
 from longpole.errors import PluginError
 from longpole.graphtypes import (
     ActionNode,
@@ -24,7 +23,7 @@ from longpole.graphtypes import (
 from longpole.model import PluginStatus
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins.api import AnalyzeContext, Plugin
-from longpole.report import Section
+from longpole.report import Report, Section
 from longpole.run import (
     Command,
     Output,
@@ -35,7 +34,7 @@ from longpole.run import (
     TargetGraph,
 )
 from tests.support.plugins import Probe
-from tests.support.runs import HEADER, Analysed, analysed, command, run_of, target
+from tests.support.runs import HEADER, Analysed, analysed, command, plugin_statuses, run_of, target
 
 OBJ = RootedPath(root="build", path="a.o")
 LIB = RootedPath(root="build", path="liba.a")
@@ -67,7 +66,11 @@ def _command(id_: str, start: int, duration: int, *outputs: Output) -> Command:
 
 
 def _run() -> Run:
-    """Two commands writing ``liba.a``, the later-ending one with the size that counts."""
+    """Two commands writing ``liba.a``, the later-ending one with the size that counts.
+
+    The compiles name no target and the target lists no artifact, so the core
+    adds nothing to the graph and each test sees only what its plugins add.
+    """
     target = Target(
         id="a::@1",
         name="a",
@@ -75,7 +78,7 @@ def _run() -> Run:
         imported=False,
         labels=(),
         defined_at=(),
-        artifacts=(LIB,),
+        artifacts=(),
         sources=(Source(path=GEN, generated=True, language="C"),),
     )
     return Run(
@@ -135,8 +138,13 @@ def _link(ctx: AnalyzeContext) -> str:
     return action.id
 
 
+def _sections(report: Report) -> dict[str, Section]:
+    """The sections the plugins wrote, the core's left out."""
+    return {k: v for k, v in report.sections.items() if not k.startswith("core.")}
+
+
 def _status(result: Analysed, plugin_id: str) -> PluginStatus:
-    return next(s for s in result.report.plugins if s.id == plugin_id)
+    return next(s for s in plugin_statuses(result.report) if s.id == plugin_id)
 
 
 def test_a_plugin_reads_the_run_it_is_given_with_roots_that_never_resolve() -> None:
@@ -152,7 +160,7 @@ def test_a_plugin_reads_the_run_it_is_given_with_roots_that_never_resolve() -> N
     result = _analyze(Probe("acme.a", body))
     given = _run()
     assert seen == [replace(given, roots=replace(given.roots, resolve=False))]
-    assert [s.id for s in result.report.plugins] == ["acme.a"]
+    assert [s.id for s in plugin_statuses(result.report)] == ["acme.a"]
 
 
 def test_file_and_target_nodes_are_derived_from_the_run_and_the_same_for_everyone() -> None:
@@ -425,7 +433,7 @@ def test_a_failing_plugin_leaves_no_nodes_edges_ext_or_section_but_others_stay()
     assert [e.node.id for e in result.graph.nodes] == [link_id("a::@1")]
     assert result.graph.edges == ()
     assert result.graph.nodes[0].ext == {"acme.a": {"keep": 1}}
-    assert result.report.sections == {}
+    assert _sections(result.report) == {}
 
 
 def test_a_node_a_failed_plugin_made_is_made_again_by_the_next_plugin_that_asks() -> None:
@@ -483,7 +491,7 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
     assert report.sections["acme.a"].data == {"names": ["a", "b"]}
     assert report.sections["acme.b"].data == {"n": [1, None]}
     assert report.header == HEADER
-    assert [s.status for s in report.plugins] == ["ok", "ok"]
+    assert [s.status for s in plugin_statuses(report)] == ["ok", "ok"]
 
 
 def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
@@ -513,7 +521,7 @@ def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
         reads=("action", "belongs_to", "ext:acme.reader"),
         writes=("ext:acme.reader",),
     )
-    result = _analyze(core_execution_graph.PLUGIN, reader, run=_compiled(), top=7)
+    result = _analyze(reader, run=_compiled(), top=7)
     assert _status(result, "acme.reader").status == "ok", _status(result, "acme.reader")
     assert seen["kinds"] == ["compile", "link"]
     assert seen["ext"] == {"hot": True}
@@ -534,7 +542,7 @@ def test_setting_a_section_twice_is_refused() -> None:
     status = _status(result, "acme.a")
     assert status.status == "failed"
     assert "twice" in (status.message or "")
-    assert result.report.sections == {}
+    assert _sections(result.report) == {}
 
 
 @pytest.mark.parametrize("bad", [{"x": {1}}, object(), float("nan")])
@@ -548,7 +556,7 @@ def test_data_that_is_not_json_fails_the_plugin(bad: object) -> None:
     status = _status(result, "acme.a")
     assert status.status == "failed"
     assert "not JSON" in (status.message or "")
-    assert result.report.sections == {}
+    assert _sections(result.report) == {}
 
 
 def test_a_version_below_one_fails_the_plugin() -> None:
@@ -587,8 +595,8 @@ def test_a_failed_plugins_section_is_dropped_and_its_reader_skipped() -> None:
 
     reader = Probe("acme.b", _never, reads=("section:acme.a",), writes=("section:acme.b",))
     report = _analyze(Probe("acme.a", writes_then_fails, writes=("section:acme.a",)), reader).report
-    assert report.sections == {}
-    assert [(s.id, s.status, s.message) for s in report.plugins] == [
+    assert _sections(report) == {}
+    assert [(s.id, s.status, s.message) for s in plugin_statuses(report)] == [
         ("acme.a", "failed", "RuntimeError: boom"),
         ("acme.b", "skipped", 'needs "section:acme.a" from acme.a, which failed'),
     ]
@@ -631,7 +639,7 @@ def test_a_skip_goes_down_the_chain_and_names_the_root_failure() -> None:
     middle = Probe("acme.b", _thing("acme.b"), reads=("acme.a.n",), writes=("acme.b.n",))
     last = Probe("acme.c", _never, reads=("acme.b.n",), writes=("section:acme.c",))
     report = _analyze(root, middle, last).report
-    assert [(s.id, s.status, s.message) for s in report.plugins] == [
+    assert [(s.id, s.status, s.message) for s in plugin_statuses(report)] == [
         ("acme.a", "failed", "RuntimeError: boom"),
         ("acme.b", "skipped", 'needs "acme.a.n" from acme.a, which failed'),
         (
@@ -660,7 +668,7 @@ def test_one_failed_writer_of_a_type_skips_its_readers_though_another_ended_ok()
     good = Probe("acme.good", fine, reads=("action",), writes=("file", "reads"))
     bad = Probe("acme.bad", _boom, writes=("reads",))
     reader = Probe("acme.reader", _never, reads=("reads",), writes=("section:acme.reader",))
-    result = _analyze(core_execution_graph.PLUGIN, good, bad, reader, run=_compiled())
+    result = _analyze(good, bad, reader, run=_compiled())
     assert _status(result, "acme.good").status == "ok"
     assert _status(result, "acme.reader").message == 'needs "reads" from acme.bad, which failed'
 
@@ -748,14 +756,14 @@ def test_each_graph_and_section_call_refuses_a_type_the_plugin_did_not_declare(
     result = _analyze(Probe("acme.a", call, writes=("action",)))
     status = _status(result, "acme.a")
     assert (status.status, status.message) == ("failed", f"PluginError: plugin acme.a {refused}")
-    assert (result.graph.nodes, result.graph.edges, result.report.sections) == ((), (), {})
+    assert (result.graph.nodes, result.graph.edges, _sections(result.report)) == ((), (), {})
 
 
 def test_node_of_a_missing_id_is_none_if_its_type_is_read_and_refused_if_not() -> None:
     """The id names the type, so a missing node is checked as an existing one is."""
     seen: list[object] = []
     reader = Probe("acme.a", lambda ctx: seen.append(ctx.node(link_id("z::@1"))), reads=("action",))
-    assert _status(_analyze(core_execution_graph.PLUGIN, reader), "acme.a").status == "ok"
+    assert _status(_analyze(reader), "acme.a").status == "ok"
     assert seen == [None]
 
     stranger = Probe("acme.a", lambda ctx: ctx.node(link_id("z::@1")))
@@ -839,7 +847,7 @@ def test_a_plugin_that_catches_the_refusal_still_fails_and_loses_what_it_wrote()
     assert [e.node.id for e in result.graph.nodes] == [link_id("a::@1")]
     assert result.graph.edges == ()
     assert result.graph.nodes[0].ext == {"acme.a": {"keep": 1}}
-    assert result.report.sections == {}
+    assert _sections(result.report) == {}
 
 
 def _writes_nothing(ctx: AnalyzeContext) -> None:
@@ -851,7 +859,7 @@ def test_a_plugin_that_declares_its_section_and_writes_none_fails() -> None:
     lazy = Probe("acme.a", _writes_nothing, writes=("section:acme.a",))
     reader = Probe("acme.b", _never, reads=("section:acme.a",), writes=("section:acme.b",))
     report = _analyze(lazy, reader).report
-    assert [(s.id, s.status, s.message) for s in report.plugins] == [
+    assert [(s.id, s.status, s.message) for s in plugin_statuses(report)] == [
         (
             "acme.a",
             "failed",
@@ -903,7 +911,7 @@ def test_a_node_or_edge_of_an_undeclared_type_is_refused_whether_it_exists_or_no
         for id_ in ("acme.a", "acme.z")
     ]
     result = _analyze(probes[0], Probe("acme.m", make, writes=("file",)), probes[1])
-    assert [(s.id, s.status, s.message) for s in result.report.plugins] == [
+    assert [(s.id, s.status, s.message) for s in plugin_statuses(result.report)] == [
         ("acme.a", "failed", f"PluginError: plugin acme.a uses {refused} in its reads or writes"),
         ("acme.m", "ok", None),
         ("acme.z", "failed", f"PluginError: plugin acme.z uses {refused} in its reads or writes"),

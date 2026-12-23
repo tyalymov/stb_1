@@ -22,7 +22,7 @@ from longpole.plugins.api import AnalyzeContext, Plugin
 from longpole.store import Store
 from tests.support.captures import sample_pass
 from tests.support.plugins import Probe, install_plugin
-from tests.support.runs import analysed, run_of
+from tests.support.runs import analysed, plugin_statuses, run_of
 
 DOCS = Path(__file__).parent.parent / "docs"
 GUIDE = DOCS / "plugins.md"
@@ -223,7 +223,7 @@ def test_a_plugin_outside_its_declarations_fails_with_the_guides_message(
     plugin: Probe, message: str
 ) -> None:
     """An undeclared read and a declared section never written fail the plugin, as quoted."""
-    (status,) = analysed(run_of(), cast("Plugin", plugin)).report.plugins
+    (status,) = plugin_statuses(analysed(run_of(), cast("Plugin", plugin)).report)
     assert (status.status, status.message) == ("failed", f"PluginError: {_quoted(message)}")
 
 
