@@ -1,14 +1,82 @@
 """The ``core.sizes`` plugin: sizes of what the build produced, by kind, by target and by file.
 
 CMake records the size of every output a command wrote, and ``core.files``
-turned each output into a file node with an edge from the action that wrote
-it. This plugin arranges those numbers so that a report can say what is large.
-A file counts once, at the size the last command left it at, so a static
-library that ``ar`` creates and ``ranlib`` rewrites is one artifact.
+turned each output into a file node with a ``writes`` edge from the action that
+wrote it. This plugin arranges those numbers so that a report can say what is
+large. It reads the ``action``, ``file`` and ``target`` nodes and the
+``belongs_to`` and ``writes`` edges, and writes only its section.
 
-The kind of an artifact comes from the action that wrote it. A compile writes
-an object, a custom command a generated file. A link writes what its target
-is, as the File API says, and for a link with no target the file extension decides.
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+command that generates ``version.h``. The parts that matter here:
+
+    add_custom_command(OUTPUT version.h
+      COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/version.h.in version.h
+      DEPENDS version.h.in)
+    add_library(util STATIC util.c)
+    add_executable(app main.c ${CMAKE_CURRENT_BINARY_DIR}/version.h)
+
+The link of ``util`` is four commands, and each one recorded ``libutil.a``
+with its size at the end:
+
+    build:2  cmake -E rm -f libutil.a      0 bytes
+    build:3  ar qc libutil.a util.c.o    696 bytes
+    build:4  ranlib libutil.a            696 bytes
+    build:5  cmake -E touch libutil.a    696 bytes
+
+Before the plugin, the graph holds a file node for each output, with the size
+in bytes the last command left it at, and a ``writes`` edge from its action.
+Each action drawn under a target has a ``belongs_to`` edge to it. For
+``version.h`` that edge comes from ``core.custom``, since the file is a source
+of ``app``. ``@6890...`` is the File API id of the ``src`` directory,
+shortened:
+
+    target:app::@6890...    (File API type EXECUTABLE)
+    |-- compile:app::@6890...:source:main.c  --writes-->  CMakeFiles/app.dir/main.c.o    576
+    |-- link:app::@6890...                   --writes-->  app                          16880
+    `-- custom:build:version.h               --writes-->  version.h                       18
+
+    target:util::@6890...   (File API type STATIC_LIBRARY)
+    |-- compile:util::@6890...:source:util.c --writes-->  CMakeFiles/util.dir/util.c.o   512
+    `-- link:util::@6890...                  --writes-->  libutil.a                      696
+
+The source files ``main.c``, ``util.c`` and ``CMakeLists.txt`` are file nodes
+too, but no action wrote them and they have no size, so they are not
+artifacts. After the plugin, the ``core.sizes`` section holds:
+
+    total_bytes  18682
+
+    by_kind      kind        count  total_bytes
+                 executable      1        16880
+                 library         1          696
+                 object          2         1088
+                 generated       1           18
+
+    by_target    target  count  total_bytes
+                 app         3        17474
+                 util        2         1208
+
+    largest      path                                size  kind        target
+                 build/app                          16880  executable  app
+                 build/libutil.a                      696  library     util
+                 build/CMakeFiles/app.dir/main.c.o    576  object      app
+                 build/CMakeFiles/util.dir/util.c.o   512  object      util
+                 build/version.h                       18  generated   app
+
+The rules behind it:
+
+* A file counts once, at the size the last command left it at, so a static
+  library that ``ar`` creates and ``ranlib`` rewrites is one artifact of 696
+  bytes.
+* Only a file that has a size and a writer is an artifact. A file with several
+  writers goes to the one that wrote it last in graph order.
+* The kind comes from the action that wrote the file. A compile writes an
+  object, a custom command a generated file. A link writes what its target is,
+  as the File API says. For a link with no target the file extension decides.
+* An artifact is charged to the target of the action that wrote it, objects
+  and generated files included. A generator that belongs to no target is
+  charged to none.
+* ``by_kind`` follows :data:`KIND_ORDER`. ``by_target`` and ``largest`` are
+  largest first and hold at most ``--top`` rows each.
 """
 
 from __future__ import annotations
