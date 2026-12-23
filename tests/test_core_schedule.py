@@ -43,7 +43,7 @@ def _generated(id_: str, source: str, **kwargs: object) -> Command:
 
 
 def test_a_compile_waits_for_the_custom_that_made_its_source_and_a_link_for_its_objects() -> None:
-    """R1: reads and writes of one file give a wait, with the commands of both edges as facts."""
+    """R1: reads and writes of one file give a ``data`` wait, the commands of both as facts."""
     result = _analyze(
         run_of(
             command("build:1", "custom", start=0, outputs=("gen.c",)),
@@ -62,6 +62,7 @@ def test_a_compile_waits_for_the_custom_that_made_its_source_and_a_link_for_its_
     assert first.origin == "modeled"
     assert first.reason.facts == ("command:build:2", "command:build:1")
     assert first.reason.text == "compile gen.c reads gen.c, written by custom command gen.c"
+    assert {e.cause for e in waits.values()} == {"data"}
     assert _warnings(result) == ()
 
 
@@ -90,7 +91,10 @@ def _chain() -> Run:
 
 
 def test_a_compile_waits_for_the_custom_of_a_target_it_is_ordered_after_transitively() -> None:
-    """R2a: c is ordered after a through b; the reason holds the chain and the nearest call."""
+    """R2a: c is ordered after a through b; the reason holds the chain and the nearest call.
+
+    The wait follows from the build order, so its cause is ``order``.
+    """
     waits = _waits(_analyze(_chain()))
     edge = waits[("compile:c::@1:source:c.c", "custom:build:a.h")]
     assert (
@@ -104,6 +108,7 @@ def test_a_compile_waits_for_the_custom_of_a_target_it_is_ordered_after_transiti
         "command:build:1",
     )
     assert [(f.line, f.command) for f in edge.reason.at] == [(49, "target_link_libraries")]
+    assert edge.cause == "order"
     assert ("compile:b::@1:source:b.c", "custom:build:a.h") in waits
 
 
@@ -270,11 +275,12 @@ def _tests(second_start: int) -> Run:
 
 
 def test_tests_that_never_overlapped_wait_for_each_other_in_order() -> None:
-    """R3: ctest without -j; each test waits for the one that started before it."""
+    """R3: ctest without -j; each test waits for the one that started before it (``session``)."""
     result = _analyze(_tests(20))
     waits = _waits(result)
     assert set(waits) == {("test:two", "test:one"), ("test:three", "test:two")}
     assert waits[("test:two", "test:one")].reason.text == "ctest ran the tests one after another"
+    assert {e.cause for e in waits.values()} == {"session"}
 
 
 def test_tests_that_overlapped_wait_for_nothing() -> None:
@@ -283,7 +289,11 @@ def test_tests_that_overlapped_wait_for_nothing() -> None:
 
 
 def test_a_file_reason_beats_a_target_reason_for_the_same_pair() -> None:
-    """A compile of its own target's generated source: the file is the better reason."""
+    """A compile of its own target's generated source: the file is the better reason.
+
+    The target rule gives the same pair, as the custom command is one of the
+    compile's own target; the file rule wins, and with it the cause ``data``.
+    """
     result = _analyze(
         run_of(
             command("build:1", "custom", start=0, outputs=("gen.c",)),
@@ -293,6 +303,7 @@ def test_a_file_reason_beats_a_target_reason_for_the_same_pair() -> None:
     )
     edge = _waits(result)[("compile:a::@1:build:gen.c", "custom:build:gen.c")]
     assert " reads gen.c, written by " in edge.reason.text
+    assert edge.cause == "data"
 
 
 def test_a_wait_that_the_measured_times_rule_out_is_dropped_with_a_warning() -> None:

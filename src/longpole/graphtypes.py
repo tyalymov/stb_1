@@ -32,6 +32,15 @@ ReadKind = Literal["explicit", "discovered", "order_only", "tool"]
 * tool: a program the action ran to do its work, such as a code generator.
 """
 
+WaitCause = Literal["data", "order", "resource", "session"]
+"""Why an action waited for another, on a ``waited_for`` edge:
+
+* data: it read a file the other wrote;
+* order: the build ordered it after the other, as the target graph says;
+* resource: both needed a resource the build had too little of;
+* session: the session ran them one after another, as ``ctest`` without ``-j`` does.
+"""
+
 EDGE_ENDS: Final[Mapping[str, tuple[frozenset[str], frozenset[str]]]] = {
     "belongs_to": (frozenset({"action"}), frozenset({"target"})),
     "writes": (frozenset({"action"}), frozenset({"file"})),
@@ -162,6 +171,7 @@ class Edge:
         origin: How the relation is known.
         reason: Why it exists.
         kind: How the action read the file, on a ``reads`` edge; ``None`` on any other.
+        cause: Why the waiter waited, on a ``waited_for`` edge; ``None`` on any other.
     """
 
     type: str
@@ -170,6 +180,7 @@ class Edge:
     origin: Origin
     reason: Reason
     kind: ReadKind | None = None
+    cause: WaitCause | None = None
 
 
 def target_node_id(fileapi_id: str) -> str:

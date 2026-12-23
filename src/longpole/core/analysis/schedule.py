@@ -102,7 +102,8 @@ The rules behind it, strongest reason first:
 * session: tests that ran one after another, as ``ctest`` does without
   ``-j``, each waited for the one before.
 
-When several rules give the same pair, the strongest wins. A wait the
+When several rules give the same pair, the strongest wins. The rule gives
+the edge its cause: file gives ``data``, target ``order``, session ``session``. A wait the
 measured times rule out is dropped (the rules over-approximate, and a wait
 that did not happen must not sit on a critical path). A cycle, which only bad
 data can make, is broken at its weakest edge. Not modeled: ``DEPENDS`` of
@@ -120,7 +121,7 @@ from itertools import pairwise
 from typing import TYPE_CHECKING, Literal
 
 from longpole.core.analysis.critical_path import describe
-from longpole.graphtypes import ActionNode, FileNode, Reason, TargetNode, action_span
+from longpole.graphtypes import ActionNode, FileNode, Reason, TargetNode, WaitCause, action_span
 from longpole.run import Backtrace, Command, TargetEdge
 
 if TYPE_CHECKING:
@@ -137,6 +138,9 @@ _Rule = Literal["file", "target", "session"]
 
 _RULES: tuple[_Rule, ...] = ("file", "target", "session")
 """Rules from the strongest reason to the weakest."""
+
+_CAUSES: dict[_Rule, WaitCause] = {"file": "data", "target": "order", "session": "session"}
+"""The cause each rule gives a wait."""
 
 _DIRECT = ("links", "orders", "compiles_with")
 """Kinds of target edge that name a call in a ``CMakeLists.txt``."""
@@ -224,7 +228,15 @@ def add_waits(graph: ExecutionGraph) -> tuple[str, ...]:
     )
     _break_cycles(kept, warnings, labels)
     for key in sorted(kept):
-        graph.add_edge("waited_for", key[0], key[1], origin="modeled", reason=kept[key].reason)
+        wait = kept[key]
+        graph.add_edge(
+            "waited_for",
+            wait.waiter,
+            wait.waited,
+            origin="modeled",
+            reason=wait.reason,
+            cause=_CAUSES[wait.rule],
+        )
     return tuple(warnings)
 
 

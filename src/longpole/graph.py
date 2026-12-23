@@ -29,6 +29,7 @@ from longpole.graphtypes import (
     ReadKind,
     Reason,
     TargetNode,
+    WaitCause,
     file_node_id,
     target_node_id,
 )
@@ -154,6 +155,7 @@ class ExecutionGraph:
         origin: Origin,
         reason: Reason,
         kind: ReadKind | None = None,
+        cause: WaitCause | None = None,
         by: str = CORE,
     ) -> Edge:
         """Add an edge; core types are open to every author, its own are ``<plugin id>.<name>``.
@@ -162,7 +164,8 @@ class ExecutionGraph:
             PluginError: An end is not a node; the type is neither core nor the
                 plugin's own; an end of a core edge has a type that
                 :data:`~longpole.graphtypes.EDGE_ENDS` does not allow; a ``reads``
-                edge has no known ``kind``, or another edge has one; the origin
+                edge has no known ``kind``, or another edge has one; the same for a
+                ``waited_for`` edge and its ``cause``; the origin
                 is unknown; the reason has no facts, or a fact does not lead
                 anywhere in the run; the edge already exists.
         """
@@ -192,6 +195,16 @@ class ExecutionGraph:
                 f"{by} added edge {type_} {source} -> {target} with kind {kind!r}; "
                 "only a reads edge has a kind"
             )
+        if type_ == "waited_for" and cause not in get_args(WaitCause):
+            raise PluginError(
+                f"{by} added edge waited_for {source} -> {target} with cause {cause!r}; "
+                f"a waited_for edge has one of {get_args(WaitCause)}"
+            )
+        if type_ != "waited_for" and cause is not None:
+            raise PluginError(
+                f"{by} added edge {type_} {source} -> {target} with cause {cause!r}; "
+                "only a waited_for edge has a cause"
+            )
         if origin not in get_args(Origin):
             raise PluginError(f"edge origin {origin!r} is not one of {get_args(Origin)}")
         if not reason.facts:
@@ -204,7 +217,13 @@ class ExecutionGraph:
         if self._graph.has_edge(source, target, key=type_):
             raise PluginError(f"plugin {by} added edge {type_} {source} -> {target} twice")
         edge = Edge(
-            type=type_, source=source, target=target, origin=origin, reason=reason, kind=kind
+            type=type_,
+            source=source,
+            target=target,
+            origin=origin,
+            reason=reason,
+            kind=kind,
+            cause=cause,
         )
         self._put_edge(edge, by)
         return edge

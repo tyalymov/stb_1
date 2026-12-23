@@ -164,8 +164,9 @@ not know (a run with no configure recorded) stands in for the File API id in
 
 ### Edges
 
-An edge has `type`, `source`, `target`, `origin`, `reason` and `kind`. There
-is at most one edge per `(type, source, target)`. `kind` is set on a `reads`
+An edge has `type`, `source`, `target`, `origin`, `reason`, `kind` and
+`cause`. There is at most one edge per `(type, source, target)`. `cause` is
+set on a `waited_for` edge only ([Waits](#waits)). `kind` is set on a `reads`
 edge only and says how the action read the file:
 
 - `explicit`: an input the build declares. The core sets it for the source of
@@ -244,7 +245,9 @@ recorded. A link that takes objects of another target (an `OBJECT` library,
 `core.schedule` models Ninja: unlimited cores, a command starts when what it
 needs has ended. A longest path over `waited_for` with each action weighted by
 `action_span` is a lower bound of the build time. There are three rules. When
-several give the same pair, the strongest reason is kept:
+several give the same pair, the strongest reason is kept. The rule gives the
+wait its `cause`: file gives `data`, target `order`, session `session`
+(nothing sets `resource` yet):
 
 1. File: an action that reads a file waits for each action that wrote it. The
    facts are the commands of both edges. The text names actions by what they
