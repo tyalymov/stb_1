@@ -48,9 +48,9 @@ def discovered(result: Analysed) -> dict[tuple[str, str], EdgeEntry]:
     }
 
 
-def with_clang(run: Run, *, top: int = 10) -> Analysed:
+def with_clang(run: Run) -> Analysed:
     """Analyze the run with the core and ``clang``."""
-    return analysed(run, PLUGIN, top=top)
+    return analysed(run, PLUGIN)
 
 
 def traced(
@@ -59,7 +59,6 @@ def traced(
     *,
     compiles: int = 2,
     roots: PathRoots | None = None,
-    top: int = 10,
 ) -> Analysed:
     """Analyze a run of compiles ``build:1`` (``a.cpp``), ``build:2``, ... with these traces.
 
@@ -78,7 +77,7 @@ def traced(
         source = f"{'abcdef'[n - 1]}.cpp"
         commands.append(command(f"build:{n}", "compile", target="app", source=source, trace=file))
     run = run_of(*commands)
-    return with_clang(replace(run, roots=roots or run.roots), top=top)
+    return with_clang(replace(run, roots=roots or run.roots))
 
 
 def two_traces() -> dict[int, str]:

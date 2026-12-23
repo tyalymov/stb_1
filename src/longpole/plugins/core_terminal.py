@@ -54,9 +54,6 @@ lines in place of the box characters and the long reasons cut at ``...``:
     ...
     timeline: 14 commands, 7 actions, 6 waits; `longpole export --perfetto PATH` shows them
 
-The ``clang`` section at the end of the same output is drawn by the ``clang``
-plugin, see :mod:`longpole.plugins.clang`.
-
 The rules behind it:
 
 * Paths are shown absolute, joined with the roots of the build. A directory that

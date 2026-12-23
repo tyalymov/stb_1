@@ -12,9 +12,11 @@ command (``Command.trace``), and writes:
 - a ``file`` node for each header, shared by all compiles and with the core:
   a header the build wrote is the node of that output;
 - a ``reads`` edge of kind ``discovered`` from each header to each compile that
-  read it, with the time of that header in that compile in ``ext["clang"]``;
-- the ``clang`` section, and the terminal and Markdown tables of that section
-  (see :mod:`longpole.plugins.clang.render`).
+  read it, with the time of that header in that compile in ``ext["clang"]``.
+
+A header is a plain dependency of the compile in the graph. The times are an
+opaque blob in ``ext["clang"]``: longpole itself never reads them, and the
+plugin writes no section and draws nothing in export.
 
 Example: the project of :mod:`longpole.core.graph`, in which main.c
 includes stdio.h and the generated version.h:
@@ -72,15 +74,14 @@ and version.h through the node the core made for the custom command's output:
 The schedule then has compile main.c wait for the custom command by the file
 rule, cause ``data``, "compile main.c reads version.h, written by custom command
 version.h"; without the plugin it waits by the target rule, cause ``order``, "a
-command of its own target". The section ranks what the traces measured, and the
-export prints it.
+command of its own target".
 
 With the default granularity of 500 us, as in ``-DCMAKE_C_FLAGS=-ftime-trace``
 alone in /tmp/lp-demo2, the trace keeps only the headers that took 500 us or
 more: main.c reads 15 SDK headers, stdio.h among them, but not version.h, so
 it waits for the custom command by the target rule again. When no header is
-left at all, the section has the hint "the traces report include time but hold
-no include events: lower -ftime-trace-granularity (the default is 500 us)".
+left at all, the plugin warns "the traces report include time but hold no
+include events: lower -ftime-trace-granularity (the default is 500 us)".
 
 The rules behind it:
 
@@ -91,36 +92,31 @@ The rules behind it:
   core already has that read as ``explicit``.
 * All times are integer microseconds, as in the trace; a header that costs
   under a millisecond is the common case.
-* The section ranks headers by their inclusive time added up over all
-  compiles, then the most expensive compiles, then the phases added up. The
-  inclusive times of different headers overlap, because a header that includes
-  another holds its time, so the column must not be summed; the self time is
-  the one that adds up.
+* ``us`` of a header is inclusive: it holds the time of the headers it
+  includes, so the ``us`` of different headers must not be added up;
+  ``self_us`` adds up.
 * A trace that cannot be used is a warning, not a failure: the plugin fails
   only on its own bugs. So is a trace whose command belongs to no compile
-  action, and a second trace of one action.
+  action, and a second trace of one action. With no trace at all, or with
+  include time but no include events, the plugin warns how to get them.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
 from longpole import __version__
 from longpole.graphtypes import ActionNode, Reason
-from longpole.jsonfields import FieldError, load_dataclass
 from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext, ExportContext
-from longpole.plugins.clang.trace import Include, Phase, TraceSummary, summarize
+from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
+from longpole.plugins.clang.trace import Include, TraceSummary, summarize
 from longpole.run import Command
 
 ID = "clang"
-
-SECTION_VERSION = 1
-"""Format version of the section data."""
 
 NO_TRACES_HINT = (
     "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) "
@@ -130,62 +126,6 @@ NO_HEADERS_HINT = (
     "the traces report include time but hold no include events: "
     "lower -ftime-trace-granularity (the default is 500 us)"
 )
-
-
-@dataclass(frozen=True, kw_only=True)
-class HeaderCost:
-    """One header over all traced compiles.
-
-    Attributes:
-        path: The header.
-        total_us: Inclusive time added up over compiles. It overlaps with the
-            time of the headers that include this one or that it includes.
-        self_us: ``total_us`` without the time of headers it includes directly;
-            the one that can be added up.
-        tus: In how many compiles the header was included.
-        max_us: Inclusive time in the compile that spent most in it.
-        worst: Action id of that compile.
-    """
-
-    path: RootedPath
-    total_us: int
-    self_us: int
-    tus: int
-    max_us: int
-    worst: str
-
-
-@dataclass(frozen=True, kw_only=True)
-class CompileCost:
-    """The totals of one traced compile; a time is ``None`` when the trace has none."""
-
-    action: str
-    source: RootedPath | None
-    compiler_us: int | None
-    frontend_us: int | None
-    backend_us: int | None
-    headers_us: int | None
-
-
-@dataclass(frozen=True, kw_only=True)
-class ClangSection:
-    """The data of the ``clang`` section; all times are microseconds.
-
-    Attributes:
-        traced: Compile actions that have a trace.
-        untraced: Compile actions that have none.
-        headers: Headers by total inclusive time, at most ``--top``.
-        compiles: Compiles by compiler time, longest first, at most ``--top``.
-        phases: Phases added up over all compiles, longest first, at most ``--top``.
-        hints: What to change when the section is empty or thin.
-    """
-
-    traced: int
-    untraced: int
-    headers: tuple[HeaderCost, ...]
-    compiles: tuple[CompileCost, ...]
-    phases: tuple[Phase, ...]
-    hints: tuple[str, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -211,33 +151,23 @@ class Clang:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        formats: The formats the export hook draws.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    formats: tuple[str, ...] = ("terminal", "markdown")
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Add what the traces measured to the graph, then rank headers and compiles by it."""
+        """Add what the traces of the compiles measured to the graph."""
         compiles = [
             node
             for node in ctx.nodes("action")
             if isinstance(node, ActionNode) and node.kind == "compile"
         ]
-        warnings: list[str] = []
-        traced = self._add_traces(ctx, compiles, warnings)
-        self._write_section(ctx, traced, untraced=len(compiles) - len(traced))
-        return tuple(warnings)
-
-    def _add_traces(
-        self, ctx: AnalyzeContext, compiles: Sequence[ActionNode], warnings: list[str]
-    ) -> list[_Traced]:
-        """Write the phases of each traced compile and the headers it read; return what was used."""
         by_command = {command_id: node for node in compiles for command_id in node.commands}
         # Many compiles include the same headers, and rooting them was a third of the trace work.
         rooted = lru_cache(maxsize=None)(ctx.run.roots.rooted)
+        warnings: list[str] = []
         traced: dict[str, _Traced] = {}
         for command in ctx.run.commands:
             if command.trace is None:
@@ -255,81 +185,8 @@ class Clang:
                 if found is not None:
                     _add_trace(ctx, found, command)
                     traced[action.id] = found
-        return list(traced.values())
-
-    def _write_section(
-        self, ctx: AnalyzeContext, traced: Sequence[_Traced], *, untraced: int
-    ) -> None:
-        """Rank the headers and compiles by the time the traces measured."""
-        # Per header: (total, self, compiles, max, action of max).
-        sums: dict[RootedPath, tuple[int, int, int, int, str]] = {}
-        for compile_ in traced:
-            for path, include in compile_.headers.items():
-                us, self_us, action = include.us, include.self_us, compile_.action.id
-                total, own, tus, top, worst = sums.get(path, (0, 0, 0, -1, ""))
-                if us > top or (us == top and action < worst):
-                    top, worst = us, action
-                sums[path] = (total + us, own + self_us, tus + 1, top, worst)
-        headers = [
-            HeaderCost(path=path, total_us=total, self_us=own, tus=tus, max_us=top, worst=worst)
-            for path, (total, own, tus, top, worst) in sums.items()
-        ]
-        headers.sort(key=lambda h: (-h.total_us, h.path.root, h.path.path))
-        compiles = [
-            CompileCost(
-                action=c.action.id,
-                source=c.action.source,
-                compiler_us=c.summary.compiler_us,
-                frontend_us=c.summary.frontend_us,
-                backend_us=c.summary.backend_us,
-                headers_us=c.summary.headers_us,
-            )
-            for c in traced
-        ]
-        compiles.sort(key=lambda c: (-(c.compiler_us or 0), c.action))
-        hints: list[str] = []
-        if not traced:
-            hints.append(NO_TRACES_HINT)
-        elif not headers and any(c.summary.headers_us for c in traced):
-            # Without Total Source time, the compiles may simply be C files with no includes.
-            hints.append(NO_HEADERS_HINT)
-        ctx.set_section(
-            ClangSection(
-                traced=len(traced),
-                untraced=untraced,
-                headers=tuple(headers[: ctx.top]),
-                compiles=tuple(compiles[: ctx.top]),
-                phases=_sum_phases(c.summary for c in traced)[: ctx.top],
-                hints=tuple(hints),
-            ),
-            version=SECTION_VERSION,
-        )
-
-    def export(self, ctx: ExportContext) -> tuple[str, ...]:
-        """Draw the section as a table for the terminal and Markdown.
-
-        A section of another version, or whose data does not fit, is left to
-        the generic tree, and the plugin says so in a warning.
-        """
-        section = ctx.section(ID)
-        if section is None:
-            return ()
-        if section.version != SECTION_VERSION:
-            return (f"{ID}: section version {section.version} is not known, shown as a tree",)
-        try:
-            data = load_dataclass(ClangSection, section.data)
-        except FieldError as exc:
-            return (f"{ID}: not drawn as a table, the data does not fit: {exc}",)
-        from longpole.plugins.clang import render  # rich stays out of a plain import
-
-        header = ctx.report.header
-        text = (
-            render.terminal(header, data)
-            if ctx.format == "terminal"
-            else render.markdown(header, data, ctx.rows)
-        )
-        ctx.render(ID, text)
-        return ()
+        warnings.extend(_hints(list(traced.values())))
+        return tuple(warnings)
 
 
 def _read_trace(
@@ -405,15 +262,14 @@ def _add_trace(ctx: AnalyzeContext, traced: _Traced, command: Command) -> None:
         ctx.set_ext(edge, {"us": include.us, "self_us": include.self_us, "count": include.count})
 
 
-def _sum_phases(summaries: Iterable[TraceSummary]) -> tuple[Phase, ...]:
-    sums: dict[str, tuple[int, int]] = {}
-    for summary in summaries:
-        for phase in summary.phases:
-            us, count = sums.get(phase.name, (0, 0))
-            sums[phase.name] = (us + phase.us, count + phase.count)
-    phases = [Phase(name=name, us=us, count=count) for name, (us, count) in sums.items()]
-    phases.sort(key=lambda phase: (-phase.us, phase.name))
-    return tuple(phases)
+def _hints(traced: Sequence[_Traced]) -> list[str]:
+    """What to change when the traces hold nothing or no headers."""
+    if not traced:
+        return [NO_TRACES_HINT]
+    if not any(t.headers for t in traced) and any(t.summary.headers_us for t in traced):
+        # Without Total Source time, the compiles may simply be C files with no includes.
+        return [NO_HEADERS_HINT]
+    return []
 
 
 PLUGIN = Clang()

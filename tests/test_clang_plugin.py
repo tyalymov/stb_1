@@ -12,6 +12,7 @@ import pytest
 from longpole.graph import CORE
 from longpole.paths import PathRoots
 from longpole.plugins import registry
+from longpole.plugins.clang import NO_TRACES_HINT
 from tests.support.clang import (
     LIGHT,
     discovered,
@@ -128,7 +129,10 @@ def test_a_trace_of_a_command_without_a_compile_action_is_skipped(tmp_path: Path
     result = with_clang(run_of(command("build:1", "link", target="app", trace=file)))
     assert _status(result) == "ok"
     (status,) = (p for p in result.report.plugins if p.id == "clang")
-    assert status.warnings == ("trace of build:1 belongs to no compile action, skipped",)
+    assert status.warnings == (
+        "trace of build:1 belongs to no compile action, skipped",
+        NO_TRACES_HINT,
+    )
     assert discovered(result) == {}
 
 

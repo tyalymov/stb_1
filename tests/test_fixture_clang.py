@@ -18,7 +18,7 @@ from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject
 from tests.support.reports import validate_report
-from tests.support.runs import Graph, analysed
+from tests.support.runs import EdgeEntry, Graph, analysed
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -47,14 +47,17 @@ class Built:
 
     @property
     def clang(self) -> dict[str, Any]:
-        """The data of the ``clang`` section."""
-        data: dict[str, Any] = self.report["sections"]["clang"]["data"]
-        return data
+        """The status of ``clang`` in the report."""
+        (status,) = (p for p in self.report["plugins"] if p["id"] == "clang")
+        return status
 
-    def header(self, name: str) -> dict[str, Any]:
-        """The ranked entry of the header called ``name``."""
-        (entry,) = (h for h in self.clang["headers"] if h["path"]["path"].endswith(name))
-        return entry
+    def reads(self, name: str) -> list[EdgeEntry]:
+        """The discovered reads of the header whose path ends with ``name``."""
+        return [
+            e
+            for e in self.graph.edges
+            if e.edge.kind == "discovered" and e.edge.source.endswith(name)
+        ]
 
 
 def _build(
@@ -103,7 +106,7 @@ def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
     built: Built, tmp_path_factory: pytest.TempPathFactory, cmake_binary: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:  # fmt: skip
-    """Short includes are dropped at 500 us, but heavy.hpp stays and the section is drawn."""
+    """Short includes are dropped at 500 us, but heavy.hpp stays in both compiles."""
     coarse = _build(
         tmp_path_factory.mktemp("coarse"), cmake_binary, capsys, default_granularity=True
     )
@@ -112,8 +115,8 @@ def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
         return sum(1 for e in run.graph.edges if e.edge.kind == "discovered")
 
     assert edges(coarse) < edges(built)
-    assert coarse.header("include/heavy.hpp")["tus"] == 2
-    assert coarse.clang["traced"] == 3
+    assert len(coarse.reads("include/heavy.hpp")) == 2
+    assert coarse.clang["status"] == "ok"
 
 
 def test_every_compile_has_its_phases(built: Built) -> None:
@@ -122,19 +125,19 @@ def test_every_compile_has_its_phases(built: Built) -> None:
     assert len(compiles) == 3
     for entry in compiles:
         assert entry.ext["clang"]["compiler_us"] > 0  # type: ignore[index]
-    assert built.clang["traced"] == 3
-    assert built.clang["untraced"] == 0
-    assert built.clang["hints"] == []
+    assert (built.clang["status"], built.clang["warnings"]) == ("ok", [])
+    assert "clang" not in built.report["sections"]
 
 
-def test_the_heavy_header_ranks_first_and_both_are_in_two_compiles(built: Built) -> None:
+def test_the_heavy_header_costs_more_and_both_are_in_two_compiles(built: Built) -> None:
     """heavy.hpp is the expensive one; a.cpp and b.cpp include it, a.cpp and c.cpp the light one."""
-    heavy, light = built.header("include/heavy.hpp"), built.header("include/light.hpp")
-    assert heavy["tus"] == 2
-    assert light["tus"] == 2
-    assert heavy["total_us"] > light["total_us"]
-    assert built.clang["headers"][0] == heavy
-    assert heavy["worst"] != light["worst"] or heavy["max_us"] > light["max_us"]
+    heavy, light = built.reads("include/heavy.hpp"), built.reads("include/light.hpp")
+    assert (len(heavy), len(light)) == (2, 2)
+
+    def us(reads: list[EdgeEntry]) -> int:
+        return sum(e.ext["clang"]["us"] for e in reads)  # type: ignore[index,misc]
+
+    assert us(heavy) > us(light)
 
 
 def test_a_compile_reads_only_the_headers_it_included(built: Built) -> None:
@@ -165,22 +168,9 @@ def test_each_compile_command_points_at_its_trace(built: Built) -> None:
     assert all(c.trace is not None and c.trace.is_file() for c in compiles)
 
 
-def test_export_draws_the_table_with_the_whole_selection(
-    built: Built, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """With ``core.*,clang`` the section is drawn as a table, in both formats."""
+def test_export_works_with_clang_selected(built: Built, capsys: pytest.CaptureFixture[str]) -> None:
+    """The plugin draws nothing, so the core exporters print the report as without it."""
     for extra in ([], ["--markdown=-"]):
         capsys.readouterr()
         assert main(["export", "--store", str(built.store), PLUGINS, *extra]) == 0
-        assert "heavy.hpp" in capsys.readouterr().out
-
-
-def test_export_with_clang_alone_draws_only_its_section(
-    built: Built, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Export needs only the report, so ``clang`` alone is enough."""
-    capsys.readouterr()
-    assert main(["export", "--store", str(built.store), "--plugins=clang"]) == 0
-    out = capsys.readouterr().out
-    assert "heavy.hpp" in out
-    assert "critical path" not in out
+        assert "critical path" in capsys.readouterr().out

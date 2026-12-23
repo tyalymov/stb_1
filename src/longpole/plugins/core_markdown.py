@@ -65,8 +65,6 @@ wrapped:
     _Timeline: 14 commands, 7 actions, 6 waits; `longpole export --perfetto PATH` shows them._
 
 The headline separates its parts with a middle dot (U+00B7), written as ``/`` above.
-The ``clang`` section after the timeline line is drawn by the ``clang`` plugin, see
-:mod:`longpole.plugins.clang`.
 
 The rules behind it:
 
