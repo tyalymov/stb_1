@@ -178,6 +178,17 @@ def test_a_plugin_that_reads_waited_for_and_writes_belongs_to_makes_the_guides_c
     assert str(caught.value) == _quoted(message)
 
 
+def test_a_plugin_that_reads_a_core_section_and_writes_what_its_writer_reads_is_a_cycle() -> None:
+    """The guide's second cycle: core.tests reads ``defined_in`` and writes its section."""
+    acme = Probe("acme", reads=("section:core.tests",), writes=("defined_in",))
+    with pytest.raises(PluginError) as caught:
+        engine.order([*engine.select("core.*", "analyze"), cast("Plugin", acme)])
+    assert str(caught.value) == (
+        "plugins read each other's data in a cycle: acme writes defined_in, which core.tests "
+        "reads; core.tests writes section:core.tests, which acme reads"
+    )
+
+
 @pytest.mark.parametrize(
     ("plugin", "message"),
     [
