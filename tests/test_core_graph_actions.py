@@ -100,6 +100,28 @@ def test_a_repeated_test_is_one_action_and_the_last_run_decides() -> None:
     assert actions["test:t"].session == "test"
 
 
+def test_an_action_failed_when_its_last_command_exited_non_zero() -> None:
+    """The rule of ``passed``, for every kind; the core knows no cache, placement or phases."""
+    result = _analyze(
+        run_of(
+            command("build:1", "compile", target="a", source="a.c", outputs=("a.o",), result=1),
+            command("build:2", "link", start=10, target="a", outputs=("liba.a",), result=None),
+            command("test:1", "test", session="test", start=0, test_name="t", result=1),
+            command("test:2", "test", session="test", start=10, test_name="t", result=0),
+            command("test:3", "test", session="test", start=20, test_name="u", result=2),
+            targets=[LIB],
+        )
+    )
+    actions = _actions(result)
+    assert {a.id: a.outcome for a in actions.values()} == {
+        "compile:a::@1:source:a.c": "failed",
+        "link:a::@1": "executed",
+        "test:t": "executed",
+        "test:u": "failed",
+    }
+    assert {(a.placement, a.phases) for a in actions.values()} == {("local", ())}
+
+
 def test_custom_commands_are_keyed_by_their_outputs() -> None:
     """Same outputs, in any order, are one action; no outputs means one action per command."""
     result = _analyze(

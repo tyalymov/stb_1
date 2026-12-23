@@ -124,12 +124,14 @@ Every node has `id` and `type`.
 | Type | Fields | Meaning |
 |------|--------|---------|
 | `target` | `target` | A CMake target. `target` is its File API id, the `id` of a node of `targets`. |
-| `action` | `kind`, `session`, `commands`, `source`, `language`, `outputs`, `test`, `config`, `passed` | Something the build did. `kind` is `compile`, `link`, `custom`, `test` or `install`. `commands` lists ids from `commands`, in the order they ran. `passed` is set for a test only. |
+| `action` | `kind`, `session`, `commands`, `source`, `language`, `outputs`, `test`, `config`, `passed`, `outcome`, `placement`, `phases` | Something the build did. `kind` is `compile`, `link`, `custom`, `test` or `install`. `commands` lists ids from `commands`, in the order they ran. `passed` is set for a test only. `outcome` is `executed`, `cache_hit` or `failed`; the core gives `failed` when the last command exited non-zero, `executed` otherwise. `placement` is `local` (the default) or `remote`. `phases` is the time spent in `queued`, `running` or `transferring`, each at most once; empty by default. |
 | `file` | `path`, `size`, `generated` | A file the build read or wrote. `size` is `None` when no command wrote it. |
 | `<plugin id>.<name>` | `attrs` | A node a plugin invented. `attrs` is free-form. |
 
-A node holds only what its commands measured. Relations are edges, so a
-plugin never needs to change a node another plugin made.
+A node holds only what its commands measured. Relations are edges. The one
+part of a node that changes after it is made is an action's `outcome`,
+`placement` and `phases`: `ExecutionGraph.set_action` sets them, for what
+the commands alone do not show, such as a cache hit or remote execution.
 
 Commands that wrap other commands make no action: `configure`, `generate`,
 `build`, `cmakeBuild`, `cmakeInstall` and `ctest`. They stay in `commands`.

@@ -186,4 +186,5 @@ def _action(action_id: str, group: _Group) -> ActionNode:
         test=commands[0].test_name if kind == "test" else None,
         config=next((c.config for c in commands if c.config is not None), None),
         passed=None if kind != "test" or last.result is None else last.result == 0,
+        outcome="failed" if last.result not in (0, None) else "executed",
     )

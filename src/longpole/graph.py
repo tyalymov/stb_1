@@ -13,6 +13,7 @@ import path.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any, cast, get_args
 
 import networkx as nx
@@ -21,10 +22,14 @@ from longpole.errors import PluginError
 from longpole.graphtypes import (
     EDGE_ENDS,
     ActionNode,
+    ActionPhase,
     Edge,
     FileNode,
     Node,
     Origin,
+    Outcome,
+    PhaseName,
+    Placement,
     PluginNode,
     ReadKind,
     Reason,
@@ -227,6 +232,50 @@ class ExecutionGraph:
         )
         self._put_edge(edge, by)
         return edge
+
+    def set_action(
+        self,
+        action_id: str,
+        *,
+        outcome: Outcome | None = None,
+        placement: Placement | None = None,
+        phases: tuple[ActionPhase, ...] | None = None,
+        by: str = CORE,
+    ) -> None:
+        """Set what is given of an action's outcome, placement and phases.
+
+        Every value is checked before the node changes, so a refused call changes nothing.
+
+        Raises:
+            PluginError: No action has the id; a value is not one of its type's;
+                a phase name repeats or a duration is negative.
+        """
+        node = self.node(action_id)
+        if not isinstance(node, ActionNode):
+            raise PluginError(f"{by} set attributes of {action_id!r}, which is not an action")
+        if outcome is not None and outcome not in get_args(Outcome):
+            raise PluginError(f"{by} set outcome {outcome!r}; it is one of {get_args(Outcome)}")
+        if placement is not None and placement not in get_args(Placement):
+            raise PluginError(
+                f"{by} set placement {placement!r}; it is one of {get_args(Placement)}"
+            )
+        for phase in phases or ():
+            if phase.name not in get_args(PhaseName):
+                raise PluginError(
+                    f"{by} set phase {phase.name!r}; it is one of {get_args(PhaseName)}"
+                )
+            if phase.duration_ms < 0:
+                raise PluginError(f"{by} set phase {phase.name} to {phase.duration_ms} ms")
+        names = [phase.name for phase in phases or ()]
+        if len(set(names)) < len(names):
+            raise PluginError(f"{by} set phases {names}; each name may appear once")
+        changed = replace(
+            node,
+            outcome=node.outcome if outcome is None else outcome,
+            placement=node.placement if placement is None else placement,
+            phases=node.phases if phases is None else tuple(phases),
+        )
+        self._graph.nodes[action_id]["node"] = changed
 
     def set_ext(self, element: str | Edge, data: dict[str, object], *, by: str) -> None:
         """Replace the plugin's entry in the ``ext`` of a node (by id) or an edge.

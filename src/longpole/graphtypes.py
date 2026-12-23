@@ -22,6 +22,15 @@ Origin = Literal["measured", "matched", "modeled"]
 
 ActionKind = Literal["compile", "link", "custom", "test", "install"]
 
+Outcome = Literal["executed", "cache_hit", "failed"]
+"""How an action ended: it ran, a cache gave its outputs, or its last command exited non-zero."""
+
+Placement = Literal["local", "remote"]
+"""Where an action ran: on this machine, or on a remote executor."""
+
+PhaseName = Literal["queued", "running", "transferring"]
+"""A phase an action spent time in, as remote execution reports it."""
+
 ReadKind = Literal["explicit", "discovered", "order_only", "tool"]
 """How an action read a file, on a ``reads`` edge:
 
@@ -91,6 +100,19 @@ class TargetNode:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ActionPhase:
+    """Time an action spent in one phase.
+
+    Attributes:
+        name: The phase.
+        duration_ms: How long, in milliseconds; not negative.
+    """
+
+    name: PhaseName
+    duration_ms: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class ActionNode:
     """Something the build did: one or more commands that belong together.
 
@@ -106,6 +128,11 @@ class ActionNode:
         test: Test name of a test action.
         config: Build configuration, when its commands gave one.
         passed: For a test, whether its last run exited with 0; ``None`` otherwise.
+        outcome: How it ended; the core gives ``failed`` when its last command
+            exited non-zero, ``executed`` otherwise.
+        placement: Where it ran.
+        phases: Time in each phase, one entry per phase name, in any order; empty
+            when nothing reported them.
     """
 
     type: ClassVar[str] = "action"
@@ -120,6 +147,9 @@ class ActionNode:
     test: str | None
     config: str | None
     passed: bool | None
+    outcome: Outcome = "executed"
+    placement: Placement = "local"
+    phases: tuple[ActionPhase, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

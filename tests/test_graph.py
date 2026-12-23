@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from longpole.errors import PluginError
 from longpole.graph import ExecutionGraph
-from longpole.graphtypes import ActionNode, Reason
+from longpole.graphtypes import ActionNode, ActionPhase, Reason
 from tests.support.runs import build_file, command, run_of
 
 WHY = Reason(text="because", facts=("command:build:1",))
@@ -58,3 +60,48 @@ def test_only_a_wait_has_a_cause() -> None:
     file = graph.file(build_file("x"))
     with pytest.raises(PluginError, match="only a waited_for edge has a cause"):
         graph.add_edge("writes", first, file, origin="measured", reason=WHY, cause="data")
+
+
+def test_set_action_changes_only_what_it_is_given() -> None:
+    """Outcome, placement and phases each change on their own; the rest of the node stays."""
+    graph, first, _ = _graph()
+    before = graph.node(first)
+    assert isinstance(before, ActionNode)
+    graph.set_action(first, outcome="cache_hit")
+    phases = (ActionPhase(name="queued", duration_ms=5), ActionPhase(name="running", duration_ms=0))
+    graph.set_action(first, placement="remote", phases=phases)
+    assert graph.node(first) == replace(
+        before, outcome="cache_hit", placement="remote", phases=phases
+    )
+
+
+@pytest.mark.parametrize(
+    ("element", "values", "message"),
+    [
+        ("custom:#nope", {"outcome": "failed"}, "not an action"),
+        ("file:build:x", {"outcome": "failed"}, "not an action"),
+        ("custom:#build:1", {"outcome": "skipped"}, "outcome 'skipped'"),
+        ("custom:#build:1", {"placement": "cloud"}, "placement 'cloud'"),
+        (
+            "custom:#build:1",
+            {"phases": (ActionPhase(name="waiting", duration_ms=1),)},  # type: ignore[arg-type]
+            "phase 'waiting'",
+        ),
+        ("custom:#build:1", {"phases": (ActionPhase(name="queued", duration_ms=-1),)}, "-1 ms"),
+        (
+            "custom:#build:1",
+            {"phases": (ActionPhase(name="queued", duration_ms=1),) * 2},
+            "each name may appear once",
+        ),
+    ],
+)
+def test_a_refused_set_action_changes_nothing(
+    element: str, values: dict[str, object], message: str
+) -> None:
+    """Every value is checked first: a good outcome next to a bad phase is not set either."""
+    graph, _, _ = _graph()
+    graph.file(build_file("x"))
+    before = graph.nodes()
+    with pytest.raises(PluginError, match=message):
+        graph.set_action(element, **{"outcome": "cache_hit", **values})  # type: ignore[arg-type]
+    assert graph.nodes() == before
