@@ -26,11 +26,13 @@ def select(masks: str) -> tuple[Plugin, ...]:
     """Load the built-in plugins and the ones a ``--plugins`` value chooses, in id order.
 
     The built-ins (the exporters) are always loaded, so masks choose only among
-    plugins outside the core. A mask that names ``core`` or ``core.*`` is
-    refused, since ``core.*,-core.sizes`` would otherwise look as if it
-    dropped a section. A plain mask that matches no known plugin (one for
-    a later longpole) is not an error and only gets a debug line. Only the
-    built-ins and the chosen plugins are imported.
+    plugins outside the core. A mask that names the core is refused, since
+    ``core.*,-core.sizes`` would otherwise look as if it dropped a section: an
+    id ``core`` or ``core.<name>``, or a glob that matches built-in ids and no
+    other known plugin (``core*``, ``?ore.*``, ``-[c]ore.terminal``). A plain
+    mask that matches no known plugin (one for a later longpole) is not an
+    error and only gets a debug line. Only the built-ins and the chosen
+    plugins are imported.
 
     Raises:
         UsageError: A mask is malformed or names the core.
@@ -38,15 +40,18 @@ def select(masks: str) -> tuple[Plugin, ...]:
             :func:`longpole.plugins.registry.load`).
     """
     parsed = parse_masks(masks)
+    known = registry.available()
+    core = [plugin_id for plugin_id in known if registry.is_core(plugin_id)]
+    optional = [plugin_id for plugin_id in known if not registry.is_core(plugin_id)]
     for mask in parsed:
-        if registry.is_core(mask.removeprefix("-")):
+        pattern = mask.removeprefix("-")
+        # "*" or "c*" also match the core, but they choose plugins outside it too.
+        names_core = select_ids([pattern], ["core", *core]) and not select_ids([pattern], optional)
+        if registry.is_core(pattern) or names_core:
             raise UsageError(
                 f"--plugins {masks!r}: mask {mask!r} names the core, which is always on; "
                 f"--plugins chooses only plugins outside it"
             )
-    known = registry.available()
-    core = [plugin_id for plugin_id in known if registry.is_core(plugin_id)]
-    optional = [plugin_id for plugin_id in known if not registry.is_core(plugin_id)]
     for mask in parsed:
         if not mask.startswith("-") and not select_ids([mask], optional):
             log.debug("--plugins %s matches no known plugin", mask)

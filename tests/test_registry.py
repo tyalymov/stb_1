@@ -56,11 +56,32 @@ def test_a_selected_plugin_loads_in_id_order(
     assert _ids("acme.probe,nothing.like.this") == ["acme.probe", *EXPORTERS]
 
 
-@pytest.mark.parametrize("masks", ["core.*", "acme.*,core.terminal", "-core.perfetto", "core"])
+@pytest.mark.parametrize(
+    "masks",
+    [
+        "core.*",
+        "acme.*,core.terminal",
+        "-core.perfetto",
+        "core",
+        "core.sizes",
+        "core*",
+        "?ore.*",
+        "[c]ore.terminal",
+        "-core*",
+    ],
+)
 def test_a_mask_that_names_the_core_is_a_usage_error(masks: str) -> None:
-    """The built-ins are always on; a core mask would look as if it changed something."""
+    """The built-ins are always on; a core mask or glob would look as if it changed something."""
     with pytest.raises(UsageError, match=r"names the core, which is always on"):
         _ids(masks)
+
+
+@pytest.mark.parametrize(("masks", "chosen"), [("*", ["clang"]), ("c*", ["clang"]), ("*,-c*", [])])
+def test_a_glob_that_also_matches_plugins_outside_the_core_chooses_only_those(
+    masks: str, chosen: list[str]
+) -> None:
+    """``*`` chooses every plugin outside the core, as it cannot mean the core."""
+    assert _ids(masks) == sorted([*chosen, *EXPORTERS])
 
 
 def test_an_id_that_differs_from_the_entry_point_name_is_refused(

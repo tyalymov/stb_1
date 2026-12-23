@@ -7,9 +7,10 @@ each with its author and the ``ext`` of every plugin. It enforces the rules of
 
 * ids are unique text; a node or an edge has a type of the model, and
   plugins have none of their own;
-* an action's id starts with its kind and it names known commands, at least
-  one; its outcome, placement and phases are values of the model, the same
-  on :meth:`~ExecutionGraph.add_node` and :meth:`~ExecutionGraph.set_action`;
+* an action's fields have values and types of the model, as a plugin's call
+  is not type-checked; its id starts with its kind and it names known
+  commands, at least one; its outcome, placement and phases are checked the
+  same on :meth:`~ExecutionGraph.add_node` and :meth:`~ExecutionGraph.set_action`;
 * a resource's id is ``resource:<name>`` and its capacity a whole number of at
   least 1, or ``None``;
 * an edge goes between the node types that
@@ -19,7 +20,8 @@ each with its author and the ``ext`` of every plugin. It enforces the rules of
 * every edge has a known origin and a reason with facts that lead into the
   run, and there is at most one per type, source and target;
 * a target is one of the run's; a note is text or ``None``; a note or ``ext``
-  goes only on an element that exists, and ``ext`` is JSON.
+  goes only on an element that exists, and ``ext`` is a dict with text keys
+  that JSON holds as it is.
 
 The core steps get the graph itself. Each plugin gets an
 :class:`~longpole.plugins.api.EnrichContext` over a :meth:`~ExecutionGraph.copy`
@@ -32,7 +34,6 @@ from __future__ import annotations
 
 import json
 from copy import copy as shallow_copy
-from copy import deepcopy
 from dataclasses import replace
 from typing import Any, cast, get_args
 
@@ -41,6 +42,7 @@ import networkx as nx
 from longpole.errors import PluginError
 from longpole.graphtypes import (
     EDGE_ENDS,
+    ActionKind,
     ActionNode,
     ActionPhase,
     Edge,
@@ -59,7 +61,7 @@ from longpole.graphtypes import (
     target_node_id,
 )
 from longpole.paths import RootedPath
-from longpole.run import Command, Run
+from longpole.run import Command, Run, SessionKind
 
 CORE = "core"
 """The author of what the core steps add."""
@@ -76,6 +78,8 @@ class ExecutionGraph:
 
     def __init__(self, run: Run) -> None:
         """Index the run: what a fact may point at, and what is known about files."""
+        # copy() shares every attribute with the copy but the networkx graph, so
+        # nothing here may change after this method returns.
         self._run = run
         self._graph: nx.MultiDiGraph[str] = nx.MultiDiGraph()
         self._added = 0
@@ -116,7 +120,8 @@ class ExecutionGraph:
         Raises:
             PluginError: The node is neither an action nor a resource; its id is
                 not text or is taken; the note is not text or ``None``; an
-                action's id does not start with its kind,
+                action's kind, session, commands, source or outputs are not
+                values of the model, its id does not start with its kind,
                 it has no commands or names an unknown one, or its outcome,
                 placement or phases break the rules of :meth:`set_action`; a
                 resource's id is not ``resource:<name>`` or its capacity is not a
@@ -133,6 +138,7 @@ class ExecutionGraph:
         if isinstance(node, ResourceNode):
             _check_resource(node, by)
         else:
+            _check_action(node, by)
             if node.id != node.kind and not node.id.startswith(f"{node.kind}:"):
                 raise PluginError(
                     f"{by} added action {node.id!r}; its id starts with its kind {node.kind!r}"
@@ -143,11 +149,16 @@ class ExecutionGraph:
             unknown = [c for c in node.commands if c not in self._commands]
             if unknown:
                 raise PluginError(f"{by} added action {node.id!r} with unknown commands {unknown}")
-            _check_action(node, by)
         self._put(node, by)
 
     def file(self, path: RootedPath, *, by: str = CORE) -> str:
-        """The id of the file's node, creating it from what the run knows of the file."""
+        """The id of the file's node, creating it from what the run knows of the file.
+
+        Raises:
+            PluginError: The path is not a :class:`~longpole.paths.RootedPath`.
+        """
+        if not isinstance(cast("object", path), RootedPath):
+            raise PluginError(f"{by} asked for the file {path!r}; a file is a RootedPath")
         node_id = file_node_id(path)
         if not self._graph.has_node(node_id):
             self._put(
@@ -167,7 +178,7 @@ class ExecutionGraph:
         Raises:
             PluginError: The run has no target with that File API id.
         """
-        if fileapi_id not in self._targets:
+        if not isinstance(cast("object", fileapi_id), str) or fileapi_id not in self._targets:
             raise PluginError(f"{by} asked for unknown target {fileapi_id!r}")
         node_id = target_node_id(fileapi_id)
         if not self._graph.has_node(node_id):
@@ -193,9 +204,14 @@ class ExecutionGraph:
                 :data:`~longpole.graphtypes.EDGE_ENDS`, or an end has a type it
                 does not allow; a ``reads`` edge has no known ``kind``, or another
                 edge has one; the same for a ``waited_for`` edge and its
-                ``cause``; the origin is unknown; the reason has no facts, or a
-                fact does not lead anywhere in the run; the edge already exists.
+                ``cause``; the origin is unknown; the reason is not a
+                :class:`~longpole.graphtypes.Reason` with text and facts as text,
+                it has no facts, or a fact does not lead anywhere in the run; the
+                edge already exists.
         """
+        # A plugin's call is not type-checked.
+        if not isinstance(cast("object", type_), str):
+            raise PluginError(f"{by} added an edge of type {type_!r}; a type is text")
         for end in (source, target):
             if not self._graph.has_node(end):
                 raise PluginError(f"{by} added an edge to unknown node {end!r}")
@@ -236,6 +252,11 @@ class ExecutionGraph:
             raise PluginError(
                 f"{by} added edge {type_} {source} -> {target} with origin {origin!r}; "
                 f"it is one of {get_args(Origin)}"
+            )
+        if not _is_reason(reason):
+            raise PluginError(
+                f"{by} added edge {type_} {source} -> {target} with reason {reason!r}; "
+                "it is a Reason with text and a tuple of facts as text"
             )
         if not reason.facts:
             raise PluginError(
@@ -307,15 +328,20 @@ class ExecutionGraph:
         The data is copied through JSON, so what cannot be written is refused here.
 
         Raises:
-            PluginError: The node or edge does not exist, or ``data`` cannot be
-                written as JSON.
+            PluginError: The node or edge does not exist, or ``data`` is not a
+                dict with text keys that JSON can hold (no NaN or infinity).
         """
         stored = self._written(element, by)
+        # A plugin's call is not type-checked, and JSON would turn a key 1 into "1".
+        entry = cast("object", data)
+        keys = cast("dict[object, object]", entry) if isinstance(entry, dict) else None
+        if keys is None or not all(isinstance(key, str) for key in keys):
+            raise PluginError(f"{by} wrote ext data {data!r}; it is a dict with text keys")
         try:
-            copy = cast(dict[str, object], json.loads(json.dumps(data)))
+            written = cast(dict[str, object], json.loads(json.dumps(data, allow_nan=False)))
         except (TypeError, ValueError) as exc:
             raise PluginError(f"{by} wrote ext data that is not JSON: {exc}") from exc
-        stored["ext"][by] = copy
+        stored["ext"][by] = written
 
     def ext(self, element: str | Edge) -> dict[str, object]:
         """A copy of the ``ext`` of a node or edge, all plugins' entries.
@@ -372,15 +398,16 @@ class ExecutionGraph:
 
         Nodes and edges are frozen, so both graphs share them, and so the
         indexes of the run, which nothing changes after they are built. Each
-        element's ``ext`` is copied, so a write to the copy, ``ext`` included,
-        leaves this graph as it was.
+        element's ``ext`` dict is copied, so a write to the copy leaves this
+        graph as it was; its entries are shared, as :meth:`set_ext` replaces an
+        entry whole and nothing hands out one to change.
         """
         staged = shallow_copy(self)
         staged._graph = self._graph.copy()
         for _, data in staged._node_items():
-            data["ext"] = deepcopy(data["ext"])
+            data["ext"] = dict(data["ext"])
         for _, _, _, data in staged._edge_items():
-            data["ext"] = deepcopy(data["ext"])
+            data["ext"] = dict(data["ext"])
         return staged
 
     def _node_items(self) -> list[tuple[str, dict[str, Any]]]:
@@ -418,7 +445,8 @@ class ExecutionGraph:
         """
         try:
             return self._stored(element)
-        except (KeyError, TypeError):  # TypeError: an id a plugin gave that cannot be a key
+        # TypeError: an id a plugin gave that cannot be a key; NetworkXError: a slice.
+        except (KeyError, TypeError, nx.NetworkXError):
             raise PluginError(f"{by} wrote to {_named(element)}, which does not exist") from None
 
     def _resolves(self, fact: str) -> bool:
@@ -457,6 +485,21 @@ def _is_whole(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _is_tuple_of(value: object, item: type) -> bool:
+    """Whether a value is a tuple whose items are all of one type."""
+    items = cast("tuple[object, ...]", value) if isinstance(value, tuple) else None
+    return items is not None and all(isinstance(each, item) for each in items)
+
+
+def _is_reason(reason: object) -> bool:
+    """Whether a value is a :class:`~longpole.graphtypes.Reason` of text and facts as text."""
+    return (
+        isinstance(reason, Reason)
+        and isinstance(cast("object", reason.text), str)
+        and _is_tuple_of(reason.facts, str)
+    )
+
+
 def _check_note(note: object, where: str, by: str) -> None:
     """Refuse a note that is neither text nor ``None``."""
     if note is not None and not isinstance(note, str):
@@ -475,7 +518,36 @@ def _check_resource(node: ResourceNode, by: str) -> None:
 
 
 def _check_action(action: ActionNode, by: str) -> None:
-    """Refuse an outcome, a placement or phases the model does not have."""
+    """Refuse a field of an action with a value the model does not have.
+
+    Commands, outputs and phases are tuples: a list a plugin kept could change
+    under the steps that read them later.
+    """
+    # The types say all this already, but a plugin's call is not type-checked.
+    if action.kind not in get_args(ActionKind):
+        raise PluginError(
+            f"{by} gave action {action.id!r} kind {action.kind!r}; "
+            f"it is one of {get_args(ActionKind)}"
+        )
+    if action.session not in get_args(SessionKind):
+        raise PluginError(
+            f"{by} gave action {action.id!r} session {action.session!r}; "
+            f"it is one of {get_args(SessionKind)}"
+        )
+    if not _is_tuple_of(action.commands, str):
+        raise PluginError(
+            f"{by} gave action {action.id!r} commands {action.commands!r}; "
+            "they are a tuple of command ids"
+        )
+    if not _is_tuple_of(action.outputs, RootedPath):
+        raise PluginError(
+            f"{by} gave action {action.id!r} outputs {action.outputs!r}; "
+            "they are a tuple of RootedPath"
+        )
+    if action.source is not None and not isinstance(cast("object", action.source), RootedPath):
+        raise PluginError(
+            f"{by} gave action {action.id!r} source {action.source!r}; it is a RootedPath or None"
+        )
     if action.outcome not in get_args(Outcome):
         raise PluginError(
             f"{by} gave action {action.id!r} outcome {action.outcome!r}; "
@@ -486,7 +558,6 @@ def _check_action(action: ActionNode, by: str) -> None:
             f"{by} gave action {action.id!r} placement {action.placement!r}; "
             f"it is one of {get_args(Placement)}"
         )
-    # The types say this already, but a plugin's call is not type-checked.
     phases = cast("object", action.phases)
     if not isinstance(phases, tuple):
         raise PluginError(f"{by} gave action {action.id!r} phases {phases!r}; they are a tuple")

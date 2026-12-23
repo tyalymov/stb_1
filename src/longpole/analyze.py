@@ -60,7 +60,7 @@ def analyze_run(run: Run, plugins: Sequence[EnrichHook], *, top: int) -> Analysi
     statuses: list[PluginStatus] = []
     for plugin in sorted(plugins, key=lambda p: p.id):
         staged = graph.copy()
-        context = EnrichContext(plugin_id=plugin.id, _graph=staged)
+        context = EnrichContext(plugin.id, staged)
         status = engine.run("enrich", plugin, partial(plugin.enrich, context))
         if status.status == "ok":
             graph = staged

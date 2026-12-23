@@ -207,6 +207,21 @@ def test_the_core_needs_no_plugin(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert set(report.sections) == SECTIONS
 
 
+def test_without_plugins_no_plugin_runs_or_draws(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--plugins is empty by default: an installed plugin, clang included, waits to be chosen.
+
+    The plugin fails in both hooks, so had either run, the exit code would be 1.
+    """
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.loud", source=_LOUD)
+    store = _store(tmp_path)
+    code, out, err = _analyze(capsys, "--store", str(store.root))
+    assert code == 0, err
+    assert "slowest targets" in out
+    assert read_report(_report_path(store)).plugins == ()
+
+
 def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -256,6 +271,21 @@ class Bad:
         return ()
 
 PLUGIN = Bad()
+"""
+
+_LOUD = """
+class Loud:
+    id = "acme.loud"
+    version = "1.0"
+    api_version = 1
+
+    def enrich(self, ctx):
+        raise RuntimeError("enrich ran")
+
+    def export(self, ctx):
+        raise RuntimeError("export ran")
+
+PLUGIN = Loud()
 """
 
 _BOOM = """

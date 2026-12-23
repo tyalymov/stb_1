@@ -46,7 +46,6 @@ Stage = Literal["enrich", "export"]
 """The stages plugins take part in, in the order they run."""
 
 
-@dataclass(frozen=True, kw_only=True)
 class EnrichContext:
     """What an enrich plugin gets: the run, and the graph to read and fill.
 
@@ -63,13 +62,21 @@ class EnrichContext:
     refused call raises :class:`~longpole.errors.PluginError` and changes
     nothing. Nodes and edges are frozen, and what :meth:`ext` returns is a
     copy. The run is not copied (see :attr:`run`).
-
-    Attributes:
-        plugin_id: The plugin this context was made for.
     """
 
-    plugin_id: str
-    _graph: ExecutionGraph
+    # Not a dataclass, so dataclasses.replace() cannot make a context that
+    # writes as another plugin or as the core.
+    __slots__ = ("_graph", "_plugin_id")
+
+    def __init__(self, plugin_id: str, graph: ExecutionGraph) -> None:
+        """Make the context of one plugin over the graph it fills."""
+        self._plugin_id = plugin_id
+        self._graph = graph
+
+    @property
+    def plugin_id(self) -> str:
+        """The plugin this context was made for; everything it writes is by this plugin."""
+        return self._plugin_id
 
     @property
     def run(self) -> Run:
@@ -99,7 +106,7 @@ class EnrichContext:
         Raises:
             PluginError: The type is not a node type of the model.
         """
-        if type not in NODE_TYPES:
+        if not isinstance(cast("object", type), str) or type not in NODE_TYPES:
             raise PluginError(f"plugin {self.plugin_id} asked for nodes of unknown type {type!r}")
         return self._graph.nodes(type)
 
@@ -111,7 +118,7 @@ class EnrichContext:
         Raises:
             PluginError: The type is not an edge type of the model.
         """
-        if type not in EDGE_ENDS:
+        if not isinstance(cast("object", type), str) or type not in EDGE_ENDS:
             raise PluginError(f"plugin {self.plugin_id} asked for edges of unknown type {type!r}")
         return self._graph.edges(type, source=source, target=target)
 

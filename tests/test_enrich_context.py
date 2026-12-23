@@ -747,10 +747,71 @@ def test_a_plugin_adds_a_resource_and_an_action_that_uses_it() -> None:
     assert (uses.edge.source, uses.edge.target, uses.by) == (compile_, pool, "acme.a")
 
 
+def _custom(**changes: object) -> ActionNode:
+    """A custom action of the compiled run, with fields changed to values a type checker refuses."""
+    action = ActionNode(
+        id="custom:x",
+        kind="custom",
+        session="build",
+        commands=("build:1",),
+        source=None,
+        language=None,
+        outputs=(),
+        test=None,
+        config=None,
+        passed=None,
+    )
+    return replace(action, **changes)  # type: ignore[arg-type]
+
+
+def _read_src(ctx: EnrichContext, reason: object) -> object:
+    """Add the core's read of the source again, with this reason; refused before the duplicate."""
+    compile_ = compile_id("a::@1", SRC)
+    return ctx.add_edge(
+        "reads",
+        ctx.file(SRC),
+        compile_,
+        origin="measured",
+        reason=cast(Reason, reason),
+        kind="explicit",
+    )
+
+
 def test_refused_calls_change_nothing() -> None:
-    """A plugin that catches every refusal and ends ok leaves the graph as the core made it."""
+    """A plugin that catches every refusal and ends ok leaves the graph as the core made it.
+
+    Each call is refused with a PluginError, a call of the wrong type too, so a
+    plugin's own mistake is a refusal like any other and not a crash.
+    """
     compile_ = compile_id("a::@1", SRC)
     calls: list[Callable[[EnrichContext], object]] = [
+        lambda ctx: ctx.add_node(_custom(id="banana:x", kind="banana")),
+        lambda ctx: ctx.add_node(_custom(session="bogus")),
+        lambda ctx: ctx.add_node(_custom(session=None)),
+        lambda ctx: ctx.add_node(_custom(commands=["build:1"])),
+        lambda ctx: ctx.add_node(_custom(commands=5)),
+        lambda ctx: ctx.add_node(_custom(commands=(["build:1"],))),
+        lambda ctx: ctx.add_node(_custom(outputs=["x.o"])),
+        lambda ctx: ctx.add_node(_custom(outputs=("x.o",))),
+        lambda ctx: ctx.add_node(_custom(source="a.c")),
+        lambda ctx: ctx.file("a.c"),  # type: ignore[arg-type]
+        lambda ctx: ctx.target([]),  # type: ignore[arg-type]
+        lambda ctx: ctx.nodes([]),  # type: ignore[arg-type]
+        lambda ctx: ctx.edges(["reads"]),  # type: ignore[arg-type]
+        lambda ctx: ctx.add_edge(
+            ["reads"],  # type: ignore[arg-type]
+            ctx.file(SRC),
+            compile_,
+            origin="measured",
+            reason=_reason("command:build:1"),
+        ),
+        lambda ctx: _read_src(ctx, "why"),
+        lambda ctx: _read_src(ctx, Reason(text="t", facts=(1,))),  # type: ignore[arg-type]
+        lambda ctx: _read_src(ctx, Reason(text="t", facts=["command:build:1"])),  # type: ignore[arg-type]
+        lambda ctx: ctx.set_note(slice(None), "x"),  # type: ignore[arg-type]
+        lambda ctx: ctx.set_ext(compile_, [1]),  # type: ignore[arg-type]
+        lambda ctx: ctx.set_ext(compile_, {"x": float("nan")}),
+        lambda ctx: ctx.set_ext(compile_, {1: "x"}),  # type: ignore[dict-item]
         lambda ctx: ctx.set_action(compile_, outcome="lost"),  # type: ignore[arg-type]
         lambda ctx: ctx.set_action(
             compile_,
@@ -780,3 +841,19 @@ def test_refused_calls_change_nothing() -> None:
     result = _analyze(Probe("acme.a", body), run=_compiled())
     assert _status(result, "acme.a").status == "ok"
     assert result.graph == alone.graph
+
+
+def test_a_plugin_cannot_write_as_another() -> None:
+    """The context is not a dataclass and its plugin id cannot be set, so it cannot be forged."""
+
+    def body(ctx: EnrichContext) -> None:
+        with pytest.raises(TypeError):
+            replace(ctx, plugin_id="core")  # type: ignore[type-var]
+        with pytest.raises(AttributeError):
+            ctx.plugin_id = "acme.b"  # type: ignore[misc]
+        ctx.add_node(ResourceNode(id=resource_id("pool")))
+
+    result = _analyze(Probe("acme.a", body), run=_compiled())
+    assert _status(result, "acme.a").status == "ok"
+    [entry] = [e for e in result.graph.nodes if e.node.type == "resource"]
+    assert entry.by == "acme.a"
