@@ -11,7 +11,8 @@ The graph has three types of node:
     action  something the build did: a compile, a link, a custom command, a test
             or the install; one or more commands that belong together
     target  a CMake target, by its File API id
-    file    a file the build read or wrote, with its size when a command wrote it
+    file    a file of the build: a source, an intermediate (an object, a generated
+            header) or an artifact; with its size when a command wrote it
 
 and five types of edge:
 
@@ -20,7 +21,8 @@ and five types of edge:
     writes       action -> file       the action produced the file
     reads        file -> action       the action consumed the file
     artifact_of  file -> target       the File API lists the file as an artifact of
-                                      the target
+                                      the target: what the target is built for,
+                                      such as a program or a library
     defined_in   test action -> file  the CMakeLists.txt that holds its add_test
 
 Each edge has an origin, ``measured`` when a record states it (a snippet names
