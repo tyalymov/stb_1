@@ -5,14 +5,15 @@ each with its author and the ``ext`` of every plugin. It enforces the rules of
 ``docs/graph.md`` as things are added or set, and refuses a bad call with
 :class:`~longpole.errors.PluginError` before anything changes:
 
-* ids are unique; a plugin's own node and edge types start with its id;
+* ids are unique text; a node or an edge has a type of the model, and
+  plugins have none of their own;
 * an action's id starts with its kind and it names known commands, at least
   one; its outcome, placement and phases are values of the model, the same
   on :meth:`~ExecutionGraph.add_node` and :meth:`~ExecutionGraph.set_action`;
 * a resource's id is ``resource:<name>`` and its capacity a whole number of at
   least 1, or ``None``;
-* a core edge goes between the node types of
-  :data:`~longpole.graphtypes.EDGE_ENDS`;
+* an edge goes between the node types that
+  :data:`~longpole.graphtypes.EDGE_ENDS` gives its type;
 * a ``reads`` edge has a ``kind`` and a ``waited_for`` edge a ``cause``; no
   other edge has either;
 * every edge has a known origin and a reason with facts that lead into the
@@ -46,7 +47,6 @@ from longpole.graphtypes import (
     Outcome,
     PhaseName,
     Placement,
-    PluginNode,
     ReadKind,
     Reason,
     ResourceNode,
@@ -107,30 +107,27 @@ class ExecutionGraph:
         """
         return self._commands[command_id]
 
-    def add_node(self, node: ActionNode | ResourceNode | PluginNode, *, by: str = CORE) -> None:
-        """Add an action, a resource, or a node of the author's own type.
+    def add_node(self, node: ActionNode | ResourceNode, *, by: str = CORE) -> None:
+        """Add an action or a resource; files and targets come from :meth:`file` and :meth:`target`.
 
         Raises:
-            PluginError: The id is taken; the note is not text or ``None``; a
-                plugin node's type is not ``<plugin id>.<name>`` or its id does not
-                start with ``<type>:``; an action's id does not start with its kind,
+            PluginError: The node is neither an action nor a resource; its id is
+                not text or is taken; the note is not text or ``None``; an
+                action's id does not start with its kind,
                 it has no commands or names an unknown one, or its outcome,
                 placement or phases break the rules of :meth:`set_action`; a
                 resource's id is not ``resource:<name>`` or its capacity is not a
                 whole number of at least 1 or ``None``.
         """
+        # A plugin's call is not type-checked.
+        if not isinstance(cast("object", node), ActionNode | ResourceNode):
+            raise PluginError(f"{by} added {node!r}; a plugin adds an ActionNode or a ResourceNode")
+        if not isinstance(cast("object", node.id), str):
+            raise PluginError(f"{by} added a node with id {node.id!r}; an id is text")
         if self._graph.has_node(node.id):
             raise PluginError(f"plugin {by} added node {node.id!r}, which already exists")
         _check_note(node.note, f"node {node.id!r}", by)
-        if isinstance(node, PluginNode):
-            if not node.type.startswith(f"{by}."):
-                raise PluginError(
-                    f"plugin {by} added a node of type {node.type!r}; "
-                    f"its own types start with '{by}.'"
-                )
-            if not node.id.startswith(f"{node.type}:"):
-                raise PluginError(f"node id {node.id!r} must start with '{node.type}:'")
-        elif isinstance(node, ResourceNode):
+        if isinstance(node, ResourceNode):
             _check_resource(node, by)
         else:
             if node.id != node.kind and not node.id.startswith(f"{node.kind}:"):
@@ -184,26 +181,25 @@ class ExecutionGraph:
         cause: WaitCause | None = None,
         by: str = CORE,
     ) -> Edge:
-        """Add an edge; core types are open to every author, its own are ``<plugin id>.<name>``.
+        """Add an edge of a type of the model.
 
         Raises:
-            PluginError: An end is not a node; the type is neither core nor the
-                plugin's own; an end of a core edge has a type that
-                :data:`~longpole.graphtypes.EDGE_ENDS` does not allow; a ``reads``
-                edge has no known ``kind``, or another edge has one; the same for a
-                ``waited_for`` edge and its ``cause``; the origin
-                is unknown; the reason has no facts, or a fact does not lead
-                anywhere in the run; the edge already exists.
+            PluginError: An end is not a node; the type is not a key of
+                :data:`~longpole.graphtypes.EDGE_ENDS`, or an end has a type it
+                does not allow; a ``reads`` edge has no known ``kind``, or another
+                edge has one; the same for a ``waited_for`` edge and its
+                ``cause``; the origin is unknown; the reason has no facts, or a
+                fact does not lead anywhere in the run; the edge already exists.
         """
         for end in (source, target):
             if not self._graph.has_node(end):
                 raise PluginError(f"plugin {by} added an edge to unknown node {end!r}")
         ends = EDGE_ENDS.get(type_)
-        if ends is None and not type_.startswith(f"{by}."):
+        if ends is None:
             raise PluginError(
-                f"plugin {by} added an edge of type {type_!r}; its own types start with '{by}.'"
+                f"plugin {by} added an edge of type {type_!r}; the types are {sorted(EDGE_ENDS)}"
             )
-        if ends is not None and any(
+        if any(
             cast(Node, self._graph.nodes[end]["node"]).type not in allowed
             for end, allowed in zip((source, target), ends, strict=True)
         ):
@@ -415,7 +411,7 @@ class ExecutionGraph:
         """
         try:
             return self._stored(element)
-        except KeyError:
+        except (KeyError, TypeError):  # TypeError: an id a plugin gave that cannot be a key
             raise PluginError(f"{by} wrote to {_named(element)}, which does not exist") from None
 
     def _resolves(self, fact: str) -> bool:

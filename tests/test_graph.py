@@ -13,7 +13,7 @@ from longpole.graphtypes import (
     ActionNode,
     ActionPhase,
     Edge,
-    PluginNode,
+    FileNode,
     Reason,
     ResourceNode,
     resource_id,
@@ -254,16 +254,41 @@ def test_add_node_holds_an_action_to_the_rules_of_set_action(
     assert graph.node(action.id) is None
 
 
-def test_a_node_of_any_type_needs_a_text_note() -> None:
-    """A resource or a plugin node with a note that is not text is refused like an action."""
+def test_a_resource_needs_a_text_note() -> None:
+    """A resource with a note that is not text is refused like an action."""
     graph, _, _ = _graph()
-    for node in (
-        ResourceNode(id=resource_id("pool"), note=1),  # type: ignore[arg-type]
-        PluginNode(id="acme.unit:1", type="acme.unit", note=b"x"),  # type: ignore[arg-type]
-    ):
-        with pytest.raises(PluginError, match="a note is text or None"):
-            graph.add_node(node, by="acme")
-        assert graph.node(node.id) is None
+    node = ResourceNode(id=resource_id("pool"), note=1)  # type: ignore[arg-type]
+    with pytest.raises(PluginError, match="a note is text or None"):
+        graph.add_node(node, by="acme")
+    assert graph.node(node.id) is None
+
+
+def test_only_actions_and_resources_with_text_ids_are_added_as_nodes() -> None:
+    """Files and targets come from file() and target(); other nodes and non-text ids are refused."""
+    graph, _, _ = _graph()
+    file = FileNode(id="file:build:x", path=build_file("x"), size=None, generated=False)
+    for node in (file, "resource:pool", ResourceNode(id=5)):  # type: ignore[arg-type]
+        with pytest.raises(PluginError):
+            graph.add_node(node, by="acme")  # type: ignore[arg-type]
+    assert graph.node("file:build:x") is None
+
+
+def test_an_edge_of_a_type_outside_the_model_is_refused() -> None:
+    """A plugin has no edge types of its own, prefixed with its id or not."""
+    graph, first, second = _graph()
+    for type_ in ("acme.depends", "depends", "action"):
+        with pytest.raises(PluginError, match="the types are"):
+            graph.add_edge(type_, first, second, origin="modeled", reason=WHY, by="acme")
+    assert graph.edges() == ()
+
+
+def test_a_note_or_ext_on_an_element_that_cannot_be_a_key_is_refused() -> None:
+    """A plugin's call is not type-checked; an unhashable element is a refusal, not a TypeError."""
+    graph, _, _ = _graph()
+    with pytest.raises(PluginError, match="does not exist"):
+        graph.set_note(["x"], "n", by="acme")  # type: ignore[arg-type]
+    with pytest.raises(PluginError, match="does not exist"):
+        graph.set_ext({"x": 1}, {}, by="acme")  # type: ignore[arg-type]
 
 
 def test_a_note_goes_on_any_node_or_edge_and_changes_nothing_else() -> None:

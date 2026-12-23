@@ -223,7 +223,7 @@ def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
 
 
 _PROBE = """
-from longpole.graphtypes import PluginNode
+from longpole.graphtypes import ResourceNode
 
 class Probe:
     id = "acme.probe"
@@ -233,11 +233,11 @@ class Probe:
     def analyze(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
         ctx.set_ext(action.id, {"seen": True})
-        ctx.add_node(PluginNode(id="acme.probe.thing:1", type="acme.probe.thing", attrs={"n": 1}))
+        ctx.add_node(ResourceNode(id="resource:acme.probe"))
         ctx.set_section(
             {
                 "ext": ctx.ext(action.id, "acme.probe"),
-                "things": [n.id for n in ctx.nodes("acme.probe.thing")],
+                "things": [n.id for n in ctx.nodes("resource")],
             },
             version=1,
         )
@@ -247,7 +247,7 @@ PLUGIN = Probe()
 """
 
 _BAD_TYPE = """
-from longpole.graphtypes import PluginNode
+from longpole.graphtypes import Reason
 
 class Bad:
     id = "acme.bad"
@@ -258,7 +258,8 @@ class Bad:
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
         ctx.set_ext(action.id, {"seen": True})
         ctx.set_section({}, version=1)
-        ctx.add_node(PluginNode(id="thing:1", type="thing", attrs={}))
+        why = Reason(text="t", facts=(f"command:{action.commands[0]}",))
+        ctx.add_edge("thing", action.id, action.id, origin="measured", reason=why)
         return ()
 
 PLUGIN = Bad()
@@ -288,7 +289,7 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.*")
     report = read_report(_report_path(store))
     assert code == 1
-    assert "acme.bad failed in analyze: PluginError: plugin acme.bad added a node of type" in err
+    assert "acme.bad failed in analyze: PluginError: plugin acme.bad added an edge of type" in err
     assert {s.id: s.status for s in report.plugins if s.id.startswith("acme.")} == {
         "acme.bad": "failed",
         "acme.probe": "ok",
@@ -296,7 +297,7 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     assert "acme.bad" not in report.sections
     assert report.sections["acme.probe"].data == {
         "ext": {"seen": True},
-        "things": ["acme.probe.thing:1"],
+        "things": ["resource:acme.probe"],
     }
     assert set(report.sections) == SECTIONS | {"acme.probe"}
 

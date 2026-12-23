@@ -12,11 +12,12 @@ from longpole.errors import PluginError
 from longpole.graphtypes import (
     ActionNode,
     FileNode,
-    PluginNode,
     Reason,
+    ResourceNode,
     compile_id,
     file_node_id,
     link_id,
+    resource_id,
 )
 from longpole.model import PluginStatus
 from longpole.paths import PathRoots, RootedPath
@@ -200,7 +201,7 @@ def test_an_unknown_target_is_a_value_error() -> None:
     assert "unknown target" in (_status(result, "acme.a").message or "")
 
 
-def test_an_edge_records_origin_reason_author_and_a_plugin_can_add_its_own_type() -> None:
+def test_an_edge_records_origin_reason_and_author() -> None:
     """Facts of every kind resolve; the edge keeps its reason as given."""
 
     def body(ctx: AnalyzeContext) -> None:
@@ -208,7 +209,7 @@ def test_an_edge_records_origin_reason_author_and_a_plugin_can_add_its_own_type(
         out = ctx.file(LIB)
         ctx.add_edge("writes", link, out, origin="measured", reason=_reason("command:build:1"))
         ctx.add_edge(
-            "acme.a.cites",
+            "belongs_to",
             link,
             ctx.target("a::@1"),
             origin="modeled",
@@ -220,7 +221,7 @@ def test_an_edge_records_origin_reason_author_and_a_plugin_can_add_its_own_type(
     kinds = {e.edge.type: e for e in result.graph.edges}
     assert kinds["writes"].edge.origin == "measured"
     assert kinds["writes"].by == "acme.a"
-    assert kinds["acme.a.cites"].edge.reason.facts[1] == "target_edge:0"
+    assert kinds["belongs_to"].edge.reason.facts[1] == "target_edge:0"
 
 
 def test_set_ext_touches_only_the_plugins_own_key() -> None:
@@ -268,12 +269,12 @@ def test_ext_that_json_cannot_hold_and_unknown_elements_are_refused() -> None:
     assert _status(_analyze(probe), "acme.a").status == "ok"
 
 
-def _core_type(ctx: AnalyzeContext) -> None:
-    ctx.add_node(PluginNode(id="file:x", type="file", attrs={}))
+def _file(ctx: AnalyzeContext) -> None:
+    ctx.add_node(FileNode(id=file_node_id(OBJ), path=OBJ, size=None, generated=False))  # type: ignore[arg-type]
 
 
 def _bad_id(ctx: AnalyzeContext) -> None:
-    ctx.add_node(PluginNode(id="x:1", type="acme.a.t", attrs={}))
+    ctx.add_node(ResourceNode(id=5))  # type: ignore[arg-type]
 
 
 def _twice(ctx: AnalyzeContext) -> None:
@@ -281,9 +282,9 @@ def _twice(ctx: AnalyzeContext) -> None:
     _link(ctx)
 
 
-@pytest.mark.parametrize("add", [_core_type, _bad_id, _twice])
+@pytest.mark.parametrize("add", [_file, _bad_id, _twice])
 def test_nodes_with_the_wrong_type_or_id_are_refused(add: Callable[[AnalyzeContext], None]) -> None:
-    """A plugin node has the plugin's own type and an id that starts with it; ids are unique."""
+    """A plugin adds actions and resources only, with ids that are text and unique."""
 
     def body(ctx: AnalyzeContext) -> None:
         with pytest.raises(PluginError):
@@ -293,14 +294,23 @@ def test_nodes_with_the_wrong_type_or_id_are_refused(add: Callable[[AnalyzeConte
     assert _status(_analyze(probe), "acme.a").status == "ok"
 
 
-def test_a_prefixed_node_type_is_accepted() -> None:
-    """``<plugin id>.<name>`` with an id that starts ``<type>:``."""
+def test_a_type_outside_the_model_is_refused_to_read_and_to_write() -> None:
+    """A plugin has no node or edge types of its own, prefixed with its id or not."""
 
     def body(ctx: AnalyzeContext) -> None:
-        ctx.add_node(PluginNode(id="acme.a.thing:1", type="acme.a.thing", attrs={"k": 1}))
+        link = _link(ctx)
+        with pytest.raises(PluginError, match=r"unknown type 'acme\.a\.thing'"):
+            ctx.nodes("acme.a.thing")
+        with pytest.raises(PluginError, match="unknown type 'depends'"):
+            ctx.edges("depends")
+        with pytest.raises(PluginError, match="the types are"):
+            ctx.add_edge(
+                "acme.a.rel", link, link, origin="modeled", reason=_reason("command:build:1")
+            )
+        with pytest.raises(PluginError, match="does not exist"):
+            ctx.set_ext(["not", "a", "key"], {})  # type: ignore[arg-type]
 
-    result = _analyze(Probe("acme.a", body))
-    assert result.graph.nodes[0].node.id == "acme.a.thing:1"
+    assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
 
 
 def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
@@ -336,20 +346,21 @@ def test_edges_that_break_the_rules_are_refused() -> None:
 
     The rules: no missing end, no wrong end types, a kind on a ``reads`` edge
     and on no other, no node type as edge type, a known origin, facts that
-    resolve in the run, no duplicate. A core edge goes between the node types
-    of ``EDGE_ENDS``; a node of the plugin's own type fits no end of one.
+    resolve in the run, no duplicate. An edge goes between the node types
+    of ``EDGE_ENDS``; a resource fits no end of a ``reads`` edge.
     """
 
     def body(ctx: AnalyzeContext) -> None:
         link = _link(ctx)
         out = ctx.file(LIB)
         good = _reason("command:build:1")
-        ctx.add_node(PluginNode(id="acme.a.unit:1", type="acme.a.unit"))
+        pool = resource_id("pool")
+        ctx.add_node(ResourceNode(id=pool))
         with pytest.raises(PluginError, match="unknown node"):
             ctx.add_edge("writes", link, "file:nope", origin="measured", reason=good)
         for type_, source, target_ in (
             ("writes", out, link),
-            ("reads", "acme.a.unit:1", link),
+            ("reads", pool, link),
             ("belongs_to", link, out),
             ("defined_in", link, ctx.target("a::@1")),
         ):
@@ -361,7 +372,7 @@ def test_edges_that_break_the_rules_are_refused() -> None:
             ctx.add_edge("reads", out, link, origin="measured", reason=good, kind="guessed")  # type: ignore[arg-type]
         with pytest.raises(PluginError, match="only a reads edge has a kind"):
             ctx.add_edge("writes", link, out, origin="measured", reason=good, kind="explicit")
-        with pytest.raises(PluginError, match="its own types"):
+        with pytest.raises(PluginError, match="the types are"):
             ctx.add_edge("action", link, out, origin="measured", reason=good)
         with pytest.raises(PluginError, match="origin"):
             ctx.add_edge("writes", link, out, origin="guessed", reason=good)  # type: ignore[arg-type]
@@ -457,7 +468,7 @@ def test_a_failing_plugin_leaves_no_nodes_edges_ext_or_section_but_others_stay()
     def bad(ctx: AnalyzeContext) -> None:
         link = link_id("a::@1")
         out = ctx.file(LIB)
-        ctx.add_node(PluginNode(id="acme.bad.t:1", type="acme.bad.t", attrs={}))
+        ctx.add_node(ResourceNode(id=resource_id("lost")))
         ctx.add_edge("writes", link, out, origin="measured", reason=_reason("command:build:1"))
         ctx.set_ext(link, {"lost": 1})
         ctx.set_section({"lost": 1}, version=1)
@@ -713,24 +724,22 @@ def test_the_schedule_runs_after_the_plugins_and_uses_what_they_added() -> None:
 
 @pytest.mark.parametrize("fails", [False, True])
 def test_a_reader_that_changes_what_it_read_changes_nothing_stored(fails: bool) -> None:
-    """Reads return copies of attrs, ext and section, so no check or rollback is passed by.
+    """Reads return copies of ext and section, so no check or rollback is passed by.
 
-    The writer gets no handle on its node either: the graph keeps a copy of
-    the attrs it was given.
+    The writer gets no handle on its ext either: the graph keeps a copy of the
+    data it was given.
     """
+    pool = resource_id("pool")
 
     def write(ctx: AnalyzeContext) -> None:
-        attrs: dict[str, object] = {"n": [1]}
-        ctx.add_node(PluginNode(id="acme.a.t:1", type="acme.a.t", attrs=attrs))
-        attrs["late"] = True
-        ctx.set_ext("acme.a.t:1", {"k": [1]})
+        ctx.add_node(ResourceNode(id=pool))
+        data: dict[str, object] = {"k": [1]}
+        ctx.set_ext(pool, data)
+        data["late"] = True
         ctx.set_section({"rows": [1]}, version=1)
 
     def tamper(ctx: AnalyzeContext) -> None:
-        node = cast(PluginNode, ctx.node("acme.a.t:1"))
-        cast("list[int]", node.attrs["n"]).append(2)
-        cast(PluginNode, ctx.nodes("acme.a.t")[0]).attrs["evil"] = True
-        ext = cast("dict[str, list[int]]", ctx.ext("acme.a.t:1", "acme.a"))
+        ext = cast("dict[str, list[int]]", ctx.ext(pool, "acme.a"))
         ext["k"].append(2)
         section = cast("Section", ctx.section("acme.a"))
         cast("dict[str, list[object]]", section.data)["rows"].append("evil")
@@ -742,6 +751,6 @@ def test_a_reader_that_changes_what_it_read_changes_nothing_stored(fails: bool) 
     result = _analyze(writer, reader)
     assert _status(result, "acme.b").status == ("failed" if fails else "ok")
     [entry] = result.graph.nodes
-    assert entry.node == PluginNode(id="acme.a.t:1", type="acme.a.t", attrs={"n": [1]})
+    assert entry.node == ResourceNode(id=pool)
     assert entry.ext == {"acme.a": {"k": [1]}}
     assert result.report.sections["acme.a"].data == {"rows": [1]}

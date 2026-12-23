@@ -11,8 +11,8 @@ This module has no graph library in it, so plugins can import it cheaply.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
-from typing import ClassVar, Final, Literal
+from dataclasses import dataclass
+from typing import ClassVar, Final, Literal, get_args
 
 from longpole.paths import RootedPath
 from longpole.run import Backtrace, Command, SessionKind
@@ -59,9 +59,9 @@ EDGE_ENDS: Final[Mapping[str, tuple[frozenset[str], frozenset[str]]]] = {
     "waited_for": (frozenset({"action"}), frozenset({"action"})),
     "uses": (frozenset({"action"}), frozenset({"resource"})),
 }
-"""Edge types of the core, each with the node types its source and its target may have.
+"""The edge types of the model, each with the node types its source and its target may have.
 
-A plugin's own edge types are prefixed with its id and have no such rule."""
+There are no others: a plugin adds edges of these types only."""
 
 INSTALL_ID: Final = "install"
 """Id of the install action; a run has at most one."""
@@ -196,24 +196,10 @@ class ResourceNode:
     note: str | None = None
 
 
-@dataclass(frozen=True, kw_only=True)
-class PluginNode:
-    """A node of a type a plugin invented.
+Node = TargetNode | ActionNode | FileNode | ResourceNode
 
-    Attributes:
-        id: ``<type>:<anything the plugin likes>``.
-        type: ``<plugin id>.<name>``.
-        attrs: What the plugin knows about the node; free-form.
-        note: Free text for a person; longpole never reads it.
-    """
-
-    id: str
-    type: str
-    attrs: dict[str, object] = field(default_factory=dict[str, object])
-    note: str | None = None
-
-
-Node = TargetNode | ActionNode | FileNode | ResourceNode | PluginNode
+NODE_TYPES: Final[frozenset[str]] = frozenset(node.type for node in get_args(Node))
+"""The node types of the model; there are no others."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -221,7 +207,7 @@ class Edge:
     """A directed relation between two nodes.
 
     Attributes:
-        type: A core edge type, or ``<plugin id>.<name>``.
+        type: An edge type of the model, a key of :data:`EDGE_ENDS`.
         source: Id of the node it leaves.
         target: Id of the node it enters.
         origin: How the relation is known.

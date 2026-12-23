@@ -10,16 +10,17 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 from longpole.errors import PluginError
 from longpole.graphtypes import (
+    EDGE_ENDS,
+    NODE_TYPES,
     ActionNode,
     Edge,
     Node,
     Origin,
-    PluginNode,
     ReadKind,
     Reason,
     ResourceNode,
@@ -54,9 +55,9 @@ class AnalyzeContext:
     the waits or a core section. If a plugin fails, all it added and wrote is
     removed.
 
-    What a graph, ``ext`` or section read returns is a copy: changing it
-    changes nothing in the graph or the report. The run is not copied (see
-    :attr:`run`).
+    Nodes and edges cannot be changed, and what an ``ext`` or section read
+    returns is a copy: changing it changes nothing in the graph or the report.
+    The run is not copied (see :attr:`run`).
 
     Attributes:
         plugin_id: The plugin this context was made for.
@@ -88,17 +89,28 @@ class AnalyzeContext:
 
     def node(self, id: str) -> Node | None:
         """The node with this id, or ``None``."""
-        found = self._graph.node(id)
-        return None if found is None else _copied(found)
+        return self._graph.node(id)
 
     def nodes(self, type: str) -> tuple[Node, ...]:
-        """The nodes of one type, in the order they were added."""
-        return tuple(_copied(node) for node in self._graph.nodes(type))
+        """The nodes of one type, in the order they were added.
+
+        Raises:
+            PluginError: The type is not a node type of the model.
+        """
+        if type not in NODE_TYPES:
+            raise PluginError(f"plugin {self.plugin_id} asked for nodes of unknown type {type!r}")
+        return self._graph.nodes(type)
 
     def edges(
         self, type: str, *, source: str | None = None, target: str | None = None
     ) -> tuple[Edge, ...]:
-        """The edges of one type, with this source or target if given, in the order added."""
+        """The edges of one type, with this source or target if given, in the order added.
+
+        Raises:
+            PluginError: The type is not an edge type of the model.
+        """
+        if type not in EDGE_ENDS:
+            raise PluginError(f"plugin {self.plugin_id} asked for edges of unknown type {type!r}")
         return self._graph.edges(type, source=source, target=target)
 
     def ext(self, element: str | Edge, plugin_id: str) -> Mapping[str, object] | None:
@@ -110,19 +122,15 @@ class AnalyzeContext:
         entry = self._graph.ext(element).get(plugin_id)
         return cast("Mapping[str, object] | None", copy.deepcopy(entry))
 
-    def add_node(self, node: ActionNode | ResourceNode | PluginNode) -> None:
-        """Add an action, a resource, or a node of the plugin's own type.
-
-        A node of its own has the type ``<plugin id>.<name>`` and an id that
-        starts with ``<type>:``; a resource has an id ``resource:<name>``.
+    def add_node(self, node: ActionNode | ResourceNode) -> None:
+        """Add an action or a resource; a resource has an id ``resource:<name>``.
 
         Targets and files are made through :meth:`target` and :meth:`file`.
 
         Raises:
-            PluginError: The id is taken, or the type, the id or a command id is wrong.
+            PluginError: The node is of another type, the id is taken, or the
+                id, a command id or an attribute is wrong.
         """
-        if isinstance(node, PluginNode):  # the plugin keeps its dict and may change it later
-            node = replace(node, attrs=copy.deepcopy(node.attrs))
         self._graph.add_node(node, by=self.plugin_id)
 
     def file(self, path: RootedPath) -> str:
@@ -147,7 +155,7 @@ class AnalyzeContext:
         reason: Reason,
         kind: ReadKind | None = None,
     ) -> Edge:
-        """Add an edge of a core type or of type ``<plugin id>.<name>``.
+        """Add an edge of a type of the model.
 
         A ``reads`` edge says how the action read the file in ``kind``; no
         other edge has one.
@@ -200,13 +208,6 @@ class AnalyzeContext:
         except (TypeError, ValueError) as exc:
             raise PluginError(f"plugin {self.plugin_id}: section data is not JSON: {exc}") from exc
         self._draft.set_section(self.plugin_id, Section(version=version, data=plain))
-
-
-def _copied(node: Node) -> Node:
-    """The node with its own copy of ``attrs``; the other node types cannot be changed."""
-    if isinstance(node, PluginNode):
-        return replace(node, attrs=copy.deepcopy(node.attrs))
-    return node
 
 
 @dataclass(frozen=True, kw_only=True)
