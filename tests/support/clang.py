@@ -12,9 +12,7 @@ from longpole.plugins.clang import PLUGIN
 from longpole.run import Command, Run
 from tests.support.runs import Analysed, EdgeEntry, analysed, command, run_of
 
-HEAVY = "/s/include/heavy.hpp"
 LIGHT = "/s/include/light.hpp"
-SDK = "/sdk/usr/include/vector"
 
 
 def pair(path: str, start: int, end: int) -> list[dict[str, object]]:
@@ -82,7 +80,8 @@ def traced(
 
 def two_traces() -> dict[int, str]:
     """Traces of ``a.cpp`` (light, heavy 3000 us, sdk) and ``b.cpp`` (heavy 2000 us)."""
+    heavy, sdk = "/s/include/heavy.hpp", "/sdk/usr/include/vector"
     return {
-        1: trace(*pair(LIGHT, 100, 200), *pair(HEAVY, 300, 3300), *pair(SDK, 10, 90)),
-        2: trace(*pair(HEAVY, 0, 2000), compiler=2500),
+        1: trace(*pair(LIGHT, 100, 200), *pair(heavy, 300, 3300), *pair(sdk, 10, 90)),
+        2: trace(*pair(heavy, 0, 2000), compiler=2500),
     }

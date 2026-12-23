@@ -289,7 +289,7 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.*")
     report = read_report(_report_path(store))
     assert code == 1
-    assert "acme.bad failed in analyze: PluginError: plugin acme.bad added an edge of type" in err
+    assert "acme.bad failed in analyze: PluginError: acme.bad added an edge of type" in err
     assert {s.id: s.status for s in report.plugins if s.id.startswith("acme.")} == {
         "acme.bad": "failed",
         "acme.probe": "ok",

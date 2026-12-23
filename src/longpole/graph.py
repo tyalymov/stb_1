@@ -125,19 +125,21 @@ class ExecutionGraph:
         if not isinstance(cast("object", node.id), str):
             raise PluginError(f"{by} added a node with id {node.id!r}; an id is text")
         if self._graph.has_node(node.id):
-            raise PluginError(f"plugin {by} added node {node.id!r}, which already exists")
+            raise PluginError(f"{by} added node {node.id!r}, which already exists")
         _check_note(node.note, f"node {node.id!r}", by)
         if isinstance(node, ResourceNode):
             _check_resource(node, by)
         else:
             if node.id != node.kind and not node.id.startswith(f"{node.kind}:"):
-                raise PluginError(f"action id {node.id!r} must start with its kind {node.kind!r}")
+                raise PluginError(
+                    f"{by} added action {node.id!r}; its id starts with its kind {node.kind!r}"
+                )
             # Every step after the graph takes an action's span from its commands.
             if not node.commands:
                 raise PluginError(f"{by} added action {node.id!r} with no commands")
             unknown = [c for c in node.commands if c not in self._commands]
             if unknown:
-                raise PluginError(f"action {node.id!r} names unknown commands {unknown}")
+                raise PluginError(f"{by} added action {node.id!r} with unknown commands {unknown}")
             _check_action(node, by)
         self._put(node, by)
 
@@ -193,11 +195,11 @@ class ExecutionGraph:
         """
         for end in (source, target):
             if not self._graph.has_node(end):
-                raise PluginError(f"plugin {by} added an edge to unknown node {end!r}")
+                raise PluginError(f"{by} added an edge to unknown node {end!r}")
         ends = EDGE_ENDS.get(type_)
         if ends is None:
             raise PluginError(
-                f"plugin {by} added an edge of type {type_!r}; the types are {sorted(EDGE_ENDS)}"
+                f"{by} added an edge of type {type_!r}; the types are {sorted(EDGE_ENDS)}"
             )
         if any(
             cast(Node, self._graph.nodes[end]["node"]).type not in allowed
@@ -228,16 +230,21 @@ class ExecutionGraph:
                 "only a waited_for edge has a cause"
             )
         if origin not in get_args(Origin):
-            raise PluginError(f"edge origin {origin!r} is not one of {get_args(Origin)}")
+            raise PluginError(
+                f"{by} added edge {type_} {source} -> {target} with origin {origin!r}; "
+                f"it is one of {get_args(Origin)}"
+            )
         if not reason.facts:
-            raise PluginError(f"edge {type_} {source} -> {target} has no facts in its reason")
+            raise PluginError(
+                f"{by} added edge {type_} {source} -> {target} with no facts in its reason"
+            )
         for fact in reason.facts:
             if not self._resolves(fact):
                 raise PluginError(
-                    f"edge {type_} {source} -> {target}: fact {fact!r} is not in the run"
+                    f"{by} added edge {type_} {source} -> {target}; fact {fact!r} is not in the run"
                 )
         if self._graph.has_edge(source, target, key=type_):
-            raise PluginError(f"plugin {by} added edge {type_} {source} -> {target} twice")
+            raise PluginError(f"{by} added edge {type_} {source} -> {target} twice")
         edge = Edge(
             type=type_,
             source=source,
@@ -304,7 +311,7 @@ class ExecutionGraph:
         try:
             copy = cast(dict[str, object], json.loads(json.dumps(data)))
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"ext data of plugin {by} is not JSON: {exc}") from exc
+            raise ValueError(f"{by} wrote ext data that is not JSON: {exc}") from exc
         stored["ext"][by] = copy
 
     def ext(self, element: str | Edge) -> dict[str, object]:

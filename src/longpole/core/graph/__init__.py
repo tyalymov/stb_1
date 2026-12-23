@@ -1,10 +1,10 @@
-"""The first part of the core: builds the execution graph out of the facts of the run.
+r"""The first part of the core: builds the execution graph out of the facts of the run.
 
 The run holds facts: one command for each snippet CMake wrote, the targets of
 the File API and the test listing. :func:`build` turns them into the graph
 that the plugins and the analysis read. It reads only ``graph.run``, and it
 runs first, before any plugin. The selected plugins may then add nodes and
-edges of their own, and :mod:`longpole.core.analysis.schedule` adds what each
+edges of the model, and :mod:`longpole.core.analysis.schedule` adds what each
 action waited for.
 
 The graph has three types of node:
@@ -47,41 +47,46 @@ Example, a project of four files:
         add_test(NAME app_runs COMMAND app)        # line 11
         install(TARGETS app RUNTIME DESTINATION bin)
     src/version.h.in
-        #define VERSION 1
+        #define DEMO_VERSION "1.0"
     src/util.c
-        int util(void){return 0;}
+        int util_answer(void) { return 42; }
     src/main.c
+        #include <stdio.h>
         #include "version.h"
-        int util(void);
-        int main(void){return util() + VERSION - 1;}
+        int util_answer(void);
+        int main(void) {
+          printf("demo %s: %d\n", DEMO_VERSION, util_answer());
+          return 0;
+        }
 
 built and measured in ``/tmp/lp-demo2`` with:
 
-    longpole enable build --store store
-    cmake -S src -B build -G Ninja -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_C_FLAGS=-ftime-trace
-    cmake --build build
-    ctest --test-dir build
-    cmake --install build --prefix inst
-    longpole analyze --store store
+    longpole enable /tmp/lp-demo2/build --store /tmp/lp-demo2/store
+    cmake -S /tmp/lp-demo2/src -B /tmp/lp-demo2/build -G Ninja \
+        -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_C_FLAGS=-ftime-trace
+    cmake --build /tmp/lp-demo2/build
+    cd /tmp/lp-demo2/build && ctest
+    cmake --install /tmp/lp-demo2/build --prefix /tmp/lp-demo2/inst
+    longpole analyze --store /tmp/lp-demo2/store
 
 The run that ``analyze`` loads has one command for each snippet CMake wrote
 (compiler flags left out):
 
     id           role          target  command                                     ms
-    configure:0  configure     -       cmake -S src -B build -G Ninja ...         465
-    configure:1  generate      -       cmake -S src -B build -G Ninja ...          18
-    build:0      cmakeBuild    -       cmake --build build                        292
-    build:1      compile       util    clang ... -c /tmp/lp-demo2/src/util.c       26
-    build:2      link          util    cmake -E rm -f libutil.a                     9
-    build:3      link          util    ar qc libutil.a .../util.c.o                32
-    build:4      link          util    ranlib libutil.a                            16
-    build:5      link          util    cmake -E touch libutil.a                    10
-    build:6      custom        -       cmake -E copy .../version.h.in version.h     9
-    build:7      compile       app     clang ... -c /tmp/lp-demo2/src/main.c       29
-    build:8      link          app     clang ... main.c.o -o app libutil.a         37
-    test:0       ctest         -       ctest --test-dir build                     270
-    test:1       test          -       /tmp/lp-demo2/build/app  (test app_runs)   256
-    install:0    cmakeInstall  -       cmake --install build --prefix inst          4
+    configure:0  configure     -       cmake -S /tmp/lp-demo2/src ...            1613
+    configure:1  generate      -       cmake -S /tmp/lp-demo2/src ...             387
+    build:0      cmakeBuild    -       cmake --build /tmp/lp-demo2/build          950
+    build:1      compile       util    clang ... -c /tmp/lp-demo2/src/util.c       20
+    build:2      link          util    cmake -E rm -f libutil.a                     7
+    build:3      link          util    ar qc libutil.a .../util.c.o               377
+    build:4      link          util    ranlib libutil.a                           365
+    build:5      link          util    cmake -E touch libutil.a                     7
+    build:6      custom        -       cmake -E copy .../version.h.in version.h     7
+    build:7      compile       app     clang ... -c /tmp/lp-demo2/src/main.c       35
+    build:8      link          app     clang ... main.c.o -o app libutil.a         32
+    test:0       ctest         -       ctest                                      250
+    test:1       test          -       /tmp/lp-demo2/build/app  (test app_runs)   229
+    install:0    cmakeInstall  -       cmake --install /tmp/lp-demo2/build ...      4
 
 The File API gives two targets. ``@6890...`` is the File API id of the
 ``src`` directory, shortened:

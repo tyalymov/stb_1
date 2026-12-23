@@ -165,7 +165,7 @@ These are the rules for plugins in this repository.
   `tests/test_registry.py::test_choosing_the_built_ins_imports_no_heavy_module`
   checks the built-ins for `networkx`, and
   `tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` checks
-  `clang` for `networkx` and `rich`.
+  `clang` for `networkx`.
 
 ## File formats
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import ClassVar, Final, Literal, get_args
+from typing import ClassVar, Final, Literal
 
 from longpole.paths import RootedPath
 from longpole.run import Backtrace, Command, SessionKind
@@ -49,6 +49,9 @@ WaitCause = Literal["data", "order", "resource", "session"]
 * resource: both needed a resource the build had too little of;
 * session: the session ran them one after another, as ``ctest`` without ``-j`` does.
 """
+
+NODE_TYPES: Final[frozenset[str]] = frozenset({"action", "file", "target", "resource"})
+"""The node types of the model; there are no others."""
 
 EDGE_ENDS: Final[Mapping[str, tuple[frozenset[str], frozenset[str]]]] = {
     "belongs_to": (frozenset({"action"}), frozenset({"target"})),
@@ -197,9 +200,6 @@ class ResourceNode:
 
 
 Node = TargetNode | ActionNode | FileNode | ResourceNode
-
-NODE_TYPES: Final[frozenset[str]] = frozenset(node.type for node in get_args(Node))
-"""The node types of the model; there are no others."""
 
 
 @dataclass(frozen=True, kw_only=True)

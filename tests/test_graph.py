@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import get_args
 
 import pytest
 
@@ -10,10 +11,12 @@ from longpole.errors import PluginError
 from longpole.graph import ExecutionGraph
 from longpole.graphtypes import (
     EDGE_ENDS,
+    NODE_TYPES,
     ActionNode,
     ActionPhase,
     Edge,
     FileNode,
+    Node,
     Reason,
     ResourceNode,
     resource_id,
@@ -75,6 +78,11 @@ def _wrong_ends() -> list[tuple[str, str, str]]:
         cases.append((type_, next(t for t in types if t not in sources), min(targets)))
         cases.append((type_, min(sources), next(t for t in types if t not in targets)))
     return cases
+
+
+def test_the_node_types_are_those_of_the_node_classes() -> None:
+    """``NODE_TYPES`` is written out by hand, so it must follow the node classes."""
+    assert {node.type for node in get_args(Node)} == NODE_TYPES
 
 
 @pytest.mark.parametrize(("type_", "source", "target_"), _wrong_ends())
