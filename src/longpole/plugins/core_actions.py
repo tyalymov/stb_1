@@ -6,7 +6,7 @@ did, however many commands it took. This plugin is the first to run: it reads on
 ``ctx.run`` and writes the ``action`` and ``target`` nodes and the ``belongs_to``
 edges that every other analyzer starts from.
 
-Example, a project of three files::
+Example, a project of three files:
 
     src/CMakeLists.txt
         cmake_minimum_required(VERSION 4.3)
@@ -23,7 +23,7 @@ Example, a project of three files::
         int util(void);
         int main(void){return util();}
 
-built and measured with::
+built and measured with:
 
     longpole enable build --store store
     cmake -S src -B build -G Ninja
@@ -32,7 +32,7 @@ built and measured with::
     cmake --install build --prefix inst
     longpole analyze --store store
 
-The run that ``analyze`` loads has one command for each snippet CMake wrote::
+The run that ``analyze`` loads has one command for each snippet CMake wrote:
 
     id           role          target  command                               ms
     configure:0  configure     -       cmake -S src -B build -G Ninja       199
@@ -53,7 +53,7 @@ The plugin makes six actions and two targets out of them. An action of a compile
 a link has a ``belongs_to`` edge to its target. The commands under an action are its
 ``commands`` field, not edges. A "from" line names the line of
 ``src/CMakeLists.txt`` behind the action; it is for the reader, the node does not
-hold it. ``@6890...`` is the File API id of the ``src`` directory, shortened::
+hold it. ``@6890...`` is the File API id of the ``src`` directory, shortened:
 
     compile:app::@6890...:source:main.c  --belongs_to-->  target:app::@6890...
     |   from add_executable(app main.c); output CMakeFiles/app.dir/main.c.o
