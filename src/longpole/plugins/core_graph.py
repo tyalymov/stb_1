@@ -254,66 +254,19 @@ def add_actions(
 ) -> tuple[tuple[ActionNode, ...], dict[str, str]]:
     """Group the commands of the run into actions; tie compiles and links to their targets.
 
-    The run holds one command for each snippet CMake wrote. A person thinks in
-    actions instead: "compiled util.c", "linked libutil.a". One action is one
-    thing the build did, however many commands it took.
+    Commands of one session with the same key make one action: a compile is
+    keyed by target and source, a link by target (``rm``, ``ar``, ``ranlib``
+    and ``touch`` are one link), a custom command by its outputs, a test by its
+    name, and an install is one per session. Ids come from these keys, never
+    from order, so two builds can be compared by them. Wrappers (``configure``,
+    ``generate``, ``build``, ``cmakeBuild``, ``ctest``) make no action, since a
+    wrapper spans its children and would outweigh them on a longest path. The
+    exception is ``cmakeInstall``: when CMake recorded no per-script
+    ``install`` commands, it is the install action.
 
-    Example: before the step the graph is empty, and the run has the commands
-    of the module example. After it, the graph has seven actions. An action of
-    a compile or a link has a measured ``belongs_to`` edge to its target; the
-    reason names the first command of the action. The commands under an action
-    are its ``commands`` field, not edges:
-
-        compile:util::@6890...:source:util.c  --belongs_to-->  target:util::@6890...
-        |   "build:1 names target util"
-        `-- build:1  clang ... -c /tmp/lp-demo2/src/util.c
-
-        link:util::@6890...  --belongs_to-->  target:util::@6890...
-        |   "build:2 names target util"
-        |-- build:2  cmake -E rm -f libutil.a
-        |-- build:3  ar qc libutil.a CMakeFiles/util.dir/util.c.o
-        |-- build:4  ranlib libutil.a
-        `-- build:5  cmake -E touch libutil.a
-
-        custom:build:version.h
-        `-- build:6  cmake -E copy .../version.h.in version.h
-
-        compile:app::@6890...:source:main.c  --belongs_to-->  target:app::@6890...
-        |   "build:7 names target app"
-        `-- build:7  clang ... -c /tmp/lp-demo2/src/main.c
-
-        link:app::@6890...  --belongs_to-->  target:app::@6890...
-        |   "build:8 names target app"
-        `-- build:8  clang ... main.c.o -o app libutil.a
-
-        test:app_runs  passed
-        `-- test:1  /tmp/lp-demo2/build/app
-
-        install
-        `-- install:0  cmake --install build --prefix inst
-
-    The wrappers ``configure:*``, ``build:0`` and ``test:0`` make no action.
-
-    The rules:
-
-    * Wrappers make no action. ``configure``, ``generate``, ``build``,
-      ``cmakeBuild`` and ``ctest`` enclose other commands; a wrapper spans its
-      children, so on a longest path it would outweigh every one of them. The
-      configure session therefore has no actions; its time is in ``ctx.run``.
-    * Commands of one session with the same key are one action. The key of a
-      compile is its target and source, of a link its target (so ``rm``,
-      ``ar``, ``ranlib`` and ``touch`` are one link), of a custom command its
-      outputs, of a test its name (so ``ctest --repeat`` is one action), and an
-      install is one per session.
-    * Ids come from those facts, never from order (see
-      :mod:`longpole.graphtypes`), so the same build gives the same ids and two
-      builds can be compared by them.
-    * Install: when CMake recorded per-script ``install`` commands they are the
-      action. When it recorded none, as for ``cmake --install``, the
-      ``cmakeInstall`` wrapper is the action, as it is all there is.
-    * Targets: a compile or link snippet names its target, which the File API
-      resolves to an id. A name that several File API targets share ties no
-      command and gives a warning.
+    A compile or a link gets a measured ``belongs_to`` edge to the target its
+    snippet names. A target name that several File API targets share ties no
+    command and gives a warning.
 
     Returns:
         The actions in the order they started, and the File API id of the
@@ -451,48 +404,13 @@ def add_custom_targets(
 ) -> None:
     """Add a ``belongs_to`` edge from each custom action to its targets.
 
-    The snippet of an ``add_custom_command(OUTPUT ...)`` names no target, so
-    step 1 leaves its ``custom`` action untied. The analyzers that count time
-    per target or schedule a target's commands need one.
-
-    Example: before the step, the custom action of the module example has no
-    edge. Its one command names no target, and the File API lists version.h as
-    a generated source of app, together with ``version.h.rule``:
-
-        custom:build:version.h
-        |   outputs build:version.h
-        `-- build:6  cmake -E copy .../version.h.in version.h  (target: none)
-
-        target app::@6890...   sources: source:main.c,
-                                        build:version.h (generated),
-                                        build:version.h.rule (generated)
-        target util::@6890...  sources: source:util.c
-
-    After it, one matched edge:
-
-        custom:build:version.h  --belongs_to-->  target:app::@6890...
-            "custom:build:version.h makes a generated source of target app::@6890..."
-            facts: command:build:6, target:app::@6890...
-
-    app also lists ``version.h.rule``, which gives the same target, so no
-    second edge is added. util does not list version.h and gets no edge.
-
-    The rules:
-
-    * Measured first. The snippet of a ``PRE_BUILD``, ``PRE_LINK`` or
-      ``POST_BUILD`` command names its target. That gives one measured edge,
-      and nothing is matched for that action. A name that the run lacks, or
-      that several targets share, gives a warning and no edge.
-    * Matched from generated sources. A command that produces a file a target
-      lists as a generated source belongs to every target that lists it.
-    * Matched from ``.rule`` files. A command whose output ``<path>`` has
-      ``<path>.rule`` among a target's sources belongs to that target too.
-      CMake lists the ``.rule`` file next to the output, as for app above. For
-      a custom target that has the output in ``DEPENDS`` and lists no source
-      for the output itself, the ``.rule`` file is the only trace. A target
-      that already has an edge from its generated source gets no second one.
-    * Imported targets are skipped. A command that neither names a target nor
-      makes a listed source gets no edge.
+    The snippet of a ``PRE_BUILD``, ``PRE_LINK`` or ``POST_BUILD`` command
+    names its target: that gives a measured edge, and nothing is matched for
+    the action. Otherwise the action is matched to every target that lists one
+    of its outputs as a generated source, or lists ``<output>.rule`` as a
+    source (for a custom target with the output in ``DEPENDS`` this is the only
+    trace). A target name that the run lacks or that several targets share
+    gives a warning and no edge. Imported targets are skipped.
     """
     by_name: dict[str, list[str]] = {}
     listed: dict[RootedPath, list[str]] = {}
@@ -572,57 +490,12 @@ def add_custom_targets(
 def add_files(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list[str]) -> None:
     """Add the files actions wrote and read and the targets' artifacts, with their edges.
 
-    Example: before the step, the graph has the actions of step 1, each with
-    the commands under it and the outputs they recorded:
-
-        action                                 commands            source  outputs
-        compile:util::@6890...:source:util.c   build:1             util.c  .../util.dir/util.c.o
-        link:util::@6890...                    build:2 .. build:5  -       libutil.a
-        custom:build:version.h                 build:6             -       version.h
-        compile:app::@6890...:source:main.c    build:7             main.c  .../app.dir/main.c.o
-        link:app::@6890...                     build:8             -       app
-        test:app_runs                          test:1              -       -
-        install                                install:0           -       -
-
-    After it, seven file nodes and these edges, all measured. A written file
-    has the size its writer recorded; a source has none:
-
-        compile:util::@6890...:source:util.c  --writes-->  file:build:CMakeFiles/util.dir/util.c.o
-            512 bytes; "build:1 wrote CMakeFiles/util.dir/util.c.o"
-        file:source:util.c  --reads-->  compile:util::@6890...:source:util.c
-            "build:1 compiled util.c"
-        link:util::@6890...  --writes-->  file:build:libutil.a
-            696 bytes; "build:2, build:3, build:4, build:5 wrote libutil.a"
-        custom:build:version.h  --writes-->  file:build:version.h
-            18 bytes; "build:6 wrote version.h"
-        compile:app::@6890...:source:main.c  --writes-->  file:build:CMakeFiles/app.dir/main.c.o
-            576 bytes; "build:7 wrote CMakeFiles/app.dir/main.c.o"
-        file:source:main.c  --reads-->  compile:app::@6890...:source:main.c
-            "build:7 compiled main.c"
-        link:app::@6890...  --writes-->  file:build:app
-            16880 bytes; "build:8 wrote app"
-        file:build:app  --artifact_of-->  target:app::@6890...
-            "the File API lists app as an artifact of app"
-        file:build:libutil.a  --artifact_of-->  target:util::@6890...
-            "the File API lists libutil.a as an artifact of util"
-
-    The test and the install wrote no file and get no edge here. The compile
-    of main.c reads version.h too, but its snippet names only the source, so
-    there is no edge for the header.
-
-    The rules:
-
-    * Everything here is measured. An action's outputs are what its commands
-      recorded as written, a compile's source is what its snippet names, and a
-      target's artifacts are what the File API lists. Command lines are not
-      parsed.
-    * A ``writes`` edge names, as facts, every command of the action that wrote
-      the file, as the four commands of the util link above.
-    * A link's output and the target's artifact are one node, because both name
-      the same rooted path, as ``file:build:libutil.a`` above.
-    * A file that two actions write gives a warning. Its size is the one the
-      writer that ended last recorded.
-    * Artifacts of imported targets are outside the build and get no edge.
+    All edges are measured: ``writes`` from an action to each output its
+    commands recorded, with every such command as a fact; ``reads`` from a
+    source to its compile; ``artifact_of`` from each artifact the File API
+    lists to its target. A link's output and the target's artifact are one
+    node. A file that two actions write gives a warning and takes the size of
+    the writer that ended last. Artifacts of imported targets get no edge.
     """
     writers: dict[RootedPath, list[str]] = {}
     for action in actions:
@@ -681,46 +554,16 @@ def add_link_inputs(
 ) -> None:
     """Add a matched ``reads`` edge from each object a target compiled to the target's link.
 
-    A link's snippet does not record what it read. Without these edges
-    ``core.schedule`` cannot see that a link waited for its compiles. They are
-    matched from facts the run already has (the target each snippet named and
-    the files the compiles wrote), never from the link's command line.
+    A link's snippet does not record what it read, so the inputs are matched:
+    every output of a compile of the same target, as ``targets`` ties them.
+    Libraries of other targets get no edge; ``core.schedule`` orders the link
+    after them from the File API's target dependencies. Objects of an
+    ``OBJECT`` library are not found yet.
 
-    Example: before the step, each target has the actions step 1 tied to it,
-    and each compile its object from step 3:
-
-        target:util::@6890...
-        |-- compile:util::@6890...:source:util.c  (build:1)
-        |       writes file:build:CMakeFiles/util.dir/util.c.o
-        `-- link:util::@6890...                   (build:2 .. build:5)
-
-        target:app::@6890...
-        |-- compile:app::@6890...:source:main.c   (build:7)
-        |       writes file:build:CMakeFiles/app.dir/main.c.o
-        `-- link:app::@6890...                    (build:8)
-
-    After it, two matched edges, each from an object to the link of its own
-    target:
-
-        file:build:CMakeFiles/util.dir/util.c.o  --reads-->  link:util::@6890...
-            "link:util::@6890... links the objects its target's compiles wrote"
-            facts: command:build:1, command:build:2
-
-        file:build:CMakeFiles/app.dir/main.c.o  --reads-->  link:app::@6890...
-            "link:app::@6890... links the objects its target's compiles wrote"
-            facts: command:build:7, command:build:8
-
-    The rules:
-
-    * Only compiles of the same target count, as step 1 tied them. The
-      custom action of app is tied by step 2 and is not a compile.
-    * Every output of such a compile is read by the link.
-    * A library gets no edge, as ``libutil.a`` for the link of app: it is not
-      an object of the target's own compiles. ``core.schedule`` orders that
-      link after the library from the File API's target dependencies.
-    * Objects of another target, as in an ``OBJECT`` library, are not found:
-      that needs the File API's object dependencies, which the run does not
-      carry yet.
+    Args:
+        ctx: Context of the plugin.
+        actions: The actions of step 1.
+        targets: File API id of the target of a compile or a link, by action id.
     """
     compiles: dict[str, list[ActionNode]] = {}
     for action in actions:
@@ -757,39 +600,11 @@ def add_link_inputs(
 def add_test_edges(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list[str]) -> None:
     """Tie each test action to its ``add_test`` line and to the target whose program it runs.
 
-    Step 1 makes one ``test`` action per test that ran, tied to nothing. These
-    edges let the critical path of a test session name the target, and let
-    ``core.schedule`` see that the test waited for the link of its program.
-    They come from the test listing in ``ctx.run``, what
-    ``ctest --show-only=json-v1`` prints.
-
-    Example: before the step, the graph has the test action, and step 3 made
-    the node of app's program. The run has the test listing:
-
-        test:app_runs  passed
-        `-- test:1  /tmp/lp-demo2/build/app  256 ms, exit 0
-
-        listing: app_runs  program build:app  defined at source:CMakeLists.txt:11 add_test
-        target app::@6890...  artifacts: build:app
-
-    After it, three edges:
-
-        test:app_runs  --defined_in-->  file:source:CMakeLists.txt
-            measured: "the test listing puts add_test at CMakeLists.txt:11"
-        file:build:app  --reads-->  test:app_runs
-            matched: "test app_runs runs app"
-        test:app_runs  --belongs_to-->  target:app::@6890...
-            matched: "test app_runs runs app, an artifact of app::@6890..."
-
-    The rules:
-
-    * All three edges come from the test listing. ``defined_in`` is measured:
-      CMake records the ``add_test`` call.
-    * A test belongs to a target, and reads its file, when its program is the
-      artifact of a target; that is a match. A test that runs a script or a
-      system tool gets neither edge. Command lines are not looked at:
-      ``program`` is what the listing says ``argv[0]`` is.
-    * A test that ran but is not in the listing gives a warning and no edge.
+    Both come from the test listing in ``ctx.run``. ``defined_in`` to the
+    ``CMakeLists.txt`` of the ``add_test`` call is measured. ``belongs_to``
+    the target and ``reads`` of its file are matched when the test's program
+    is an artifact of a target; a test that runs a script or a system tool gets
+    neither. A test that ran but is not in the listing gives a warning.
     """
     definitions: dict[str, TestDefinition] = {}
     for definition in ctx.run.tests:
