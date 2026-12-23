@@ -126,6 +126,7 @@ Every node has `id` and `type`.
 | `target` | `target` | A CMake target. `target` is its File API id, the `id` of a node of `targets`. |
 | `action` | `kind`, `session`, `commands`, `source`, `language`, `outputs`, `test`, `config`, `passed`, `outcome`, `placement`, `phases` | Something the build did. `kind` is `compile`, `link`, `custom`, `test` or `install`. `commands` lists ids from `commands`, in the order they ran. `passed` is set for a test only. `outcome` is `executed`, `cache_hit` or `failed`; the core gives `failed` when the last command exited non-zero, `executed` otherwise. `placement` is `local` (the default) or `remote`. `phases` is the time spent in `queued`, `running` or `transferring`, each at most once; empty by default. |
 | `file` | `path`, `size`, `generated` | A file the build read or wrote. `size` is `None` when no command wrote it. |
+| `resource` | `capacity` | A shared capacity an action must get before it starts, such as a job pool or a remote executor. `capacity` is how many actions may hold it at once, or `None` if unknown. Nothing in longpole makes one yet. |
 | `<plugin id>.<name>` | `attrs` | A node a plugin invented. `attrs` is free-form. |
 
 A node holds only what its commands measured. Relations are edges. The one
@@ -157,6 +158,7 @@ runs of the same build. A path is written `<root>:<path>` because a source
 | test | `test:<name>` |
 | install | `install` |
 | file | `file:<root>:<path>` |
+| resource | `resource:<name>` |
 | plugin node | starts with `<type>:` |
 
 Two exceptions. A custom command with no outputs has no stable key; it gets
@@ -204,6 +206,7 @@ Core edge types:
 | `artifact_of` | file to target | The file is an artifact of the target. |
 | `defined_in` | test action or target to file | The `CMakeLists.txt` that holds the test's `add_test`, or that defines the target. The core makes it for tests only. |
 | `waited_for` | waiter to waited-for | The waiter could not start before the other ended. |
+| `uses` | action to resource | The action held the resource while it ran. Nothing in longpole makes one yet. |
 
 A plugin's own node and edge types are prefixed with its id, as in
 `clang.header`.

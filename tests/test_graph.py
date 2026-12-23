@@ -8,7 +8,7 @@ import pytest
 
 from longpole.errors import PluginError
 from longpole.graph import ExecutionGraph
-from longpole.graphtypes import ActionNode, ActionPhase, Reason
+from longpole.graphtypes import ActionNode, ActionPhase, Reason, ResourceNode, resource_id
 from tests.support.runs import build_file, command, run_of
 
 WHY = Reason(text="because", facts=("command:build:1",))
@@ -105,3 +105,32 @@ def test_a_refused_set_action_changes_nothing(
     with pytest.raises(PluginError, match=message):
         graph.set_action(element, **{"outcome": "cache_hit", **values})  # type: ignore[arg-type]
     assert graph.nodes() == before
+
+
+def test_an_action_uses_a_resource() -> None:
+    """A resource is a node of its own type; ``uses`` goes from an action to it, not to a file."""
+    graph, first, _ = _graph()
+    pool = resource_id("link_pool")
+    graph.add_node(ResourceNode(id=pool, capacity=2))
+    edge = graph.add_edge("uses", first, pool, origin="measured", reason=WHY)
+    assert (graph.node(pool), graph.edges("uses")) == (ResourceNode(id=pool, capacity=2), (edge,))
+    file = graph.file(build_file("x"))
+    with pytest.raises(PluginError, match="a uses edge goes from action to resource"):
+        graph.add_edge("uses", first, file, origin="measured", reason=WHY)
+
+
+@pytest.mark.parametrize(
+    ("node", "message"),
+    [
+        (ResourceNode(id="pool:link"), "starts with 'resource:'"),
+        (ResourceNode(id="resource:link", capacity=0), "capacity 0"),
+    ],
+)
+def test_a_resource_needs_its_id_prefix_and_a_capacity_of_at_least_one(
+    node: ResourceNode, message: str
+) -> None:
+    """A capacity of ``None`` means unknown; zero would let no action start."""
+    graph, _, _ = _graph()
+    with pytest.raises(PluginError, match=message):
+        graph.add_node(node)
+    assert graph.node(node.id) is None

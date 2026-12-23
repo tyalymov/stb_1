@@ -33,6 +33,7 @@ from longpole.graphtypes import (
     PluginNode,
     ReadKind,
     Reason,
+    ResourceNode,
     TargetNode,
     WaitCause,
     file_node_id,
@@ -93,14 +94,15 @@ class ExecutionGraph:
         """
         return self._commands[command_id]
 
-    def add_node(self, node: ActionNode | PluginNode, *, by: str = CORE) -> None:
-        """Add an action, or a node of the author's own type.
+    def add_node(self, node: ActionNode | ResourceNode | PluginNode, *, by: str = CORE) -> None:
+        """Add an action, a resource, or a node of the author's own type.
 
         Raises:
             PluginError: The id is taken; a plugin node's type is not
                 ``<plugin id>.<name>`` or its id does not start with ``<type>:``; an
                 action's id does not start with its kind, or it has no commands or
-                names an unknown one.
+                names an unknown one; a resource's id does not start with
+                ``resource:`` or its capacity is below 1.
         """
         if self._graph.has_node(node.id):
             raise PluginError(f"plugin {by} added node {node.id!r}, which already exists")
@@ -112,6 +114,16 @@ class ExecutionGraph:
                 )
             if not node.id.startswith(f"{node.type}:"):
                 raise PluginError(f"node id {node.id!r} must start with '{node.type}:'")
+        elif isinstance(node, ResourceNode):
+            if not node.id.startswith("resource:"):
+                raise PluginError(
+                    f"{by} added resource {node.id!r}; its id starts with 'resource:'"
+                )
+            if node.capacity is not None and node.capacity < 1:
+                raise PluginError(
+                    f"{by} added resource {node.id!r} with capacity {node.capacity}; "
+                    "it is at least 1"
+                )
         else:
             if node.id != node.kind and not node.id.startswith(f"{node.kind}:"):
                 raise PluginError(f"action id {node.id!r} must start with its kind {node.kind!r}")

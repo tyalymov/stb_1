@@ -57,6 +57,7 @@ EDGE_ENDS: Final[Mapping[str, tuple[frozenset[str], frozenset[str]]]] = {
     "artifact_of": (frozenset({"file"}), frozenset({"target"})),
     "defined_in": (frozenset({"action", "target"}), frozenset({"file"})),
     "waited_for": (frozenset({"action"}), frozenset({"action"})),
+    "uses": (frozenset({"action"}), frozenset({"resource"})),
 }
 """Edge types of the core, each with the node types its source and its target may have.
 
@@ -173,6 +174,21 @@ class FileNode:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ResourceNode:
+    """A shared capacity an action must get before it starts: a job pool, a remote executor.
+
+    Attributes:
+        id: ``resource:<name>``, see :func:`resource_id`.
+        capacity: How many actions may hold it at once, or ``None`` if unknown.
+    """
+
+    type: ClassVar[str] = "resource"
+
+    id: str
+    capacity: int | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class PluginNode:
     """A node of a type a plugin invented.
 
@@ -187,7 +203,7 @@ class PluginNode:
     attrs: dict[str, object] = field(default_factory=dict[str, object])
 
 
-Node = TargetNode | ActionNode | FileNode | PluginNode
+Node = TargetNode | ActionNode | FileNode | ResourceNode | PluginNode
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -221,6 +237,11 @@ def target_node_id(fileapi_id: str) -> str:
 def file_node_id(path: RootedPath) -> str:
     """Id of the node of a file; the root is in it, as ``gen.c`` can be in both trees."""
     return f"file:{path.root}:{path.path}"
+
+
+def resource_id(name: str) -> str:
+    """Id of the node of a resource, from its name, such as a Ninja pool."""
+    return f"resource:{name}"
 
 
 def compile_id(target: str, source: RootedPath) -> str:

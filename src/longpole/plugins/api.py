@@ -14,7 +14,16 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 from longpole.errors import PluginError
-from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, ReadKind, Reason
+from longpole.graphtypes import (
+    ActionNode,
+    Edge,
+    Node,
+    Origin,
+    PluginNode,
+    ReadKind,
+    Reason,
+    ResourceNode,
+)
 from longpole.paths import RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
 from longpole.run import Command, Run
@@ -101,8 +110,11 @@ class AnalyzeContext:
         entry = self._graph.ext(element).get(plugin_id)
         return cast("Mapping[str, object] | None", copy.deepcopy(entry))
 
-    def add_node(self, node: ActionNode | PluginNode) -> None:
-        """Add an action, or a node of type ``<plugin id>.<name>`` with an id ``<type>:...``.
+    def add_node(self, node: ActionNode | ResourceNode | PluginNode) -> None:
+        """Add an action, a resource, or a node of the plugin's own type.
+
+        A node of its own has the type ``<plugin id>.<name>`` and an id that
+        starts with ``<type>:``; a resource has an id ``resource:<name>``.
 
         Targets and files are made through :meth:`target` and :meth:`file`.
 
