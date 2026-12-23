@@ -487,7 +487,7 @@ def add_custom_targets(ctx: AnalyzeContext, actions: Sequence[Action], warnings:
             if source.path.path.endswith(_RULE):
                 output = RootedPath(root=source.path.root, path=source.path.path[: -len(_RULE)])
                 ruled.setdefault(output, []).append(target.id)
-    found: dict[str, None] = {}
+    notes: dict[str, None] = {}
     for action in (a.node for a in actions if a.node.kind == "custom"):
         named = next(
             (ctx.command(c) for c in action.commands if ctx.command(c).target is not None), None
@@ -495,9 +495,9 @@ def add_custom_targets(ctx: AnalyzeContext, actions: Sequence[Action], warnings:
         if named is not None and named.target is not None:
             ids = by_name.get(named.target, [])
             if not ids:
-                found[f"{named.id} names target {named.target}, which the run lacks"] = None
+                notes[f"{named.id} names target {named.target}, which the run lacks"] = None
             elif len(ids) > 1:
-                found[f"target name {named.target} belongs to several targets"] = None
+                notes[f"target name {named.target} belongs to several targets"] = None
             else:
                 ctx.add_edge(
                     "belongs_to",
@@ -541,7 +541,7 @@ def add_custom_targets(ctx: AnalyzeContext, actions: Sequence[Action], warnings:
                     facts=(f"command:{action.commands[0]}", f"target:{fid}"),
                 ),
             )
-    warnings.extend(found)
+    warnings.extend(notes)
 
 
 # Step 3: files.
