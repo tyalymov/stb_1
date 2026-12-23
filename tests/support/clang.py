@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
+from longpole.core import graph as core_execution_graph
 from longpole.paths import PathRoots
-from longpole.plugins import core_execution_graph
 from longpole.plugins.clang import PLUGIN
 from longpole.run import Command, Run
 from tests.support.runs import Analysed, analysed, command, run_of

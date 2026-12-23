@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+from longpole.core import graph as core_execution_graph
 from longpole.export import export_report
-from longpole.plugins import core_execution_graph
 from longpole.plugins.clang import NO_TRACES_HINT, PLUGIN
 from longpole.report import Report, Section
 from tests.support.clang import pair, total, trace, traced, two_traces

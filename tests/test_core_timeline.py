@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from longpole.core.analysis import timeline as tl
 from longpole.errors import PluginError
 from longpole.jsonfields import load_dataclass
-from longpole.plugins import core_timeline as tl
 from longpole.plugins import engine
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run

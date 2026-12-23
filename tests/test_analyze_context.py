@@ -9,6 +9,7 @@ from typing import cast
 
 import pytest
 
+from longpole.core import graph as core_execution_graph
 from longpole.errors import PluginError
 from longpole.graphtypes import (
     ActionNode,
@@ -22,7 +23,6 @@ from longpole.graphtypes import (
 )
 from longpole.model import PluginStatus
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins import core_execution_graph
 from longpole.plugins.api import AnalyzeContext, Plugin
 from longpole.report import Section
 from longpole.run import (

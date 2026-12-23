@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from longpole.core.analysis import critical_path as cp
 from longpole.jsonfields import load_dataclass
 from longpole.paths import RootedPath
-from longpole.plugins import core_critical_path as cp
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import (

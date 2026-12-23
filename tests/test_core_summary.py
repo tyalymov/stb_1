@@ -6,9 +6,9 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+from longpole.core.analysis import summary as core_summary
 from longpole.jsonfields import load_dataclass
 from longpole.paths import RootedPath
-from longpole.plugins import core_summary
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import failing, report_of, sample_run, validate_report, without_session

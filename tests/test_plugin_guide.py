@@ -15,8 +15,9 @@ from typing import cast
 import pytest
 
 from longpole.cli import main
+from longpole.core.analysis import schedule as core_schedule
 from longpole.errors import PluginError
-from longpole.plugins import core_schedule, engine
+from longpole.plugins import engine
 from longpole.plugins.api import AnalyzeContext, Plugin
 from longpole.store import Store
 from tests.support.captures import sample_pass

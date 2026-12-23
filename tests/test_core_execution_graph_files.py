@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from longpole.core.graph import PLUGIN
 from longpole.graphtypes import FileNode
 from longpole.plugins.api import AnalyzeContext
-from longpole.plugins.core_execution_graph import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,

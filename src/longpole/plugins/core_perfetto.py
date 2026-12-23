@@ -6,7 +6,7 @@ PATH`` writes the trace. The plugin reads the ``core.timeline`` section and,
 when the report has it, the ``core.critical_path`` section; it never reads the
 graph.
 
-Example: the project of :mod:`longpole.plugins.core_execution_graph`, built with clang,
+Example: the project of :mod:`longpole.core.graph`, built with clang,
 then analyzed and written with:
 
     longpole analyze --store store --plugins 'core.*,clang'
@@ -108,10 +108,11 @@ from dataclasses import dataclass
 from typing import Final, TypeVar, cast
 
 from longpole import __version__
+from longpole.core.analysis import critical_path as core_critical_path
+from longpole.core.analysis import timeline as core_timeline
 from longpole.errors import PluginError
 from longpole.jsonfields import FieldError, load_dataclass
 from longpole.model import BuildHeader
-from longpole.plugins import core_critical_path, core_timeline
 from longpole.plugins.api import PLUGIN_API_VERSION, ExportContext
 
 ID = "core.perfetto"

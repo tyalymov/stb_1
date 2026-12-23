@@ -11,7 +11,7 @@ The waits are the ``waited_for`` edges, so the plugin reads them and runs
 after ``core.schedule``, their writer. If ``core.schedule`` fails, this plugin
 is skipped and the report has no timeline.
 
-Example: the project of :mod:`longpole.plugins.core_execution_graph`, built with clang.
+Example: the project of :mod:`longpole.core.graph`, built with clang.
 ``main.c`` includes ``version.h``:
 
     add_custom_command(OUTPUT version.h ...)
@@ -80,7 +80,7 @@ The rules behind it:
 
 * Every command is on the timeline, wrappers included, so an exporter can draw
   the whole session. A session's commands are ordered by start, then by id.
-* An action is named the way :mod:`longpole.plugins.core_critical_path` names
+* An action is named the way :mod:`longpole.core.analysis.critical_path` names
   it: a compile by its source, a test by its name, others by their outputs.
   Its target is the target of its first ``belongs_to`` edge, by name.
 * A wait goes to the session of its waiter. The action it waited for may
@@ -93,10 +93,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from longpole import __version__
+from longpole.core.analysis.critical_path import describe
 from longpole.graphtypes import ActionNode, TargetNode
 from longpole.model import ProcessMetrics
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
-from longpole.plugins.core_critical_path import describe
 from longpole.run import Command, Output, Session, SessionKind
 
 ID = "core.timeline"

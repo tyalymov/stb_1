@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+from longpole.core.analysis import tests as ct
 from longpole.jsonfields import load_dataclass
-from longpole.plugins import core_tests as ct
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import EPOCH_MS, failing, report_of, sample_run, session, validate_report

@@ -7,7 +7,7 @@ into the ``core.tests`` section. It reads the actions, the targets, the
 ``belongs_to`` and ``defined_in`` edges and the test listing of ``ctx.run``
 (what ``ctest --show-only=json-v1`` prints), and writes only its section.
 
-Example: the project of :mod:`longpole.plugins.core_execution_graph`. The parts that
+Example: the project of :mod:`longpole.core.graph`. The parts that
 matter here:
 
     src/CMakeLists.txt

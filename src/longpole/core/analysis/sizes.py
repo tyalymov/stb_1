@@ -6,7 +6,7 @@ wrote it. This plugin arranges those numbers so that a report can say what is
 large. It reads the ``action``, ``file`` and ``target`` nodes and the
 ``belongs_to`` and ``writes`` edges, and writes only its section.
 
-Example: the project of :mod:`longpole.plugins.core_execution_graph`. The parts that
+Example: the project of :mod:`longpole.core.graph`. The parts that
 matter here:
 
     add_custom_command(OUTPUT version.h

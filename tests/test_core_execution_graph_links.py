@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import time
 
-from longpole.plugins import core_execution_graph, core_schedule
+from longpole.core import graph as core_execution_graph
+from longpole.core.analysis import schedule as core_schedule
 from longpole.run import Run
 from tests.support.runs import Analysed, analysed, command, run_of, target
 

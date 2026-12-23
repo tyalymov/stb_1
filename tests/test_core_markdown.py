@@ -11,16 +11,14 @@ from typing import Any, cast
 import pytest
 
 from longpole.cli import main
+from longpole.core.analysis import critical_path as core_critical_path
+from longpole.core.analysis import sizes as core_sizes
+from longpole.core.analysis import summary as core_summary
+from longpole.core.analysis import timeline as core_timeline
+from longpole.core.analysis import utilization as core_utilization
 from longpole.export import DEFAULT_LIMIT, export_report
 from longpole.model import PluginStatus
-from longpole.plugins import (
-    core_critical_path,
-    core_markdown,
-    core_sizes,
-    core_summary,
-    core_timeline,
-    core_utilization,
-)
+from longpole.plugins import core_markdown
 from longpole.plugins.api import Plugin
 from longpole.report import Report, Section
 from longpole.store import Store

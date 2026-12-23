@@ -6,7 +6,7 @@ terminal. This plugin draws the sections of the built-in analyzers for that
 ``core.critical_path``, ``core.utilization``, ``core.sizes``, ``core.tests`` and
 ``core.timeline``. It reads only the report, never the graph, and writes text.
 
-Example: the project of :mod:`longpole.plugins.core_execution_graph`, built with clang and
+Example: the project of :mod:`longpole.core.graph`, built with clang and
 ``-ftime-trace``, then analyzed and printed with:
 
     longpole analyze --store store --plugins 'core.*,clang'
@@ -82,17 +82,15 @@ from rich.console import Group, RenderableType
 from rich.text import Text
 
 from longpole import __version__, units
+from longpole.core.analysis import critical_path as core_critical_path
+from longpole.core.analysis import sizes as core_sizes
+from longpole.core.analysis import summary as core_summary
+from longpole.core.analysis import tests as core_tests
+from longpole.core.analysis import timeline as core_timeline
+from longpole.core.analysis import utilization as core_utilization
 from longpole.jsonfields import FieldError, load_dataclass
 from longpole.model import BuildHeader
 from longpole.paths import RootedPath
-from longpole.plugins import (
-    core_critical_path,
-    core_sizes,
-    core_summary,
-    core_tests,
-    core_timeline,
-    core_utilization,
-)
 from longpole.plugins.api import PLUGIN_API_VERSION, ExportContext
 from longpole.run import Frame
 from longpole.tables import render, strip_common_dir, table

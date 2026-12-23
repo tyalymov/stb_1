@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from longpole.core import graph as core_execution_graph
+from longpole.core.analysis import schedule as core_schedule
 from longpole.graphtypes import Edge, PluginNode, Reason
-from longpole.plugins import core_execution_graph, core_schedule
 from longpole.plugins.api import AnalyzeContext
 from longpole.run import Command, Run
 from tests.support.runs import (

@@ -21,30 +21,30 @@ log = logging.getLogger(__name__)
 BUILTIN = (
     EntryPoint(
         name="core.execution_graph",
-        value="longpole.plugins.core_execution_graph:PLUGIN",
+        value="longpole.core.graph:PLUGIN",
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
         name="core.schedule",
-        value="longpole.plugins.core_schedule:PLUGIN",
+        value="longpole.core.analysis.schedule:PLUGIN",
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
         name="core.critical_path",
-        value="longpole.plugins.core_critical_path:PLUGIN",
+        value="longpole.core.analysis.critical_path:PLUGIN",
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
         name="core.utilization",
-        value="longpole.plugins.core_utilization:PLUGIN",
+        value="longpole.core.analysis.utilization:PLUGIN",
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
-        name="core.sizes", value="longpole.plugins.core_sizes:PLUGIN", group=ENTRY_POINT_GROUP
+        name="core.sizes", value="longpole.core.analysis.sizes:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(
         name="core.timeline",
-        value="longpole.plugins.core_timeline:PLUGIN",
+        value="longpole.core.analysis.timeline:PLUGIN",
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
@@ -58,7 +58,7 @@ BUILTIN = (
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
-        name="core.summary", value="longpole.plugins.core_summary:PLUGIN", group=ENTRY_POINT_GROUP
+        name="core.summary", value="longpole.core.analysis.summary:PLUGIN", group=ENTRY_POINT_GROUP
     ),
     EntryPoint(
         name="core.terminal",
@@ -66,7 +66,7 @@ BUILTIN = (
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
-        name="core.tests", value="longpole.plugins.core_tests:PLUGIN", group=ENTRY_POINT_GROUP
+        name="core.tests", value="longpole.core.analysis.tests:PLUGIN", group=ENTRY_POINT_GROUP
     ),
 )
 """Built-in plugins, loaded the same way and with the same checks as external ones.

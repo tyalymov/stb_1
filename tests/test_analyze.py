@@ -11,7 +11,9 @@ from typing import Any
 import pytest
 
 from longpole.cli import main
-from longpole.plugins import core_schedule, core_summary, core_timeline
+from longpole.core.analysis import schedule as core_schedule
+from longpole.core.analysis import summary as core_summary
+from longpole.core.analysis import timeline as core_timeline
 from longpole.report import REPORT_FILE, read_report
 from longpole.store import Store
 from tests.support.captures import START_MS, sample_pass

@@ -7,8 +7,10 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
+from longpole.core import graph as core_execution_graph
+from longpole.core.analysis import schedule as core_schedule
+from longpole.core.analysis import tests as core_tests
 from longpole.model import SystemInfo
-from longpole.plugins import core_execution_graph, core_schedule, core_tests
 from longpole.plugins.api import Plugin
 from longpole.report import Report
 from longpole.run import Command, Run, Session, SessionKind, TargetEdge

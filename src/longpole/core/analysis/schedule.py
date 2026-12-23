@@ -7,10 +7,10 @@ limit on cores, so a longest path over them is a lower bound of the build
 time. Every edge is modeled and carries a reason that leads to facts in the
 run. It reads the actions and targets, the ``belongs_to``, ``reads`` and
 ``writes`` edges of ``core.execution_graph`` and of any other plugin, and the target
-graph of the File API in ``ctx.run``. :mod:`longpole.plugins.core_critical_path`
+graph of the File API in ``ctx.run``. :mod:`longpole.core.analysis.critical_path`
 finds the longest chain over the edges it writes.
 
-Example: the project of :mod:`longpole.plugins.core_execution_graph`, built with clang.
+Example: the project of :mod:`longpole.core.graph`, built with clang.
 The parts that matter here:
 
     src/CMakeLists.txt
@@ -120,9 +120,9 @@ from itertools import pairwise
 from typing import Literal
 
 from longpole import __version__
+from longpole.core.analysis.critical_path import describe
 from longpole.graphtypes import ActionNode, FileNode, Reason, TargetNode, action_span
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
-from longpole.plugins.core_critical_path import describe
 from longpole.run import Backtrace, Command, TargetEdge
 
 ID = "core.schedule"

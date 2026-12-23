@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from longpole.core.analysis import utilization as cu
 from longpole.jsonfields import load_dataclass
-from longpole.plugins import core_utilization as cu
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run, SessionKind
 from tests.support.reports import EPOCH_MS, report_of, sample_run, session, validate_report

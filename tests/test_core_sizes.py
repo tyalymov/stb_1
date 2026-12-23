@@ -6,9 +6,9 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+from longpole.core.analysis import sizes as cs
 from longpole.jsonfields import load_dataclass
 from longpole.paths import RootedPath
-from longpole.plugins import core_sizes as cs
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Command, Output, Run
 from tests.support.reports import EPOCH_MS, report_of, sample_run, session, validate_report
