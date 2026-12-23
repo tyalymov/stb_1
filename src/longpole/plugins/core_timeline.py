@@ -4,10 +4,89 @@ An exporter that draws a timeline, Perfetto above all, needs more than the
 critical path: every command with its start and duration, how commands group
 into actions, and which action waited for which. This section is that
 projection of the execution graph, so an export can work from the report alone.
+It reads the commands of ``ctx.run``, the ``action`` and ``target`` nodes and
+the ``belongs_to`` and ``waited_for`` edges, and writes only its section.
 
 The waits are the ``waited_for`` edges, so the plugin reads them and runs
 after ``core.schedule``, their writer. If ``core.schedule`` fails, this plugin
 is skipped and the report has no timeline.
+
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+command that generates ``version.h``, built with clang. ``main.c`` includes
+``version.h``:
+
+    add_custom_command(OUTPUT version.h ...)
+    add_library(util STATIC util.c)
+    add_executable(app main.c ${CMAKE_CURRENT_BINARY_DIR}/version.h)
+    target_link_libraries(app PRIVATE util)
+    add_test(NAME app_runs COMMAND app)
+
+Before the plugin, the build session of the graph holds five actions, each
+with a ``belongs_to`` edge to its target, and the ``waited_for`` edges between
+them. ``@6890...`` is the File API id of the ``src`` directory, shortened:
+
+    compile:util::@6890...:source:util.c   util  build:1
+    link:util::@6890...                    util  build:2 build:3 build:4 build:5
+    custom:build:version.h                 app   build:6
+    compile:app::@6890...:source:main.c    app   build:7
+    link:app::@6890...                     app   build:8
+
+    compile:app::@6890...:source:main.c  --waited_for-->  custom:build:version.h
+        compile main.c waits for custom command version.h, a command of its own target
+    custom:build:version.h  --waited_for-->  link:util::@6890...
+        app links util (CMakeLists.txt:9 target_link_libraries); custom command
+        version.h is a command of app
+    link:app::@6890...  --waited_for-->  compile:app::@6890...:source:main.c
+        link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c
+    link:app::@6890...  --waited_for-->  link:util::@6890...
+        app links util (CMakeLists.txt:9 target_link_libraries)
+    link:util::@6890...  --waited_for-->  compile:util::@6890...:source:util.c
+        link libutil.a reads CMakeFiles/util.dir/util.c.o, written by compile util.c
+
+After the plugin, the ``core.timeline`` section has ``targets`` (``app``,
+``util``) and one entry per session. The build session, with each start shown
+here as milliseconds after the session start (the section holds epoch
+milliseconds, and the full ``argv``, ``outputs`` and ``metrics`` of each command):
+
+    build  start_ms 1797987859860
+    |-- commands   id       role         start  duration  outputs
+    |              build:0  cmakeBuild       0       292
+    |              build:1  compile         23        26  CMakeFiles/util.dir/util.c.o 512
+    |              build:2  link            67         9  libutil.a 0
+    |              build:3  link            87        32  libutil.a 696
+    |              build:4  link           130        16  libutil.a 696
+    |              build:5  link           157        10  libutil.a 696
+    |              build:6  custom         182         9  version.h 18
+    |              build:7  compile        205        29  CMakeFiles/app.dir/main.c.o 576
+    |              build:8  link           249        37  app 16880
+    |-- actions    kind     target  name       commands
+    |              compile  util    util.c     build:1
+    |              link     util    libutil.a  build:2 build:3 build:4 build:5
+    |              custom   app     version.h  build:6
+    |              compile  app     main.c     build:7
+    |              link     app     app        build:8
+    `-- waits      the five ``waited_for`` edges above, in that order, as waiter,
+                   waited and reason
+
+The other sessions follow. The configure session has its two commands and no
+actions. The test session has ``test:0`` (``ctest``), ``test:1`` and the action
+``test:app_runs`` of target ``app``, whose wait points into the build session:
+
+    test:app_runs  --waited_for-->  link:app::@6890...
+        test app_runs reads app, written by link app
+
+The install session has ``install:0`` and the action ``install``, of no target.
+
+The rules behind it:
+
+* Every command is on the timeline, wrappers included, so an exporter can draw
+  the whole session. A session's commands are ordered by start, then by id.
+* An action is named the way :mod:`longpole.plugins.core_critical_path` names
+  it: a compile by its source, a test by its name, others by their outputs.
+  Its target is the target of its first ``belongs_to`` edge, by name.
+* A wait goes to the session of its waiter. The action it waited for may
+  belong to an earlier session.
+* ``targets`` lists the targets of the project, imported ones left out.
 """
 
 from __future__ import annotations
