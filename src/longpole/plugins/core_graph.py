@@ -2,10 +2,30 @@
 
 The run holds facts: one command for each snippet CMake wrote, the targets of
 the File API and the test listing. This plugin turns them into the graph that
-every other analyzer reads: ``action``, ``target`` and ``file`` nodes joined by
-``belongs_to``, ``writes``, ``reads``, ``artifact_of`` and ``defined_in``
-edges. It reads only ``ctx.run`` and declares no reads, so no plugin has to
-run before it and no other plugin can form a cycle with it.
+every other analyzer reads. It reads only ``ctx.run`` and declares no reads,
+so no plugin has to run before it and no other plugin can form a cycle with it.
+
+The graph has three types of node:
+
+    node    what it is
+    action  something the build did: a compile, a link, a custom command, a test
+            or the install; one or more commands that belong together
+    target  a CMake target, by its File API id
+    file    a file the build read or wrote, with its size when a command wrote it
+
+and five types of edge:
+
+    edge         from -> to           meaning
+    belongs_to   action -> target     the action builds or tests the target
+    writes       action -> file       the action produced the file
+    reads        file -> action       the action consumed the file
+    artifact_of  file -> target       the File API lists the file as an artifact of
+                                      the target
+    defined_in   test action -> file  the CMakeLists.txt that holds its add_test
+
+Each edge has an origin, ``measured`` when a record states it (a snippet names
+the target) or ``matched`` when two records are joined (an output path equals a
+generated source), and a reason that names the facts behind it.
 
 Example, a project of four files:
 
