@@ -79,16 +79,21 @@ def test_without_hooks_snippets_accumulate_across_builds(
     """An options-only query collects data that nothing ever indexes or deletes.
 
     The first build of the chain leaves twelve snippets (configure, generate,
-    three custom, three compile, three link, cmakeBuild); a second, no-op
-    build adds one more cmakeBuild.
+    three custom, three compile, three link, cmakeBuild); a second build keeps
+    them all and adds one more cmakeBuild. It may add more: once on Linux CI
+    Ninja ran one more step in the second build, so the test does not depend
+    on what Ninja finds out of date.
     """
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(InstrumentationQuery(options=("dynamicSystemInformation",)))
     project.configure()
     project.build()
-    assert len(project.snippet_files()) == 12
+    first = set(project.snippet_files())
+    assert len(first) == 12
     project.build()
-    assert len(project.snippet_files()) == 13
+    added = set(project.snippet_files()) - first
+    assert first <= set(project.snippet_files())
+    assert [path.name.split("-")[0] for path in added].count("cmakeBuild") == 1
 
 
 def test_post_generate_indexes_configure_and_generate(tmp_path: Path, cmake_binary: Path) -> None:
