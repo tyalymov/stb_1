@@ -20,34 +20,6 @@ log = logging.getLogger(__name__)
 
 BUILTIN = (
     EntryPoint(
-        name="core.execution_graph",
-        value="longpole.core.graph:PLUGIN",
-        group=ENTRY_POINT_GROUP,
-    ),
-    EntryPoint(
-        name="core.schedule",
-        value="longpole.core.analysis.schedule:PLUGIN",
-        group=ENTRY_POINT_GROUP,
-    ),
-    EntryPoint(
-        name="core.critical_path",
-        value="longpole.core.analysis.critical_path:PLUGIN",
-        group=ENTRY_POINT_GROUP,
-    ),
-    EntryPoint(
-        name="core.utilization",
-        value="longpole.core.analysis.utilization:PLUGIN",
-        group=ENTRY_POINT_GROUP,
-    ),
-    EntryPoint(
-        name="core.sizes", value="longpole.core.analysis.sizes:PLUGIN", group=ENTRY_POINT_GROUP
-    ),
-    EntryPoint(
-        name="core.timeline",
-        value="longpole.core.analysis.timeline:PLUGIN",
-        group=ENTRY_POINT_GROUP,
-    ),
-    EntryPoint(
         name="core.markdown",
         value="longpole.plugins.core_markdown:PLUGIN",
         group=ENTRY_POINT_GROUP,
@@ -58,23 +30,18 @@ BUILTIN = (
         group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
-        name="core.summary", value="longpole.core.analysis.summary:PLUGIN", group=ENTRY_POINT_GROUP
-    ),
-    EntryPoint(
         name="core.terminal",
         value="longpole.plugins.core_terminal:PLUGIN",
         group=ENTRY_POINT_GROUP,
     ),
-    EntryPoint(
-        name="core.tests", value="longpole.core.analysis.tests:PLUGIN", group=ENTRY_POINT_GROUP
-    ),
 )
-"""Built-in plugins, loaded the same way and with the same checks as external ones.
+"""Built-in plugins, the exporters, loaded the same way and with the same checks as external ones.
 
-Named by literals so that importing this module does not import any plugin."""
+The graph and the analysis are not plugins: :mod:`longpole.core` always runs
+them. Named by literals so that importing this module does not import any plugin."""
 
 ID_PATTERN = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
-"""What a plugin id looks like; a plugin's own data types are ids too, ``<plugin id>.<name>``."""
+"""What a plugin id looks like."""
 
 
 def available() -> dict[str, tuple[EntryPoint, ...]]:

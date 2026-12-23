@@ -1,4 +1,4 @@
-"""The files step of ``core.execution_graph`` joins actions, files and targets by measured facts."""
+"""The files step of the graph joins actions, files and targets by measured facts."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def test_a_compile_reads_its_source_and_writes_its_object() -> None:
     }
     assert _files(result)["file:build:a.o"].size == 100
     assert _files(result)["file:source:a.c"].size is None
-    assert all(e.by == "core.execution_graph" for e in result.graph.edges)
+    assert all(e.by == "core" for e in result.graph.edges)
 
 
 def test_the_link_output_and_the_artifact_are_one_node() -> None:
@@ -115,13 +115,11 @@ def test_an_imported_target_has_no_artifact_edge_and_a_test_listing_adds_nothing
 
 
 class _FailsAfterTouchingFiles:
-    """A plugin that asks for the file nodes ``core.execution_graph`` made, then raises."""
+    """A plugin that asks for the file nodes the core made, then raises."""
 
     id = "acme.fails"
     version = "1"
     api_version = 1
-    reads: tuple[str, ...] = ("action",)
-    writes: tuple[str, ...] = ("file",)
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         for action in ctx.nodes("action"):
@@ -130,7 +128,7 @@ class _FailsAfterTouchingFiles:
         raise RuntimeError("boom")
 
 
-def test_a_failed_plugin_does_not_take_the_files_of_core_execution_graph_with_it() -> None:
+def test_a_failed_plugin_does_not_take_the_files_of_the_core_with_it() -> None:
     """Asking for a file node that exists does not make it the asker's, so nothing is undone."""
     run = run_of(
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
@@ -140,6 +138,4 @@ def test_a_failed_plugin_does_not_take_the_files_of_core_execution_graph_with_it
     assert [(s.id, s.status) for s in plugin_statuses(result.report)] == [("acme.fails", "failed")]
     writes = {(e.edge.source, e.edge.target) for e in result.graph.edges if e.edge.type == "writes"}
     assert writes == {("compile:a::@1:source:a.c", "file:build:a.o")}
-    assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {
-        "core.execution_graph"
-    }
+    assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {"core"}

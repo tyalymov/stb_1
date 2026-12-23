@@ -3,24 +3,27 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from longpole.graphtypes import ActionNode, Reason
-from longpole.plugins.api import AnalyzeContext
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 
 def add_link_inputs(
-    ctx: AnalyzeContext, actions: Sequence[ActionNode], targets: dict[str, str]
+    graph: ExecutionGraph, actions: Sequence[ActionNode], targets: dict[str, str]
 ) -> None:
     """Add a matched ``reads`` edge from each object a target compiled to the target's link.
 
     A link's snippet does not record what it read, so the inputs are matched:
     every output of a compile of the same target, as ``targets`` ties them.
-    Libraries of other targets get no edge; ``core.schedule`` orders the link
+    Libraries of other targets get no edge; the schedule orders the link
     after them from the File API's target dependencies. Objects of an
     ``OBJECT`` library are not found yet.
 
     Args:
-        ctx: Context of the plugin.
+        graph: The graph being built.
         actions: The actions of step 1.
         targets: File API id of the target of a compile or a link, by action id.
     """
@@ -34,11 +37,11 @@ def add_link_inputs(
         linked: set[str] = set()
         for compile_ in compiles.get(targets[link.id], []):
             for output in compile_.outputs:
-                file_id = ctx.file(output)
+                file_id = graph.file(output)
                 if file_id in linked:
                     continue
                 linked.add(file_id)
-                ctx.add_edge(
+                graph.add_edge(
                     "reads",
                     file_id,
                     link.id,

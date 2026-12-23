@@ -53,17 +53,17 @@ def sample() -> Report:
             "acme.probe": Section(version=3, data="anything"),
         },
         plugins=(
-            PluginStatus(id="core.execution_graph", version="0.1.0", status="ok", elapsed_ms=4),
-            PluginStatus(id="core.summary", version="0.1.0", status="ok", elapsed_ms=2),
+            PluginStatus(id="acme.probe", version="0.1.0", status="ok", elapsed_ms=4),
+            PluginStatus(id="clang", version="0.1.0", status="ok", elapsed_ms=2),
             PluginStatus(
-                id="core.sizes",
+                id="acme.slow",
                 version="0.1.0",
                 status="failed",
                 elapsed_ms=1,
                 message="boom",
                 warnings=("w",),
             ),
-            PluginStatus(id="core.tests", version="0.1.0", status="skipped", elapsed_ms=0),
+            PluginStatus(id="acme.gone", version="0.1.0", status="failed", elapsed_ms=0),
         ),
         warnings=("one warning",),
     )

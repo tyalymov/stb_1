@@ -1,17 +1,17 @@
-"""The ``core.critical_path`` plugin: the longest chain of actions that waited for each other.
+"""The ``core.critical_path`` section: the longest chain of actions that waited for each other.
 
 A build runs independent work side by side, so adding up durations says little
 about wall-clock time. What does is the longest chain of actions that had to
 wait for each other: with any number of cores the session cannot end before that
-chain does. The plugin finds the chain over the ``waited_for`` edges that
-``core.schedule`` modeled, one chain for each session that ran actions (a build,
+chain does. This step finds the chain over the ``waited_for`` edges that
+the schedule modeled, one chain for each session that ran actions (a build,
 a test run, an install), and says why each link waited for the one before. It
 reads the actions, their targets and the waits, and writes the
 ``core.critical_path`` section of the report.
 
 Example: the project of :mod:`longpole.core.graph`, built with clang
 and analyzed with ``longpole analyze --store store --plugins 'core.*,clang'``. The
-plugin reads the build actions, each with its span in ms after
+step reads the build actions, each with its span in ms after
 ``cmake --build`` started, and the ``waited_for`` edges of
 :mod:`longpole.core.analysis.schedule` between them. ``@6890...`` is the File
 API id of the ``src`` directory, shortened:
@@ -49,7 +49,7 @@ to 67 ms: 11 ms passed between each two of them:
     `-- test app_runs       app   model_start_ms   0  weight_ms 256  sum_ms 256
     install: lower_bound_ms 4, span_ms 4, sum_ms 4 (share 1.0)
     `-- install             -     model_start_ms   0  weight_ms   4  sum_ms  4
-    unattributed: none (core.execution_graph gives version.h to app); unavailable: null
+    unattributed: none (the graph gives version.h to app); unavailable: null
 
 The build could not end before 201 ms with any number of cores; it took
 292 ms. The other 91 ms are the gaps between the actions of the chain and the
@@ -73,12 +73,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from graphlib import TopologicalSorter
+from typing import TYPE_CHECKING
 
-from longpole import __version__
 from longpole.graphtypes import ActionNode, Reason, TargetNode, action_span
 from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import Command, SessionKind
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 ID = "core.critical_path"
 
@@ -188,72 +190,53 @@ class CriticalPathData:
     unattributed: tuple[Unattributed, ...]
 
 
-class CoreCriticalPath:
-    """Plugin that writes the ``core.critical_path`` section.
+def section(graph: ExecutionGraph, *, top: int) -> CriticalPathData:
+    """Find the longest wait chain of every session.
 
-    Attributes:
-        id: Plugin id.
-        version: longpole's own version.
-        api_version: Plugin API this plugin was written for.
+    Raises:
+        graphlib.CycleError: The ``waited_for`` edges of a session form a cycle.
     """
-
-    id = ID
-    version = __version__
-    api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ("action", "target", "belongs_to", "waited_for")
-    writes: tuple[str, ...] = ("section:core.critical_path",)
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Find the longest wait chain of every session.
-
-        Raises:
-            graphlib.CycleError: The ``waited_for`` edges of a session form a cycle.
-        """
-        run = ctx.run
-        commands = {c.id: c for c in run.commands}
-        actions = [a for a in ctx.nodes("action") if isinstance(a, ActionNode)]
-        targets = _target_names(ctx)
-        chains: list[Chain] = []
-        no_graph = False
-        for session in run.sessions:
-            own = {a.id: a for a in actions if a.session == session.kind}
-            if not own:
-                continue
-            # Only a build waits on the target graph; tests and installs have their own edges.
-            if session.kind == "build" and not run.targets.nodes:
-                no_graph = True
-                continue
-            reasons = {
-                (e.source, e.target): e.reason
-                for e in ctx.edges("waited_for")
-                if e.source in own and e.target in own
-            }
-            weights = {a.id: _span(a, commands) for a in own.values()}
-            waits: dict[str, list[str]] = {}
-            for waiter, waited in reasons:
-                waits.setdefault(waiter, []).append(waited)
-            finish, ids = longest_chain(weights, waits)
-            if finish == 0:
-                continue
-            links = _links(ids, own, commands, targets, reasons)
-            chains.append(
-                Chain(
-                    session=session.kind,
-                    lower_bound_ms=finish,
-                    span_ms=session.duration_ms,
-                    sum_ms=sum(link.sum_ms for link in links),
-                    links=links,
-                )
+    run = graph.run
+    commands = {c.id: c for c in run.commands}
+    actions = [a for a in graph.nodes("action") if isinstance(a, ActionNode)]
+    targets = _target_names(graph)
+    chains: list[Chain] = []
+    no_graph = False
+    for session in run.sessions:
+        own = {a.id: a for a in actions if a.session == session.kind}
+        if not own:
+            continue
+        # Only a build waits on the target graph; tests and installs have their own edges.
+        if session.kind == "build" and not run.targets.nodes:
+            no_graph = True
+            continue
+        reasons = {
+            (e.source, e.target): e.reason
+            for e in graph.edges("waited_for")
+            if e.source in own and e.target in own
+        }
+        weights = {a.id: _span(a, commands) for a in own.values()}
+        waits: dict[str, list[str]] = {}
+        for waiter, waited in reasons:
+            waits.setdefault(waiter, []).append(waited)
+        finish, ids = longest_chain(weights, waits)
+        if finish == 0:
+            continue
+        links = _links(ids, own, commands, targets, reasons)
+        chains.append(
+            Chain(
+                session=session.kind,
+                lower_bound_ms=finish,
+                span_ms=session.duration_ms,
+                sum_ms=sum(link.sum_ms for link in links),
+                links=links,
             )
-        ctx.set_section(
-            CriticalPathData(
-                chains=tuple(chains),
-                unavailable=_unavailable(chains, has_actions=bool(actions), no_graph=no_graph),
-                unattributed=_unattributed(actions, commands, targets, ctx.top),
-            ),
-            version=SECTION_VERSION,
         )
-        return ()
+    return CriticalPathData(
+        chains=tuple(chains),
+        unavailable=_unavailable(chains, has_actions=bool(actions), no_graph=no_graph),
+        unattributed=_unattributed(actions, commands, targets, top),
+    )
 
 
 def longest_chain(
@@ -341,12 +324,12 @@ def describe(action: ActionNode, commands: Mapping[str, Command]) -> tuple[str, 
     return action.kind, None
 
 
-def _target_names(ctx: AnalyzeContext) -> dict[str, str]:
+def _target_names(graph: ExecutionGraph) -> dict[str, str]:
     """The target name of each action that belongs to one."""
-    names = {t.id: t.name for t in ctx.run.targets.nodes}
-    targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
+    names = {t.id: t.name for t in graph.run.targets.nodes}
+    targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     found: dict[str, str] = {}
-    for edge in ctx.edges("belongs_to"):
+    for edge in graph.edges("belongs_to"):
         target = targets.get(edge.target)
         if target is not None:
             found.setdefault(edge.source, names.get(target.target, target.target))
@@ -380,7 +363,3 @@ def _unavailable(chains: Sequence[Chain], *, has_actions: bool, no_graph: bool) 
     if not has_actions:
         return NO_WORK_REASON
     return NO_TARGETS_REASON if no_graph else NO_TIME_REASON
-
-
-PLUGIN = CoreCriticalPath()
-"""The core.critical_path plugin."""

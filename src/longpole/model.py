@@ -104,7 +104,7 @@ class SystemInfo:
     total_memory_mib: int | None
 
 
-PluginState = Literal["ok", "failed", "skipped"]
+PluginState = Literal["ok", "failed"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -112,11 +112,11 @@ class PluginStatus:
     """What one plugin did, as the report records it.
 
     Attributes:
-        id: Plugin id, e.g. ``core.execution_graph``.
+        id: Plugin id, e.g. ``clang``.
         version: Plugin version that ran.
-        status: ``ok``, ``failed`` or ``skipped``.
+        status: ``ok`` or ``failed``.
         elapsed_ms: Wall time the plugin took.
-        message: Why it failed or was skipped.
+        message: Why it failed.
         warnings: Things the plugin could not do that leave its part usable.
     """
 

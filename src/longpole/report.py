@@ -49,10 +49,13 @@ class Report:
         format_version: :data:`REPORT_FORMAT_VERSION`.
         header: The build, carried so an exporter can name it and resolve paths
             even when the summary section is missing.
-        sections: Analyzer id to its section; a failed analyzer has none.
-        plugins: How each plugin that ran in analyze ended, one status per plugin.
-            Text exports show a line for each one that did not end ``ok``.
-        warnings: What analyze noticed; every text export shows one line for each.
+        sections: Section id to its section: the core's under ``core.*`` ids and
+            each plugin's under its id; a failed plugin has none.
+        plugins: How each selected plugin with the analyze hook ended, one status
+            per plugin; the core is not a plugin and is not listed. Text exports
+            show a line for each one that did not end ``ok``.
+        warnings: What analyze noticed, the core's steps included; every text
+            export shows one line for each.
     """
 
     format_version: int = REPORT_FORMAT_VERSION

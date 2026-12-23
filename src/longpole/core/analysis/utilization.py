@@ -1,4 +1,4 @@
-"""The ``core.utilization`` plugin: how many commands ran at once, and for how much of the session.
+"""The ``core.utilization`` section: how many commands ran at once, and for how much of the session.
 
 A build with sixty cores and a parallelism of two is waiting on its
 dependency chain, not on hardware; a build whose parallelism sits at the
@@ -7,8 +7,8 @@ of concurrent commands, which the start and end times of the leaf commands
 give directly. Wrapper commands (``cmakeBuild`` and friends) enclose the
 others and are left out, as they are everywhere else.
 
-The plugin reads the sessions and commands of ``ctx.run`` only, so it needs no
-other plugin. It writes only its section.
+This step reads the sessions and commands of ``graph.run`` only. It writes
+only its section.
 
 Example: the project of :mod:`longpole.core.graph`, built with clang
 on a machine with 16 logical cores. The build session ran eight leaf
@@ -27,7 +27,7 @@ commands. Times are milliseconds after the session start; ``build:0`` is the
 
 No two commands overlapped. The custom command waited for the link of
 ``util``, and ``main.c`` waited for ``version.h``, so Ninja had nothing to run
-in parallel. After the plugin, the ``core.utilization`` section holds:
+in parallel. After this step, the ``core.utilization`` section holds:
 
     kind   cpu_count  peak  average  active_ms  idle_ms  tail_ms
     build         16     1      1.0        168       95      168
@@ -63,10 +63,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from longpole import __version__
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import WRAPPER_ROLES, Command, Session, SessionKind
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 ID = "core.utilization"
 
@@ -121,34 +123,19 @@ class UtilizationData:
     sessions: tuple[SessionUtilization, ...]
 
 
-class CoreUtilization:
-    """Plugin that writes the ``core.utilization`` section.
-
-    Attributes:
-        id: Plugin id.
-        version: longpole's own version.
-        api_version: Plugin API this plugin was written for.
-    """
-
-    id = ID
-    version = __version__
-    api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ()
-    writes: tuple[str, ...] = ("section:core.utilization",)
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Sweep the leaf commands of each session."""
-        found: list[SessionUtilization] = []
-        for session in ctx.run.sessions:
-            leaves = [
-                c
-                for c in ctx.run.commands
-                if c.session == session.kind and c.role not in WRAPPER_ROLES and c.duration_ms > 0
-            ]
-            if session.kind != "configure" and leaves:
-                found.append(_utilization(session, leaves))
-        ctx.set_section(UtilizationData(sessions=tuple(found)), version=SECTION_VERSION)
-        return ()
+def section(graph: ExecutionGraph, *, top: int) -> UtilizationData:
+    """Sweep the leaf commands of each session."""
+    del top  # every section takes it; this one has no list to cut
+    found: list[SessionUtilization] = []
+    for session in graph.run.sessions:
+        leaves = [
+            c
+            for c in graph.run.commands
+            if c.session == session.kind and c.role not in WRAPPER_ROLES and c.duration_ms > 0
+        ]
+        if session.kind != "configure" and leaves:
+            found.append(_utilization(session, leaves))
+    return UtilizationData(sessions=tuple(found))
 
 
 def _utilization(session: Session, leaves: Sequence[Command]) -> SessionUtilization:
@@ -212,7 +199,3 @@ def _recommend(cpu_count: int | None, peak: int, average: float, tail_share: flo
         f"either the job count was below the core count, or there was no more independent "
         f"work. {tail}"
     )
-
-
-PLUGIN = CoreUtilization()
-"""The core.utilization plugin."""

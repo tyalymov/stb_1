@@ -1,10 +1,10 @@
-"""The ``core.tests`` plugin: how the tests went.
+"""The ``core.tests`` section: how the tests went.
 
-``core.execution_graph`` makes one ``test`` action per test that ran, with its runs and
+:mod:`longpole.core.graph` makes one ``test`` action per test that ran, with its runs and
 whether it passed, and ties it to its ``add_test`` line (``defined_in``) and
-to the target whose program it runs (``belongs_to``). This plugin adds them up
+to the target whose program it runs (``belongs_to``). This step adds them up
 into the ``core.tests`` section. It reads the actions, the targets, the
-``belongs_to`` and ``defined_in`` edges and the test listing of ``ctx.run``
+``belongs_to`` and ``defined_in`` edges and the test listing of ``graph.run``
 (what ``ctest --show-only=json-v1`` prints), and writes only its section.
 
 Example: the project of :mod:`longpole.core.graph`. The parts that
@@ -17,7 +17,7 @@ matter here:
 
     ctest --test-dir build
 
-Before the plugin, the graph has the test action and its edges.
+Before this step, the graph has the test action and its edges.
 ``@6890...`` is the File API id of the ``src`` directory, shortened:
 
     test:app_runs  passed
@@ -54,11 +54,13 @@ no test was meant to run.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from longpole import __version__
 from longpole.graphtypes import ActionNode, TargetNode
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import Frame
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 ID = "core.tests"
 
@@ -116,67 +118,44 @@ class TestsData:
     not_run: tuple[str, ...]
 
 
-class CoreTests:
-    """Plugin that writes the ``core.tests`` section.
-
-    Attributes:
-        id: Plugin id.
-        version: longpole's own version.
-        api_version: Plugin API this plugin was written for.
-    """
-
-    id = ID
-    version = __version__
-    api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ("action", "target", "belongs_to", "defined_in")
-    writes: tuple[str, ...] = ("section:core.tests",)
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Add up the test actions and list the tests the listing has but no session ran."""
-        run = ctx.run
-        commands = {c.id: c for c in run.commands}
-        names = {t.id: t.name for t in run.targets.nodes}
-        targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
-        owners: dict[str, str] = {}
-        for edge in ctx.edges("belongs_to"):
-            target = targets.get(edge.target)
-            if target is not None:
-                owners.setdefault(edge.source, names.get(target.target, target.target))
-        results: list[TestResult] = []
-        for action in ctx.nodes("action"):
-            if not isinstance(action, ActionNode) or action.kind != "test" or action.test is None:
-                continue
-            last = commands[action.commands[-1]]
-            edges = ctx.edges("defined_in", source=action.id)
-            defined = next((e.reason.at[0] for e in edges if e.reason.at), None)
-            results.append(
-                TestResult(
-                    name=action.test,
-                    target=owners.get(action.id),
-                    defined_at=defined,
-                    runs=len(action.commands),
-                    total_ms=sum(commands[c].duration_ms for c in action.commands),
-                    passed=action.passed,
-                    result=last.result,
-                )
+def section(graph: ExecutionGraph, *, top: int) -> TestsData:
+    """Add up the test actions and list the tests the listing has but no session ran."""
+    run = graph.run
+    commands = {c.id: c for c in run.commands}
+    names = {t.id: t.name for t in run.targets.nodes}
+    targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
+    owners: dict[str, str] = {}
+    for edge in graph.edges("belongs_to"):
+        target = targets.get(edge.target)
+        if target is not None:
+            owners.setdefault(edge.source, names.get(target.target, target.target))
+    results: list[TestResult] = []
+    for action in graph.nodes("action"):
+        if not isinstance(action, ActionNode) or action.kind != "test" or action.test is None:
+            continue
+        last = commands[action.commands[-1]]
+        edges = graph.edges("defined_in", source=action.id)
+        defined = next((e.reason.at[0] for e in edges if e.reason.at), None)
+        results.append(
+            TestResult(
+                name=action.test,
+                target=owners.get(action.id),
+                defined_at=defined,
+                runs=len(action.commands),
+                total_ms=sum(commands[c].duration_ms for c in action.commands),
+                passed=action.passed,
+                result=last.result,
             )
-        results.sort(key=lambda r: (-r.total_ms, r.name))
-        ran = {r.name for r in results}
-        has_session = any(s.kind == "test" for s in run.sessions)
-        missing = sorted({t.name for t in run.tests} - ran) if has_session else []
-        ctx.set_section(
-            TestsData(
-                count=len(results),
-                failed=sum(1 for r in results if r.passed is False),
-                total_ms=sum(r.total_ms for r in results),
-                slowest=tuple(results[: ctx.top]),
-                failures=tuple([r for r in results if r.passed is False][: ctx.top]),
-                not_run=tuple(missing[: ctx.top]),
-            ),
-            version=SECTION_VERSION,
         )
-        return ()
-
-
-PLUGIN = CoreTests()
-"""The core.tests plugin."""
+    results.sort(key=lambda r: (-r.total_ms, r.name))
+    ran = {r.name for r in results}
+    has_session = any(s.kind == "test" for s in run.sessions)
+    missing = sorted({t.name for t in run.tests} - ran) if has_session else []
+    return TestsData(
+        count=len(results),
+        failed=sum(1 for r in results if r.passed is False),
+        total_ms=sum(r.total_ms for r in results),
+        slowest=tuple(results[:top]),
+        failures=tuple([r for r in results if r.passed is False][:top]),
+        not_run=tuple(missing[:top]),
+    )

@@ -7,7 +7,7 @@ from typing import cast
 from longpole.graphtypes import ActionNode, PluginNode, Reason
 from longpole.plugins.api import AnalyzeContext
 from tests.support.reports import sample_run
-from tests.support.runs import analysed, core_failures, plugin_statuses
+from tests.support.runs import analysed, plugin_statuses
 
 UNIT = "acme.pch.unit:all"
 
@@ -23,8 +23,6 @@ class Pch:
     id = "acme.pch"
     version = "1"
     api_version = 1
-    reads: tuple[str, ...] = ("action",)
-    writes: tuple[str, ...] = ("acme.pch.unit", "target", "reads", "belongs_to")
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add the node and the edges."""
@@ -53,7 +51,6 @@ def test_core_plugins_give_the_same_graph_and_report_with_a_plugin_node_on_core_
     alone = analysed(sample_run())
     shared = analysed(sample_run(), Pch())
 
-    assert core_failures(shared.report) == []
     assert [(s.id, s.status) for s in plugin_statuses(shared.report)] == [("acme.pch", "ok")]
     assert shared.report.sections == alone.report.sections
     assert [e for e in shared.graph.edges if e.by != "acme.pch"] == list(alone.graph.edges)

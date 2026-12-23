@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from longpole.cli import main
-from longpole.errors import PluginError, UsageError
+from longpole.errors import PluginError
 from longpole.plugins import engine, registry
 from longpole.store import Store
 from tests.support.captures import sample_pass
@@ -31,7 +31,7 @@ def _install(
 
 
 def _ids(masks: str) -> list[str]:
-    return [plugin.id for plugin in engine.select(masks, "analyze")]
+    return [plugin.id for plugin in engine.select(masks)]
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(
@@ -40,19 +40,7 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
     """A broken package cannot hurt a run that does not select it."""
     module = _install(tmp_path, monkeypatch, "acme.probe", "raise RuntimeError('imported')\n")
     assert "acme.probe" in registry.available()
-    assert _ids("core.*") == [
-        "core.critical_path",
-        "core.execution_graph",
-        "core.markdown",
-        "core.perfetto",
-        "core.schedule",
-        "core.sizes",
-        "core.summary",
-        "core.terminal",
-        "core.tests",
-        "core.timeline",
-        "core.utilization",
-    ]
+    assert _ids("core.*") == ["core.markdown", "core.perfetto", "core.terminal"]
     assert module not in sys.modules
 
 
@@ -63,17 +51,9 @@ def test_a_selected_plugin_loads_in_id_order(
     _install(tmp_path, monkeypatch, "acme.probe")
     assert _ids("core.*,acme.probe") == [
         "acme.probe",
-        "core.critical_path",
-        "core.execution_graph",
         "core.markdown",
         "core.perfetto",
-        "core.schedule",
-        "core.sizes",
-        "core.summary",
         "core.terminal",
-        "core.tests",
-        "core.timeline",
-        "core.utilization",
     ]
     assert _ids("acme.probe,nothing.like.this") == ["acme.probe"]
 
@@ -95,7 +75,7 @@ def test_core_names_and_invalid_names_are_ignored_with_a_warning(
     _install(tmp_path, monkeypatch, "Not-Valid")
     with caplog.at_level(logging.WARNING):
         known = registry.available()
-    assert "core.execution_graph" in known
+    assert "core.terminal" in known
     assert "core.evil" not in known
     assert "Not-Valid" not in known
     assert "core.evil" in caplog.text
@@ -120,19 +100,7 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
         source=plugin_source("acme.probe"),
         dist="two",
     )
-    assert _ids("core.*") == [
-        "core.critical_path",
-        "core.execution_graph",
-        "core.markdown",
-        "core.perfetto",
-        "core.schedule",
-        "core.sizes",
-        "core.summary",
-        "core.terminal",
-        "core.tests",
-        "core.timeline",
-        "core.utilization",
-    ]
+    assert _ids("core.*") == ["core.markdown", "core.perfetto", "core.terminal"]
     with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
         _ids("acme.probe")
 
@@ -161,35 +129,20 @@ def test_a_plugin_that_cannot_be_imported_or_lacks_attributes_is_refused(
         _ids("acme.bare")
 
 
-def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Selecting only plugins for another stage (or none) cannot run analyze."""
-    _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
-    with pytest.raises(
-        UsageError,
-        match=r"selects no analyze plugin; known plugins: .*acme\.later.*core\.execution_graph",
-    ):
-        _ids("acme.later")
-    with pytest.raises(UsageError, match="selects no analyze plugin"):
-        _ids("core.*,-core.*")
-    assert _ids("acme.later,core.execution_graph") == ["acme.later", "core.execution_graph"]
-
-
-def test_a_malformed_declaration_refuses_analyze_before_anything_runs(
+def test_export_with_no_plugin_that_has_its_hook_is_a_usage_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The order is checked before the store is read, so no report is written."""
-    source = plugin_source("acme.probe").replace("reads = ()", 'reads = ("actions",)')
-    _install(tmp_path, monkeypatch, "acme.probe", source)
+    """Selecting only plugins for another stage (or none) cannot draw anything."""
+    _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "src" / "build")
-    code = main(["analyze", "--store", str(store.root), "--plugins=core.*,acme.probe"])
-    assert code == 1
-    assert capsys.readouterr().err == (
-        'ERROR: plugin acme.probe: reads holds "actions", which is not a data type\n'
-    )
-    assert not store.report_path(store.find_build()).exists()
+    assert main(["analyze", "--store", str(store.root)]) == 0
+    capsys.readouterr()
+    for masks in ("acme.later", "core.*,-core.*"):
+        assert main(["export", "--store", str(store.root), f"--plugins={masks}"]) == 1
+        err = capsys.readouterr().err
+        assert "selects no export plugin; known plugins: acme.later, clang, core.markdown" in err
+    assert _ids("acme.later,core.terminal") == ["acme.later", "core.terminal"]
 
 
 def test_a_class_instead_of_a_plugin_object_is_refused(
@@ -217,8 +170,7 @@ def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
         "import sys\n"
         "import longpole.plugins.registry\n"
         "from longpole.plugins import engine\n"
-        "engine.select('core.*', 'analyze')\n"
-        "engine.select('core.*', 'export')\n"
+        "engine.select('core.*')\n"
         "import longpole.core.analysis.summary\n"
         "import longpole.core.analysis.critical_path\n"
         "import longpole.core.analysis.timeline\n"
@@ -252,19 +204,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
 ) -> None:
     """Not an error, since the masks are shared by stages and longpole versions; but visible."""
     with caplog.at_level(logging.DEBUG, logger="longpole"):
-        assert _ids("core.*,acme.later") == [
-            "core.critical_path",
-            "core.execution_graph",
-            "core.markdown",
-            "core.perfetto",
-            "core.schedule",
-            "core.sizes",
-            "core.summary",
-            "core.terminal",
-            "core.tests",
-            "core.timeline",
-            "core.utilization",
-        ]
+        assert _ids("core.*,acme.later") == ["core.markdown", "core.perfetto", "core.terminal"]
     assert "--plugins acme.later matches no known plugin" in caplog.text
 
 

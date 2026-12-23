@@ -1,29 +1,24 @@
-"""Hand-made runs for tests of the plugins, and a way to analyze one in memory.
+"""Hand-made runs for tests of the core and the plugins, and a way to analyze one in memory.
 
-:func:`analysed` always runs the core around the plugins a test chooses, as
-``analyze`` will. Tests read what the core reports through
-:func:`core_warnings` and :func:`core_failures`, and the statuses of their own
-plugins through :func:`plugin_statuses`, so they do not depend on the core
-being a set of plugins.
+:func:`analysed` runs the core around the plugins a test chooses, as
+``analyze`` does. Tests read the warnings of the core through
+:func:`core_warnings`, and the statuses of their own plugins through
+:func:`plugin_statuses`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from longpole.analyze import analyze_run
-from longpole.core import graph as core_graph
-from longpole.core.analysis import critical_path, schedule, sizes, summary, timeline, utilization
-from longpole.core.analysis import tests as core_tests
 from longpole.graph import ExecutionGraph
 from longpole.graphtypes import Edge, Node
 from longpole.model import BuildHeader, PluginStatus, Tree
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins import engine
-from longpole.plugins.api import Plugin
+from longpole.plugins.api import AnalyzeHook
 from longpole.report import Report
 from longpole.run import (
     Command,
@@ -195,7 +190,7 @@ class NodeEntry:
 
     Attributes:
         node: The node.
-        by: Id of the plugin that created it.
+        by: Who created it: ``core`` or a plugin id.
         ext: Plugin output, one key per plugin id.
     """
 
@@ -210,7 +205,7 @@ class EdgeEntry:
 
     Attributes:
         edge: The edge.
-        by: Id of the plugin that added it.
+        by: Who added it: ``core`` or a plugin id.
         ext: Plugin output, one key per plugin id.
     """
 
@@ -232,18 +227,10 @@ class Graph:
     edges: tuple[EdgeEntry, ...]
 
 
-def snapshot(graph: ExecutionGraph, types: Iterable[str]) -> Graph:
-    """The nodes and edges of the given types, with their authors and ``ext``.
-
-    Give the types the plugins declare in ``writes``: a plugin can add a node
-    or an edge of those types only, so the snapshot holds the whole graph.
-    """
-    kinds = set(types)
-    nodes = sorted((n for t in kinds for n in graph.nodes(t)), key=lambda node: node.id)
-    edges = sorted(
-        (e for t in kinds for e in graph.edges(t)),
-        key=lambda edge: (edge.type, edge.source, edge.target),
-    )
+def snapshot(graph: ExecutionGraph) -> Graph:
+    """Every node and edge of the graph, with their authors and ``ext``."""
+    nodes = sorted(graph.nodes(), key=lambda node: node.id)
+    edges = sorted(graph.edges(), key=lambda edge: (edge.type, edge.source, edge.target))
     return Graph(
         nodes=tuple(
             NodeEntry(node=node, by=graph.author(node.id), ext=graph.ext(node.id)) for node in nodes
@@ -259,7 +246,7 @@ class Analysed:
     """What an in-memory analyze left.
 
     Attributes:
-        graph: The graph the plugins built, as :func:`snapshot` gives it.
+        graph: The graph the core and the plugins built, as :func:`snapshot` gives it.
         report: The report, with one status per plugin.
     """
 
@@ -267,50 +254,18 @@ class Analysed:
     report: Report
 
 
-CORE: tuple[Plugin, ...] = (
-    core_graph.PLUGIN,
-    schedule.PLUGIN,
-    critical_path.PLUGIN,
-    summary.PLUGIN,
-    sizes.PLUGIN,
-    core_tests.PLUGIN,
-    timeline.PLUGIN,
-    utilization.PLUGIN,
-)
-"""The graph and analysis steps of the core, which every analyze runs."""
-
-_CORE_IDS = frozenset(plugin.id for plugin in CORE)
-
-_STEPS = {"graph": core_graph.ID, "schedule": schedule.ID}
-"""The core steps that warn, by name."""
-
-
-def analysed(run: Run, *plugins: Plugin, top: int = 10) -> Analysed:
-    """Run the core and the plugins over the run in memory, as ``analyze`` will.
-
-    The graph is built first, then the plugins run, then the analysis steps.
-    :func:`longpole.plugins.engine.order` still checks the selection, so one
-    it refuses fails the test.
-    """
-    checked = engine.order((*CORE, *plugins))
-    chosen = [p for p in checked if p.id not in _CORE_IDS]
-    steps = [p for p in checked if p.id in _CORE_IDS and p.id != core_graph.ID]
-    ordered = [core_graph.PLUGIN, *chosen, *steps]
-    analysis = analyze_run(run, ordered, top=top)
-    types = (t for plugin in ordered for t in plugin.writes)
-    return Analysed(graph=snapshot(analysis.graph, types), report=analysis.report)
+def analysed(run: Run, *plugins: AnalyzeHook, top: int = 10) -> Analysed:
+    """Run the core and the plugins over the run in memory, as ``analyze`` does."""
+    analysis = analyze_run(run, plugins, top=top)
+    return Analysed(graph=snapshot(analysis.graph), report=analysis.report)
 
 
 def core_warnings(report: Report, step: Literal["graph", "schedule"]) -> tuple[str, ...]:
-    """The warnings of one core step: building the graph or the schedule."""
-    return next(s.warnings for s in report.plugins if s.id == _STEPS[step])
-
-
-def core_failures(report: Report) -> list[PluginStatus]:
-    """The core steps that did not end ``ok``; a test of a section expects none."""
-    return [s for s in report.plugins if s.id in _CORE_IDS and s.status != "ok"]
+    """The warnings of one core step, building the graph or the schedule, without the prefix."""
+    prefix = f"{step}: "
+    return tuple(w.removeprefix(prefix) for w in report.warnings if w.startswith(prefix))
 
 
 def plugin_statuses(report: Report) -> tuple[PluginStatus, ...]:
-    """The statuses of the plugins a test chose, in run order; the core is not among them."""
-    return tuple(s for s in report.plugins if s.id not in _CORE_IDS)
+    """The statuses of the plugins a test chose, in run order."""
+    return report.plugins

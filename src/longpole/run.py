@@ -179,7 +179,7 @@ class Command:
         start_ms: Start, milliseconds since the epoch.
         duration_ms: Wall-clock duration.
         outputs: Files it produced.
-        target: Target name as the snippet gives it; ``core.execution_graph`` matches it to a
+        target: Target name as the snippet gives it; :mod:`longpole.core.graph` matches it to a
             File API id.
         source: Source file of a compile.
         language: Language as the snippet spells it (``C++``).

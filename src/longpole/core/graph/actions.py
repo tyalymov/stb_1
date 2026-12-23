@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from longpole.graphtypes import (
     INSTALL_ID,
@@ -17,8 +18,10 @@ from longpole.graphtypes import (
     unkeyed_custom_id,
 )
 from longpole.paths import RootedPath
-from longpole.plugins.api import AnalyzeContext
 from longpole.run import Command
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 _WRAPPERS = frozenset({"configure", "generate", "build", "cmakeBuild", "ctest"})
 """Roles of commands that enclose other commands; they make no action."""
@@ -43,7 +46,7 @@ class _Group:
 
 
 def add_actions(
-    ctx: AnalyzeContext, warnings: list[str]
+    graph: ExecutionGraph, warnings: list[str]
 ) -> tuple[tuple[ActionNode, ...], dict[str, str]]:
     """Group the commands of the run into actions; tie compiles and links to their targets.
 
@@ -65,11 +68,11 @@ def add_actions(
         The actions in the order they started, and the File API id of the
         target of each compile and link that is tied to one, by action id.
     """
-    ids = _ids_of_targets(ctx, warnings)
+    ids = _ids_of_targets(graph, warnings)
     taken: dict[str, str] = {}
     made: list[ActionNode] = []
     targets: dict[str, str] = {}
-    for group in _groups(ctx.run.commands, ids, warnings):
+    for group in _groups(graph.run.commands, ids, warnings):
         first = group.commands[0]
         label = group.label
         action_id = label.id
@@ -80,14 +83,14 @@ def add_actions(
         else:
             taken[label.id] = first.session
         node = _action(action_id, group)
-        ctx.add_node(node)
+        graph.add_node(node)
         made.append(node)
         if label.target is not None:
             targets[action_id] = label.target
-            ctx.add_edge(
+            graph.add_edge(
                 "belongs_to",
                 action_id,
-                ctx.target(label.target),
+                graph.target(label.target),
                 origin="measured",
                 reason=Reason(
                     text=f"{first.id} names target {label.target_name}",
@@ -97,10 +100,10 @@ def add_actions(
     return tuple(made), targets
 
 
-def _ids_of_targets(ctx: AnalyzeContext, warnings: list[str]) -> dict[str, str]:
+def _ids_of_targets(graph: ExecutionGraph, warnings: list[str]) -> dict[str, str]:
     """File API ids by target name, for the names that are unambiguous."""
     found: dict[str, list[str]] = {}
-    for target in ctx.run.targets.nodes:
+    for target in graph.run.targets.nodes:
         if not target.imported:
             found.setdefault(target.name, []).append(target.id)
     for name, ids in found.items():

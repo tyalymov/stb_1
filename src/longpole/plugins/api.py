@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 from longpole.errors import PluginError
-from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, Reason, node_type
+from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, Reason
 from longpole.paths import RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
 from longpole.run import Command, Run
@@ -38,23 +38,16 @@ class AnalyzeContext:
     """What an analyze plugin gets: the run, the graph to read and add to, and one section.
 
     Every call acts as :attr:`plugin_id`, so a plugin can write only its own
-    ``ext`` entry and section, and is the author of what it adds. Plugins run
-    one after another in the order of the data they declare; what an earlier
-    one added can be read. If a plugin fails, all it added and wrote is removed.
-
-    Each graph and section call reads or writes one data type, and it must be
-    in the plugin's ``reads`` or ``writes``. The order of the plugins is sound
-    only if they read and write what they declare, so a call outside them
-    raises :class:`~longpole.errors.PluginError` before it does anything, and
-    the plugin fails even if it catches the error. ``ctx.file()`` and
-    ``ctx.target()`` make nodes, so they are writes of ``file`` and
-    ``target``. Reading a type the plugin writes still needs it in ``reads``.
-    The node or edge an ``ext`` call or an edge end names must be of a type
-    in ``reads`` or ``writes``.
+    ``ext`` entry and section, and is the author of what it adds. The core
+    builds the graph first; then the selected plugins run one after another
+    in id order, and each can read what the core and the plugins before it
+    added. The core's analysis runs after all of them, so a plugin cannot read
+    the waits or a core section. If a plugin fails, all it added and wrote is
+    removed.
 
     What a graph, ``ext`` or section read returns is a copy: changing it
-    changes nothing in the graph or the report, so no plugin can alter
-    another's data past the checks. The run is not copied (see :attr:`run`).
+    changes nothing in the graph or the report. The run is not copied (see
+    :attr:`run`).
 
     Attributes:
         plugin_id: The plugin this context was made for.
@@ -65,10 +58,6 @@ class AnalyzeContext:
     top: int
     _graph: ExecutionGraph
     _draft: ReportDraft
-    _reads: tuple[str, ...]
-    _writes: tuple[str, ...]
-    _violations: list[str]
-    """Every call refused so far; the caller fails the plugin for the first one."""
 
     @property
     def run(self) -> Run:
@@ -89,41 +78,26 @@ class AnalyzeContext:
         return self._graph.command(id)
 
     def node(self, id: str) -> Node | None:
-        """The node with this id, or ``None``; a read of the type the id names.
-
-        The type comes from the id, so a missing node is checked as well, and
-        the outcome does not depend on what the plugins before it added.
-        """
-        self._check("reads", node_type(id))
+        """The node with this id, or ``None``."""
         found = self._graph.node(id)
         return None if found is None else _copied(found)
 
     def nodes(self, type: str) -> tuple[Node, ...]:
         """The nodes of one type, in the order they were added."""
-        self._check("reads", type)
         return tuple(_copied(node) for node in self._graph.nodes(type))
 
     def edges(
         self, type: str, *, source: str | None = None, target: str | None = None
     ) -> tuple[Edge, ...]:
-        """The edges of one type, with this source or target if given, in the order added.
-
-        Only the edge type is a read; the end nodes are not looked at.
-        """
-        self._check("reads", type)
+        """The edges of one type, with this source or target if given, in the order added."""
         return self._graph.edges(type, source=source, target=target)
 
     def ext(self, element: str | Edge, plugin_id: str) -> Mapping[str, object] | None:
         """One plugin's entry in the ``ext`` of a node (by id) or an edge, or ``None``.
 
-        It is a read of ``ext:<plugin_id>``, and the node or edge must be of a
-        type the plugin reads or writes.
-
         Raises:
             KeyError: The node or edge does not exist.
         """
-        self._check("reads", f"ext:{plugin_id}")
-        self._check_element(element)
         entry = self._graph.ext(element).get(plugin_id)
         return cast("Mapping[str, object] | None", copy.deepcopy(entry))
 
@@ -135,64 +109,56 @@ class AnalyzeContext:
         Raises:
             PluginError: The id is taken, or the type, the id or a command id is wrong.
         """
-        self._check("writes", node.type)
         if isinstance(node, PluginNode):  # the plugin keeps its dict and may change it later
             node = replace(node, attrs=copy.deepcopy(node.attrs))
-        self._graph.add_node(self.plugin_id, node)
+        self._graph.add_node(node, by=self.plugin_id)
 
     def file(self, path: RootedPath) -> str:
-        """The id of the node of a file; made, with size and ``generated`` from the run, if new.
-
-        It is a write of ``file`` even when the node exists: whether it does
-        depends on the plugins that ran before, and the declaration must not.
-        """
-        self._check("writes", "file")
-        return self._graph.file(self.plugin_id, path)
+        """The id of the node of a file; made, with size and ``generated`` from the run, if new."""
+        return self._graph.file(path, by=self.plugin_id)
 
     def target(self, fileapi_id: str) -> str:
-        """The id of the node of a target, made if new; a write of ``target`` all the same.
+        """The id of the node of a target, made if new.
 
         Raises:
             ValueError: The run has no target with that File API id.
         """
-        self._check("writes", "target")
-        return self._graph.target(self.plugin_id, fileapi_id)
+        return self._graph.target(fileapi_id, by=self.plugin_id)
 
     def add_edge(
         self, type: str, source: str, target: str, *, origin: Origin, reason: Reason
     ) -> Edge:
         """Add an edge of a core type or of type ``<plugin id>.<name>``.
 
-        Both ends must be nodes of types the plugin reads or writes.
+        ``waited_for`` is not open to plugins: the schedule derives the waits
+        after every plugin has run.
 
         Raises:
-            PluginError: An end is not a node, the type or origin is not allowed, the
-                reason has no facts or a fact does not resolve in the run, or the
-                edge (same type, source and target) already exists.
+            PluginError: The type is ``waited_for``, an end is not a node, the type
+                or origin is not allowed, the reason has no facts or a fact does not
+                resolve in the run, or the edge (same type, source and target)
+                already exists.
         """
-        self._check("writes", type)
-        self._check_element(source)
-        self._check_element(target)
+        if type == "waited_for":
+            raise PluginError(
+                f"plugin {self.plugin_id} added a waited_for edge; "
+                "the schedule derives the waits after the plugins"
+            )
         return self._graph.add_edge(
-            self.plugin_id, type, source, target, origin=origin, reason=reason
+            type, source, target, origin=origin, reason=reason, by=self.plugin_id
         )
 
     def set_ext(self, element: str | Edge, data: dict[str, object]) -> None:
         """Replace this plugin's entry in the ``ext`` of a node (by id) or an edge.
 
-        The node or edge must be of a type the plugin reads or writes.
-
         Raises:
             KeyError: The node or edge does not exist.
             ValueError: ``data`` cannot be written as JSON.
         """
-        self._check("writes", f"ext:{self.plugin_id}")
-        self._check_element(element)
-        self._graph.set_ext(self.plugin_id, element, data)
+        self._graph.set_ext(element, data, by=self.plugin_id)
 
     def section(self, plugin_id: str) -> Section | None:
-        """The section an earlier plugin wrote, or ``None``; a read of ``section:<plugin_id>``."""
-        self._check("reads", f"section:{plugin_id}")
+        """The section a plugin before this one wrote, or ``None``."""
         found = self._draft.section(plugin_id)
         if found is None:
             return None
@@ -205,7 +171,6 @@ class AnalyzeContext:
             PluginError: The plugin already wrote its section, ``version`` is
                 below 1, or the data cannot be written as JSON.
         """
-        self._check("writes", f"section:{self.plugin_id}")
         if version < 1:
             raise PluginError(f"plugin {self.plugin_id}: section version {version} is below 1")
         try:
@@ -213,44 +178,6 @@ class AnalyzeContext:
         except (TypeError, ValueError) as exc:
             raise PluginError(f"plugin {self.plugin_id}: section data is not JSON: {exc}") from exc
         self._draft.set_section(self.plugin_id, Section(version=version, data=plain))
-
-    def _check(self, verb: Literal["reads", "writes"], type_: str) -> None:
-        """Refuse a call outside the plugin's declarations, and remember the refusal.
-
-        Raises:
-            PluginError: ``type_`` is not in the plugin's ``reads`` or ``writes``, as ``verb`` says.
-        """
-        declared = self._reads if verb == "reads" else self._writes
-        if type_ not in declared:
-            self._refuse(f'plugin {self.plugin_id} {verb} "{type_}", which is not in its {verb}')
-
-    def _check_element(self, element: str | Edge) -> None:
-        """Refuse a node or an edge of a type the plugin neither reads nor writes.
-
-        A node's type comes from its id, so the outcome is the same whether
-        or not the node exists yet, whatever the plugins before it did.
-
-        Raises:
-            PluginError: The type is in neither ``reads`` nor ``writes``.
-        """
-        if isinstance(element, Edge):
-            type_, name = element.type, f"an edge of type {element.type}"
-        else:
-            type_ = node_type(element)
-            name = f'node "{element}" of type {type_}'
-        if type_ not in self._reads and type_ not in self._writes:
-            self._refuse(
-                f'plugin {self.plugin_id} uses {name}; declare "{type_}" in its reads or writes'
-            )
-
-    def _refuse(self, message: str) -> None:
-        """Remember the refusal, so the plugin fails even if it catches the error.
-
-        Raises:
-            PluginError: Always, with ``message``.
-        """
-        self._violations.append(message)
-        raise PluginError(message)
 
 
 def _copied(node: Node) -> Node:
@@ -317,9 +244,7 @@ class Plugin(Protocol):
 
     ``id`` names the plugin. ``api_version`` is the plugin API the plugin was
     written for. A plugin takes part in a stage by having the stage's hook, a
-    method named after the stage; the hooks are optional. A plugin with the
-    analyze hook also declares the data types it reads and writes, as
-    :class:`AnalyzeHook` says.
+    method named after the stage; the hooks are optional.
     """
 
     id: str
@@ -333,15 +258,7 @@ class AnalyzeHook(Plugin, Protocol):
 
     ``analyze`` writes through ``ctx`` and returns warnings; raising means the
     plugin failed and nothing it added or wrote is kept.
-
-    ``reads`` and ``writes`` are the data types the plugin reads and writes:
-    core node and edge types, its own ``<id>.<name>`` types, ``section:<id>``
-    and ``ext:<id>``. Writers of a type run before its readers (see
-    :func:`longpole.plugins.engine.order`).
     """
-
-    reads: tuple[str, ...]
-    writes: tuple[str, ...]
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Add this plugin's part of the graph and write its section, for the run in ``ctx``."""

@@ -20,9 +20,9 @@ build and the file is left alone.
 |-----|---------|
 | `format_version` | `1`. A reader refuses any other number. |
 | `header` | The build the report describes; see below. Carried so an exporter can name the build and resolve paths even when the summary section is missing. |
-| `sections` | One entry per plugin that wrote a section and ended `ok`, keyed by plugin id. |
-| `plugins` | One status per plugin that ran in `analyze`: `id`, `version`, `status`, `elapsed_ms`, `message`, `warnings`. |
-| `warnings` | What `analyze` noticed while reading the build from the store, such as a configure that was not recorded, and the manifest warnings of the operations it read, each after the operation's id; the terminal and Markdown exports show one line for each. A plugin's own warnings are in its status. |
+| `sections` | The core sections (`core.summary`, `core.critical_path` and the others below), and one entry per plugin that wrote a section and ended `ok`, keyed by plugin id. |
+| `plugins` | One status per selected plugin with the analyze hook: `id`, `version`, `status` (`ok` or `failed`), `elapsed_ms`, `message`, `warnings`. The core is not a plugin and is not listed. |
+| `warnings` | What `analyze` noticed while reading the build from the store, such as a configure that was not recorded, and the manifest warnings of the operations it read, each after the operation's id. Then the warnings of the core: those of building the graph after `graph: `, those of the schedule after `schedule: `. The terminal and Markdown exports show one line for each. A plugin's own warnings are in its status. |
 
 The `header` has these keys:
 
@@ -38,14 +38,15 @@ The `header` has these keys:
 
 The envelope is closed: the schema rejects unknown keys.
 
-`plugins` holds one status per plugin with the analyze hook, in run order
-([plugins.md](plugins.md#order)). Export does not check exporters against
-this list: the text formats show a line for each plugin that did not end
-`ok`.
+`plugins` holds one status per selected plugin with the analyze hook, in id
+order, the order they ran in. The core always runs and is not in this list;
+if a core step fails, `analyze` stops with an error and writes no report.
+Export does not check exporters against this list: the text formats show a
+line for each plugin that did not end `ok`.
 
-A plugin that failed or was skipped has an entry in `plugins` and no section,
-so a reader can tell such a plugin from one that found nothing. Sections are
-written sorted by id, so the same findings always give the same file.
+A plugin that failed has an entry in `plugins` and no section, so a reader
+can tell such a plugin from one that found nothing. Sections are written
+sorted by id, so the same findings always give the same file.
 
 ## Sections
 
@@ -69,7 +70,7 @@ misread. A new key is such a change, because the envelope is closed. A section's
 A reader of this version refuses a file with another `format_version` and says
 which number it found.
 
-`report.schema.json` describes the section versions the core plugins write now
+`report.schema.json` describes the section versions the core writes now
 (each core section is pinned at 1). When a core section's version changes, the
 schema changes with it.
 
@@ -128,8 +129,7 @@ gives the same chain.
 ## `core.utilization`
 
 Version 1. How many commands ran at once, to tell a build that waits on its
-dependencies from one that waits on hardware. It reads only the run, so it
-needs no other plugin.
+dependencies from one that waits on hardware. It reads only the run.
 
 `sessions` has one entry for each session that ran leaf commands, in pipeline
 order. The configure session has none: CMake's configure step is serial, and
@@ -152,7 +152,7 @@ A command that starts the moment another ends does not overlap it.
 ## `core.sizes`
 
 Version 1. The sizes of what the build wrote. It reads the file nodes and the
-`writes` edges, which come from `core.execution_graph`.
+`writes` edges, which come from the graph.
 
 Every file with a recorded size and a writing action is one artifact. A file
 that several commands wrote, as `ar` and `ranlib` write a static library, counts
@@ -173,9 +173,8 @@ cover every artifact.
 
 ## `core.tests`
 
-Version 1. The tests that ran and how they went. The plugin writes this
-section from the test actions and the edges `core.execution_graph` gave them. When the
-plugin fails or is skipped, the report has no `core.tests` section.
+Version 1. The tests that ran and how they went. The core writes this
+section from the test actions and the edges the graph gave them.
 
 | Key | Meaning |
 |-----|---------|
@@ -196,9 +195,7 @@ if its status is unknown) and `result` (the last run's exit status). `slowest`,
 
 Version 1. Every command with its times, the actions they group into, and the
 waits between actions, so an export that draws a timeline needs nothing else.
-It reads the `waited_for` edges, so `core.schedule` must be selected too. If
-`core.schedule` fails, `core.timeline` is skipped and the report has no
-`core.timeline` section.
+It reads the `waited_for` edges of the schedule.
 
 | Key | Meaning |
 |-----|---------|

@@ -1,7 +1,8 @@
 """``longpole analyze``: find what gated a build, straight from the store.
 
-The build is read with the operations that belong with it, the plugins build
-the execution graph and write their sections, all in memory, and the report is
+The build is read with the operations that belong with it, the core and the
+selected plugins build the execution graph and write their sections, all in
+memory, and the report is
 stored under the build's configure key as ``reports/<build>/report.json``,
 replacing an earlier one. A store without a build still gets a report, in
 ``reports/no-build/``, that says so, so ``analyze`` then ``export`` works in a
@@ -25,6 +26,7 @@ from longpole.errors import UsageError
 from longpole.export import export_report
 from longpole.model import PluginStatus
 from longpole.plugins import engine
+from longpole.plugins.api import AnalyzeHook
 from longpole.report import Report, report_document
 from longpole.store import Store
 
@@ -43,8 +45,8 @@ def analyze(
     """Analyze a build: totals, critical path, parallelism, sizes, tests.
 
     Take the newest build in the store, the configure of its configure key and
-    the test run and install that followed it, let the plugins read them and
-    store the report as <key>/reports/<build>/report.json. Print the report:
+    the test run and install that followed it, analyze them with the selected
+    plugins and store the report as <key>/reports/<build>/report.json. Print the report:
     tables for a terminal, or the report document itself with --output-format
     json. One status line goes to standard error. When a plugin fails the report
     is still written, without that plugin's part, and the exit code is 1. A
@@ -55,17 +57,15 @@ def analyze(
         build: Build to analyze: latest, latest~N, label:<name> or a prefix of its name.
         repo_root: Directory that source paths are relative to; must contain the
             source directory CMake reported (default: that source directory).
-        plugins: Plugins to run, as comma-separated glob masks.
+        plugins: Plugins to run besides the core, as comma-separated glob masks.
         top: Rows per table.
         output_format: text, or json for a program.
 
     Raises:
-        UsageError: --top is less than 1, a mask is malformed, the masks select no
-            plugin of analyze, or the repo root does not contain the source directory.
+        UsageError: --top is less than 1, a mask is malformed, or the repo root
+            does not contain the source directory.
         UnknownReferenceError: ``--build`` names no single build.
-        PluginError: A selected plugin cannot be loaded, its reads or writes are
-            malformed or not allowed, it reads a type no selected plugin writes, or
-            the plugins read each other's data in a cycle; nothing is written.
+        PluginError: A selected plugin cannot be loaded; nothing is written.
         SnippetFormatError: A snippet of the build's operations cannot be read;
             nothing is written.
         StoreFormatError: A manifest of the build's operations is malformed.
@@ -73,15 +73,15 @@ def analyze(
     """
     if top < 1:
         raise UsageError("--top must be at least 1")
-    selected = engine.select(plugins, "analyze")
-    ordered = engine.order(selected)
+    selected = engine.select(plugins)
+    analyzers = [p for p in selected if isinstance(p, AnalyzeHook)]
     where = Store(store)
     found = where.find_build(build)
     run = records.load(where, found, repo_root=repo_root)
     # The graph library is heavy and capture runs on every build; only this command pays for it.
     from longpole.analyze import analyze_run
 
-    report = analyze_run(run, ordered, top=top).report
+    report = analyze_run(run, analyzers, top=top).report
     path = where.write_report(found, report)
     drawn: str | None = None
     drawn_by: tuple[PluginStatus, ...] = ()

@@ -12,7 +12,6 @@ from tests.support.runs import (
     analysed,
     build_file,
     command,
-    core_failures,
     core_warnings,
     run_of,
     target,
@@ -279,7 +278,6 @@ def test_a_node_of_another_plugin_that_reads_or_writes_a_file_is_not_waited_for(
     )
     fact = Reason(text="acme says so", facts=("command:build:1",))
     result = analysed(run, _Acme(fact))
-    assert core_failures(result.report) == []
     assert set(_waits(result)) == {("link:a::@1", "compile:a::@1:source:a.c")}
 
 

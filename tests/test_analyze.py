@@ -13,7 +13,6 @@ import pytest
 from longpole.cli import main
 from longpole.core.analysis import schedule as core_schedule
 from longpole.core.analysis import summary as core_summary
-from longpole.core.analysis import timeline as core_timeline
 from longpole.report import REPORT_FILE, read_report
 from longpole.store import Store
 from tests.support.captures import START_MS, sample_pass
@@ -85,16 +84,15 @@ def test_the_report_is_written_under_the_key_valid_and_printed_as_tables(
     assert f"longpole: wrote {path}: 6 sections, 0 plugins not ok" in err
 
 
-def test_every_plugin_with_the_analyze_hook_gets_one_status(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_every_selected_plugin_with_the_analyze_hook_gets_one_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Each analyze plugin is listed once; exporters are not listed."""
+    """Each analyze plugin is listed once; the core and the exporters are not listed."""
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=_PROBE)
     store = _store(tmp_path)
-    assert _analyze(capsys, "--store", str(store.root))[0] == 0
+    assert _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.probe")[0] == 0
     ids = [status.id for status in read_report(_report_path(store)).plugins]
-    assert len(ids) == len(set(ids))
-    assert {"core.execution_graph", "core.tests", "core.summary"} <= set(ids)
-    assert not {"core.terminal", "core.markdown", "core.perfetto"} & set(ids)
+    assert ids == ["acme.probe"]
 
 
 def test_json_output_is_the_report_document(
@@ -168,67 +166,45 @@ def test_repo_root_moves_the_source_root(
     assert "does not contain the source directory" in err
 
 
-def test_a_failed_plugin_skips_the_readers_of_its_data_and_the_report_still_stands(
+def test_a_failed_core_step_stops_analyze_and_writes_no_report(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A failed core.schedule leaves no waits, so no critical path and no timeline."""
+    """The core is not a plugin: its error is a bug of longpole, not a status in a report."""
 
-    def boom(ctx: object) -> tuple[str, ...]:
+    def boom(graph: object) -> tuple[str, ...]:
         raise RuntimeError("no schedule")
 
-    monkeypatch.setattr(core_schedule.PLUGIN, "analyze", boom)
+    monkeypatch.setattr(core_schedule, "add_waits", boom)
     store = _store(tmp_path)
     code, out, err = _analyze(capsys, "--store", str(store.root))
+    assert (code, out) == (1, "")
+    assert err.endswith("ERROR: no schedule\n")
+    assert not _report_path(store).exists()
+
+
+def test_a_failed_plugin_is_the_only_not_ok_plugin_of_the_terminal_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The perfetto plugin does not draw the terminal, so it cannot add a failure of its own."""
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.boom", source=_BOOM)
+    store = _store(tmp_path)
+    code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.boom")
     assert code == 1
-    assert "core.schedule failed: RuntimeError: no schedule" in err
-    for reader in ("core.critical_path", "core.timeline"):
-        assert f'{reader} skipped: needs "waited_for" from core.schedule, which failed' in err
     assert "slowest targets" in out
-    report = read_report(_report_path(store))
-    assert set(report.sections) == SECTIONS - {"core.critical_path", "core.timeline"}
+    assert "acme.boom failed" in err and "core.perfetto" not in err
+    assert "1 plugin not ok" in err
+    assert set(read_report(_report_path(store)).sections) == SECTIONS
     validate_report(_report_path(store))
 
 
-def test_a_failed_timeline_is_the_only_not_ok_plugin_of_the_terminal_report(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The perfetto plugin does not draw the terminal, so it cannot add a skip of its own."""
-
-    def boom(ctx: object) -> tuple[str, ...]:
-        raise RuntimeError("no timeline")
-
-    monkeypatch.setattr(core_timeline.PLUGIN, "analyze", boom)
+def test_the_core_needs_no_plugin(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """With no plugin selected, the core alone writes every core section."""
     store = _store(tmp_path)
-    code, out, err = _analyze(capsys, "--store", str(store.root))
-    assert code == 1
-    assert "slowest targets" in out
-    assert "core.timeline failed" in err and "core.perfetto" not in err
-    assert "1 plugin not ok" in err
-
-
-def test_the_records_need_no_plugin(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Reading CMake's files is core code, so one plugin that reads no graph runs alone."""
-    store = _store(tmp_path)
-    code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.utilization")
+    code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.none")
     assert code == 0, err
     report = read_report(_report_path(store))
-    assert [status.id for status in report.plugins] == ["core.utilization"]
-    assert list(report.sections) == ["core.utilization"]
-
-
-def test_a_selection_without_the_writer_of_a_type_is_refused_before_anything_runs(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Without core.schedule nothing writes the waits the critical path reads; no report.
-
-    The README quotes this refusal.
-    """
-    store = _store(tmp_path)
-    code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,-core.schedule")
-    quoted = 'ERROR: plugin core.critical_path reads "waited_for", which no selected plugin writes'
-    assert (code, out, err) == (1, "", quoted + "\n")
-    assert quoted in (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
-    assert not _report_path(store).exists()
+    assert report.plugins == ()
+    assert set(report.sections) == SECTIONS
 
 
 def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
@@ -253,8 +229,6 @@ class Probe:
     id = "acme.probe"
     version = "1.0"
     api_version = 1
-    reads = ("action", "acme.probe.thing", "ext:acme.probe")
-    writes = ("acme.probe.thing", "ext:acme.probe", "section:acme.probe")
 
     def analyze(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
@@ -279,8 +253,6 @@ class Bad:
     id = "acme.bad"
     version = "1.0"
     api_version = 1
-    reads = ("action",)
-    writes = ("ext:acme.bad", "section:acme.bad")
 
     def analyze(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
@@ -292,11 +264,23 @@ class Bad:
 PLUGIN = Bad()
 """
 
+_BOOM = """
+class Boom:
+    id = "acme.boom"
+    version = "1.0"
+    api_version = 1
+
+    def analyze(self, ctx):
+        raise RuntimeError("boom")
+
+PLUGIN = Boom()
+"""
+
 
 def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A plugin reads back what it added; an undeclared write fails only that plugin, whole."""
+    """A plugin reads back what it added; a refused write fails only that plugin, whole."""
     site = tmp_path / "site"
     install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
     install_plugin(site, monkeypatch, plugin_id="acme.bad", source=_BAD_TYPE)
@@ -304,7 +288,7 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=core.*,acme.*")
     report = read_report(_report_path(store))
     assert code == 1
-    assert 'acme.bad failed in analyze: PluginError: plugin acme.bad writes "thing"' in err
+    assert "acme.bad failed in analyze: PluginError: plugin acme.bad added a node of type" in err
     assert {s.id: s.status for s in report.plugins if s.id.startswith("acme.")} == {
         "acme.bad": "failed",
         "acme.probe": "ok",

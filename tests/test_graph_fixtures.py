@@ -12,7 +12,7 @@ from longpole.cli import main
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
-from tests.support.runs import Graph, analysed, core_failures
+from tests.support.runs import Graph, analysed
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -20,7 +20,7 @@ pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 def _pipeline(
     project: CMakeProject, tmp_path: Path, *, ctest: bool = False, install: bool = False
 ) -> Graph:
-    """Enable, build (and test, install), then the graph every core plugin built, all ok."""
+    """Enable, build (and test, install), then the graph the core built."""
     store = Store(tmp_path / "store")
     assert main(["enable", str(project.build_dir), "--store", str(store.root)]) == 0
     project.configure()
@@ -31,7 +31,6 @@ def _pipeline(
         project.install(tmp_path / "prefix")
     run = records.load(store, store.find_build(), repo_root=None)
     result = analysed(run)
-    assert core_failures(result.report) == []
     return result.graph
 
 

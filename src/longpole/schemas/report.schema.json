@@ -238,8 +238,7 @@
         "status": {
           "enum": [
             "ok",
-            "failed",
-            "skipped"
+            "failed"
           ]
         },
         "elapsed_ms": {

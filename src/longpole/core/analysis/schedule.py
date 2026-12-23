@@ -1,13 +1,13 @@
-"""The ``core.schedule`` plugin: what each action waited for, and why.
+"""The schedule: what each action waited for, and why.
 
 The actions of a run say what ran and when. They do not say what had to end
-before an action could start. This plugin adds that as ``waited_for`` edges,
+before an action could start. This step adds that as ``waited_for`` edges,
 from the waiter to what it waited for, using the semantics of Ninja and no
 limit on cores, so a longest path over them is a lower bound of the build
 time. Every edge is modeled and carries a reason that leads to facts in the
 run. It reads the actions and targets, the ``belongs_to``, ``reads`` and
-``writes`` edges of ``core.execution_graph`` and of any other plugin, and the target
-graph of the File API in ``ctx.run``. :mod:`longpole.core.analysis.critical_path`
+``writes`` edges of :mod:`longpole.core.graph` and of the plugins, and the target
+graph of the File API in ``graph.run``. :mod:`longpole.core.analysis.critical_path`
 finds the longest chain over the edges it writes.
 
 Example: the project of :mod:`longpole.core.graph`, built with clang.
@@ -26,7 +26,7 @@ The parts that matter here:
     src/main.c
         #include "version.h"
 
-The plugin reads the actions, each with its span: from the start of its first
+The step reads the actions, each with its span: from the start of its first
 command to the end of its last, in ms after ``cmake --build`` started.
 ``@6890...`` is the File API id of the ``src`` directory, shortened:
 
@@ -39,7 +39,7 @@ command to the end of its last, in ms after ``cmake --build`` started.
     test:app_runs                           426   682
     install                                 798   802
 
-and the edges that earlier plugins added:
+and the edges that the graph has:
 
     belongs_to   compile util.c, link util                        --> target util
                  custom version.h, compile main.c, link app,
@@ -51,12 +51,12 @@ and the edges that earlier plugins added:
                  link app         --> app
     reads        util.c.o --> link util;  main.c.o --> link app;  app --> test app_runs
 
-The target graph of ``ctx.run`` has three edges, all from line 9:
+The target graph of ``graph.run`` has three edges, all from line 9:
 ``target_edge:0`` app links util, ``target_edge:1`` app compiles with util and
 ``target_edge:2`` app depends on util. Nothing records that main.c includes
 version.h as a ``reads`` edge.
 
-The plugin adds six ``waited_for`` edges. Under each is the rule that gave it,
+The step adds six ``waited_for`` edges. Under each is the rule that gave it,
 the reason text and the facts of the reason:
 
     link:util::@6890...  --waited_for-->  compile:util::@6890...:source:util.c
@@ -88,7 +88,7 @@ The compile of main.c has no edge to the link of util: Ninja orders a compile
 only after the custom commands of the targets it depends on, and util has
 none. It still waits for that link through version.h, which the generated
 ``build.ninja`` orders after ``libutil.a``. The measured times agree with
-every edge, and there is no cycle, so the plugin gives no warning. The edge
+every edge, and there is no cycle, so the step gives no warning. The edge
 of the test crosses from the test session to the build session;
 ``core.critical_path`` keeps only the waits inside one session.
 
@@ -117,15 +117,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from itertools import pairwise
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from longpole import __version__
 from longpole.core.analysis.critical_path import describe
 from longpole.graphtypes import ActionNode, FileNode, Reason, TargetNode, action_span
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import Backtrace, Command, TargetEdge
 
-ID = "core.schedule"
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
+
 
 _SLACK_MS = 2
 """How far a wait may overlap in the measured times before it is dropped.
@@ -194,53 +194,38 @@ class _Members:
         )
 
 
-class CoreSchedule:
-    """Plugin that models what each action waited for as ``waited_for`` edges.
-
-    Attributes:
-        id: Plugin id.
-        version: longpole's own version.
-        api_version: Plugin API this plugin was written for.
-    """
-
-    id = ID
-    version = __version__
-    api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ("action", "file", "target", "belongs_to", "reads", "writes")
-    writes: tuple[str, ...] = ("waited_for",)
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Add one ``waited_for`` edge per pair of actions that the rules and the times agree on."""
-        actions = {a.id: a for a in ctx.nodes("action") if isinstance(a, ActionNode)}
-        commands = {c.id: c for c in ctx.run.commands}
-        spans = {a.id: action_span(a, commands) for a in actions.values()}
-        labels = {a.id: _label(a, commands) for a in actions.values()}
-        found: dict[tuple[str, str], _Wait] = {}
-        for wait in [
-            *_file_waits(ctx, actions, labels),
-            *_target_waits(ctx, actions, spans, labels),
-            *_session_waits(actions, spans),
-        ]:
-            key = (wait.waiter, wait.waited)
-            if key not in found or _RULES.index(wait.rule) < _RULES.index(found[key].rule):
-                found[key] = wait
-        warnings: list[str] = []
-        kept: dict[tuple[str, str], _Wait] = {}
-        dropped: dict[_Rule, int] = dict.fromkeys(_RULES, 0)
-        for key, wait in found.items():
-            if not _could_wait(wait.waiter, wait.waited, spans):
-                dropped[wait.rule] += 1
-            else:
-                kept[key] = wait
-        warnings.extend(
-            f"{count} {rule} waits dropped: the measured times rule them out"
-            for rule, count in dropped.items()
-            if count
-        )
-        _break_cycles(kept, warnings, labels)
-        for key in sorted(kept):
-            ctx.add_edge("waited_for", key[0], key[1], origin="modeled", reason=kept[key].reason)
-        return tuple(warnings)
+def add_waits(graph: ExecutionGraph) -> tuple[str, ...]:
+    """Add one ``waited_for`` edge per pair of actions that the rules and the times agree on."""
+    actions = {a.id: a for a in graph.nodes("action") if isinstance(a, ActionNode)}
+    commands = {c.id: c for c in graph.run.commands}
+    spans = {a.id: action_span(a, commands) for a in actions.values()}
+    labels = {a.id: _label(a, commands) for a in actions.values()}
+    found: dict[tuple[str, str], _Wait] = {}
+    for wait in [
+        *_file_waits(graph, actions, labels),
+        *_target_waits(graph, actions, spans, labels),
+        *_session_waits(actions, spans),
+    ]:
+        key = (wait.waiter, wait.waited)
+        if key not in found or _RULES.index(wait.rule) < _RULES.index(found[key].rule):
+            found[key] = wait
+    warnings: list[str] = []
+    kept: dict[tuple[str, str], _Wait] = {}
+    dropped: dict[_Rule, int] = dict.fromkeys(_RULES, 0)
+    for key, wait in found.items():
+        if not _could_wait(wait.waiter, wait.waited, spans):
+            dropped[wait.rule] += 1
+        else:
+            kept[key] = wait
+    warnings.extend(
+        f"{count} {rule} waits dropped: the measured times rule them out"
+        for rule, count in dropped.items()
+        if count
+    )
+    _break_cycles(kept, warnings, labels)
+    for key in sorted(kept):
+        graph.add_edge("waited_for", key[0], key[1], origin="modeled", reason=kept[key].reason)
+    return tuple(warnings)
 
 
 def _label(action: ActionNode, commands: dict[str, Command]) -> str:
@@ -252,7 +237,7 @@ def _label(action: ActionNode, commands: dict[str, Command]) -> str:
 
 
 def _file_waits(
-    ctx: AnalyzeContext, actions: dict[str, ActionNode], labels: _Labels
+    graph: ExecutionGraph, actions: dict[str, ActionNode], labels: _Labels
 ) -> list[_Wait]:
     """An action that reads a file waits for each action that wrote it.
 
@@ -260,13 +245,13 @@ def _file_waits(
     are not actions, have no span, and so no wait. An action that reads such
     a node still waits for the actions that wrote it.
     """
-    files = {f.id: f for f in ctx.nodes("file") if isinstance(f, FileNode)}
+    files = {f.id: f for f in graph.nodes("file") if isinstance(f, FileNode)}
     writers: dict[str, list[tuple[str, Reason]]] = {}
-    for edge in ctx.edges("writes"):
+    for edge in graph.edges("writes"):
         if edge.source in actions:
             writers.setdefault(edge.target, []).append((edge.source, edge.reason))
     waits: list[_Wait] = []
-    for read in ctx.edges("reads"):
+    for read in graph.edges("reads"):
         if read.target not in actions:
             continue
         file = files.get(read.source)
@@ -290,7 +275,7 @@ def _file_waits(
 
 
 def _target_waits(
-    ctx: AnalyzeContext,
+    graph: ExecutionGraph,
     actions: dict[str, ActionNode],
     spans: dict[str, tuple[int, int]],
     labels: _Labels,
@@ -304,12 +289,12 @@ def _target_waits(
     build order CMake itself computed, so they decide who waits; the other
     target edges only say why.
     """
-    members = _members(ctx, actions)
+    members = _members(graph, actions)
     if not members:
         return []
-    names = {t.id: t.name for t in ctx.run.targets.nodes}
-    utilities = {t.id for t in ctx.run.targets.nodes if t.type == "UTILITY"}
-    indexed: list[_Hop] = list(enumerate(ctx.run.targets.edges))
+    names = {t.id: t.name for t in graph.run.targets.nodes}
+    utilities = {t.id for t in graph.run.targets.nodes if t.type == "UTILITY"}
+    indexed: list[_Hop] = list(enumerate(graph.run.targets.edges))
     ordered_after: dict[str, list[_Hop]] = {}
     direct: dict[tuple[str, str], _Hop] = {}
     for hop in indexed:
@@ -362,11 +347,11 @@ def _target_waits(
     return waits
 
 
-def _members(ctx: AnalyzeContext, actions: dict[str, ActionNode]) -> dict[str, _Members]:
+def _members(graph: ExecutionGraph, actions: dict[str, ActionNode]) -> dict[str, _Members]:
     """The actions of each target, from the ``belongs_to`` edges."""
-    targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
+    targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     found: dict[str, dict[str, list[str]]] = {}
-    for edge in ctx.edges("belongs_to"):
+    for edge in graph.edges("belongs_to"):
         action, target = actions.get(edge.source), targets.get(edge.target)
         if action is None or target is None:
             continue
@@ -570,7 +555,3 @@ def _break_cycles(kept: dict[tuple[str, str], _Wait], warnings: list[str], label
         warnings.append(
             f"{labels[weakest[0]]} waiting for {labels[weakest[1]]} dropped: it closes a cycle"
         )
-
-
-PLUGIN = CoreSchedule()
-"""The core.schedule plugin."""

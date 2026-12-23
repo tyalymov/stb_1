@@ -1,4 +1,4 @@
-"""The actions step of ``core.execution_graph`` groups commands into actions with stable ids."""
+"""The actions step of the graph groups commands into actions with stable ids."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def test_a_compile_records_what_its_command_measured_and_belongs_to_its_target()
     assert (edge.edge.source, edge.edge.target) == ("compile:a::@1:source:a.c", "target:a::@1")
     assert edge.edge.origin == "measured"
     assert edge.edge.reason.facts == ("command:build:1",)
-    assert edge.by == "core.execution_graph"
+    assert edge.by == "core"
 
 
 def test_ar_and_ranlib_are_one_link() -> None:

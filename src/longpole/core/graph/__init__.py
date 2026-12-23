@@ -1,11 +1,11 @@
-"""The ``core.execution_graph`` plugin: builds the execution graph out of the facts of the run.
+"""The first part of the core: builds the execution graph out of the facts of the run.
 
 The run holds facts: one command for each snippet CMake wrote, the targets of
-the File API and the test listing. This plugin turns them into the graph that
-every other analyzer reads. It reads only ``ctx.run`` and declares no reads,
-so no plugin has to run before it and no other plugin can form a cycle with it.
-``core.schedule`` then adds to the same graph what each action waited for, and
-other plugins may add nodes and edges of their own.
+the File API and the test listing. :func:`build` turns them into the graph
+that the plugins and the analysis read. It reads only ``graph.run``, and it
+runs first, before any plugin. The selected plugins may then add nodes and
+edges of their own, and :mod:`longpole.core.analysis.schedule` adds what each
+action waited for.
 
 The graph has three types of node:
 
@@ -94,7 +94,7 @@ The File API gives two targets. ``@6890...`` is the File API id of the
 The test listing has one test: ``app_runs``, program ``build:app``, defined
 by ``add_test`` at ``source:CMakeLists.txt:11``.
 
-The plugin makes this graph of 7 actions, 2 targets, 8 files and 19 edges.
+:func:`build` makes this graph of 7 actions, 2 targets, 8 files and 19 edges.
 An arrow down is the edge named next to it; an edge to the right goes to the
 node at its end:
 
@@ -138,11 +138,11 @@ node at its end:
     install
 
 Nothing records that main.c includes version.h, so there is no edge between
-them; ``core.schedule`` orders the two from the target. The link of app reads
-``libutil.a`` too, but no fact says so; ``core.schedule`` orders it after util
+them; the schedule orders the two from the target. The link of app reads
+``libutil.a`` too, but no fact says so; the schedule orders it after util
 from the File API's target dependencies.
 
-The work is done by five steps, each a plain function over the context in a
+The work is done by five steps, each a plain function over the graph in a
 module of its own, in a fixed order:
 
 1. :func:`.actions.add_actions`: the actions, and ``belongs_to`` from each
@@ -157,12 +157,10 @@ module of its own, in a fixed order:
 
 Step 1 comes first because every other step starts from its actions. It hands
 them to the later steps as values, with the target of each compile and link
-for step 4, so no step reads the graph and the plugin declares no reads.
-Steps 2 to 5 need only the actions of step 1 and ``ctx.run``, so their order
-changes no edge; it is fixed so that the graph is built the same way every
-time. The warnings of all steps go out together. A step that raises fails the
-whole plugin, and the engine removes everything the plugin added, the earlier
-steps' part too.
+for step 4, so no step reads the graph. Steps 2 to 5 need only the actions of
+step 1 and ``graph.run``, so their order changes no edge; it is fixed so that
+the graph is built the same way every time. A step that raises is a bug of
+longpole, and ``analyze`` stops with it.
 
 Because the steps see only the actions of step 1, a plugin that adds actions
 of its own has to add their files and edges itself.
@@ -170,51 +168,24 @@ of its own has to add their files and edges itself.
 
 from __future__ import annotations
 
-from longpole import __version__
+from typing import TYPE_CHECKING
+
 from longpole.core.graph.actions import add_actions
 from longpole.core.graph.custom import add_custom_targets
 from longpole.core.graph.files import add_files
 from longpole.core.graph.link_inputs import add_link_inputs
 from longpole.core.graph.tests import add_test_edges
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 
-ID = "core.execution_graph"
-
-
-class CoreExecutionGraph:
-    """Plugin that builds the graph of actions, targets and files from the run.
-
-    Attributes:
-        id: Plugin id.
-        version: longpole's own version.
-        api_version: Plugin API this plugin was written for.
-    """
-
-    id = ID
-    version = __version__
-    api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ()
-    writes: tuple[str, ...] = (
-        "action",
-        "target",
-        "file",
-        "belongs_to",
-        "writes",
-        "reads",
-        "artifact_of",
-        "defined_in",
-    )
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Run the steps in order and return the warnings of all of them."""
-        warnings: list[str] = []
-        actions, targets = add_actions(ctx, warnings)
-        add_custom_targets(ctx, actions, warnings)
-        add_files(ctx, actions, warnings)
-        add_link_inputs(ctx, actions, targets)
-        add_test_edges(ctx, actions, warnings)
-        return tuple(warnings)
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 
-PLUGIN = CoreExecutionGraph()
-"""The core.execution_graph plugin."""
+def build(graph: ExecutionGraph) -> tuple[str, ...]:
+    """Run the steps in order on an empty graph; return their warnings, each after ``graph: ``."""
+    warnings: list[str] = []
+    actions, targets = add_actions(graph, warnings)
+    add_custom_targets(graph, actions, warnings)
+    add_files(graph, actions, warnings)
+    add_link_inputs(graph, actions, targets)
+    add_test_edges(graph, actions, warnings)
+    return tuple(f"graph: {warning}" for warning in warnings)

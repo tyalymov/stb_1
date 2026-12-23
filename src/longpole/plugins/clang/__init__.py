@@ -4,7 +4,7 @@ It is not built in: select it with ``--plugins "core.*,clang"``. CMake stores
 the trace of a compile only when the project passes ``-ftime-trace`` to Clang
 and CMake is 4.4 or newer; see ``docs/cmake-behaviors.md``.
 
-It reads the compile actions of ``core.execution_graph`` and the trace of each compile
+It reads the compile actions of :mod:`longpole.core.graph` and the trace of each compile
 command (``Command.trace``), and writes:
 
 - ``ext["clang"]`` on each compile action: the compiler, frontend, backend and
@@ -233,8 +233,6 @@ class Clang:
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ("action", "clang.header", "clang.includes", "ext:clang")
-    writes: tuple[str, ...] = ("clang.header", "clang.includes", "ext:clang", "section:clang")
     formats: tuple[str, ...] = ("terminal", "markdown")
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:

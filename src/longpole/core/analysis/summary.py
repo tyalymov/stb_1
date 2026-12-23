@@ -1,4 +1,4 @@
-"""The ``core.summary`` plugin: totals, phases, the slowest items and what to fix first.
+"""The ``core.summary`` section: totals, phases, the slowest items and what to fix first.
 
 The summary answers the first questions about a run: how long each session
 took, how much of that was work, where the time went by kind of command, and
@@ -7,7 +7,7 @@ person thinks of as one thing. A static library takes several commands (``ar``
 and ``ranlib`` among them), so a target's total adds up every command of every
 action that belongs to it. Tests are left to ``core.tests``.
 
-It reads the sessions and commands of ``ctx.run``, the ``action`` and
+It reads the sessions and commands of ``graph.run``, the ``action`` and
 ``target`` nodes and the ``belongs_to`` edges, and writes only its section.
 It also says when the run is missing something the other analyzers need, such
 as a build recorded without its configure: ``hints`` holds those messages.
@@ -34,7 +34,7 @@ The run has four sessions. The wrappers are marked ``*``:
 The graph groups the build commands into actions, and each action has a
 ``belongs_to`` edge to its target. ``@6890...`` is the File API id of the
 ``src`` directory, shortened. The test action belongs to ``app`` too, but
-this plugin leaves tests out of the target totals:
+this step leaves tests out of the target totals:
 
     target:util::@6890...
     |-- compile:util::@6890...:source:util.c  build:1
@@ -46,7 +46,7 @@ this plugin leaves tests out of the target totals:
     |-- link:app::@6890...                    build:8
     `-- test:app_runs                         test:1
 
-After the plugin, the ``core.summary`` section holds these tables. ``span``
+After this step, the ``core.summary`` section holds these tables. ``span``
 is the session's wall-clock time, wrappers included; ``busy`` adds up its leaf
 commands only:
 
@@ -104,12 +104,14 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
-from longpole import __version__
 from longpole.graphtypes import ActionNode, TargetNode
 from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import WRAPPER_ROLES, Command, Session, SessionKind
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 ID = "core.summary"
 
@@ -229,51 +231,32 @@ class SummaryData:
     hints: tuple[str, ...]
 
 
-class CoreSummary:
-    """Plugin that writes the ``core.summary`` section.
-
-    Attributes:
-        id: Plugin id.
-        version: longpole's own version.
-        api_version: Plugin API this plugin was written for.
-    """
-
-    id = ID
-    version = __version__
-    api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ("action", "target", "belongs_to")
-    writes: tuple[str, ...] = ("section:core.summary",)
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Add up the run's sessions, commands and actions."""
-        run = ctx.run
-        commands = {command.id: command for command in run.commands}
-        actions = [a for a in ctx.nodes("action") if isinstance(a, ActionNode)]
-        ctx.set_section(
-            SummaryData(
-                sessions=tuple(_totals(s, run.commands) for s in run.sessions),
-                phases=_phases(c for c in run.commands if c.role not in WRAPPER_ROLES),
-                slowest_sources=_slowest(
-                    (a for a in actions if a.kind == "compile" and a.source is not None),
-                    commands,
-                    key=lambda a: a.source.path if a.source else "",
-                    path=lambda a: a.source,
-                    detail=_language_detail,
-                    top=ctx.top,
-                ),
-                slowest_targets=_slowest_targets(ctx, actions, commands),
-                slowest_custom=_slowest(
-                    (a for a in actions if a.kind == "custom"),
-                    commands,
-                    key=lambda a: _custom_name(a, commands),
-                    detail=_result_detail,
-                    top=ctx.top,
-                ),
-                hints=_hints(run.sessions),
-            ),
-            version=SECTION_VERSION,
-        )
-        return ()
+def section(graph: ExecutionGraph, *, top: int) -> SummaryData:
+    """Add up the run's sessions, commands and actions."""
+    run = graph.run
+    commands = {command.id: command for command in run.commands}
+    actions = [a for a in graph.nodes("action") if isinstance(a, ActionNode)]
+    return SummaryData(
+        sessions=tuple(_totals(s, run.commands) for s in run.sessions),
+        phases=_phases(c for c in run.commands if c.role not in WRAPPER_ROLES),
+        slowest_sources=_slowest(
+            (a for a in actions if a.kind == "compile" and a.source is not None),
+            commands,
+            key=lambda a: a.source.path if a.source else "",
+            path=lambda a: a.source,
+            detail=_language_detail,
+            top=top,
+        ),
+        slowest_targets=_slowest_targets(graph, actions, commands, top),
+        slowest_custom=_slowest(
+            (a for a in actions if a.kind == "custom"),
+            commands,
+            key=lambda a: _custom_name(a, commands),
+            detail=_result_detail,
+            top=top,
+        ),
+        hints=_hints(run.sessions),
+    )
 
 
 def _totals(session: Session, commands: Iterable[Command]) -> SessionTotals:
@@ -311,20 +294,20 @@ def _by_phase(roles: Iterable[str]) -> list[str]:
 
 
 def _slowest_targets(
-    ctx: AnalyzeContext, actions: list[ActionNode], commands: dict[str, Command]
+    graph: ExecutionGraph, actions: list[ActionNode], commands: dict[str, Command], top: int
 ) -> tuple[Entry, ...]:
     """Targets ranked by the commands of the build actions that belong to them."""
-    names = {t.id: t.name for t in ctx.run.targets.nodes}
+    names = {t.id: t.name for t in graph.run.targets.nodes}
     by_id = {a.id: a for a in actions if a.kind != "test"}
-    targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
+    targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     owned: dict[str, list[Command]] = {}
-    for edge in ctx.edges("belongs_to"):
+    for edge in graph.edges("belongs_to"):
         action, target = by_id.get(edge.source), targets.get(edge.target)
         if action is not None and target is not None:
             owned.setdefault(names.get(target.target, target.target), []).extend(
                 commands[command_id] for command_id in action.commands
             )
-    return _rank(owned, lambda _: None, _role_mix_detail, ctx.top)
+    return _rank(owned, lambda _: None, _role_mix_detail, top)
 
 
 def _slowest(
@@ -399,7 +382,3 @@ def _hints(sessions: tuple[Session, ...]) -> tuple[str, ...]:
     if "configure" not in kinds:
         return (NO_CONFIGURE_HINT,)
     return ()
-
-
-PLUGIN = CoreSummary()
-"""The core.summary plugin."""

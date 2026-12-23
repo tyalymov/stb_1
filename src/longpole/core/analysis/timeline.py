@@ -1,15 +1,14 @@
-"""The ``core.timeline`` plugin: every command with its times, grouped into actions, and the waits.
+"""The ``core.timeline`` section: every command with its times, grouped into actions, and the waits.
 
 An exporter that draws a timeline, Perfetto above all, needs more than the
 critical path: every command with its start and duration, how commands group
 into actions, and which action waited for which. This section is that
 projection of the execution graph, so an export can work from the report alone.
-It reads the commands of ``ctx.run``, the ``action`` and ``target`` nodes and
+It reads the commands of ``graph.run``, the ``action`` and ``target`` nodes and
 the ``belongs_to`` and ``waited_for`` edges, and writes only its section.
 
-The waits are the ``waited_for`` edges, so the plugin reads them and runs
-after ``core.schedule``, their writer. If ``core.schedule`` fails, this plugin
-is skipped and the report has no timeline.
+The waits are the ``waited_for`` edges, so this step runs after the schedule,
+their writer.
 
 Example: the project of :mod:`longpole.core.graph`, built with clang.
 ``main.c`` includes ``version.h``:
@@ -20,7 +19,7 @@ Example: the project of :mod:`longpole.core.graph`, built with clang.
     target_link_libraries(app PRIVATE util)
     add_test(NAME app_runs COMMAND app)
 
-Before the plugin, the build session of the graph holds five actions, each
+Before this step, the build session of the graph holds five actions, each
 with a ``belongs_to`` edge to its target, and the ``waited_for`` edges between
 them. ``@6890...`` is the File API id of the ``src`` directory, shortened:
 
@@ -42,7 +41,7 @@ them. ``@6890...`` is the File API id of the ``src`` directory, shortened:
     link:util::@6890...  --waited_for-->  compile:util::@6890...:source:util.c
         link libutil.a reads CMakeFiles/util.dir/util.c.o, written by compile util.c
 
-After the plugin, the ``core.timeline`` section has ``targets`` (``app``,
+After it, the ``core.timeline`` section has ``targets`` (``app``,
 ``util``) and one entry per session. The build session, with each start shown
 here as milliseconds after the session start (the section holds epoch
 milliseconds, and the full ``argv``, ``outputs`` and ``metrics`` of each command):
@@ -91,13 +90,15 @@ The rules behind it:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from longpole import __version__
 from longpole.core.analysis.critical_path import describe
 from longpole.graphtypes import ActionNode, TargetNode
 from longpole.model import ProcessMetrics
-from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import Command, Output, Session, SessionKind
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 ID = "core.timeline"
 
@@ -196,56 +197,38 @@ class TimelineData:
     sessions: tuple[SessionTimeline, ...]
 
 
-class CoreTimeline:
-    """Plugin that writes the ``core.timeline`` section.
-
-    Attributes:
-        id: Plugin id.
-        version: longpole's own version.
-        api_version: Plugin API this plugin was written for.
-    """
-
-    id = ID
-    version = __version__
-    api_version = PLUGIN_API_VERSION
-    reads: tuple[str, ...] = ("action", "target", "belongs_to", "waited_for")
-    writes: tuple[str, ...] = ("section:core.timeline",)
-
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Project the commands, actions and waits of every session."""
-        run = ctx.run
-        commands = {c.id: c for c in run.commands}
-        names = {t.id: t.name for t in run.targets.nodes}
-        targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
-        owners: dict[str, str] = {}
-        for edge in ctx.edges("belongs_to"):
-            target = targets.get(edge.target)
-            if target is not None:
-                owners.setdefault(edge.source, names.get(target.target, target.target))
-        actions = [a for a in ctx.nodes("action") if isinstance(a, ActionNode)]
-        kinds = {a.id: a.session for a in actions}
-        timed = {a.id: _action(a, commands, owners.get(a.id)) for a in actions}
-        waits = [
-            Wait(waiter=e.source, waited=e.target, reason=e.reason.text)
-            for e in ctx.edges("waited_for")
-            if e.source in timed and e.target in timed
-        ]
-        ctx.set_section(
-            TimelineData(
-                targets=tuple(t.name for t in run.targets.nodes if not t.imported),
-                sessions=tuple(
-                    _session(
-                        s,
-                        run.commands,
-                        [timed[a.id] for a in actions if a.session == s.kind],
-                        [w for w in waits if kinds[w.waiter] == s.kind],
-                    )
-                    for s in run.sessions
-                ),
-            ),
-            version=SECTION_VERSION,
-        )
-        return ()
+def section(graph: ExecutionGraph, *, top: int) -> TimelineData:
+    """Project the commands, actions and waits of every session."""
+    del top  # every section takes it; this one has no list to cut
+    run = graph.run
+    commands = {c.id: c for c in run.commands}
+    names = {t.id: t.name for t in run.targets.nodes}
+    targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
+    owners: dict[str, str] = {}
+    for edge in graph.edges("belongs_to"):
+        target = targets.get(edge.target)
+        if target is not None:
+            owners.setdefault(edge.source, names.get(target.target, target.target))
+    actions = [a for a in graph.nodes("action") if isinstance(a, ActionNode)]
+    kinds = {a.id: a.session for a in actions}
+    timed = {a.id: _action(a, commands, owners.get(a.id)) for a in actions}
+    waits = [
+        Wait(waiter=e.source, waited=e.target, reason=e.reason.text)
+        for e in graph.edges("waited_for")
+        if e.source in timed and e.target in timed
+    ]
+    return TimelineData(
+        targets=tuple(t.name for t in run.targets.nodes if not t.imported),
+        sessions=tuple(
+            _session(
+                s,
+                run.commands,
+                [timed[a.id] for a in actions if a.session == s.kind],
+                [w for w in waits if kinds[w.waiter] == s.kind],
+            )
+            for s in run.sessions
+        ),
+    )
 
 
 def _action(action: ActionNode, commands: dict[str, Command], target: str | None) -> TimedAction:
@@ -288,7 +271,3 @@ def _session(
         actions=tuple(actions),
         waits=tuple(waits),
     )
-
-
-PLUGIN = CoreTimeline()
-"""The core.timeline plugin."""

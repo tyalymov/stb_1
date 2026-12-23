@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from longpole.model import SystemInfo
-from longpole.plugins.api import Plugin
+from longpole.plugins.api import AnalyzeHook
 from longpole.report import Report
 from longpole.run import Command, Run, Session, SessionKind, TargetEdge
 from longpole.store import operation_name
@@ -16,7 +16,6 @@ from tests.support.runs import (
     HEADER,
     analysed,
     command,
-    core_failures,
     listed_test,
     run_of,
     target,
@@ -150,11 +149,9 @@ def failing(run: Run, command_id: str, result: int) -> Run:
     return replace(run, commands=tuple(swap))
 
 
-def report_of(run: Run, *plugins: Plugin, top: int = 10) -> Report:
-    """The report of the run after the core and the plugins; the core must end ``ok``."""
-    report = analysed(run, *plugins, top=top).report
-    assert core_failures(report) == []
-    return report
+def report_of(run: Run, *plugins: AnalyzeHook, top: int = 10) -> Report:
+    """The report of the run after the core and the plugins."""
+    return analysed(run, *plugins, top=top).report
 
 
 def validate_report(path: Path) -> None:

@@ -123,12 +123,11 @@ def export_report(
 
     Of ``plugins``, only the export plugins that draw ``format`` run (see
     :class:`longpole.plugins.api.ExportHook`), in id order, and only they get a
-    status, so another format's plugin cannot fail this one. None is skipped:
-    the report is finished, and an exporter that needs a section the report
-    lacks fails. What a failed plugin drew is dropped.
-    A section format is always produced; a one-document format gives ``None``
-    when no plugin wrote the document. Markdown is run again with fewer rows per
-    table until it fits ``limit_bytes``.
+    status, so another format's plugin cannot fail this one. The report is
+    finished, so an exporter that needs a section the report lacks fails. What
+    a failed plugin drew is dropped. A section format is always produced; a
+    one-document format gives ``None`` when no plugin wrote the document.
+    Markdown is run again with fewer rows per table until it fits ``limit_bytes``.
     """
     if format != "markdown":
         return _export_once(report, format, plugins, rows=None, truncated=False)

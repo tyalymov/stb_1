@@ -1,13 +1,13 @@
-"""The execution graph plugins build over a run, kept apart from the capture path.
+"""The execution graph the core and the plugins build over a run, kept apart from the capture path.
 
 :class:`ExecutionGraph` stores nodes and edges in a ``networkx`` multigraph and
-enforces the rules of ``docs/graph.md`` as plugins add to it: ids and types are
-the plugin's own, every edge has an origin and a reason that leads to a fact in
+enforces the rules of ``docs/graph.md`` as they are added: ids and types are
+the author's own, every edge has an origin and a reason that leads to a fact in
 the run, and each element remembers its author and the ``ext`` of every plugin.
-Plugins do not touch it directly; each gets an
-:class:`~longpole.plugins.api.AnalyzeContext` over the same graph. Only
-``longpole.analyze`` imports this module, so ``networkx`` stays out of every
-build's import path.
+The core steps get the graph itself; plugins do not touch it directly, each gets
+an :class:`~longpole.plugins.api.AnalyzeContext` over it. Only ``longpole.analyze``
+imports this module at run time, so ``networkx`` stays out of every build's
+import path.
 """
 
 from __future__ import annotations
@@ -36,13 +36,17 @@ from longpole.run import Command, Run
 
 _EdgeKey = tuple[str, str, str]
 
+CORE = "core"
+"""The author of what the core steps add."""
+
 
 class ExecutionGraph:
     """Nodes and edges of one analyze pass, with the run they are about.
 
     Each node and edge is stored with its author (``by``) and its ``ext``,
-    one entry per plugin. Methods take the id of the plugin that acts, so the
-    context can fix it and a plugin cannot write as another.
+    one entry per plugin. A method that adds takes the author as ``by``,
+    :data:`CORE` unless a plugin acts; the plugin's context fixes it, so a
+    plugin cannot write as another.
     """
 
     def __init__(self, run: Run) -> None:
@@ -82,8 +86,8 @@ class ExecutionGraph:
         """
         return self._commands[command_id]
 
-    def add_node(self, plugin_id: str, node: ActionNode | PluginNode) -> None:
-        """Add an action, or a node of the plugin's own type.
+    def add_node(self, node: ActionNode | PluginNode, *, by: str = CORE) -> None:
+        """Add an action, or a node of the author's own type.
 
         Raises:
             PluginError: The id is taken; a plugin node's type is not
@@ -91,12 +95,12 @@ class ExecutionGraph:
                 action's id does not start with its kind or names an unknown command.
         """
         if self._graph.has_node(node.id):
-            raise PluginError(f"plugin {plugin_id} added node {node.id!r}, which already exists")
+            raise PluginError(f"plugin {by} added node {node.id!r}, which already exists")
         if isinstance(node, PluginNode):
-            if not node.type.startswith(f"{plugin_id}."):
+            if not node.type.startswith(f"{by}."):
                 raise PluginError(
-                    f"plugin {plugin_id} added a node of type {node.type!r}; "
-                    f"its own types start with '{plugin_id}.'"
+                    f"plugin {by} added a node of type {node.type!r}; "
+                    f"its own types start with '{by}.'"
                 )
             if not node.id.startswith(f"{node.type}:"):
                 raise PluginError(f"node id {node.id!r} must start with '{node.type}:'")
@@ -106,9 +110,9 @@ class ExecutionGraph:
             unknown = [c for c in node.commands if c not in self._commands]
             if unknown:
                 raise PluginError(f"action {node.id!r} names unknown commands {unknown}")
-        self._put(node, plugin_id)
+        self._put(node, by)
 
-    def file(self, plugin_id: str, path: RootedPath) -> str:
+    def file(self, path: RootedPath, *, by: str = CORE) -> str:
         """The id of the file's node, creating it from what the run knows of the file."""
         node_id = file_node_id(path)
         if not self._graph.has_node(node_id):
@@ -119,11 +123,11 @@ class ExecutionGraph:
                     size=self._sizes.get(path),
                     generated=path in self._generated,
                 ),
-                plugin_id,
+                by,
             )
         return node_id
 
-    def target(self, plugin_id: str, fileapi_id: str) -> str:
+    def target(self, fileapi_id: str, *, by: str = CORE) -> str:
         """The id of the target's node, creating it.
 
         Raises:
@@ -133,20 +137,20 @@ class ExecutionGraph:
             raise ValueError(f"unknown target {fileapi_id!r}")
         node_id = target_node_id(fileapi_id)
         if not self._graph.has_node(node_id):
-            self._put(TargetNode(id=node_id, target=fileapi_id), plugin_id)
+            self._put(TargetNode(id=node_id, target=fileapi_id), by)
         return node_id
 
     def add_edge(
         self,
-        plugin_id: str,
         type_: str,
         source: str,
         target: str,
         *,
         origin: Origin,
         reason: Reason,
+        by: str = CORE,
     ) -> Edge:
-        """Add an edge; core types are open to every plugin, its own are ``<plugin id>.<name>``.
+        """Add an edge; core types are open to every author, its own are ``<plugin id>.<name>``.
 
         Raises:
             PluginError: An end is not a node; the type is neither core nor the
@@ -155,11 +159,10 @@ class ExecutionGraph:
         """
         for end in (source, target):
             if not self._graph.has_node(end):
-                raise PluginError(f"plugin {plugin_id} added an edge to unknown node {end!r}")
-        if type_ not in CORE_EDGE_TYPES and not type_.startswith(f"{plugin_id}."):
+                raise PluginError(f"plugin {by} added an edge to unknown node {end!r}")
+        if type_ not in CORE_EDGE_TYPES and not type_.startswith(f"{by}."):
             raise PluginError(
-                f"plugin {plugin_id} added an edge of type {type_!r}; "
-                f"its own types start with '{plugin_id}.'"
+                f"plugin {by} added an edge of type {type_!r}; its own types start with '{by}.'"
             )
         if origin not in get_args(Origin):
             raise PluginError(f"edge origin {origin!r} is not one of {get_args(Origin)}")
@@ -171,12 +174,12 @@ class ExecutionGraph:
                     f"edge {type_} {source} -> {target}: fact {fact!r} is not in the run"
                 )
         if self._graph.has_edge(source, target, key=type_):
-            raise PluginError(f"plugin {plugin_id} added edge {type_} {source} -> {target} twice")
+            raise PluginError(f"plugin {by} added edge {type_} {source} -> {target} twice")
         edge = Edge(type=type_, source=source, target=target, origin=origin, reason=reason)
-        self._put_edge(edge, plugin_id)
+        self._put_edge(edge, by)
         return edge
 
-    def set_ext(self, plugin_id: str, element: str | Edge, data: dict[str, object]) -> None:
+    def set_ext(self, element: str | Edge, data: dict[str, object], *, by: str) -> None:
         """Replace the plugin's entry in the ``ext`` of a node (by id) or an edge.
 
         The data is copied through JSON, so what cannot be written is refused here.
@@ -188,8 +191,8 @@ class ExecutionGraph:
         try:
             copy = cast(dict[str, object], json.loads(json.dumps(data)))
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"ext data of plugin {plugin_id} is not JSON: {exc}") from exc
-        self._ext_of(element)[plugin_id] = copy
+            raise ValueError(f"ext data of plugin {by} is not JSON: {exc}") from exc
+        self._ext_of(element)[by] = copy
 
     def ext(self, element: str | Edge) -> dict[str, object]:
         """A copy of the ``ext`` of a node or edge, all plugins' entries.
@@ -200,9 +203,9 @@ class ExecutionGraph:
         return dict(self._ext_of(element))
 
     def author(self, element: str | Edge) -> str:
-        """Id of the plugin that added a node (by id) or an edge.
+        """The author of a node (by id) or an edge: :data:`CORE` or a plugin id.
 
-        Only tests call this, to check which plugin made what.
+        Only tests call this, to check who made what.
 
         Raises:
             KeyError: The node or edge does not exist.
@@ -217,15 +220,15 @@ class ExecutionGraph:
             return None
         return cast(Node, self._graph.nodes[node_id]["node"])
 
-    def nodes(self, type_: str) -> tuple[Node, ...]:
-        """The nodes of one type, in the order they were added."""
+    def nodes(self, type_: str | None = None) -> tuple[Node, ...]:
+        """The nodes of one type, or all of them, in the order they were added."""
         found = (cast(Node, data["node"]) for _, data in self._node_items())
-        return tuple(node for node in found if node.type == type_)
+        return tuple(node for node in found if type_ is None or node.type == type_)
 
     def edges(
-        self, type_: str, *, source: str | None = None, target: str | None = None
+        self, type_: str | None = None, *, source: str | None = None, target: str | None = None
     ) -> tuple[Edge, ...]:
-        """The edges of one type, with this source or target if given, in the order added.
+        """The edges of one type, or all, with this source or target if given, in the order added.
 
         With a source or a target it reads that node's adjacency, so the cost is
         the node's degree and not the size of the graph.
@@ -246,10 +249,10 @@ class ExecutionGraph:
     def discard(self, plugin_id: str) -> None:
         """Remove everything the plugin added or wrote: its edges, then its nodes, then its ext.
 
-        The engine calls this as soon as a plugin fails, so nothing later hangs
+        Analyze calls this as soon as a plugin fails, so nothing later hangs
         on what is removed. A shared ``file`` or ``target`` node the plugin
         created goes with it; a later plugin that asks for it again gets a new
-        node with itself as author. Nodes made by earlier plugins stay.
+        node with itself as author. Nodes made by the core or earlier plugins stay.
         """
         for source, target, key, data in self._edge_items():
             if data["by"] == plugin_id:
@@ -271,13 +274,13 @@ class ExecutionGraph:
         """Edges with their keys and attributes."""
         return list(cast("Any", self._graph.edges(keys=True, data=True)))
 
-    def _put(self, node: Node, plugin_id: str) -> None:
-        self._graph.add_node(node.id, node=node, by=plugin_id, ext={})
+    def _put(self, node: Node, by: str) -> None:
+        self._graph.add_node(node.id, node=node, by=by, ext={})
 
-    def _put_edge(self, edge: Edge, plugin_id: str) -> None:
+    def _put_edge(self, edge: Edge, by: str) -> None:
         self._added += 1
         self._graph.add_edge(
-            edge.source, edge.target, key=edge.type, edge=edge, by=plugin_id, seq=self._added
+            edge.source, edge.target, key=edge.type, edge=edge, by=by, seq=self._added
         )
         self._edge_ext[(edge.type, edge.source, edge.target)] = {}
 
@@ -302,9 +305,9 @@ class ExecutionGraph:
         return False
 
 
-def _matches(edge: Edge, type_: str, source: str | None, target: str | None) -> bool:
+def _matches(edge: Edge, type_: str | None, source: str | None, target: str | None) -> bool:
     return (
-        edge.type == type_
+        (type_ is None or edge.type == type_)
         and (source is None or edge.source == source)
         and (target is None or edge.target == target)
     )

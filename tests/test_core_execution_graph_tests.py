@@ -1,4 +1,4 @@
-"""The test step of ``core.execution_graph`` ties a test to its ``add_test`` line and target."""
+"""The test step of the graph ties a test to its ``add_test`` line and target."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def test_defined_in_points_at_the_add_test_frame() -> None:
     assert (edge.edge.origin, edge.edge.reason.facts) == ("measured", ("test:smoke",))
     (frame,) = edge.edge.reason.at
     assert (frame.file.path, frame.line, frame.command) == ("CMakeLists.txt", 12, "add_test")
-    assert edge.by == "core.execution_graph"
+    assert edge.by == "core"
 
 
 def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge() -> None:

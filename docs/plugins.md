@@ -422,10 +422,9 @@ $ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & 
 
 `acme.slow` finds the slowest compiles. Analyze adds up the time of the
 commands of each compile action, stores it in `ext` for other plugins to read,
-ranks the compiles and writes a section. It reads `action` nodes and writes
-`ext:acme.slow` and `section:acme.slow`, so it runs after `core.execution_graph`, the
-writer of the actions. Export draws the section as plain text for the terminal
-and for Markdown.
+ranks the compiles and writes a section. It reads the `action` nodes, which
+the core makes before any plugin runs. Export draws the section as plain text
+for the terminal and for Markdown.
 
 ```python
 from __future__ import annotations
@@ -455,8 +454,6 @@ class Slow:
     id = ID
     version = "0.1"
     api_version = 1
-    reads = ("action",)
-    writes = ("ext:acme.slow", "section:acme.slow")
     formats = ("terminal", "markdown")
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:

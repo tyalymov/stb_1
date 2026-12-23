@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from longpole.graphtypes import ActionNode, Reason
 from longpole.paths import RootedPath
-from longpole.plugins.api import AnalyzeContext
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 _RULE = ".rule"
 """Suffix of the file CMake lists as a source for the output of a custom command."""
 
 
 def add_custom_targets(
-    ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list[str]
+    graph: ExecutionGraph, actions: Sequence[ActionNode], warnings: list[str]
 ) -> None:
     """Add a ``belongs_to`` edge from each custom action to its targets.
 
@@ -28,7 +31,7 @@ def add_custom_targets(
     by_name: dict[str, list[str]] = {}
     listed: dict[RootedPath, list[str]] = {}
     ruled: dict[RootedPath, list[str]] = {}
-    for target in ctx.run.targets.nodes:
+    for target in graph.run.targets.nodes:
         if target.imported:
             continue
         by_name.setdefault(target.name, []).append(target.id)
@@ -43,7 +46,7 @@ def add_custom_targets(
         if action.kind != "custom":
             continue
         named = next(
-            (ctx.command(c) for c in action.commands if ctx.command(c).target is not None), None
+            (graph.command(c) for c in action.commands if graph.command(c).target is not None), None
         )
         if named is not None and named.target is not None:
             ids = by_name.get(named.target, [])
@@ -52,10 +55,10 @@ def add_custom_targets(
             elif len(ids) > 1:
                 notes[f"target name {named.target} belongs to several targets"] = None
             else:
-                ctx.add_edge(
+                graph.add_edge(
                     "belongs_to",
                     action.id,
-                    ctx.target(ids[0]),
+                    graph.target(ids[0]),
                     origin="measured",
                     reason=Reason(
                         text=f"{named.id} names target {named.target}",
@@ -65,10 +68,10 @@ def add_custom_targets(
             continue
         matched = dict.fromkeys(fid for output in action.outputs for fid in listed.get(output, []))
         for fid in matched:
-            ctx.add_edge(
+            graph.add_edge(
                 "belongs_to",
                 action.id,
-                ctx.target(fid),
+                graph.target(fid),
                 origin="matched",
                 reason=Reason(
                     text=f"{action.id} makes a generated source of target {fid}",
@@ -81,10 +84,10 @@ def add_custom_targets(
                 if fid not in matched:
                     by_rule.setdefault(fid, output)
         for fid, output in by_rule.items():
-            ctx.add_edge(
+            graph.add_edge(
                 "belongs_to",
                 action.id,
-                ctx.target(fid),
+                graph.target(fid),
                 origin="matched",
                 reason=Reason(
                     text=(

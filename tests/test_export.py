@@ -18,8 +18,6 @@ class Probe:
     id = 'acme.probe'
     version = '1.0'
     api_version = 1
-    reads = ()
-    writes = ("section:acme.probe",)
 
     def analyze(self, ctx):
         ctx.set_section({"widgets": 7, "names": ["a", "b"]}, version=1)
@@ -49,6 +47,18 @@ def _recorded_store(tmp_path: Path) -> Store:
     """A store holding the sample pass, not analyzed yet."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "build")
+    return store
+
+
+def _without_timeline(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Store:
+    """A store holding the sample pass, analyzed, its report stripped of ``core.timeline``."""
+    store = _recorded_store(tmp_path)
+    assert main(["analyze", "--store", str(store.root)]) == 0
+    capsys.readouterr()
+    path = store.report_path(store.find_build())
+    document = json.loads(path.read_text(encoding="utf-8"))
+    del document["sections"]["core.timeline"]
+    path.write_text(json.dumps(document), encoding="utf-8")
     return store
 
 
@@ -112,20 +122,8 @@ def test_a_single_exporter_is_enough_without_listing_the_analyzers(
 def test_a_missing_timeline_fails_perfetto_and_writes_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Analyzing without core.timeline leaves no trace, a message, and exit 1."""
-    store = _recorded_store(tmp_path)
-    assert (
-        main(
-            [
-                "analyze",
-                "--store",
-                str(store.root),
-                "--plugins=core.*,-core.timeline,-core.perfetto",
-            ]
-        )
-        == 0
-    )
-    capsys.readouterr()
+    """A report without core.timeline gives no trace, a message, and exit 1."""
+    store = _without_timeline(tmp_path, capsys)
     trace = tmp_path / "trace.json"
     argv = [
         "export",
@@ -202,10 +200,7 @@ def test_a_report_without_a_timeline_exports_text_formats_with_exit_0(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """core.perfetto needs the timeline, but only a perfetto export may fail for it."""
-    store = _recorded_store(tmp_path)
-    masks = "--plugins=core.*,-core.timeline,-core.perfetto"
-    assert main(["analyze", "--store", str(store.root), masks]) == 0
-    capsys.readouterr()
+    store = _without_timeline(tmp_path, capsys)
     snapshot = tmp_path / "run.md"
     assert main(["export", "--store", str(store.root)]) == 0
     assert main(["export", "--store", str(store.root), "--markdown", str(snapshot)]) == 0

@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 import pytest
 
@@ -15,49 +15,35 @@ from longpole.plugins.api import AnalyzeContext
 
 
 def _nothing(ctx: AnalyzeContext) -> None:
-    """A hook body that reads and writes nothing."""
+    """A hook body that does nothing."""
     del ctx
 
 
 @dataclass
 class Probe:
-    """A plugin whose analyze hook runs a function of the test and counts the calls.
+    """A plugin whose analyze hook runs a function of the test.
 
     ``body`` may return the warnings; ``None`` means none.
     """
 
     id: str
     body: Callable[[AnalyzeContext], object] = _nothing
-    # Any: some tests give a declaration of the wrong type on purpose.
-    reads: Any = ()
-    writes: Any = ()
     version: str = "1"
     api_version: int = 1
-    calls: int = 0
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Run the test's body and count the call."""
-        self.calls += 1
+        """Run the test's body."""
         result = self.body(ctx)
         return () if result is None else cast("tuple[str, ...]", result)
 
 
-def plugin_source(
-    plugin_id: str,
-    *,
-    api_version: int = 1,
-    reads: tuple[str, ...] = (),
-    writes: tuple[str, ...] = (),
-    hook: bool = True,
-) -> str:
+def plugin_source(plugin_id: str, *, api_version: int = 1, hook: bool = True) -> str:
     """Source of a plugin module whose analyze hook, if it has one, does nothing."""
     source = f"""
 class Probe:
     id = {plugin_id!r}
     version = "1.0"
     api_version = {api_version!r}
-    reads = {reads!r}
-    writes = {writes!r}
 """
     if hook:
         source += """

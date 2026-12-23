@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from longpole.graphtypes import ActionNode, Reason
 from longpole.paths import RootedPath
-from longpole.plugins.api import AnalyzeContext
+
+if TYPE_CHECKING:
+    from longpole.graph import ExecutionGraph
 
 
-def add_files(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list[str]) -> None:
+def add_files(graph: ExecutionGraph, actions: Sequence[ActionNode], warnings: list[str]) -> None:
     """Add the files actions wrote and read and the targets' artifacts, with their edges.
 
     All edges are measured: ``writes`` from an action to each output its
@@ -23,13 +26,15 @@ def add_files(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list
     for action in actions:
         for output in action.outputs:
             by = tuple(
-                c for c in action.commands if any(o.path == output for o in ctx.command(c).outputs)
+                c
+                for c in action.commands
+                if any(o.path == output for o in graph.command(c).outputs)
             )
             writers.setdefault(output, []).append(action.id)
-            ctx.add_edge(
+            graph.add_edge(
                 "writes",
                 action.id,
-                ctx.file(output),
+                graph.file(output),
                 origin="measured",
                 reason=Reason(
                     text=f"{', '.join(by)} wrote {output.path}",
@@ -37,9 +42,9 @@ def add_files(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list
                 ),
             )
         if action.source is not None:
-            ctx.add_edge(
+            graph.add_edge(
                 "reads",
-                ctx.file(action.source),
+                graph.file(action.source),
                 action.id,
                 origin="measured",
                 reason=Reason(
@@ -47,14 +52,14 @@ def add_files(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list
                     facts=(f"command:{action.commands[0]}",),
                 ),
             )
-    for target in ctx.run.targets.nodes:
+    for target in graph.run.targets.nodes:
         if target.imported:
             continue
         for artifact in target.artifacts:
-            ctx.add_edge(
+            graph.add_edge(
                 "artifact_of",
-                ctx.file(artifact),
-                ctx.target(target.id),
+                graph.file(artifact),
+                graph.target(target.id),
                 origin="measured",
                 reason=Reason(
                     text=f"the File API lists {artifact.path} as an artifact of {target.name}",

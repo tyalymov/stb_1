@@ -1,4 +1,4 @@
-"""The custom and link input steps of ``core.execution_graph`` tie custom commands and links."""
+"""The custom and link input steps of the graph tie custom commands and links."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from tests.support.runs import (
     Analysed,
     analysed,
     command,
-    core_failures,
     core_warnings,
     run_of,
     target,
@@ -190,5 +189,4 @@ def test_one_target_with_two_thousand_compiles_is_analyzed_in_seconds() -> None:
     result = analysed(run)
     elapsed = time.monotonic() - started
     assert len(_edges(result, "reads", "link")) == count
-    assert core_failures(result.report) == []
     assert elapsed < 10, f"analyze took {elapsed:.1f} s"

@@ -4,13 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
-from longpole.core import graph as core_graph
 from longpole.core.analysis import timeline as tl
-from longpole.errors import PluginError
 from longpole.jsonfields import load_dataclass
-from longpole.plugins import engine
 from longpole.report import REPORT_FILE, Report, write_report
 from longpole.run import Run
 from tests.support.reports import (
@@ -70,15 +65,6 @@ def test_waits_are_carried_with_their_reason_by_waiter_session() -> None:
         waits[("link:c::@1", "link:b::@1")] == "c links b (CMakeLists.txt:41 target_link_libraries)"
     )
     assert _session(data, "configure").waits == ()
-
-
-def test_a_selection_without_schedule_is_refused_since_the_timeline_reads_the_waits() -> None:
-    """The waits are part of the section, so their writer must be selected."""
-    with pytest.raises(
-        PluginError,
-        match=r'plugin core\.timeline reads "waited_for", which no selected plugin writes',
-    ):
-        engine.order([core_graph.PLUGIN, tl.PLUGIN])
 
 
 def test_the_section_validates(tmp_path: Path) -> None:
