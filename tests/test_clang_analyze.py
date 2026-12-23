@@ -12,9 +12,7 @@ from longpole.jsonfields import load_dataclass
 from longpole.paths import RootedPath
 from longpole.plugins import core_markdown, core_terminal
 from longpole.plugins.clang import (
-    HEADER_TYPE,
     ID,
-    INCLUDES_EDGE,
     NO_HEADERS_HINT,
     NO_TRACES_HINT,
     PLUGIN,
@@ -28,6 +26,7 @@ from longpole.run import Command
 from tests.support.clang import (
     HEAVY,
     LIGHT,
+    discovered,
     pair,
     total,
     trace,
@@ -152,9 +151,9 @@ def test_traces_of_files_without_includes_give_no_granularity_hint(tmp_path: Pat
 def test_a_failure_after_the_graph_is_built_leaves_nothing_of_the_plugin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its headers, include edges and ext go with the section; the report names the failure."""
+    """Its header files, discovered reads and ext go with the section; the report names it."""
 
-    def boom(ctx: object) -> None:
+    def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("boom")
 
     monkeypatch.setattr(PLUGIN, "_write_section", boom)
@@ -163,8 +162,8 @@ def test_a_failure_after_the_graph_is_built_leaves_nothing_of_the_plugin(
     assert [(s.status, s.message) for s in result.report.plugins if s.id == "clang"] == [
         ("failed", "RuntimeError: boom")
     ]
-    assert [e for e in result.graph.nodes if e.node.type == HEADER_TYPE or ID in e.ext] == []
-    assert [e for e in result.graph.edges if e.edge.type == INCLUDES_EDGE] == []
+    assert [e for e in result.graph.nodes if e.by == ID or ID in e.ext] == []
+    assert discovered(result) == {}
 
 
 def test_the_section_is_in_a_report_the_schema_and_a_reader_accept(tmp_path: Path) -> None:

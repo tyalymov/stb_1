@@ -109,7 +109,7 @@ def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
     )
 
     def edges(run: Built) -> int:
-        return sum(1 for e in run.graph.edges if e.edge.type == "clang.includes")
+        return sum(1 for e in run.graph.edges if e.edge.kind == "discovered")
 
     assert edges(coarse) < edges(built)
     assert coarse.header("include/heavy.hpp")["tus"] == 2
@@ -137,13 +137,13 @@ def test_the_heavy_header_ranks_first_and_both_are_in_two_compiles(built: Built)
     assert heavy["worst"] != light["worst"] or heavy["max_us"] > light["max_us"]
 
 
-def test_a_compile_has_an_edge_only_to_the_headers_it_included(built: Built) -> None:
-    """c.cpp includes light.hpp alone, so no edge leads from it to heavy.hpp."""
+def test_a_compile_reads_only_the_headers_it_included(built: Built) -> None:
+    """c.cpp includes light.hpp alone, so it has no discovered read of heavy.hpp."""
     edges = {
-        (e.edge.source, e.edge.target) for e in built.graph.edges if e.edge.type == "clang.includes"
+        (e.edge.source, e.edge.target) for e in built.graph.edges if e.edge.kind == "discovered"
     }
-    heavy = "clang.header:source:include/heavy.hpp"
-    light = "clang.header:source:include/light.hpp"
+    heavy = "file:source:include/heavy.hpp"
+    light = "file:source:include/light.hpp"
     by_source = {
         e.node.source.path: e.node.id
         for e in built.graph.nodes
@@ -151,10 +151,10 @@ def test_a_compile_has_an_edge_only_to_the_headers_it_included(built: Built) -> 
     }
     assert by_source.keys() == {"a.cpp", "b.cpp", "c.cpp"}
     assert edges == {
-        (by_source["a.cpp"], heavy),
-        (by_source["a.cpp"], light),
-        (by_source["b.cpp"], heavy),
-        (by_source["c.cpp"], light),
+        (heavy, by_source["a.cpp"]),
+        (light, by_source["a.cpp"]),
+        (heavy, by_source["b.cpp"]),
+        (light, by_source["c.cpp"]),
     }
 
 

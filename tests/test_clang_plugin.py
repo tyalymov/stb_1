@@ -1,4 +1,4 @@
-"""How the ``clang`` plugin builds its part of the graph: phases, header nodes, include edges."""
+"""How the ``clang`` plugin builds its part of the graph: phases, header files, discovered reads."""
 
 from __future__ import annotations
 
@@ -9,9 +9,19 @@ from typing import Any
 
 import pytest
 
+from longpole.graph import CORE
 from longpole.paths import PathRoots
 from longpole.plugins import registry
-from tests.support.clang import pair, total, trace, traced, two_traces, with_clang
+from tests.support.clang import (
+    LIGHT,
+    discovered,
+    pair,
+    total,
+    trace,
+    traced,
+    two_traces,
+    with_clang,
+)
 from tests.support.runs import Analysed, command, run_of
 
 
@@ -19,27 +29,26 @@ def _status(result: Analysed) -> str:
     return next(p.status for p in result.report.plugins if p.id == "clang")
 
 
-def test_two_traced_compiles_share_header_nodes_and_get_measured_edges(tmp_path: Path) -> None:
-    """Each compile gets ext and an edge per header; a header seen twice is one node."""
+def test_two_traced_compiles_read_one_file_node_per_header(tmp_path: Path) -> None:
+    """Each compile gets ext and a discovered read per header; a header seen twice is one node."""
     result = traced(tmp_path, two_traces())
     assert _status(result) == "ok"
-    nodes = {e.node.id: e for e in result.graph.nodes if e.node.type == "clang.header"}
-    assert sorted(nodes) == [
-        "clang.header:external:/sdk/usr/include/vector",
-        "clang.header:source:include/heavy.hpp",
-        "clang.header:source:include/light.hpp",
+    headers = {e.node.id for e in result.graph.nodes if e.node.type == "file" and e.by == "clang"}
+    assert sorted(headers) == [
+        "file:external:/sdk/usr/include/vector",
+        "file:source:include/heavy.hpp",
+        "file:source:include/light.hpp",
     ]
-    edges = {
-        (e.edge.source, e.edge.target): e
-        for e in result.graph.edges
-        if e.edge.type == "clang.includes"
-    }
+    edges = discovered(result)
     assert len(edges) == 4
-    heavy = edges["compile:app:source:a.cpp", "clang.header:source:include/heavy.hpp"]
+    heavy = edges["file:source:include/heavy.hpp", "compile:app:source:a.cpp"]
+    assert heavy.by == "clang"
     assert heavy.edge.origin == "measured"
     assert heavy.edge.reason.facts == ("command:build:1",)
     assert heavy.ext["clang"] == {"us": 3000, "self_us": 3000, "count": 1}
-    assert "heavy.hpp" in heavy.edge.reason.text
+    assert heavy.edge.reason.text == "compiling a.cpp spent 3.0 ms in heavy.hpp (-ftime-trace)"
+    assert ("file:source:include/heavy.hpp", "compile:app:source:b.cpp") in edges
+    assert not [e for e in result.graph.nodes if e.node.type.startswith("clang.")]
     action = next(e for e in result.graph.nodes if e.node.id == "compile:app:source:b.cpp")
     assert action.ext["clang"] == {
         "compiler_us": 2500,
@@ -51,11 +60,45 @@ def test_two_traced_compiles_share_header_nodes_and_get_measured_edges(tmp_path:
     }
 
 
+def test_a_header_the_build_wrote_is_read_through_the_core_node(tmp_path: Path) -> None:
+    """A custom command wrote gen.h: the compile reads that node, which stays the core's."""
+    file = tmp_path / "trace.json"
+    file.write_text(trace(*pair("/b/gen.h", 0, 10)), encoding="utf-8")
+    result = with_clang(
+        run_of(
+            command("build:1", "custom", outputs=("gen.h",)),
+            command("build:2", "compile", start=10, target="app", source="a.cpp", trace=file),
+        )
+    )
+    assert _status(result) == "ok"
+    assert list(discovered(result)) == [("file:build:gen.h", "compile:app:source:a.cpp")]
+    (node,) = (e for e in result.graph.nodes if e.node.id == "file:build:gen.h")
+    assert node.by == CORE
+
+
+def test_the_compiles_own_source_in_the_trace_gets_no_discovered_read(tmp_path: Path) -> None:
+    """The core already has the source read as explicit, so the header list leaves it out."""
+    text = trace(*pair("/s/a.cpp", 0, 10), *pair(LIGHT, 20, 30))
+    result = traced(tmp_path, {1: text})
+    assert _status(result) == "ok"
+    assert list(discovered(result)) == [
+        ("file:source:include/light.hpp", "compile:app:source:a.cpp")
+    ]
+    reads = [
+        e.edge.kind
+        for e in result.graph.edges
+        if e.edge.type == "reads" and e.edge.source == "file:source:a.cpp"
+    ]
+    assert reads == ["explicit"]
+    action = next(e for e in result.graph.nodes if e.node.id == "compile:app:source:a.cpp")
+    assert action.ext["clang"]["headers"] == 1  # pyright: ignore[reportIndexIssue]
+
+
 def test_a_relative_header_path_is_joined_to_the_compile_directory(tmp_path: Path) -> None:
     """The working directory of the compile is the build tree, so the path is read from there."""
     text = trace(*pair("../inc/x.h", 0, 10))
     result = traced(tmp_path, {1: text})
-    assert "clang.header:external:/inc/x.h" in {e.node.id for e in result.graph.nodes}
+    assert ("file:external:/inc/x.h", "compile:app:source:a.cpp") in discovered(result)
 
 
 @pytest.mark.parametrize(
@@ -75,7 +118,7 @@ def test_an_unusable_trace_is_a_warning_and_the_plugin_stays_ok(
     assert _status(result) == "ok"
     (status,) = (p for p in result.report.plugins if p.id == "clang")
     assert any(warning in w for w in status.warnings)
-    assert not [e for e in result.graph.nodes if e.node.type == "clang.header"]
+    assert discovered(result) == {}
 
 
 def test_a_trace_of_a_command_without_a_compile_action_is_skipped(tmp_path: Path) -> None:
@@ -86,7 +129,7 @@ def test_a_trace_of_a_command_without_a_compile_action_is_skipped(tmp_path: Path
     assert _status(result) == "ok"
     (status,) = (p for p in result.report.plugins if p.id == "clang")
     assert status.warnings == ("trace of build:1 belongs to no compile action, skipped",)
-    assert not [e for e in result.graph.nodes if e.node.type == "clang.header"]
+    assert discovered(result) == {}
 
 
 def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
@@ -162,7 +205,7 @@ def test_an_odd_trace_is_a_warning_for_that_trace_only(tmp_path: Path, text: str
     assert _status(result) == "ok"
     (status,) = (p for p in result.report.plugins if p.id == "clang")
     assert len(status.warnings) <= 1
-    assert "clang.header:source:include/heavy.hpp" in {e.node.id for e in result.graph.nodes}
+    assert ("file:source:include/heavy.hpp", "compile:app:source:b.cpp") in discovered(result)
 
 
 def test_header_ids_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> None:
@@ -175,8 +218,7 @@ def test_header_ids_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> N
     spelled = trace(*pair(f"{link}/include/x.hpp", 0, 10))
     roots = PathRoots(source=(str(link), str(real)), build=("/b",))
     result = traced(tmp_path, {1: spelled}, roots=roots)
-    ids = {e.node.id for e in result.graph.nodes if e.node.type == "clang.header"}
-    assert ids == {"clang.header:source:include/x.hpp"}
+    assert {header for header, _ in discovered(result)} == {"file:source:include/x.hpp"}
 
 
 def test_the_plugin_never_asks_the_file_system_about_a_path(
@@ -191,5 +233,5 @@ def test_the_plugin_never_asks_the_file_system_about_a_path(
     monkeypatch.setattr(os.path, "realpath", refuse)
     text = trace(*pair("/sdk/x/../y.h", 0, 10), *pair("/s/include/z.h", 0, 10))
     result = traced(tmp_path, {1: text})
-    ids = {e.node.id for e in result.graph.nodes if e.node.type == "clang.header"}
-    assert ids == {"clang.header:external:/sdk/y.h", "clang.header:source:include/z.h"}
+    headers = {header for header, _ in discovered(result)}
+    assert headers == {"file:external:/sdk/y.h", "file:source:include/z.h"}

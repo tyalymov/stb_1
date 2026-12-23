@@ -10,7 +10,7 @@ from pathlib import Path
 from longpole.paths import PathRoots
 from longpole.plugins.clang import PLUGIN
 from longpole.run import Command, Run
-from tests.support.runs import Analysed, analysed, command, run_of
+from tests.support.runs import Analysed, EdgeEntry, analysed, command, run_of
 
 HEAVY = "/s/include/heavy.hpp"
 LIGHT = "/s/include/light.hpp"
@@ -37,6 +37,15 @@ def total(name: str, us: int, count: int = 1) -> dict[str, object]:
 def trace(*events: object, compiler: int = 5000) -> str:
     """The text of a trace file with these events and a compiler total."""
     return json.dumps({"traceEvents": [*events, total("ExecuteCompiler", compiler)]})
+
+
+def discovered(result: Analysed) -> dict[tuple[str, str], EdgeEntry]:
+    """The ``discovered`` reads of the graph, by (header file node, compile)."""
+    return {
+        (e.edge.source, e.edge.target): e
+        for e in result.graph.edges
+        if e.edge.type == "reads" and e.edge.kind == "discovered"
+    }
 
 
 def with_clang(run: Run, *, top: int = 10) -> Analysed:
