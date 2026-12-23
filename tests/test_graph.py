@@ -134,3 +134,32 @@ def test_a_resource_needs_its_id_prefix_and_a_capacity_of_at_least_one(
     with pytest.raises(PluginError, match=message):
         graph.add_node(node)
     assert graph.node(node.id) is None
+
+
+def test_a_note_goes_on_any_node_or_edge_and_changes_nothing_else() -> None:
+    """The note replaces the stored node or edge; ``None`` clears it; ext stays."""
+    graph, first, second = _graph()
+    file = graph.file(build_file("x"))
+    edge = graph.add_edge("writes", first, file, origin="measured", reason=WHY)
+    graph.set_ext(first, {"n": 1}, by="acme")
+    graph.set_note(first, "ran twice")
+    graph.set_note(file, "a stamp")
+    graph.set_note(edge, "the stamp of the run")
+    graph.set_note(file, None)
+    assert [(n.id, n.note) for n in graph.nodes()] == [
+        (first, "ran twice"),
+        (second, None),
+        (file, None),
+    ]
+    assert graph.edges("writes") == (replace(edge, note="the stamp of the run"),)
+    assert graph.ext(first) == {"acme": {"n": 1}}
+
+
+def test_a_note_on_something_missing_is_refused() -> None:
+    """A node id or an edge the graph does not have."""
+    graph, first, second = _graph()
+    with pytest.raises(PluginError, match="node 'custom:#nope'"):
+        graph.set_note("custom:#nope", "x")
+    stray = graph.add_edge("waited_for", second, first, origin="modeled", reason=WHY, cause="order")
+    with pytest.raises(PluginError, match="edge waited_for"):
+        graph.set_note(replace(stray, source=first, target=second), "x")

@@ -289,6 +289,27 @@ class ExecutionGraph:
         )
         self._graph.nodes[action_id]["node"] = changed
 
+    def set_note(self, element: str | Edge, note: str | None, *, by: str = CORE) -> None:
+        """Replace the note of a node (by id) or an edge; ``None`` clears it.
+
+        Raises:
+            PluginError: The node or edge does not exist.
+        """
+        if isinstance(element, Edge):
+            key = (element.source, element.target, element.type)
+            if not self._graph.has_edge(*key):
+                raise PluginError(
+                    f"{by} set a note on edge {element.type} {element.source} -> "
+                    f"{element.target}, which does not exist"
+                )
+            data = self._graph.edges[key]
+            data["edge"] = replace(cast(Edge, data["edge"]), note=note)
+            return
+        if not self._graph.has_node(element):
+            raise PluginError(f"{by} set a note on node {element!r}, which does not exist")
+        data = self._graph.nodes[element]
+        data["node"] = replace(cast(Node, data["node"]), note=note)
+
     def set_ext(self, element: str | Edge, data: dict[str, object], *, by: str) -> None:
         """Replace the plugin's entry in the ``ext`` of a node (by id) or an edge.
 

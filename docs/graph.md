@@ -112,14 +112,17 @@ can remove it, so a plugin that reads it handles a missing file.
 
 ## The execution graph
 
-The graph has nodes and edges. Every node and edge has an `ext`: plugin
-output, one key per plugin id, where a plugin writes only its own key. The
+The graph has nodes and edges. Every node and edge has an `ext` and a
+`note`. `ext` is plugin output, one key per plugin id, where a plugin writes
+only its own key. `note` is free text for a person, `None` by default, set
+with `ExecutionGraph.set_note`. longpole never reads either: both are there
+for whoever reads the graph. The
 graph also keeps which plugin added each node and edge, to remove them when
 that plugin fails; a plugin does not see it.
 
 ### Nodes
 
-Every node has `id` and `type`.
+Every node has `id`, `type` and `note`.
 
 | Type | Fields | Meaning |
 |------|--------|---------|
@@ -168,8 +171,8 @@ not know (a run with no configure recorded) stands in for the File API id in
 
 ### Edges
 
-An edge has `type`, `source`, `target`, `origin`, `reason`, `kind` and
-`cause`. There is at most one edge per `(type, source, target)`. `cause` is
+An edge has `type`, `source`, `target`, `origin`, `reason`, `kind`,
+`cause` and `note`. There is at most one edge per `(type, source, target)`. `cause` is
 set on a `waited_for` edge only ([Waits](#waits)). `kind` is set on a `reads`
 edge only and says how the action read the file:
 

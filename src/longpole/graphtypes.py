@@ -92,12 +92,14 @@ class TargetNode:
     Attributes:
         id: ``target:<File API id>``.
         target: The File API id, a key of ``targets.nodes``.
+        note: Free text for a person; longpole never reads it.
     """
 
     type: ClassVar[str] = "target"
 
     id: str
     target: str
+    note: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -134,6 +136,7 @@ class ActionNode:
         placement: Where it ran.
         phases: Time in each phase, one entry per phase name, in any order; empty
             when nothing reported them.
+        note: Free text for a person; longpole never reads it.
     """
 
     type: ClassVar[str] = "action"
@@ -151,6 +154,7 @@ class ActionNode:
     outcome: Outcome = "executed"
     placement: Placement = "local"
     phases: tuple[ActionPhase, ...] = ()
+    note: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -163,6 +167,7 @@ class FileNode:
         size: Size in bytes as the last command that wrote it measured it, or
             ``None`` if no command did.
         generated: Whether the build produces it.
+        note: Free text for a person; longpole never reads it.
     """
 
     type: ClassVar[str] = "file"
@@ -171,6 +176,7 @@ class FileNode:
     path: RootedPath
     size: int | None
     generated: bool
+    note: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -180,12 +186,14 @@ class ResourceNode:
     Attributes:
         id: ``resource:<name>``, see :func:`resource_id`.
         capacity: How many actions may hold it at once, or ``None`` if unknown.
+        note: Free text for a person; longpole never reads it.
     """
 
     type: ClassVar[str] = "resource"
 
     id: str
     capacity: int | None = None
+    note: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -196,11 +204,13 @@ class PluginNode:
         id: ``<type>:<anything the plugin likes>``.
         type: ``<plugin id>.<name>``.
         attrs: What the plugin knows about the node; free-form.
+        note: Free text for a person; longpole never reads it.
     """
 
     id: str
     type: str
     attrs: dict[str, object] = field(default_factory=dict[str, object])
+    note: str | None = None
 
 
 Node = TargetNode | ActionNode | FileNode | ResourceNode | PluginNode
@@ -218,6 +228,7 @@ class Edge:
         reason: Why it exists.
         kind: How the action read the file, on a ``reads`` edge; ``None`` on any other.
         cause: Why the waiter waited, on a ``waited_for`` edge; ``None`` on any other.
+        note: Free text for a person; longpole never reads it.
     """
 
     type: str
@@ -227,6 +238,7 @@ class Edge:
     reason: Reason
     kind: ReadKind | None = None
     cause: WaitCause | None = None
+    note: str | None = None
 
 
 def target_node_id(fileapi_id: str) -> str:
