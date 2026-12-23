@@ -42,8 +42,6 @@ from longpole.graphtypes import (
 from longpole.paths import RootedPath
 from longpole.run import Command, Run
 
-_EdgeKey = tuple[str, str, str]
-
 CORE = "core"
 """The author of what the core steps add."""
 
@@ -61,7 +59,6 @@ class ExecutionGraph:
         """Index the run: what a fact may point at, and what is known about files."""
         self._run = run
         self._graph: nx.MultiDiGraph[str] = nx.MultiDiGraph()
-        self._edge_ext: dict[_EdgeKey, dict[str, object]] = {}
         self._added = 0
         self._commands = {command.id: command for command in run.commands}
         self._targets = {target.id for target in run.targets.nodes}
@@ -98,14 +95,17 @@ class ExecutionGraph:
         """Add an action, a resource, or a node of the author's own type.
 
         Raises:
-            PluginError: The id is taken; a plugin node's type is not
-                ``<plugin id>.<name>`` or its id does not start with ``<type>:``; an
-                action's id does not start with its kind, or it has no commands or
-                names an unknown one; a resource's id does not start with
-                ``resource:`` or its capacity is below 1.
+            PluginError: The id is taken; the note is not text or ``None``; a
+                plugin node's type is not ``<plugin id>.<name>`` or its id does not
+                start with ``<type>:``; an action's id does not start with its kind,
+                it has no commands or names an unknown one, or its outcome,
+                placement or phases break the rules of :meth:`set_action`; a
+                resource's id is not ``resource:<name>`` or its capacity is not a
+                whole number of at least 1 or ``None``.
         """
         if self._graph.has_node(node.id):
             raise PluginError(f"plugin {by} added node {node.id!r}, which already exists")
+        _check_note(node.note, f"node {node.id!r}", by)
         if isinstance(node, PluginNode):
             if not node.type.startswith(f"{by}."):
                 raise PluginError(
@@ -115,15 +115,7 @@ class ExecutionGraph:
             if not node.id.startswith(f"{node.type}:"):
                 raise PluginError(f"node id {node.id!r} must start with '{node.type}:'")
         elif isinstance(node, ResourceNode):
-            if not node.id.startswith("resource:"):
-                raise PluginError(
-                    f"{by} added resource {node.id!r}; its id starts with 'resource:'"
-                )
-            if node.capacity is not None and node.capacity < 1:
-                raise PluginError(
-                    f"{by} added resource {node.id!r} with capacity {node.capacity}; "
-                    "it is at least 1"
-                )
+            _check_resource(node, by)
         else:
             if node.id != node.kind and not node.id.startswith(f"{node.kind}:"):
                 raise PluginError(f"action id {node.id!r} must start with its kind {node.kind!r}")
@@ -133,6 +125,7 @@ class ExecutionGraph:
             unknown = [c for c in node.commands if c not in self._commands]
             if unknown:
                 raise PluginError(f"action {node.id!r} names unknown commands {unknown}")
+            _check_action(node, by)
         self._put(node, by)
 
     def file(self, path: RootedPath, *, by: str = CORE) -> str:
@@ -260,55 +253,31 @@ class ExecutionGraph:
 
         Raises:
             PluginError: No action has the id; a value is not one of its type's;
-                a phase name repeats or a duration is negative.
+                phases are not a tuple of :class:`~longpole.graphtypes.ActionPhase`,
+                a phase name repeats or a duration is not a whole number of at least 0.
         """
         node = self.node(action_id)
         if not isinstance(node, ActionNode):
             raise PluginError(f"{by} set attributes of {action_id!r}, which is not an action")
-        if outcome is not None and outcome not in get_args(Outcome):
-            raise PluginError(f"{by} set outcome {outcome!r}; it is one of {get_args(Outcome)}")
-        if placement is not None and placement not in get_args(Placement):
-            raise PluginError(
-                f"{by} set placement {placement!r}; it is one of {get_args(Placement)}"
-            )
-        for phase in phases or ():
-            if phase.name not in get_args(PhaseName):
-                raise PluginError(
-                    f"{by} set phase {phase.name!r}; it is one of {get_args(PhaseName)}"
-                )
-            if phase.duration_ms < 0:
-                raise PluginError(f"{by} set phase {phase.name} to {phase.duration_ms} ms")
-        names = [phase.name for phase in phases or ()]
-        if len(set(names)) < len(names):
-            raise PluginError(f"{by} set phases {names}; each name may appear once")
         changed = replace(
             node,
             outcome=node.outcome if outcome is None else outcome,
             placement=node.placement if placement is None else placement,
-            phases=node.phases if phases is None else tuple(phases),
+            phases=node.phases if phases is None else phases,
         )
+        _check_action(changed, by)
         self._graph.nodes[action_id]["node"] = changed
 
     def set_note(self, element: str | Edge, note: str | None, *, by: str = CORE) -> None:
         """Replace the note of a node (by id) or an edge; ``None`` clears it.
 
         Raises:
-            PluginError: The node or edge does not exist.
+            PluginError: The node or edge does not exist, or the note is not text or ``None``.
         """
-        if isinstance(element, Edge):
-            key = (element.source, element.target, element.type)
-            if not self._graph.has_edge(*key):
-                raise PluginError(
-                    f"{by} set a note on edge {element.type} {element.source} -> "
-                    f"{element.target}, which does not exist"
-                )
-            data = self._graph.edges[key]
-            data["edge"] = replace(cast(Edge, data["edge"]), note=note)
-            return
-        if not self._graph.has_node(element):
-            raise PluginError(f"{by} set a note on node {element!r}, which does not exist")
-        data = self._graph.nodes[element]
-        data["node"] = replace(cast(Node, data["node"]), note=note)
+        stored = self._written(element, by)
+        _check_note(note, _named(element), by)
+        field = "edge" if isinstance(element, Edge) else "node"
+        stored[field] = replace(stored[field], note=note)
 
     def set_ext(self, element: str | Edge, data: dict[str, object], *, by: str) -> None:
         """Replace the plugin's entry in the ``ext`` of a node (by id) or an edge.
@@ -316,14 +285,15 @@ class ExecutionGraph:
         The data is copied through JSON, so what cannot be written is refused here.
 
         Raises:
-            KeyError: The node or edge does not exist.
+            PluginError: The node or edge does not exist.
             ValueError: ``data`` cannot be written as JSON.
         """
+        stored = self._written(element, by)
         try:
             copy = cast(dict[str, object], json.loads(json.dumps(data)))
         except (TypeError, ValueError) as exc:
             raise ValueError(f"ext data of plugin {by} is not JSON: {exc}") from exc
-        self._ext_of(element)[by] = copy
+        stored["ext"][by] = copy
 
     def ext(self, element: str | Edge) -> dict[str, object]:
         """A copy of the ``ext`` of a node or edge, all plugins' entries.
@@ -331,7 +301,7 @@ class ExecutionGraph:
         Raises:
             KeyError: The node or edge does not exist.
         """
-        return dict(self._ext_of(element))
+        return dict(self._stored(element)["ext"])
 
     def author(self, element: str | Edge) -> str:
         """The author of a node (by id) or an edge: :data:`CORE` or a plugin id.
@@ -341,9 +311,7 @@ class ExecutionGraph:
         Raises:
             KeyError: The node or edge does not exist.
         """
-        if isinstance(element, Edge):
-            return cast(str, self._graph.edges[element.source, element.target, element.type]["by"])
-        return cast(str, self._graph.nodes[element]["by"])
+        return cast(str, self._stored(element)["by"])
 
     def node(self, node_id: str) -> Node | None:
         """The node with this id, or ``None``."""
@@ -388,14 +356,13 @@ class ExecutionGraph:
         for source, target, key, data in self._edge_items():
             if data["by"] == plugin_id:
                 self._graph.remove_edge(source, target, key)
-                del self._edge_ext[(key, source, target)]
         for node_id, data in self._node_items():
             if data["by"] == plugin_id:
                 self._graph.remove_node(node_id)
         for _, data in self._node_items():
             data["ext"].pop(plugin_id, None)
-        for ext in self._edge_ext.values():
-            ext.pop(plugin_id, None)
+        for _, _, _, data in self._edge_items():
+            data["ext"].pop(plugin_id, None)
 
     def _node_items(self) -> list[tuple[str, dict[str, Any]]]:
         """Nodes with their attributes; networkx types them too loosely to use as they are."""
@@ -411,14 +378,29 @@ class ExecutionGraph:
     def _put_edge(self, edge: Edge, by: str) -> None:
         self._added += 1
         self._graph.add_edge(
-            edge.source, edge.target, key=edge.type, edge=edge, by=by, seq=self._added
+            edge.source, edge.target, key=edge.type, edge=edge, by=by, ext={}, seq=self._added
         )
-        self._edge_ext[(edge.type, edge.source, edge.target)] = {}
 
-    def _ext_of(self, element: str | Edge) -> dict[str, object]:
+    def _stored(self, element: str | Edge) -> dict[str, Any]:
+        """What the graph keeps of a node (by id) or an edge: the element, ``by`` and ``ext``.
+
+        Raises:
+            KeyError: The node or edge does not exist.
+        """
         if isinstance(element, Edge):
-            return self._edge_ext[(element.type, element.source, element.target)]
-        return cast(dict[str, object], self._graph.nodes[element]["ext"])
+            return self._graph.edges[element.source, element.target, element.type]
+        return self._graph.nodes[element]
+
+    def _written(self, element: str | Edge, by: str) -> dict[str, Any]:
+        """:meth:`_stored` for a write, which refuses a missing element as a bad call.
+
+        Raises:
+            PluginError: The node or edge does not exist.
+        """
+        try:
+            return self._stored(element)
+        except KeyError:
+            raise PluginError(f"{by} wrote to {_named(element)}, which does not exist") from None
 
     def _resolves(self, fact: str) -> bool:
         """Whether a fact pointer leads to something in the run."""
@@ -442,3 +424,70 @@ def _matches(edge: Edge, type_: str | None, source: str | None, target: str | No
         and (source is None or edge.source == source)
         and (target is None or edge.target == target)
     )
+
+
+def _named(element: str | Edge) -> str:
+    """A node or an edge as a message names it."""
+    if isinstance(element, Edge):
+        return f"edge {element.type} {element.source} -> {element.target}"
+    return f"node {element!r}"
+
+
+def _is_whole(value: object) -> bool:
+    """Whether a value is an int; ``bool`` is a subclass of it but not a number here."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _check_note(note: object, where: str, by: str) -> None:
+    """Refuse a note that is neither text nor ``None``."""
+    if note is not None and not isinstance(note, str):
+        raise PluginError(f"{by} gave {where} the note {note!r}; a note is text or None")
+
+
+def _check_resource(node: ResourceNode, by: str) -> None:
+    """Refuse a resource without a name in its id or with a capacity no action can hold."""
+    if not node.id.startswith("resource:") or node.id == "resource:":
+        raise PluginError(f"{by} added resource {node.id!r}; its id is 'resource:<name>'")
+    if node.capacity is not None and (not _is_whole(node.capacity) or node.capacity < 1):
+        raise PluginError(
+            f"{by} added resource {node.id!r} with capacity {node.capacity!r}; "
+            "it is a whole number of at least 1, or None"
+        )
+
+
+def _check_action(action: ActionNode, by: str) -> None:
+    """Refuse an outcome, a placement or phases the model does not have."""
+    if action.outcome not in get_args(Outcome):
+        raise PluginError(
+            f"{by} gave action {action.id!r} outcome {action.outcome!r}; "
+            f"it is one of {get_args(Outcome)}"
+        )
+    if action.placement not in get_args(Placement):
+        raise PluginError(
+            f"{by} gave action {action.id!r} placement {action.placement!r}; "
+            f"it is one of {get_args(Placement)}"
+        )
+    # The types say this already, but a plugin's call is not type-checked.
+    phases = cast("object", action.phases)
+    if not isinstance(phases, tuple):
+        raise PluginError(f"{by} gave action {action.id!r} phases {phases!r}; they are a tuple")
+    for phase in cast("tuple[object, ...]", phases):
+        if not isinstance(phase, ActionPhase):
+            raise PluginError(
+                f"{by} gave action {action.id!r} phase {phase!r}; it is an ActionPhase"
+            )
+        if phase.name not in get_args(PhaseName):
+            raise PluginError(
+                f"{by} gave action {action.id!r} phase {phase.name!r}; "
+                f"it is one of {get_args(PhaseName)}"
+            )
+        if not _is_whole(phase.duration_ms) or phase.duration_ms < 0:
+            raise PluginError(
+                f"{by} gave action {action.id!r} phase {phase.name} of {phase.duration_ms!r} ms; "
+                "it is a whole number of at least 0"
+            )
+    names = [phase.name for phase in action.phases]
+    if len(set(names)) < len(names):
+        raise PluginError(
+            f"{by} gave action {action.id!r} phases {names}; each name may appear once"
+        )

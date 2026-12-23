@@ -261,7 +261,7 @@ def test_ext_that_json_cannot_hold_and_unknown_elements_are_refused() -> None:
         link = _link(ctx)
         with pytest.raises(ValueError, match="not JSON"):
             ctx.set_ext(link, {"x": object()})
-        with pytest.raises(KeyError):
+        with pytest.raises(PluginError, match="'action:missing', which does not exist"):
             ctx.set_ext("action:missing", {})
 
     probe = Probe("acme.a", body)
@@ -658,7 +658,7 @@ def test_a_plugin_may_not_add_a_wait() -> None:
 
     def body(ctx: AnalyzeContext) -> None:
         link = _link(ctx)
-        with pytest.raises(PluginError, match="waited_for"):
+        with pytest.raises(PluginError, match="the schedule derives"):
             ctx.add_edge("waited_for", link, link, origin="modeled", reason=_reason())
 
     result = _analyze(Probe("acme.a", body))

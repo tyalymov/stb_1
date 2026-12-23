@@ -174,7 +174,7 @@ class AnalyzeContext:
         """Replace this plugin's entry in the ``ext`` of a node (by id) or an edge.
 
         Raises:
-            KeyError: The node or edge does not exist.
+            PluginError: The node or edge does not exist.
             ValueError: ``data`` cannot be written as JSON.
         """
         self._graph.set_ext(element, data, by=self.plugin_id)
