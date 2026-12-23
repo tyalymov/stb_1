@@ -152,7 +152,7 @@ A command that starts the moment another ends does not overlap it.
 ## `core.sizes`
 
 Version 1. The sizes of what the build wrote. It reads the file nodes and the
-`writes` edges, which come from `core.files`.
+`writes` edges, which come from `core.graph`.
 
 Every file with a recorded size and a writing action is one artifact. A file
 that several commands wrote, as `ar` and `ranlib` write a static library, counts
@@ -173,8 +173,8 @@ cover every artifact.
 
 ## `core.tests`
 
-Version 1. The tests that ran and how they went. The plugin ties the test
-actions to the graph, then writes this section from it. When the plugin fails
+Version 1. The tests that ran and how they went. The plugin writes this
+section from the test actions and the edges `core.graph` gave them. When the plugin fails
 or is skipped, the report has no `core.tests` section.
 
 | Key | Meaning |

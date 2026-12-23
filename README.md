@@ -254,7 +254,7 @@ after that is done by plugins. The built-in plugins:
 
 | Command | What the plugins do | Plugins |
 |---------|---------------------|---------|
-| `analyze` | build the execution graph | `core.actions`, `core.files`, `core.link_inputs`, `core.custom`, `core.tests`, `core.schedule` |
+| `analyze` | build the execution graph | `core.graph`, `core.schedule` |
 | `analyze` | write report sections | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
 | `export` | draw the report | `core.terminal`, `core.markdown`, `core.perfetto` |
 

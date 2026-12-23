@@ -201,11 +201,12 @@ A plugin's own node and edge types are prefixed with its id, as in
 ### Core plugins
 
 `analyze` runs the plugins matched by `--plugins` (default `core.*`). The
-first six core plugins below build the graph, and each adds one kind of fact.
-The other five read the graph and write a section of the report, as
-[report-format.md](report-format.md) describes; `core.tests` does both. The
-table is in run order: every plugin that writes a type runs before every
-plugin that reads it, and ties go by id ([plugins.md](plugins.md#order)).
+first two core plugins below build the graph: `core.graph` makes the nodes
+and the edges of facts from the run, and `core.schedule` adds the waits. The
+other six read the graph and write a section of the report, as
+[report-format.md](report-format.md) describes. The table is in run order:
+every plugin that writes a type runs before every plugin that reads it, and
+ties go by id ([plugins.md](plugins.md#order)).
 
 | Plugin | Reads | Writes | Adds |
 |--------|-------|--------|------|

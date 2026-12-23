@@ -28,7 +28,7 @@ it added is kept, and the report has no `clang` section.
 The plugin reads `action`, `clang.header`, `clang.includes` and `ext:clang`,
 and writes `clang.header`, `clang.includes`, `ext:clang` and `section:clang`
 ([../plugins.md](../plugins.md#reads-and-writes)). Of the core data it reads
-only the actions, so with `core.*` it runs right after `core.actions`. It
+only the actions, so with `core.*` it runs right after `core.graph`. It
 reads its own headers, edges and `ext` back to build the section.
 
 In `export`, `--plugins=clang` alone draws only the `clang` section.

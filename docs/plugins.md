@@ -419,7 +419,7 @@ $ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & 
 `acme.slow` finds the slowest compiles. Analyze adds up the time of the
 commands of each compile action, stores it in `ext` for other plugins to read,
 ranks the compiles and writes a section. It reads `action` nodes and writes
-`ext:acme.slow` and `section:acme.slow`, so it runs after `core.actions`, the
+`ext:acme.slow` and `section:acme.slow`, so it runs after `core.graph`, the
 writer of the actions. Export draws the section as plain text for the terminal
 and for Markdown.
 
