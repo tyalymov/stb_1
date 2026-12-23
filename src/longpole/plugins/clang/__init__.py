@@ -15,8 +15,8 @@ command (``Command.trace``), and writes:
 - the ``clang`` section, and the terminal and Markdown tables of that section
   (see :mod:`longpole.plugins.clang.render`).
 
-Example: the project of :mod:`longpole.plugins.core_graph` with a custom command
-that generates version.h, which main.c includes:
+Example: the project of :mod:`longpole.plugins.core_graph`, in which main.c
+includes the generated version.h:
 
     src/CMakeLists.txt
         add_custom_command(OUTPUT version.h ...)

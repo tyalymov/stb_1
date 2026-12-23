@@ -6,8 +6,8 @@ wrote it. This plugin arranges those numbers so that a report can say what is
 large. It reads the ``action``, ``file`` and ``target`` nodes and the
 ``belongs_to`` and ``writes`` edges, and writes only its section.
 
-Example: the project of :mod:`longpole.plugins.core_graph` with a custom
-command that generates ``version.h``. The parts that matter here:
+Example: the project of :mod:`longpole.plugins.core_graph`. The parts that
+matter here:
 
     add_custom_command(OUTPUT version.h
       COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/version.h.in version.h

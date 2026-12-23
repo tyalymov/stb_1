@@ -6,8 +6,8 @@ PATH`` writes the trace. The plugin reads the ``core.timeline`` section and,
 when the report has it, the ``core.critical_path`` section; it never reads the
 graph.
 
-Example: the project of :mod:`longpole.plugins.core_graph` with a custom command
-that generates version.h, built with clang, then analyzed and written with:
+Example: the project of :mod:`longpole.plugins.core_graph`, built with clang,
+then analyzed and written with:
 
     longpole analyze --store store --plugins 'core.*,clang'
     longpole export --store store --perfetto trace.json

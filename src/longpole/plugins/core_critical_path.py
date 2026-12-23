@@ -9,9 +9,8 @@ a test run, an install), and says why each link waited for the one before. It
 reads the actions, their targets and the waits, and writes the
 ``core.critical_path`` section of the report.
 
-Example: the project of :mod:`longpole.plugins.core_graph` with a custom
-command that generates version.h (included by main.c), built with clang and
-analyzed with ``longpole analyze --store store --plugins 'core.*,clang'``. The
+Example: the project of :mod:`longpole.plugins.core_graph`, built with clang
+and analyzed with ``longpole analyze --store store --plugins 'core.*,clang'``. The
 plugin reads the build actions, each with its span in ms after
 ``cmake --build`` started, and the ``waited_for`` edges of
 :mod:`longpole.plugins.core_schedule` between them. ``@6890...`` is the File
