@@ -61,6 +61,7 @@ def add_test_edges(
             graph.file(program),
             action.id,
             origin="matched",
+            kind="explicit",
             reason=Reason(
                 text=f"test {definition.name} runs {program.path}",
                 facts=(fact,),

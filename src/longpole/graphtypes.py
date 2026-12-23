@@ -22,6 +22,16 @@ Origin = Literal["measured", "matched", "modeled"]
 
 ActionKind = Literal["compile", "link", "custom", "test", "install"]
 
+ReadKind = Literal["explicit", "discovered", "order_only", "tool"]
+"""How an action read a file, on a ``reads`` edge:
+
+* explicit: an input the build declares, such as the source of a compile, the
+  objects of a link or the program of a test;
+* discovered: an input the tool found as it ran, such as a header of a compile;
+* order_only: a file the build only orders before the action;
+* tool: a program the action ran to do its work, such as a code generator.
+"""
+
 EDGE_ENDS: Final[Mapping[str, tuple[frozenset[str], frozenset[str]]]] = {
     "belongs_to": (frozenset({"action"}), frozenset({"target"})),
     "writes": (frozenset({"action"}), frozenset({"file"})),
@@ -151,6 +161,7 @@ class Edge:
         target: Id of the node it enters.
         origin: How the relation is known.
         reason: Why it exists.
+        kind: How the action read the file, on a ``reads`` edge; ``None`` on any other.
     """
 
     type: str
@@ -158,6 +169,7 @@ class Edge:
     target: str
     origin: Origin
     reason: Reason
+    kind: ReadKind | None = None
 
 
 def target_node_id(fileapi_id: str) -> str:

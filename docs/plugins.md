@@ -203,7 +203,7 @@ plugin acme.slow reads "file", which is not in its reads
 | `add_node(node)` | Adds an `ActionNode`, or a `PluginNode` whose `type` is `<plugin id>.<name>` and whose `id` starts with `<type>:`. | A write of the type of the node: `action` for an `ActionNode`. |
 | `file(path)` | The id of the node of a file; the node is made if it is new. | A write of `file`, also when the node exists. |
 | `target(fileapi_id)` | The id of the node of a target; the node is made if it is new. | A write of `target`, also when the node exists. |
-| `add_edge(type, source, target, origin=..., reason=...)` | Adds an edge ([The graph](#the-graph)). | A write of `type`. The types of both end nodes must be in `reads` or `writes`. |
+| `add_edge(type, source, target, origin=..., reason=..., kind=None)` | Adds an edge ([The graph](#the-graph)). | A write of `type`. The types of both end nodes must be in `reads` or `writes`. |
 | `set_ext(node_or_edge, data)` | Writes this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). | A write of `ext:<own id>`. The type of the node or edge must be in `reads` or `writes`. |
 | `set_section(data, version=...)` | Writes this plugin's one section, once. `data` is a dataclass or plain JSON. | A write of `section:<own id>`. |
 

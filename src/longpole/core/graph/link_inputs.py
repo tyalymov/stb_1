@@ -42,6 +42,7 @@ def add_link_inputs(
                     file_id,
                     link.id,
                     origin="matched",
+                    kind="explicit",
                     reason=Reason(
                         text=f"{link.id} links the objects its target's compiles wrote",
                         facts=(

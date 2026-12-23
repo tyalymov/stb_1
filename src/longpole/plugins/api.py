@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 from longpole.errors import PluginError
-from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, Reason
+from longpole.graphtypes import ActionNode, Edge, Node, Origin, PluginNode, ReadKind, Reason
 from longpole.paths import RootedPath
 from longpole.report import Report, ReportDraft, Section, section_json
 from longpole.run import Command, Run
@@ -126,18 +126,28 @@ class AnalyzeContext:
         return self._graph.target(fileapi_id, by=self.plugin_id)
 
     def add_edge(
-        self, type: str, source: str, target: str, *, origin: Origin, reason: Reason
+        self,
+        type: str,
+        source: str,
+        target: str,
+        *,
+        origin: Origin,
+        reason: Reason,
+        kind: ReadKind | None = None,
     ) -> Edge:
         """Add an edge of a core type or of type ``<plugin id>.<name>``.
+
+        A ``reads`` edge says how the action read the file in ``kind``; no
+        other edge has one.
 
         ``waited_for`` is not open to plugins: the schedule derives the waits
         after every plugin has run.
 
         Raises:
-            PluginError: The type is ``waited_for``, an end is not a node, the type
-                or origin is not allowed, the reason has no facts or a fact does not
-                resolve in the run, or the edge (same type, source and target)
-                already exists.
+            PluginError: The type is ``waited_for``, an end is not a node, the type,
+                its ends, the kind or the origin is not allowed, the reason has no
+                facts or a fact does not resolve in the run, or the edge (same
+                type, source and target) already exists.
         """
         if type == "waited_for":
             raise PluginError(
@@ -145,7 +155,7 @@ class AnalyzeContext:
                 "the schedule derives the waits after the plugins"
             )
         return self._graph.add_edge(
-            type, source, target, origin=origin, reason=reason, by=self.plugin_id
+            type, source, target, origin=origin, reason=reason, kind=kind, by=self.plugin_id
         )
 
     def set_ext(self, element: str | Edge, data: dict[str, object]) -> None:

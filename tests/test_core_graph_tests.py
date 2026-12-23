@@ -30,7 +30,7 @@ def _own(result: Analysed, type_: str) -> dict[tuple[str, str], tuple[str, tuple
 
 
 def test_a_test_running_a_built_program_belongs_to_its_target_and_reads_it() -> None:
-    """The listing's program is the target's artifact: matched, with the test as a fact."""
+    """The listing's program is the target's artifact: an explicit read, matched from the test."""
     result = _analyze(
         run_of(
             command("test:1", "test", session="test", test_name="smoke"),
@@ -41,6 +41,8 @@ def test_a_test_running_a_built_program_belongs_to_its_target_and_reads_it() -> 
     facts = ("test:smoke", "target:app::@1")
     assert _own(result, "belongs_to") == {("test:smoke", "target:app::@1"): ("matched", facts)}
     assert _own(result, "reads") == {("file:build:app", "test:smoke"): ("matched", ("test:smoke",))}
+    [read] = [e.edge for e in result.graph.edges if e.edge.type == "reads"]
+    assert read.kind == "explicit"
 
 
 def test_a_script_test_belongs_to_no_target_and_reads_no_program() -> None:

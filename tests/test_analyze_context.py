@@ -332,10 +332,12 @@ def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
 
 
 def test_edges_that_break_the_rules_are_refused() -> None:
-    """Missing end, wrong end types, a node type, bad origin, no facts, unresolved fact, duplicate.
+    """Each rule of an edge holds for a plugin.
 
-    A core edge goes between the node types of ``EDGE_ENDS``; a node of the
-    plugin's own type fits no end of one.
+    The rules: no missing end, no wrong end types, a kind on a ``reads`` edge
+    and on no other, no node type as edge type, a known origin, facts that
+    resolve in the run, no duplicate. A core edge goes between the node types
+    of ``EDGE_ENDS``; a node of the plugin's own type fits no end of one.
     """
 
     def body(ctx: AnalyzeContext) -> None:
@@ -353,6 +355,12 @@ def test_edges_that_break_the_rules_are_refused() -> None:
         ):
             with pytest.raises(PluginError, match=f"a {type_} edge goes from"):
                 ctx.add_edge(type_, source, target_, origin="measured", reason=good)
+        with pytest.raises(PluginError, match="kind None"):
+            ctx.add_edge("reads", out, link, origin="measured", reason=good)
+        with pytest.raises(PluginError, match="kind 'guessed'"):
+            ctx.add_edge("reads", out, link, origin="measured", reason=good, kind="guessed")  # type: ignore[arg-type]
+        with pytest.raises(PluginError, match="only a reads edge has a kind"):
+            ctx.add_edge("writes", link, out, origin="measured", reason=good, kind="explicit")
         with pytest.raises(PluginError, match="its own types"):
             ctx.add_edge("action", link, out, origin="measured", reason=good)
         with pytest.raises(PluginError, match="origin"):
@@ -674,7 +682,12 @@ def test_the_schedule_runs_after_the_plugins_and_uses_what_they_added() -> None:
         seen.append(len(ctx.edges("waited_for")))
         header = ctx.file(RootedPath(root="build", path="version.h"))
         ctx.add_edge(
-            "reads", header, compile_, origin="measured", reason=_reason("command:build:2")
+            "reads",
+            header,
+            compile_,
+            origin="measured",
+            reason=_reason("command:build:2"),
+            kind="discovered",
         )
 
     run = run_of(
@@ -691,6 +704,8 @@ def test_the_schedule_runs_after_the_plugins_and_uses_what_they_added() -> None:
         for e in result.graph.edges
         if e.edge.type == "waited_for"
     }
+    reads = [e.edge for e in result.graph.edges if e.by == "acme.a"]
+    assert [(e.type, e.kind) for e in reads] == [("reads", "discovered")]
     assert waits[(compile_, "custom:build:version.h")] == (
         "compile main.c reads version.h, written by custom command version.h"
     )

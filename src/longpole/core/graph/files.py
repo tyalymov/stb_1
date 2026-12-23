@@ -47,6 +47,7 @@ def add_files(graph: ExecutionGraph, actions: Sequence[ActionNode], warnings: li
                 graph.file(action.source),
                 action.id,
                 origin="measured",
+                kind="explicit",
                 reason=Reason(
                     text=f"{action.commands[0]} compiled {action.source.path}",
                     facts=(f"command:{action.commands[0]}",),

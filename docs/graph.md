@@ -164,8 +164,15 @@ not know (a run with no configure recorded) stands in for the File API id in
 
 ### Edges
 
-An edge has `type`, `source`, `target`, `origin` and `reason`. There is at
-most one edge per `(type, source, target)`.
+An edge has `type`, `source`, `target`, `origin`, `reason` and `kind`. There
+is at most one edge per `(type, source, target)`. `kind` is set on a `reads`
+edge only and says how the action read the file:
+
+- `explicit`: an input the build declares. The core sets it for the source of
+  a compile, the objects of a link and the program of a test;
+- `discovered`: an input the tool found as it ran, such as a header;
+- `order_only`: a file the build only orders before the action;
+- `tool`: a program the action ran to do its work, such as a code generator.
 
 `origin` says how the edge is known:
 

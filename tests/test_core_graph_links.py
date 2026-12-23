@@ -32,7 +32,7 @@ def _edges(
 
 
 def test_a_link_reads_the_objects_its_own_target_compiled() -> None:
-    """Matched from the target of each command, not from the link's command line."""
+    """Matched from the target of each command, not from the link's command line; explicit."""
     result = _analyze(
         run_of(
             command("build:1", "compile", target="a", source="x.c", outputs=("x.o",)),
@@ -49,6 +49,7 @@ def test_a_link_reads_the_objects_its_own_target_compiled() -> None:
     assert _edges(result, "reads", "link") == {
         (file, link): ("matched", fact) for file, fact in facts.items()
     }
+    assert {e.edge.kind for e in result.graph.edges if e.edge.target == link} == {"explicit"}
 
 
 def test_objects_of_another_target_are_not_guessed() -> None:

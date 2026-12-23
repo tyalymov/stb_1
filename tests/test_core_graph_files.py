@@ -36,7 +36,7 @@ LIB = target("a::@1", "a", artifacts=("liba.a",))
 
 
 def test_a_compile_reads_its_source_and_writes_its_object() -> None:
-    """Both edges are measured and point at the command that did it."""
+    """Both edges are measured and point at the command that did it; the read is explicit."""
     result = _analyze(
         run_of(
             command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
@@ -50,6 +50,7 @@ def test_a_compile_reads_its_source_and_writes_its_object() -> None:
     assert _edges(result, "writes") == {
         (action, "file:build:a.o"): ("measured", ("command:build:1",))
     }
+    assert [e.edge.kind for e in result.graph.edges if e.edge.type == "reads"] == ["explicit"]
     assert _files(result)["file:build:a.o"].size == 100
     assert _files(result)["file:source:a.c"].size is None
     assert all(e.by == "core" for e in result.graph.edges)
