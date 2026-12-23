@@ -10,7 +10,7 @@ import pytest
 from longpole.graphtypes import ActionNode
 from longpole.model import PluginStatus
 from longpole.plugins import clang
-from longpole.plugins.api import AnalyzeContext
+from longpole.plugins.api import EnrichContext
 from longpole.plugins.clang import ID, NO_HEADERS_HINT, NO_TRACES_HINT
 from longpole.run import Command
 from tests.support.clang import discovered, total, trace, traced, two_traces
@@ -60,7 +60,7 @@ def test_a_failure_after_the_graph_is_filled_leaves_nothing_of_the_plugin(
     """Its header files, discovered reads and ext go; the report names the failure."""
     add_trace = clang._add_trace  # pyright: ignore[reportPrivateUsage]
 
-    def boom(ctx: AnalyzeContext, action: ActionNode, command: Command, *rest: Any) -> None:
+    def boom(ctx: EnrichContext, action: ActionNode, command: Command, *rest: Any) -> None:
         add_trace(ctx, action, command, *rest)
         if command.id == "build:2":  # the last trace is in the graph
             raise RuntimeError("boom")

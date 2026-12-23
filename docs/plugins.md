@@ -418,77 +418,48 @@ $ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & 
 
 ## A complete example
 
-`acme.slow` finds the slowest compiles. Analyze adds up the time of the
-commands of each compile action, stores it in `ext` for other plugins to read,
-ranks the compiles and writes a section. It reads the `action` nodes, which
-the core makes before any plugin runs. Export draws the section as plain text
-for the terminal and for Markdown.
+`acme.slow` flags the slow compiles. Its enrich hook adds up the time of the
+commands of each compile action and stores it in `ext` for other plugins to
+read. A compile over 20 ms gets a note, and a warning that lands in the
+plugin's status in the report. It reads the `action` nodes, which the core
+makes before any plugin runs, and writes no section.
 
 ```python
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
-
 from longpole.graphtypes import ActionNode
-from longpole.plugins.api import AnalyzeContext, ExportContext
+from longpole.plugins.api import EnrichContext
 
 ID = "acme.slow"
-SECTION_VERSION = 1
-
-
-@dataclass(frozen=True)
-class SlowCompile:
-    action: str
-    ms: int
-
-
-@dataclass(frozen=True)
-class SlowSection:
-    compiles: tuple[SlowCompile, ...]
+LIMIT_MS = 20
 
 
 class Slow:
     id = ID
     version = "0.1"
     api_version = 1
-    formats = ("terminal", "markdown")
 
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         duration = {command.id: command.duration_ms for command in ctx.run.commands}
-        found: list[SlowCompile] = []
+        warnings: list[str] = []
         for node in ctx.nodes("action"):
             if isinstance(node, ActionNode) and node.kind == "compile":
                 ms = sum(duration[c] for c in node.commands)
                 ctx.set_ext(node.id, {"ms": ms})
-                found.append(SlowCompile(action=node.id, ms=ms))
-        found.sort(key=lambda item: (-item.ms, item.action))
-        ctx.set_section(SlowSection(compiles=tuple(found[: ctx.top])), version=SECTION_VERSION)
-        return ()
-
-    def export(self, ctx: ExportContext) -> tuple[str, ...]:
-        section = ctx.section(ID)
-        if section is None:
-            return ()
-        if section.version != SECTION_VERSION:
-            return (f"{ID}: section version {section.version} is not known, shown as a tree",)
-        data: Any = section.data
-        lines = ["Slowest compiles (acme.slow)"]
-        for item in data["compiles"]:
-            lines.append(f"  {item['ms']} ms  {item['action']}")
-        ctx.render(ID, "\n".join(lines))
-        return ()
+                if ms > LIMIT_MS:
+                    ctx.set_note(node.id, f"over {LIMIT_MS} ms")
+                    warnings.append(f"{node.id} took {ms} ms")
+        return tuple(warnings)
 
 
 PLUGIN = Slow()
 ```
 
 Register it as `"acme.slow" = "acme_longpole:PLUGIN"`, install the package, and
-give both commands the same list:
+select it:
 
 ```console
-$ longpole analyze --plugins "core.*,acme.slow"
-$ longpole export --plugins "core.*,acme.slow"
+$ longpole analyze --plugins acme.slow
 ```
 
 The test `tests/test_plugin_guide.py` runs this code, so the example stays
@@ -499,8 +470,8 @@ correct.
 In this repository, `tests/support/plugins.py` has `install_plugin(root,
 monkeypatch, plugin_id=..., source=...)`. It writes a module and a `dist-info`
 directory onto `sys.path`, so `importlib.metadata` finds the entry point the
-way it finds an installed package. `plugin_source()` makes a small analyze
-plugin for probes. `Probe` is an analyze plugin made in the test itself,
+way it finds an installed package. `plugin_source()` makes a small enrich
+plugin for probes. `Probe` is an enrich plugin made in the test itself,
 whose hook runs a function the test gives.
 
 Then drive the command line through `longpole.cli.main([...])` with `tmp_path`

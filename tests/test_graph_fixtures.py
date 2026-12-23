@@ -11,7 +11,7 @@ import pytest
 from longpole import records
 from longpole.cli import main
 from longpole.plugins import clang
-from longpole.plugins.api import AnalyzeHook
+from longpole.plugins.api import EnrichHook
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, clang_with_traces
@@ -23,7 +23,7 @@ pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 def _pipeline(
     project: CMakeProject,
     tmp_path: Path,
-    *plugins: AnalyzeHook,
+    *plugins: EnrichHook,
     ctest: bool = False,
     install: bool = False,
     configure: Sequence[str] = (),

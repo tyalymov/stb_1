@@ -18,7 +18,7 @@ from longpole.graph import ExecutionGraph
 from longpole.graphtypes import Edge, Node
 from longpole.model import BuildHeader, Tree
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins.api import AnalyzeHook
+from longpole.plugins.api import EnrichHook
 from longpole.report import Report
 from longpole.run import (
     Command,
@@ -254,7 +254,7 @@ class Analysed:
     report: Report
 
 
-def analysed(run: Run, *plugins: AnalyzeHook, top: int = 10) -> Analysed:
+def analysed(run: Run, *plugins: EnrichHook, top: int = 10) -> Analysed:
     """Run the core and the plugins over the run in memory, as ``analyze`` does."""
     analysis = analyze_run(run, plugins, top=top)
     return Analysed(graph=snapshot(analysis.graph), report=analysis.report)

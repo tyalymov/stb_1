@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from longpole.graphtypes import FileNode
-from longpole.plugins.api import AnalyzeContext
+from longpole.plugins.api import EnrichContext
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
@@ -121,7 +121,7 @@ class _FailsAfterTouchingFiles:
     version = "1"
     api_version = 1
 
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         for action in ctx.nodes("action"):
             for output in getattr(action, "outputs", ()):
                 ctx.file(output)

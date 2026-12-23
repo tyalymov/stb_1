@@ -1,7 +1,7 @@
 """The report: what ``longpole analyze`` finds in one build.
 
-``report.json`` names the build, holds the core sections, one section per plugin
-that wrote one, and one status per plugin. Export reads this file and nothing
+``report.json`` names the build, holds the sections the core's analysis
+wrote, and one status per selected plugin. Export reads this file and nothing
 else, so a section must carry everything a renderer needs.
 ``docs/report-format.md`` describes the file; :func:`write_report` and
 :func:`read_report` are the only code that touches it.
@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
 from typing import Final
 
-from longpole.errors import PluginError, ReportFormatError
+from longpole.errors import ReportFormatError
 from longpole.jsonfields import FieldError, Fields, load_dataclass, load_object
 from longpole.model import BuildHeader, PluginStatus
 
@@ -50,9 +50,9 @@ class Report:
         format_version: :data:`REPORT_FORMAT_VERSION`.
         header: The build, carried so an exporter can name it and resolve paths
             even when the summary section is missing.
-        sections: Section id to its section: the core's under ``core.*`` ids and
-            each plugin's under its id; a failed plugin has none.
-        plugins: How each selected plugin with the analyze hook ended, one status
+        sections: Section id to its section, each under a ``core.*`` id; plugins
+            write none.
+        plugins: How each selected plugin with the enrich hook ended, one status
             per plugin; the core is not a plugin and is not listed. Text exports
             show a line for each one that did not end ``ok``.
         warnings: What analyze noticed, the core's steps included; every text
@@ -64,41 +64,6 @@ class Report:
     sections: dict[str, Section]
     plugins: tuple[PluginStatus, ...]
     warnings: tuple[str, ...]
-
-
-class ReportDraft:
-    """The sections the plugins have written so far.
-
-    Each plugin reaches it through its context, which fixes whose section it
-    writes. A section is kept under its writer's id, so a plugin that failed
-    can be dropped whole: a report never holds half of a plugin's output.
-    """
-
-    def __init__(self) -> None:
-        """Start with no sections."""
-        self._sections: dict[str, Section] = {}
-
-    def section(self, plugin_id: str) -> Section | None:
-        """The section a plugin wrote, or ``None``."""
-        return self._sections.get(plugin_id)
-
-    def sections(self) -> dict[str, Section]:
-        """A copy of every section written."""
-        return dict(self._sections)
-
-    def set_section(self, plugin_id: str, section: Section) -> None:
-        """Take the plugin's section; a plugin has one.
-
-        Raises:
-            PluginError: The plugin already wrote its section.
-        """
-        if plugin_id in self._sections:
-            raise PluginError(f"plugin {plugin_id} wrote its report section twice")
-        self._sections[plugin_id] = section
-
-    def discard(self, plugin_id: str) -> None:
-        """Drop the plugin's section, if it wrote one."""
-        self._sections.pop(plugin_id, None)
 
 
 def section_json(data: object) -> object:

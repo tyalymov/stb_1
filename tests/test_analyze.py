@@ -230,18 +230,12 @@ class Probe:
     version = "1.0"
     api_version = 1
 
-    def analyze(self, ctx):
+    def enrich(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
         ctx.set_ext(action.id, {"seen": True})
         ctx.add_node(ResourceNode(id="resource:acme.probe"))
-        ctx.set_section(
-            {
-                "ext": ctx.ext(action.id, "acme.probe"),
-                "things": [n.id for n in ctx.nodes("resource")],
-            },
-            version=1,
-        )
-        return ()
+        seen = ctx.ext(action.id, "acme.probe")
+        return (f"saw {dict(seen)} and {[n.id for n in ctx.nodes('resource')]}",)
 
 PLUGIN = Probe()
 """
@@ -254,10 +248,9 @@ class Bad:
     version = "1.0"
     api_version = 1
 
-    def analyze(self, ctx):
+    def enrich(self, ctx):
         action = next(n for n in ctx.nodes("action") if n.kind == "compile")
         ctx.set_ext(action.id, {"seen": True})
-        ctx.set_section({}, version=1)
         why = Reason(text="t", facts=(f"command:{action.commands[0]}",))
         ctx.add_edge("thing", action.id, action.id, origin="measured", reason=why)
         return ()
@@ -271,7 +264,7 @@ class Boom:
     version = "1.0"
     api_version = 1
 
-    def analyze(self, ctx):
+    def enrich(self, ctx):
         raise RuntimeError("boom")
 
 PLUGIN = Boom()
@@ -289,17 +282,14 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.*")
     report = read_report(_report_path(store))
     assert code == 1
-    assert "acme.bad failed in analyze: PluginError: acme.bad added an edge of type" in err
+    assert "acme.bad failed in enrich: PluginError: acme.bad added an edge of type" in err
     assert {s.id: s.status for s in report.plugins if s.id.startswith("acme.")} == {
         "acme.bad": "failed",
         "acme.probe": "ok",
     }
-    assert "acme.bad" not in report.sections
-    assert report.sections["acme.probe"].data == {
-        "ext": {"seen": True},
-        "things": ["resource:acme.probe"],
-    }
-    assert set(report.sections) == SECTIONS | {"acme.probe"}
+    probe = next(s for s in report.plugins if s.id == "acme.probe")
+    assert probe.warnings == ("saw {'seen': True} and ['resource:acme.probe']",)
+    assert set(report.sections) == SECTIONS
 
 
 def test_an_empty_store_gets_a_report_that_says_so_and_export_reads_it(

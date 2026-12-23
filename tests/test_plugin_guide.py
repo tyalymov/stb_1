@@ -1,7 +1,7 @@
 """The plugin guide says what the code does.
 
-The example in ``docs/plugins.md`` installs, runs through analyze and export,
-and draws. Every message the guide quotes is the one longpole gives.
+The example in ``docs/plugins.md`` installs, runs through analyze, and fills
+the graph. Every message the guide quotes is the one longpole gives.
 """
 
 from __future__ import annotations
@@ -9,13 +9,18 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from longpole.cli import main
+from longpole.plugins import engine
+from longpole.plugins.api import EnrichHook
+from longpole.report import read_report
 from longpole.store import Store
 from tests.support.captures import sample_pass
 from tests.support.plugins import install_plugin
+from tests.support.runs import analysed, command, run_of, target
 
 DOCS = Path(__file__).parent.parent / "docs"
 GUIDE = DOCS / "plugins.md"
@@ -46,29 +51,43 @@ def _store(tmp_path: Path) -> Store:
     return store
 
 
-def test_the_guides_example_runs_through_analyze_and_export(
+def test_the_guides_example_runs_through_analyze(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The plugin of the guide adds ext, writes a version 1 section and draws it twice."""
+    """The plugin of the guide warns of each compile over the limit and writes no section."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
     store = _store(tmp_path)
-    base = ["--store", str(store.root)]
-    assert main(["analyze", *base, SELECTION]) == 0
+    assert main(["analyze", "--store", str(store.root), SELECTION]) == 0
     capsys.readouterr()
 
-    path = store.report_path(store.find_build())
-    section = json.loads(path.read_text(encoding="utf-8"))["sections"]["acme.slow"]
-    assert section["version"] == 1
-    assert [(c["action"], c["ms"]) for c in section["data"]["compiles"]] == [
-        ("compile:a::@1:build:gen_a.c", 24),
-        ("compile:b::@1:build:gen_b.c", 24),
-        ("compile:c::@1:build:gen_c.c", 24),
-    ]
+    report = read_report(store.report_path(store.find_build()))
+    [status] = report.plugins
+    assert (status.id, status.status) == ("acme.slow", "ok")
+    assert status.warnings == (
+        "compile:a::@1:build:gen_a.c took 24 ms",
+        "compile:b::@1:build:gen_b.c took 24 ms",
+        "compile:c::@1:build:gen_c.c took 24 ms",
+    )
+    assert not [section for section in report.sections if not section.startswith("core.")]
 
-    assert main(["export", *base, SELECTION]) == 0
-    assert "Slowest compiles (acme.slow)" in capsys.readouterr().out
-    assert main(["export", *base, SELECTION, "--markdown", "-"]) == 0
-    assert "24 ms  compile:a::@1:build:gen_a.c" in capsys.readouterr().out
+
+def test_the_guides_example_writes_ext_and_a_note(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every compile gets its time in ext; only the one over the limit gets a note."""
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
+    [plugin] = [p for p in engine.select("acme.slow") if p.id == "acme.slow"]
+    run = run_of(
+        command("build:1", "compile", duration=30, target="a", source="a.c", outputs=("a.o",)),
+        command("build:2", "compile", duration=5, target="a", source="b.c", outputs=("b.o",)),
+        targets=[target("a::@1", "a")],
+    )
+    result = analysed(run, cast("EnrichHook", plugin))
+    compiles = {e.node.id: e for e in result.graph.nodes if e.node.id.startswith("compile:")}
+    assert {i: (e.node.note, e.ext) for i, e in compiles.items()} == {
+        "compile:a::@1:source:a.c": ("over 20 ms", {"acme.slow": {"ms": 30}}),
+        "compile:a::@1:source:b.c": (None, {"acme.slow": {"ms": 5}}),
+    }
 
 
 def test_a_section_the_report_lacks_fails_the_exporter_with_the_guides_message(

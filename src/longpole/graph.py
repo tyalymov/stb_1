@@ -18,11 +18,12 @@ each with its author and the ``ext`` of every plugin. It enforces the rules of
   other edge has either;
 * every edge has a known origin and a reason with facts that lead into the
   run, and there is at most one per type, source and target;
-* a note is text or ``None``; a note or ``ext`` goes only on an element that
-  exists.
+* a target is one of the run's; a note is text or ``None``; a note or ``ext``
+  goes only on an element that exists, and ``ext`` is JSON.
 
-The core steps get the graph itself; plugins do not touch it directly, each gets
-an :class:`~longpole.plugins.api.AnalyzeContext` over it. Only ``longpole.analyze``
+The core steps get the graph itself. Each plugin gets an
+:class:`~longpole.plugins.api.EnrichContext` over a :meth:`~ExecutionGraph.copy`
+of it, kept only if the plugin ends without an error. Only ``longpole.analyze``
 imports this module at run time, so ``networkx`` stays out of every build's
 import path.
 """
@@ -164,10 +165,10 @@ class ExecutionGraph:
         """The id of the target's node, creating it.
 
         Raises:
-            ValueError: The run has no target with that File API id.
+            PluginError: The run has no target with that File API id.
         """
         if fileapi_id not in self._targets:
-            raise ValueError(f"unknown target {fileapi_id!r}")
+            raise PluginError(f"{by} asked for unknown target {fileapi_id!r}")
         node_id = target_node_id(fileapi_id)
         if not self._graph.has_node(node_id):
             self._put(TargetNode(id=node_id, target=fileapi_id), by)
@@ -306,14 +307,14 @@ class ExecutionGraph:
         The data is copied through JSON, so what cannot be written is refused here.
 
         Raises:
-            PluginError: The node or edge does not exist.
-            ValueError: ``data`` cannot be written as JSON.
+            PluginError: The node or edge does not exist, or ``data`` cannot be
+                written as JSON.
         """
         stored = self._written(element, by)
         try:
             copy = cast(dict[str, object], json.loads(json.dumps(data)))
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"{by} wrote ext data that is not JSON: {exc}") from exc
+            raise PluginError(f"{by} wrote ext data that is not JSON: {exc}") from exc
         stored["ext"][by] = copy
 
     def ext(self, element: str | Edge) -> dict[str, object]:
@@ -381,25 +382,6 @@ class ExecutionGraph:
         for _, _, _, data in staged._edge_items():
             data["ext"] = deepcopy(data["ext"])
         return staged
-
-    def discard(self, plugin_id: str) -> None:
-        """Remove everything the plugin added or wrote: its edges, then its nodes, then its ext.
-
-        Analyze calls this as soon as a plugin fails, so nothing later hangs
-        on what is removed. A shared ``file`` or ``target`` node the plugin
-        created goes with it; a later plugin that asks for it again gets a new
-        node with itself as author. Nodes made by the core or earlier plugins stay.
-        """
-        for source, target, key, data in self._edge_items():
-            if data["by"] == plugin_id:
-                self._graph.remove_edge(source, target, key)
-        for node_id, data in self._node_items():
-            if data["by"] == plugin_id:
-                self._graph.remove_node(node_id)
-        for _, data in self._node_items():
-            data["ext"].pop(plugin_id, None)
-        for _, _, _, data in self._edge_items():
-            data["ext"].pop(plugin_id, None)
 
     def _node_items(self) -> list[tuple[str, dict[str, Any]]]:
         """Nodes with their attributes; networkx types them too loosely to use as they are."""

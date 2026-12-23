@@ -1,13 +1,13 @@
 """``longpole analyze``: find what gated a build, straight from the store.
 
 The build is read with the operations that belong with it, the core and the
-selected plugins build the execution graph and write their sections, all in
-memory, and the report is
-stored under the build's configure key as ``reports/<build>/report.json``,
-replacing an earlier one. A store without a build still gets a report, in
-``reports/no-build/``, that says so, so ``analyze`` then ``export`` works in a
-CI job that recorded nothing. The terminal rendering of the report goes to
-standard output; ``longpole export`` renders it again later.
+selected plugins build the execution graph, the core analyses it and writes
+the sections, all in memory, and the report is stored under the build's
+configure key as ``reports/<build>/report.json``, replacing an earlier one. A
+store without a build still gets a report, in ``reports/no-build/``, that says
+so, so ``analyze`` then ``export`` works in a CI job that recorded nothing.
+The terminal rendering of the report goes to standard output; ``longpole
+export`` renders it again later.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from longpole.errors import UsageError
 from longpole.export import export_report
 from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import AnalyzeHook
+from longpole.plugins.api import EnrichHook
 from longpole.report import Report, report_document
 from longpole.store import Store
 
@@ -74,14 +74,14 @@ def analyze(
     if top < 1:
         raise UsageError("--top must be at least 1")
     selected = engine.select(plugins)
-    analyzers = [p for p in selected if isinstance(p, AnalyzeHook)]
+    enrichers = [p for p in selected if isinstance(p, EnrichHook)]
     where = Store(store)
     found = where.find_build(build)
     run = records.load(where, found, repo_root=repo_root)
     # The graph library is heavy and capture runs on every build; only this command pays for it.
     from longpole.analyze import analyze_run
 
-    report = analyze_run(run, analyzers, top=top).report
+    report = analyze_run(run, enrichers, top=top).report
     path = where.write_report(found, report)
     drawn: str | None = None
     drawn_by: tuple[PluginStatus, ...] = ()

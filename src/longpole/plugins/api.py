@@ -2,7 +2,7 @@
 
 A plugin module is imported by every command that selects the plugin, so
 keep the import cheap: no ``networkx`` or other heavy imports at module
-level. The analyze context reaches the graph, which uses ``networkx``,
+level. The enrich context reaches the graph, which uses ``networkx``,
 only through its type, imported for the type checker alone.
 """
 
@@ -18,15 +18,18 @@ from longpole.graphtypes import (
     EDGE_ENDS,
     NODE_TYPES,
     ActionNode,
+    ActionPhase,
     Edge,
     Node,
     Origin,
+    Outcome,
+    Placement,
     ReadKind,
     Reason,
     ResourceNode,
 )
 from longpole.paths import RootedPath
-from longpole.report import Report, ReportDraft, Section, section_json
+from longpole.report import Report, Section
 from longpole.run import Command, Run
 
 if TYPE_CHECKING:
@@ -39,35 +42,34 @@ PLUGIN_API_VERSION = 1
 ENTRY_POINT_GROUP = "longpole.plugins"
 """Entry point group an installed package registers its plugins in."""
 
-Stage = Literal["analyze", "export"]
+Stage = Literal["enrich", "export"]
 """The stages plugins take part in, in the order they run."""
 
 
 @dataclass(frozen=True, kw_only=True)
-class AnalyzeContext:
-    """What an analyze plugin gets: the run, the graph to read and add to, and one section.
+class EnrichContext:
+    """What an enrich plugin gets: the run, and the graph to read and fill.
 
-    Every call acts as :attr:`plugin_id`, so a plugin can write only its own
-    ``ext`` entry and section, and is the author of what it adds. The core
-    builds the graph first; then the selected plugins run one after another
-    in id order, and each can read what the core and the plugins before it
-    added. The core's analysis runs after all of them, so a plugin cannot read
-    the waits or a core section. If a plugin fails, all it added and wrote is
-    removed.
+    The core builds the graph first; then the selected plugins run one after
+    another in id order, and each reads what the core and the plugins before
+    it added. The core's analysis runs after all of them, so a plugin sees no
+    waits. A plugin adds nodes and edges of the model, sets an action's
+    outcome, placement and phases, and writes notes and its own ``ext``
+    entry, all as :attr:`plugin_id`. It cannot remove anything, change what
+    the core recorded, or write a report section.
 
-    Nodes and edges cannot be changed, and what an ``ext`` or section read
-    returns is a copy: changing it changes nothing in the graph or the report.
-    The run is not copied (see :attr:`run`).
+    A plugin works on a copy of the graph that analyze keeps only if the hook
+    returns without an error, so a failed plugin leaves nothing behind. A
+    refused call raises :class:`~longpole.errors.PluginError` and changes
+    nothing. Nodes and edges are frozen, and what :meth:`ext` returns is a
+    copy. The run is not copied (see :attr:`run`).
 
     Attributes:
         plugin_id: The plugin this context was made for.
-        top: How many entries a "slowest ..." list should hold.
     """
 
     plugin_id: str
-    top: int
     _graph: ExecutionGraph
-    _draft: ReportDraft
 
     @property
     def run(self) -> Run:
@@ -114,7 +116,7 @@ class AnalyzeContext:
         return self._graph.edges(type, source=source, target=target)
 
     def ext(self, element: str | Edge, plugin_id: str) -> Mapping[str, object] | None:
-        """One plugin's entry in the ``ext`` of a node (by id) or an edge, or ``None``.
+        """A copy of one plugin's entry in the ``ext`` of a node (by id) or an edge, or ``None``.
 
         Raises:
             KeyError: The node or edge does not exist.
@@ -141,7 +143,7 @@ class AnalyzeContext:
         """The id of the node of a target, made if new.
 
         Raises:
-            ValueError: The run has no target with that File API id.
+            PluginError: The run has no target with that File API id.
         """
         return self._graph.target(fileapi_id, by=self.plugin_id)
 
@@ -178,36 +180,41 @@ class AnalyzeContext:
             type, source, target, origin=origin, reason=reason, kind=kind, by=self.plugin_id
         )
 
+    def set_action(
+        self,
+        id: str,
+        *,
+        outcome: Outcome | None = None,
+        placement: Placement | None = None,
+        phases: tuple[ActionPhase, ...] | None = None,
+    ) -> None:
+        """Set what is given of an action's outcome, placement and phases; the rest stays.
+
+        Raises:
+            PluginError: No action has the id, or a value is not one the model allows.
+        """
+        self._graph.set_action(
+            id, outcome=outcome, placement=placement, phases=phases, by=self.plugin_id
+        )
+
+    def set_note(self, element: str | Edge, note: str | None) -> None:
+        """Replace the note of a node (by id) or an edge; ``None`` clears it.
+
+        Raises:
+            PluginError: The node or edge does not exist, or the note is not text or ``None``.
+        """
+        self._graph.set_note(element, note, by=self.plugin_id)
+
     def set_ext(self, element: str | Edge, data: dict[str, object]) -> None:
         """Replace this plugin's entry in the ``ext`` of a node (by id) or an edge.
 
+        The graph keeps a copy, so changing ``data`` later changes nothing.
+
         Raises:
-            PluginError: The node or edge does not exist.
-            ValueError: ``data`` cannot be written as JSON.
+            PluginError: The node or edge does not exist, or ``data`` cannot be
+                written as JSON.
         """
         self._graph.set_ext(element, data, by=self.plugin_id)
-
-    def section(self, plugin_id: str) -> Section | None:
-        """The section a plugin before this one wrote, or ``None``."""
-        found = self._draft.section(plugin_id)
-        if found is None:
-            return None
-        return Section(version=found.version, data=copy.deepcopy(found.data))
-
-    def set_section(self, data: object, *, version: int) -> None:
-        """Write this plugin's section: a dataclass or a plain JSON value, and its data version.
-
-        Raises:
-            PluginError: The plugin already wrote its section, ``version`` is
-                below 1, or the data cannot be written as JSON.
-        """
-        if version < 1:
-            raise PluginError(f"plugin {self.plugin_id}: section version {version} is below 1")
-        try:
-            plain = section_json(data)
-        except (TypeError, ValueError) as exc:
-            raise PluginError(f"plugin {self.plugin_id}: section data is not JSON: {exc}") from exc
-        self._draft.set_section(self.plugin_id, Section(version=version, data=plain))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -276,15 +283,15 @@ class Plugin(Protocol):
 
 
 @runtime_checkable
-class AnalyzeHook(Plugin, Protocol):
-    """A plugin with the analyze hook: add to the execution graph and write a section.
+class EnrichHook(Plugin, Protocol):
+    """A plugin with the enrich hook: fill the execution graph before the core analyses it.
 
-    ``analyze`` writes through ``ctx`` and returns warnings; raising means the
-    plugin failed and nothing it added or wrote is kept.
+    ``enrich`` writes through ``ctx`` and returns warnings; raising means the
+    plugin failed and nothing it wrote is kept.
     """
 
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Add this plugin's part of the graph and write its section, for the run in ``ctx``."""
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+        """Add what this plugin knows of the run in ``ctx`` to the graph."""
         ...
 
 

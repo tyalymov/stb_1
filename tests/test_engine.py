@@ -10,10 +10,10 @@ from tests.support.plugins import Probe
 
 def test_a_hook_that_returns_no_warnings_tuple_has_failed() -> None:
     """A plugin returning None is a failure with a message, not a crash later on."""
-    status = engine.run("analyze", Probe("acme.a"), lambda: cast(Any, None))
+    status = engine.run("enrich", Probe("acme.a"), lambda: cast(Any, None))
     assert (status.status, status.message) == (
         "failed",
-        "TypeError: analyze hook returned NoneType, not a tuple of warnings",
+        "TypeError: enrich hook returned NoneType, not a tuple of warnings",
     )
 
 
@@ -23,11 +23,11 @@ def test_a_plugin_that_exits_has_failed_too() -> None:
     def leave() -> tuple[str, ...]:
         raise SystemExit(3)
 
-    status = engine.run("analyze", Probe("acme.a"), leave)
+    status = engine.run("enrich", Probe("acme.a"), leave)
     assert (status.status, status.message) == ("failed", "SystemExit: 3")
 
 
 def test_warnings_are_kept() -> None:
     """``run`` keeps what the hook returned."""
-    status = engine.run("analyze", Probe("acme.a"), lambda: ("careful",))
+    status = engine.run("enrich", Probe("acme.a"), lambda: ("careful",))
     assert (status.status, status.warnings) == ("ok", ("careful",))

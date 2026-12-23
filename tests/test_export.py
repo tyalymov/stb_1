@@ -13,20 +13,6 @@ from tests.support.captures import START_MS, sample_pass
 from tests.support.cmake import CMakeProject
 from tests.support.plugins import install_plugin
 
-ANALYZE_ONLY = """
-class Probe:
-    id = 'acme.probe'
-    version = '1.0'
-    api_version = 1
-
-    def analyze(self, ctx):
-        ctx.set_section({"widgets": 7, "names": ["a", "b"]}, version=1)
-        return ()
-
-
-PLUGIN = Probe()
-"""
-
 EXPORT_ONLY = """
 class Draw:
     id = 'acme.draw'
@@ -177,12 +163,18 @@ def test_a_reference_names_the_build_whose_report_to_draw(
 def test_a_section_nobody_draws_is_shown_as_a_tree_and_a_plugin_can_draw_its_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An analyze-only plugin's section gets the generic tree; an exporter replaces it."""
+    """A section no exporter knows gets the generic tree; an exporter replaces it.
+
+    Plugins write no sections, so the report is given one by hand.
+    """
     store = _recorded_store(tmp_path)
-    install_plugin(tmp_path / "pkg", monkeypatch, plugin_id="acme.probe", source=ANALYZE_ONLY)
-    assert main(["analyze", "--store", str(store.root), "--plugins=acme.probe"]) == 0
+    assert main(["analyze", "--store", str(store.root)]) == 0
     capsys.readouterr()
-    assert main(["export", "--store", str(store.root), "--plugins=acme.probe"]) == 0
+    path = store.report_path(store.find_build())
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["sections"]["acme.probe"] = {"version": 1, "data": {"names": ["a", "b"], "widgets": 7}}
+    path.write_text(json.dumps(document), encoding="utf-8")
+    assert main(["export", "--store", str(store.root)]) == 0
     out = capsys.readouterr().out
     assert "acme.probe\n  names: a, b\n  widgets: 7" in out
 

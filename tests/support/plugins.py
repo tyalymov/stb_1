@@ -1,4 +1,4 @@
-"""Plugins for tests: an analyze plugin made in place, or a package with a real dist-info."""
+"""Plugins for tests: an enrich plugin made in place, or a package with a real dist-info."""
 
 from __future__ import annotations
 
@@ -11,34 +11,34 @@ from typing import cast
 
 import pytest
 
-from longpole.plugins.api import AnalyzeContext
+from longpole.plugins.api import EnrichContext
 
 
-def _nothing(ctx: AnalyzeContext) -> None:
+def _nothing(ctx: EnrichContext) -> None:
     """A hook body that does nothing."""
     del ctx
 
 
 @dataclass
 class Probe:
-    """A plugin whose analyze hook runs a function of the test.
+    """A plugin whose enrich hook runs a function of the test.
 
     ``body`` may return the warnings; ``None`` means none.
     """
 
     id: str
-    body: Callable[[AnalyzeContext], object] = _nothing
+    body: Callable[[EnrichContext], object] = _nothing
     version: str = "1"
     api_version: int = 1
 
-    def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Run the test's body."""
         result = self.body(ctx)
         return () if result is None else cast("tuple[str, ...]", result)
 
 
 def plugin_source(plugin_id: str, *, api_version: int = 1, hook: bool = True) -> str:
-    """Source of a plugin module whose analyze hook, if it has one, does nothing."""
+    """Source of a plugin module whose enrich hook, if it has one, does nothing."""
     source = f"""
 class Probe:
     id = {plugin_id!r}
@@ -47,7 +47,7 @@ class Probe:
 """
     if hook:
         source += """
-    def analyze(self, ctx):
+    def enrich(self, ctx):
         return ()
 """
     return source + "\n\nPLUGIN = Probe()\n"
