@@ -7,8 +7,96 @@ person thinks of as one thing. A static library takes several commands (``ar``
 and ``ranlib`` among them), so a target's total adds up every command of every
 action that belongs to it. Tests are left to ``core.tests``.
 
+It reads the sessions and commands of ``ctx.run``, the ``action`` and
+``target`` nodes and the ``belongs_to`` edges, and writes only its section.
 It also says when the run is missing something the other analyzers need, such
 as a build recorded without its configure: ``hints`` holds those messages.
+
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+command that generates ``version.h``, built with clang. The run has four
+sessions. The wrappers are marked ``*``:
+
+    id           session    role             ms
+    configure:0  configure  configure       465  cmake -S src -B build -G Ninja ...
+    configure:1  configure  generate         18  cmake -S src -B build -G Ninja ...
+    build:0      build      cmakeBuild *    292  cmake --build build
+    build:1      build      compile          26  clang ... -c src/util.c
+    build:2      build      link              9  cmake -E rm -f libutil.a
+    build:3      build      link             32  ar qc libutil.a util.c.o
+    build:4      build      link             16  ranlib libutil.a
+    build:5      build      link             10  cmake -E touch libutil.a
+    build:6      build      custom            9  cmake -E copy .../version.h.in version.h
+    build:7      build      compile          29  clang ... -c src/main.c
+    build:8      build      link             37  clang ... -o app libutil.a
+    test:0       test       ctest *         270  ctest --test-dir build
+    test:1       test       test            256  build/app  (test app_runs)
+    install:0    install    cmakeInstall *    4  cmake --install build --prefix inst
+
+The graph groups the build commands into actions, and each action has a
+``belongs_to`` edge to its target. ``@6890...`` is the File API id of the
+``src`` directory, shortened. The test action belongs to ``app`` too, but
+this plugin leaves tests out of the target totals:
+
+    target:util::@6890...
+    |-- compile:util::@6890...:source:util.c  build:1
+    `-- link:util::@6890...                   build:2 build:3 build:4 build:5
+
+    target:app::@6890...
+    |-- custom:build:version.h                build:6
+    |-- compile:app::@6890...:source:main.c   build:7
+    |-- link:app::@6890...                    build:8
+    `-- test:app_runs                         test:1
+
+After the plugin, the ``core.summary`` section holds these tables. ``span``
+is the session's wall-clock time, wrappers included; ``busy`` adds up its leaf
+commands only:
+
+    sessions          kind       span  busy  commands  failed
+                      configure   488   483         2       0
+                      build       292   168         9       0
+                      test        270   256         2       0
+                      install       4     0         1       0
+
+    phases            role       count  total_ms
+                      configure      1       465
+                      generate       1        18
+                      custom         1         9
+                      compile        2        55
+                      link           5       104
+                      test           1       256
+
+    slowest_targets   name  total_ms  count  detail
+                      util        93      5  1 compile, 4 link
+                      app         75      3  1 custom, 1 compile, 1 link
+
+    slowest_sources   name    total_ms  count  detail
+                      main.c        29      1  C
+                      util.c        26      1  C
+
+    slowest_custom    name       total_ms  count  detail
+                      version.h         9      1  passed
+
+    hints             (none)
+
+Each session also has its ``operation`` id in the store and ``started_at`` in
+UTC. The install session is busy for 0 ms: ``cmake --install`` recorded only
+its ``cmakeInstall`` wrapper, and a wrapper is never busy time.
+
+The rules behind it:
+
+* Wrappers (``cmakeBuild``, ``cmakeInstall``, ``ctest`` and ``build``) count as
+  commands of their session and set its span. They are left out of ``busy``,
+  ``failed`` and the phases, since they enclose the other commands.
+* Phases add up leaf commands by role over all sessions, in
+  :data:`PHASE_ORDER`; roles CMake adds later sort after these by name.
+* A target's total adds up every command of every action with a
+  ``belongs_to`` edge to it, tests excluded. A source's total adds up its
+  compiles. A custom command is named by its outputs, or by its command line
+  when it has none.
+* Each slowest table is longest first, ties by name, and holds at most
+  ``--top`` rows.
+* ``hints`` has one message when the store has no build, and another when the
+  build has no configure.
 """
 
 from __future__ import annotations
