@@ -428,6 +428,24 @@ def test_a_failing_plugin_leaves_no_nodes_edges_ext_or_section_but_others_stay()
     assert result.report.sections == {}
 
 
+def test_a_node_a_failed_plugin_made_is_made_again_by_the_next_plugin_that_asks() -> None:
+    """The failed plugin's file node is gone, so a later plugin makes it anew and is its author."""
+
+    def fails(ctx: AnalyzeContext) -> None:
+        ctx.file(LIB)
+        raise RuntimeError("boom")
+
+    def makes(ctx: AnalyzeContext) -> None:
+        ctx.file(LIB)
+
+    result = _analyze(
+        Probe("acme.a", fails, writes=("file",)),
+        Probe("acme.b", makes, writes=("file",)),
+    )
+    assert _status(result, "acme.a").status == "failed"
+    assert [(e.node.id, e.by) for e in result.graph.nodes] == [("file:build:liba.a", "acme.b")]
+
+
 def test_a_hook_that_returns_the_wrong_thing_is_a_failure_and_is_discarded() -> None:
     """The engine finds it only after the hook ran; the graph is cleaned all the same."""
 

@@ -31,7 +31,7 @@ BUILDERS: tuple[Plugin, ...] = (
     core_schedule.PLUGIN,
     core_tests.PLUGIN,
 )
-"""The built-in plugins that build the graph."""
+"""The built-in plugins that build the graph, and ``core.tests`` for the renderers."""
 
 
 def session(kind: SessionKind, start: int, duration: int) -> Session:
