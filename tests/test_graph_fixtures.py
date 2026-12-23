@@ -156,7 +156,7 @@ def test_codegen_a_compile_waits_for_the_header_a_custom_target_owns(
     belongs = {
         (_short(e.edge.source), _short(e.edge.target)): e.edge.reason.text
         for e in graph.edges
-        if e.edge.type == "belongs_to" and e.by == "core.custom"
+        if e.edge.type == "belongs_to" and e.edge.source.startswith("custom:")
     }
     assert [t for (_, t) in belongs] == ["target:headers"]
     assert "hdr.h.rule as a source" in next(iter(belongs.values()))

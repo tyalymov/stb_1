@@ -11,7 +11,7 @@ The waits are the ``waited_for`` edges, so the plugin reads them and runs
 after ``core.schedule``, their writer. If ``core.schedule`` fails, this plugin
 is skipped and the report has no timeline.
 
-Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+Example: the project of :mod:`longpole.plugins.core_graph` with a custom
 command that generates ``version.h``, built with clang. ``main.c`` includes
 ``version.h``:
 

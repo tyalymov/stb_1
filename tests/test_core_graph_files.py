@@ -1,10 +1,10 @@
-"""``core.files`` links actions, files and targets by what was measured."""
+"""The files step of ``core.graph`` links actions, files and targets by what was measured."""
 
 from __future__ import annotations
 
 from longpole.graphtypes import FileNode
-from longpole.plugins import core_actions, core_files
 from longpole.plugins.api import AnalyzeContext
+from longpole.plugins.core_graph import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
@@ -17,8 +17,7 @@ from tests.support.runs import (
 
 
 def _analyze(run: Run) -> Analysed:
-    plugins = [core_actions.PLUGIN, core_files.PLUGIN]
-    return analysed(run, *plugins)
+    return analysed(run, PLUGIN)
 
 
 def _edges(result: Analysed, type_: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
@@ -53,7 +52,7 @@ def test_a_compile_reads_its_source_and_writes_its_object() -> None:
     }
     assert _files(result)["file:build:a.o"].size == 100
     assert _files(result)["file:source:a.c"].size is None
-    assert all(e.by == "core.files" for e in result.graph.edges if e.edge.type != "belongs_to")
+    assert all(e.by == "core.graph" for e in result.graph.edges)
 
 
 def test_the_link_output_and_the_artifact_are_one_node() -> None:
@@ -91,7 +90,7 @@ def test_a_file_written_by_two_actions_warns_and_takes_its_size_from_the_later()
     second = command("build:2", "custom", start=50, outputs=("h.c", "shared.h"))
     result = _analyze(run_of(first, second))
     assert len(_edges(result, "writes")) == 4
-    warnings = next(s.warnings for s in result.report.plugins if s.id == "core.files")
+    warnings = next(s.warnings for s in result.report.plugins if s.id == "core.graph")
     assert warnings == (
         "build:shared.h is written by "
         "custom:build:g.c,build:shared.h, custom:build:h.c,build:shared.h",
@@ -108,15 +107,15 @@ def test_the_size_comes_from_the_writer_that_ended_last() -> None:
 
 
 def test_an_imported_target_has_no_artifact_edge_and_a_test_listing_adds_nothing() -> None:
-    """Imported artifacts are outside the build; tests are not this plugin's business."""
+    """Imported artifacts are outside the build; a listed test that did not run adds nothing."""
     imported = target("i::@2", "i", imported=True, artifacts=("libi.a",))
     result = _analyze(run_of(targets=[imported], tests=[listed_test("t")]))
     assert result.graph.edges == ()
     assert result.graph.nodes == ()
 
 
-class _FailsAfterAddingFiles:
-    """A plugin that adds the file nodes core.files will want, then raises."""
+class _FailsAfterTouchingFiles:
+    """A plugin that asks for the file nodes ``core.graph`` made, then raises."""
 
     id = "acme.fails"
     version = "1"
@@ -131,19 +130,17 @@ class _FailsAfterAddingFiles:
         raise RuntimeError("boom")
 
 
-def test_a_failed_plugin_before_core_files_does_not_take_its_edges_with_it() -> None:
-    """The file nodes the failed plugin made are gone before core.files asks for them again."""
+def test_a_failed_plugin_does_not_take_the_files_of_core_graph_with_it() -> None:
+    """Asking for a file node that exists does not make it the asker's, so nothing is undone."""
     run = run_of(
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
         targets=[target("a::@1", "a")],
     )
-    plugins = [core_actions.PLUGIN, _FailsAfterAddingFiles(), core_files.PLUGIN]
-    result = analysed(run, *plugins)
+    result = analysed(run, PLUGIN, _FailsAfterTouchingFiles())
     assert {s.id: s.status for s in result.report.plugins} == {
-        "core.actions": "ok",
+        "core.graph": "ok",
         "acme.fails": "failed",
-        "core.files": "ok",
     }
     writes = {(e.edge.source, e.edge.target) for e in result.graph.edges if e.edge.type == "writes"}
     assert writes == {("compile:a::@1:source:a.c", "file:build:a.o")}
-    assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {"core.files"}
+    assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {"core.graph"}

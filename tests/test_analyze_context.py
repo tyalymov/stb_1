@@ -22,7 +22,7 @@ from longpole.graphtypes import (
 )
 from longpole.model import PluginStatus
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins import core_actions
+from longpole.plugins import core_graph
 from longpole.plugins.api import AnalyzeContext, Plugin
 from longpole.report import Section
 from longpole.run import (
@@ -102,7 +102,7 @@ def _run() -> Run:
 
 
 def _compiled() -> Run:
-    """A compile and a link of one target, for ``core.actions`` to make actions of."""
+    """A compile and a link of one target, for ``core.graph`` to make actions of."""
     return run_of(
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
         command("build:2", "link", start=20, target="a", outputs=("liba.a",)),
@@ -495,7 +495,7 @@ def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
         reads=("action", "belongs_to", "ext:acme.reader"),
         writes=("ext:acme.reader",),
     )
-    result = _analyze(core_actions.PLUGIN, reader, run=_compiled(), top=7)
+    result = _analyze(core_graph.PLUGIN, reader, run=_compiled(), top=7)
     assert _status(result, "acme.reader").status == "ok", _status(result, "acme.reader")
     assert seen["kinds"] == ["compile", "link"]
     assert seen["ext"] == {"hot": True}
@@ -642,7 +642,7 @@ def test_one_failed_writer_of_a_type_skips_its_readers_though_another_ended_ok()
     good = Probe("acme.good", fine, reads=("action",), writes=("file", "reads"))
     bad = Probe("acme.bad", _boom, writes=("reads",))
     reader = Probe("acme.reader", _never, reads=("reads",), writes=("section:acme.reader",))
-    result = _analyze(core_actions.PLUGIN, good, bad, reader, run=_compiled())
+    result = _analyze(core_graph.PLUGIN, good, bad, reader, run=_compiled())
     assert _status(result, "acme.good").status == "ok"
     assert _status(result, "acme.reader").message == 'needs "reads" from acme.bad, which failed'
 
@@ -737,7 +737,7 @@ def test_node_of_a_missing_id_is_none_if_its_type_is_read_and_refused_if_not() -
     """The id names the type, so a missing node is checked as an existing one is."""
     seen: list[object] = []
     reader = Probe("acme.a", lambda ctx: seen.append(ctx.node(link_id("z::@1"))), reads=("action",))
-    assert _status(_analyze(core_actions.PLUGIN, reader), "acme.a").status == "ok"
+    assert _status(_analyze(core_graph.PLUGIN, reader), "acme.a").status == "ok"
     assert seen == [None]
 
     stranger = Probe("acme.a", lambda ctx: ctx.node(link_id("z::@1")))

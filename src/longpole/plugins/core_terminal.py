@@ -6,7 +6,7 @@ terminal. This plugin draws the sections of the built-in analyzers for that
 ``core.critical_path``, ``core.utilization``, ``core.sizes``, ``core.tests`` and
 ``core.timeline``. It reads only the report, never the graph, and writes text.
 
-Example: the project of :mod:`longpole.plugins.core_actions` with a custom command
+Example: the project of :mod:`longpole.plugins.core_graph` with a custom command
 that generates version.h, built with clang and ``-ftime-trace``, then analyzed and
 printed with:
 

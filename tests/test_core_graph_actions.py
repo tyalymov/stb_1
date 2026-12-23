@@ -1,9 +1,9 @@
-"""``core.actions`` groups commands into actions with stable ids."""
+"""The actions step of ``core.graph`` groups commands into actions with stable ids."""
 
 from __future__ import annotations
 
-from longpole.graphtypes import ActionNode
-from longpole.plugins.core_actions import PLUGIN
+from longpole.graphtypes import ActionNode, Edge
+from longpole.plugins.core_graph import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
@@ -25,8 +25,13 @@ def _actions(result: Analysed) -> dict[str, ActionNode]:
     return {e.node.id: e.node for e in result.graph.nodes if isinstance(e.node, ActionNode)}
 
 
+def _belongs(result: Analysed) -> tuple[Edge, ...]:
+    """The ``belongs_to`` edges; the other edges are the later steps'."""
+    return tuple(e.edge for e in result.graph.edges if e.edge.type == "belongs_to")
+
+
 def _warnings(result: Analysed) -> tuple[str, ...]:
-    return next(s.warnings for s in result.report.plugins if s.id == "core.actions")
+    return next(s.warnings for s in result.report.plugins if s.id == "core.graph")
 
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))
@@ -52,15 +57,11 @@ def test_a_compile_records_what_its_command_measured_and_belongs_to_its_target()
     assert (action.kind, action.session, action.commands) == ("compile", "build", ("build:1",))
     assert action.source == source_file("a.c")
     assert (action.language, action.config, action.outputs) == ("C", "Debug", (build_file("a.o"),))
-    (edge,) = result.graph.edges
-    assert (edge.edge.type, edge.edge.source, edge.edge.target) == (
-        "belongs_to",
-        "compile:a::@1:source:a.c",
-        "target:a::@1",
-    )
+    (edge,) = [e for e in result.graph.edges if e.edge.type == "belongs_to"]
+    assert (edge.edge.source, edge.edge.target) == ("compile:a::@1:source:a.c", "target:a::@1")
     assert edge.edge.origin == "measured"
     assert edge.edge.reason.facts == ("command:build:1",)
-    assert edge.by == "core.actions"
+    assert edge.by == "core.graph"
 
 
 def test_ar_and_ranlib_are_one_link() -> None:
@@ -75,7 +76,7 @@ def test_ar_and_ranlib_are_one_link() -> None:
     action = _actions(result)["link:a::@1"]
     assert action.commands == ("build:1", "build:2")
     assert action.outputs == (build_file("liba.a"),)
-    assert len(result.graph.edges) == 1
+    assert len(_belongs(result)) == 1
 
 
 def test_a_repeated_test_is_one_action_and_the_last_run_decides() -> None:
@@ -118,7 +119,7 @@ def test_custom_commands_are_keyed_by_their_outputs() -> None:
         "custom:#build:5",
     }
     assert actions["custom:build:g.c,build:g.h"].commands == ("build:1", "build:2")
-    assert result.graph.edges == ()
+    assert _belongs(result) == ()
 
 
 def test_wrappers_and_configure_make_no_action() -> None:
@@ -168,7 +169,7 @@ def test_a_target_the_run_does_not_know_falls_back_to_its_name_with_a_warning() 
         "compile:ghost:source:h.c",
         "link:ghost",
     }
-    assert result.graph.edges == ()
+    assert _belongs(result) == ()
     assert [w for w in _warnings(result) if "ghost" in w] == [
         "target ghost is not in the run's target graph; ids use its name"
     ]
@@ -199,7 +200,7 @@ def test_a_name_shared_by_two_targets_ties_no_commands() -> None:
     twin = target("a::@2", "a")
     result = _analyze(run_of(command("build:1", "link", target="a"), targets=[LIB, twin]))
     assert set(_actions(result)) == {"link:a"}
-    assert result.graph.edges == ()
+    assert _belongs(result) == ()
     assert any("belongs to several targets" in w for w in _warnings(result))
 
 
@@ -216,7 +217,7 @@ def test_the_same_key_in_two_sessions_is_two_actions() -> None:
 
 
 def test_targets_are_nodes_only_where_a_command_names_them() -> None:
-    """An unused target gets no node; links between targets are another plugin's."""
+    """A target with no command and no artifact gets no node; target links are no edges."""
     other = target("b::@1", "b")
     result = _analyze(
         run_of(
@@ -225,4 +226,4 @@ def test_targets_are_nodes_only_where_a_command_names_them() -> None:
             edges=[links("a::@1", "b::@1")],
         )
     )
-    assert {e.node.id for e in result.graph.nodes} == {"link:a::@1", "target:a::@1"}
+    assert {e.node.id for e in result.graph.nodes if e.node.type == "target"} == {"target:a::@1"}

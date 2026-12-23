@@ -10,7 +10,7 @@ others and are left out, as they are everywhere else.
 The plugin reads the sessions and commands of ``ctx.run`` only, so it needs no
 other plugin. It writes only its section.
 
-Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+Example: the project of :mod:`longpole.plugins.core_graph` with a custom
 command that generates ``version.h``, built with clang on a machine with 16
 logical cores. The build session ran eight leaf commands. Times are
 milliseconds after the session start; ``build:0`` is the ``cmakeBuild``

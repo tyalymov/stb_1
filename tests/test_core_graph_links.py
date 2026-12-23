@@ -1,38 +1,27 @@
-"""``core.link_inputs`` and ``core.custom`` join links and custom commands to their targets."""
+"""The custom and link input steps of ``core.graph`` join custom commands and links to targets."""
 
 from __future__ import annotations
 
 import time
 
-from longpole.plugins import (
-    core_actions,
-    core_custom,
-    core_files,
-    core_link_inputs,
-    core_schedule,
-    core_tests,
-)
+from longpole.plugins import core_graph, core_schedule
 from longpole.run import Run
 from tests.support.runs import Analysed, analysed, command, run_of, target
 
 
 def _analyze(run: Run) -> Analysed:
-    plugins = [
-        core_actions.PLUGIN,
-        core_files.PLUGIN,
-        core_link_inputs.PLUGIN,
-        core_custom.PLUGIN,
-    ]
-    return analysed(run, *plugins)
+    return analysed(run, core_graph.PLUGIN)
 
 
 def _edges(
-    result: Analysed, type_: str, by: str
+    result: Analysed, type_: str, kind: str
 ) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
+    """Edges of one type with an action of ``kind`` at either end."""
     return {
         (e.edge.source, e.edge.target): (e.edge.origin, e.edge.reason.facts)
         for e in result.graph.edges
-        if e.edge.type == type_ and e.by == by
+        if e.edge.type == type_
+        and (e.edge.source.startswith(f"{kind}:") or e.edge.target.startswith(f"{kind}:"))
     }
 
 
@@ -51,7 +40,7 @@ def test_a_link_reads_the_objects_its_own_target_compiled() -> None:
         "file:build:x.o": ("command:build:1", "command:build:3"),
         "file:build:y.o": ("command:build:2", "command:build:3"),
     }
-    assert _edges(result, "reads", "core.link_inputs") == {
+    assert _edges(result, "reads", "link") == {
         (file, link): ("matched", fact) for file, fact in facts.items()
     }
 
@@ -65,7 +54,7 @@ def test_objects_of_another_target_are_not_guessed() -> None:
             targets=[target("o::@1", "obj"), target("a::@2", "a")],
         )
     )
-    assert _edges(result, "reads", "core.link_inputs") == {}
+    assert _edges(result, "reads", "link") == {}
 
 
 def test_a_custom_command_naming_its_target_is_measured() -> None:
@@ -76,7 +65,7 @@ def test_a_custom_command_naming_its_target_is_measured() -> None:
             targets=[target("a::@1", "a")],
         )
     )
-    assert _edges(result, "belongs_to", "core.custom") == {
+    assert _edges(result, "belongs_to", "custom") == {
         ("custom:build:post.txt", "target:a::@1"): ("measured", ("command:build:1",))
     }
 
@@ -89,7 +78,7 @@ def test_a_custom_command_making_a_generated_source_is_matched() -> None:
             targets=[target("a::@1", "a", generated=("gen.c",))],
         )
     )
-    assert _edges(result, "belongs_to", "core.custom") == {
+    assert _edges(result, "belongs_to", "custom") == {
         ("custom:build:gen.c", "target:a::@1"): (
             "matched",
             ("command:build:1", "target:a::@1"),
@@ -108,7 +97,7 @@ def test_a_custom_command_shared_by_two_targets_belongs_to_both() -> None:
             ],
         )
     )
-    assert {t for _, t in _edges(result, "belongs_to", "core.custom")} == {
+    assert {t for _, t in _edges(result, "belongs_to", "custom")} == {
         "target:a::@1",
         "target:b::@2",
     }
@@ -123,7 +112,7 @@ def test_an_unmatched_custom_command_has_no_edge() -> None:
             targets=[target("a::@1", "a", generated=("gen.c",))],
         )
     )
-    assert _edges(result, "belongs_to", "core.custom") == {}
+    assert _edges(result, "belongs_to", "custom") == {}
 
 
 def test_a_custom_command_behind_a_custom_target_is_matched_through_its_rule_file() -> None:
@@ -137,13 +126,13 @@ def test_a_custom_command_behind_a_custom_target_is_matched_through_its_rule_fil
             ],
         )
     )
-    assert _edges(result, "belongs_to", "core.custom") == {
+    assert _edges(result, "belongs_to", "custom") == {
         ("custom:build:sub/hdr.h", "target:h::@1"): (
             "matched",
             ("command:build:1", "target:h::@1"),
         )
     }
-    [edge] = [e for e in result.graph.edges if e.by == "core.custom"]
+    [edge] = [e for e in result.graph.edges if e.edge.type == "belongs_to"]
     assert "lists sub/hdr.h.rule as a source" in edge.edge.reason.text
 
 
@@ -155,13 +144,13 @@ def test_a_target_listing_both_the_output_and_its_rule_gets_one_edge() -> None:
             targets=[target("a::@1", "a", generated=("gen.h", "gen.h.rule"))],
         )
     )
-    assert list(_edges(result, "belongs_to", "core.custom").values()) == [
+    assert list(_edges(result, "belongs_to", "custom").values()) == [
         ("matched", ("command:build:1", "target:a::@1"))
     ]
 
 
 def _warnings(result: Analysed) -> tuple[str, ...]:
-    return next(s.warnings for s in result.report.plugins if s.id == "core.custom")
+    return next(s.warnings for s in result.report.plugins if s.id == "core.graph")
 
 
 def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
@@ -173,8 +162,9 @@ def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
             targets=[target("t1::@1", "twin"), target("t2::@2", "twin")],
         )
     )
-    assert _edges(result, "belongs_to", "core.custom") == {}
+    assert _edges(result, "belongs_to", "custom") == {}
     assert _warnings(result) == (
+        "target name twin belongs to several targets; commands not tied",
         "build:1 names target ghost, which the run lacks",
         "target name twin belongs to several targets",
     )
@@ -189,17 +179,10 @@ def test_one_target_with_two_thousand_compiles_is_analyzed_in_seconds() -> None:
     ]
     link = command("build:link", "link", start=100, target="big", outputs=("libbig.a",))
     run = run_of(*compiles, link, targets=[target("big::@1", "big", artifacts=("libbig.a",))])
-    plugins = [
-        core_actions.PLUGIN,
-        core_files.PLUGIN,
-        core_link_inputs.PLUGIN,
-        core_custom.PLUGIN,
-        core_tests.PLUGIN,
-        core_schedule.PLUGIN,
-    ]
+    plugins = [core_graph.PLUGIN, core_schedule.PLUGIN]
     started = time.monotonic()
     result = analysed(run, *plugins)
     elapsed = time.monotonic() - started
-    assert len(_edges(result, "reads", "core.link_inputs")) == count
+    assert len(_edges(result, "reads", "link")) == count
     assert all(s.status == "ok" for s in result.report.plugins)
     assert elapsed < 10, f"analyze took {elapsed:.1f} s"

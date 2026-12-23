@@ -53,7 +53,7 @@ def sample() -> Report:
             "acme.probe": Section(version=3, data="anything"),
         },
         plugins=(
-            PluginStatus(id="core.actions", version="0.1.0", status="ok", elapsed_ms=4),
+            PluginStatus(id="core.graph", version="0.1.0", status="ok", elapsed_ms=4),
             PluginStatus(id="core.summary", version="0.1.0", status="ok", elapsed_ms=2),
             PluginStatus(
                 id="core.sizes",

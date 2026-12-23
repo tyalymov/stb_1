@@ -5,12 +5,12 @@ before an action could start. This plugin adds that as ``waited_for`` edges,
 from the waiter to what it waited for, using the semantics of Ninja and no
 limit on cores, so a longest path over them is a lower bound of the build
 time. Every edge is modeled and carries a reason that leads to facts in the
-run. It reads the actions and targets of ``core.actions``, the ``belongs_to``,
-``reads`` and ``writes`` edges that other plugins added, and the target graph
+run. It reads the actions and targets of ``core.graph``, the ``belongs_to``,
+``reads`` and ``writes`` edges that it and other plugins added, and the target graph
 of the File API in ``ctx.run``. :mod:`longpole.plugins.core_critical_path`
 finds the longest chain over the edges it writes.
 
-Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+Example: the project of :mod:`longpole.plugins.core_graph` with a custom
 command that generates version.h, built with clang. The parts that matter
 here:
 

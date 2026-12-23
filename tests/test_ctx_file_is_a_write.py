@@ -77,6 +77,6 @@ def test_a_reader_of_file_runs_after_every_plugin_that_creates_files() -> None:
     core = engine.order(engine.select("core.*", "analyze"))
     makers = [i for i, plugin in enumerate(core) if "file" in plugin.writes]
     readers = [i for i, plugin in enumerate(core) if "file" in plugin.reads]
-    assert {core[i].id for i in makers} == {"core.files", "core.link_inputs", "core.tests"}
+    assert {core[i].id for i in makers} == {"core.graph", "core.tests"}
     assert {core[i].id for i in readers} == {"core.schedule", "core.sizes"}
     assert min(readers) > max(makers)

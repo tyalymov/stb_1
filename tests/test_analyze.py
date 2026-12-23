@@ -91,7 +91,7 @@ def test_every_plugin_with_the_analyze_hook_gets_one_status(
     assert _analyze(capsys, "--store", str(store.root))[0] == 0
     ids = [status.id for status in read_report(_report_path(store)).plugins]
     assert len(ids) == len(set(ids))
-    assert {"core.actions", "core.tests", "core.summary"} <= set(ids)
+    assert {"core.graph", "core.tests", "core.summary"} <= set(ids)
     assert not {"core.terminal", "core.markdown", "core.perfetto"} & set(ids)
 
 

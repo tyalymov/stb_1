@@ -179,7 +179,7 @@ def test_export_draws_the_table_with_the_whole_selection(
 def test_export_with_clang_alone_draws_only_its_section(
     built: Built, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The report records ``core.actions`` as ok, so ``clang`` alone is enough."""
+    """The report records ``core.graph`` as ok, so ``clang`` alone is enough."""
     capsys.readouterr()
     assert main(["export", "--store", str(built.store), "--plugins=clang"]) == 0
     out = capsys.readouterr().out

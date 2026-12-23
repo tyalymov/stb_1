@@ -1,6 +1,6 @@
 """The ``core.tests`` plugin: where a test is defined and which target it runs.
 
-``core.actions`` makes one ``test`` action per test that ran, with its runs and
+``core.graph`` makes one ``test`` action per test that ran, with its runs and
 whether it passed, but ties it to nothing. This plugin ties each test action to
 the ``add_test`` line and to the target whose program it runs, so the critical
 path of a test session can name the target and ``core.schedule`` can see that
@@ -9,7 +9,7 @@ the test waited for the link of its program. It reads the actions, the
 (what ``ctest --show-only=json-v1`` prints). It writes ``defined_in``, ``reads``
 and ``belongs_to`` edges and the ``core.tests`` section.
 
-Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+Example: the project of :mod:`longpole.plugins.core_graph` with a custom
 command that generates version.h. The parts that matter here:
 
     src/CMakeLists.txt

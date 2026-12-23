@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from longpole.plugins import core_actions, core_files, core_tests
+from longpole.plugins import core_graph, core_tests
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
@@ -17,7 +17,7 @@ APP = target("app::@1", "app", type_="EXECUTABLE", artifacts=("app",))
 
 
 def _analyze(run: Run) -> Analysed:
-    plugins = [core_actions.PLUGIN, core_files.PLUGIN, core_tests.PLUGIN]
+    plugins = [core_graph.PLUGIN, core_tests.PLUGIN]
     return analysed(run, *plugins)
 
 

@@ -8,14 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from longpole.model import SystemInfo
-from longpole.plugins import (
-    core_actions,
-    core_custom,
-    core_files,
-    core_link_inputs,
-    core_schedule,
-    core_tests,
-)
+from longpole.plugins import core_graph, core_schedule, core_tests
 from longpole.plugins.api import Plugin
 from longpole.report import Report
 from longpole.run import Command, Run, Session, SessionKind, TargetEdge
@@ -34,10 +27,7 @@ from tests.support.schemas import report_errors
 EPOCH_MS = 1_700_000_000_000
 
 BUILDERS: tuple[Plugin, ...] = (
-    core_actions.PLUGIN,
-    core_files.PLUGIN,
-    core_custom.PLUGIN,
-    core_link_inputs.PLUGIN,
+    core_graph.PLUGIN,
     core_schedule.PLUGIN,
     core_tests.PLUGIN,
 )

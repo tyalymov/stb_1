@@ -12,7 +12,7 @@ It reads the sessions and commands of ``ctx.run``, the ``action`` and
 It also says when the run is missing something the other analyzers need, such
 as a build recorded without its configure: ``hints`` holds those messages.
 
-Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+Example: the project of :mod:`longpole.plugins.core_graph` with a custom
 command that generates ``version.h``, built with clang. The run has four
 sessions. The wrappers are marked ``*``:
 
