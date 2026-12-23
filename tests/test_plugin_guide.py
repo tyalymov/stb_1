@@ -157,14 +157,23 @@ def test_declarations_are_refused_with_the_guides_messages(
     assert str(caught.value) == _quoted(message)
 
 
-def test_a_plugin_that_reads_target_and_writes_belongs_to_makes_the_guides_cycle() -> None:
-    """With core.* selected, core.tests closes the cycle the guide quotes."""
-    acme = Probe("acme", reads=("action", "target"), writes=("belongs_to",))
+def test_a_plugin_that_reads_file_and_writes_belongs_to_runs_between_graph_and_schedule() -> None:
+    """``core.graph`` reads nothing, so a plugin that adds core edges to it is no cycle."""
+    acme = Probe("acme", reads=("file",), writes=("belongs_to",))
+    ordered = [
+        p.id for p in engine.order([*engine.select("core.*", "analyze"), cast("Plugin", acme)])
+    ]
+    assert ordered.index("core.graph") < ordered.index("acme") < ordered.index("core.schedule")
+
+
+def test_a_plugin_that_reads_waited_for_and_writes_belongs_to_makes_the_guides_cycle() -> None:
+    """With core.* selected, core.schedule closes the cycle the guide quotes."""
+    acme = Probe("acme", reads=("waited_for",), writes=("belongs_to",))
     with pytest.raises(PluginError) as caught:
         engine.order([*engine.select("core.*", "analyze"), cast("Plugin", acme)])
     message = (
-        "plugins read each other's data in a cycle: acme writes belongs_to, which core.tests "
-        "reads; core.tests writes target, which acme reads"
+        "plugins read each other's data in a cycle: acme writes belongs_to, which core.schedule "
+        "reads; core.schedule writes waited_for, which acme reads"
     )
     assert str(caught.value) == _quoted(message)
 

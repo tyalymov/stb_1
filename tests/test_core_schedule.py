@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from longpole.graphtypes import Edge, PluginNode, Reason
-from longpole.plugins import core_graph, core_schedule, core_tests
+from longpole.plugins import core_graph, core_schedule
 from longpole.plugins.api import AnalyzeContext
 from longpole.run import Command, Run
 from tests.support.runs import (
@@ -40,7 +40,7 @@ class _Acme:
 
 
 def _analyze(run: Run) -> Analysed:
-    plugins = [core_graph.PLUGIN, core_tests.PLUGIN, core_schedule.PLUGIN]
+    plugins = [core_graph.PLUGIN, core_schedule.PLUGIN]
     return analysed(run, *plugins)
 
 
@@ -284,7 +284,6 @@ def test_a_node_of_another_plugin_that_reads_or_writes_a_file_is_not_waited_for(
         run,
         core_graph.PLUGIN,
         _Acme(fact),
-        core_tests.PLUGIN,
         core_schedule.PLUGIN,
     )
     assert {s.id: s.status for s in result.report.plugins}["core.schedule"] == "ok"

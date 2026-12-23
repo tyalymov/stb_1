@@ -209,17 +209,16 @@ plugin that reads it, and ties go by id ([plugins.md](plugins.md#order)).
 
 | Plugin | Reads | Writes | Adds |
 |--------|-------|--------|------|
-| `core.graph` | none | `action`, `target`, `file`, `belongs_to`, `writes`, `reads`, `artifact_of` | Action nodes; `belongs_to` from each compile and link to its target, measured from the target name in the snippet; `belongs_to` from a custom command to a target, measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists, or an output `<path>` for which the target lists `<path>.rule` (how CMake shows a custom target whose `DEPENDS` has the output); file nodes, and `writes`, `reads` (a compile reads its source) and `artifact_of`, measured; `reads` from the objects a target compiled to its own link, matched. |
-| `core.tests` | `action`, `target`, `belongs_to`, `defined_in` | `file`, `target`, `reads`, `belongs_to`, `defined_in`, `section:core.tests` | `defined_in` (the `add_test` line, measured); `belongs_to` and `reads` when the test's program is a target's artifact (matched). Then the `core.tests` section. |
+| `core.graph` | none | `action`, `target`, `file`, `belongs_to`, `writes`, `reads`, `artifact_of`, `defined_in` | Action nodes; `belongs_to` from each compile and link to its target, measured from the target name in the snippet; `belongs_to` from a custom command to a target, measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`), matched when the command makes a generated source the target lists, or an output `<path>` for which the target lists `<path>.rule` (how CMake shows a custom target whose `DEPENDS` has the output); file nodes, and `writes`, `reads` (a compile reads its source) and `artifact_of`, measured; `reads` from the objects a target compiled to its own link, matched; for each test, `defined_in` (the `add_test` line, measured), and `belongs_to` and `reads` when its program is a target's artifact (matched). |
 | `core.schedule` | `action`, `file`, `target`, `belongs_to`, `reads`, `writes` | `waited_for` | `waited_for`, modeled. |
 | `core.critical_path` | `action`, `target`, `belongs_to`, `waited_for` | `section:core.critical_path` | The longest chain of waits in each session. |
 | `core.sizes` | `action`, `file`, `target`, `belongs_to`, `writes` | `section:core.sizes` | The sizes of what the build wrote. |
 | `core.summary` | `action`, `target`, `belongs_to` | `section:core.summary` | The totals and the slowest work. |
+| `core.tests` | `action`, `target`, `belongs_to`, `defined_in` | `section:core.tests` | How many tests ran, which failed, which were slowest and which never ran. |
 | `core.timeline` | `action`, `target`, `belongs_to`, `waited_for` | `section:core.timeline` | Every command with its times, and the waits. |
 | `core.utilization` | none | `section:core.utilization` | How many commands ran at once. It reads only the run. |
 
-`core.graph` and `core.tests` both write `file`, so `core.schedule` and
-`core.sizes`, which read it, run after both. A
+`core.graph` writes every core type but `waited_for`, so it runs first. A
 `target` is written by every plugin that asks for the node of a target,
 because the node is made the first time a plugin asks for it.
 `tests/test_plugin_guide.py` checks this table against the plugins.

@@ -199,11 +199,11 @@ def test_the_built_ins_and_clang_run_in_the_order_of_their_data() -> None:
     assert [p.id for p in engine.order(engine.select("core.*,clang", "analyze"))] == [
         "core.graph",
         "clang",
-        "core.tests",
         "core.schedule",
         "core.critical_path",
         "core.sizes",
         "core.summary",
+        "core.tests",
         "core.timeline",
         "core.utilization",
     ]

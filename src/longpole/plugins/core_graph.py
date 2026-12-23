@@ -1,10 +1,12 @@
 """The ``core.graph`` plugin: builds the execution graph out of the facts of the run.
 
 It reads only ``ctx.run`` and writes the ``action``, ``target`` and ``file``
-nodes and the ``belongs_to``, ``writes``, ``reads`` and ``artifact_of`` edges
+nodes and the ``belongs_to``, ``writes``, ``reads``, ``artifact_of`` and
+``defined_in`` edges
 that every other analyzer starts from. The work is done by steps in a fixed
 order, each a plain function over the context: :func:`add_actions`,
-:func:`add_custom_targets`, :func:`add_files`, :func:`add_link_inputs`. A
+:func:`add_custom_targets`, :func:`add_files`, :func:`add_link_inputs`,
+:func:`add_test_edges`. A
 step gets the actions the first step made from the step before, not by
 reading the graph, so the plugin reads nothing and no other plugin can run
 between the steps. The warnings of all steps go out together. A step that
@@ -30,7 +32,7 @@ from longpole.graphtypes import (
 )
 from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
-from longpole.run import Command
+from longpole.run import Command, TestDefinition
 
 ID = "core.graph"
 
@@ -70,6 +72,7 @@ class CoreGraph:
         "writes",
         "reads",
         "artifact_of",
+        "defined_in",
     )
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
@@ -79,6 +82,7 @@ class CoreGraph:
         add_custom_targets(ctx, actions, warnings)
         add_files(ctx, actions, warnings)
         add_link_inputs(ctx, actions)
+        add_test_edges(ctx, actions, warnings)
         return tuple(warnings)
 
 
@@ -476,6 +480,84 @@ def add_link_inputs(ctx: AnalyzeContext, actions: Sequence[Action]) -> None:
                         ),
                     ),
                 )
+
+
+# Step 5: tests.
+
+
+def add_test_edges(ctx: AnalyzeContext, actions: Sequence[Action], warnings: list[str]) -> None:
+    """Tie each test action to its ``add_test`` line and to the target whose program it runs.
+
+    The first step makes one ``test`` action per test that ran, tied to
+    nothing. These edges let the critical path of a test session name the
+    target, and let ``core.schedule`` see that the test waited for the link of
+    its program. They come from the test listing in ``ctx.run``, what
+    ``ctest --show-only=json-v1`` prints.
+
+    The rules:
+
+    * ``defined_in`` is measured: CMake records the ``add_test`` call.
+    * A test belongs to a target, and reads its file, when its program is the
+      artifact of a target; that is a match. A test that runs a script or a
+      system tool gets neither edge. Command lines are not looked at:
+      ``program`` is what the listing says ``argv[0]`` is.
+    * A test that ran but is not in the listing gives a warning and no edge.
+    """
+    definitions: dict[str, TestDefinition] = {}
+    for definition in ctx.run.tests:
+        definitions.setdefault(definition.name, definition)
+    owners: dict[RootedPath, list[str]] = {}
+    for node in ctx.run.targets.nodes:
+        if not node.imported:
+            for artifact in node.artifacts:
+                owners.setdefault(artifact, []).append(node.id)
+    for action in (a.node for a in actions):
+        if action.kind != "test" or action.test is None:
+            continue
+        definition = definitions.get(action.test)
+        if definition is None:
+            warnings.append(f"test {action.test} ran but is not in the test listing")
+            continue
+        fact = f"test:{definition.name}"
+        if definition.defined_at:
+            frame = definition.defined_at[0]
+            ctx.add_edge(
+                "defined_in",
+                action.id,
+                ctx.file(frame.file),
+                origin="measured",
+                reason=Reason(
+                    text=f"the test listing puts add_test at {frame.file.path}:{frame.line}",
+                    facts=(fact,),
+                    at=(frame,),
+                ),
+            )
+        program = definition.program
+        if program is None or program not in owners:
+            continue
+        ctx.add_edge(
+            "reads",
+            ctx.file(program),
+            action.id,
+            origin="matched",
+            reason=Reason(
+                text=f"test {definition.name} runs {program.path}",
+                facts=(fact,),
+                at=definition.defined_at[:1],
+            ),
+        )
+        for fid in owners[program]:
+            ctx.add_edge(
+                "belongs_to",
+                action.id,
+                ctx.target(fid),
+                origin="matched",
+                reason=Reason(
+                    text=f"test {definition.name} runs {program.path}, an artifact of {fid}",
+                    facts=(fact, f"target:{fid}"),
+                    at=definition.defined_at[:1],
+                ),
+            )
 
 
 PLUGIN = CoreGraph()

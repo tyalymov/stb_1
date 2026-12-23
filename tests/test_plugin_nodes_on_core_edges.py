@@ -25,7 +25,6 @@ class Pch:
     version = "1"
     api_version = 1
     reads: tuple[str, ...] = ("action",)
-    # Reading ``target`` would be a cycle with core.tests, which reads ``belongs_to``.
     writes: tuple[str, ...] = ("acme.pch.unit", "target", "reads", "belongs_to")
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:

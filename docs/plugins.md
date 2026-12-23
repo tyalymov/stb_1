@@ -111,7 +111,8 @@ plugin does not declare them.
 A plugin may read any data type. It may write the core types, its own
 `<plugin id>.<name>` types, its own `section:<plugin id>` and its own
 `ext:<plugin id>`, and nothing else. Several plugins may write one core type:
-`core.files`, `core.tests` and `core.link_inputs` all make `file` nodes. When
+`core.graph` makes `file` nodes, and so does any plugin that calls
+`ctx.file()`. When
 the ids of two selected plugins nest, as `acme` and `acme.b`, the types
 `acme.b.<name>` belong to `acme.b`, and `acme` may not write them.
 
@@ -124,23 +125,26 @@ first. A plugin without the `analyze` hook has no place in this order.
 [graph.md](graph.md#core-plugins) lists what each core plugin reads and
 writes, in the order they run.
 
-Some core plugins read a core type and write it too. `core.tests` reads and
-writes `target`, `belongs_to` and `defined_in`, and `core.link_inputs` reads
-and writes `reads`. If `core.*` is selected, a plugin that reads a type a core
-plugin writes and writes a type that core plugin reads makes a cycle, and
-`analyze` refuses the selection. These plugins make a cycle:
+`core.graph` builds the graph from `ctx.run` alone and reads nothing, so it
+runs first and no plugin can make a cycle with it. A plugin that reads core
+types and writes core types runs after `core.graph` and before the core
+analyzers that read what it writes. A plugin that reads `file` and writes
+`belongs_to`, for example, runs between `core.graph` and `core.schedule`.
 
-- A plugin that reads `target` and writes `belongs_to`:
-  `plugins read each other's data in a cycle: acme writes belongs_to, which core.tests reads; core.tests writes target, which acme reads`.
-- A plugin that reads `file` and writes `reads`, because `core.link_inputs`
-  writes `file` and reads `reads`.
-- A plugin that calls `ctx.target()` and `ctx.nodes("target")`, so it reads
-  and writes `target`.
+A cycle with a core plugin is still possible in one way: a plugin reads what a
+core analyzer writes and writes a type that analyzer reads. `core.schedule`
+reads `action`, `file`, `target`, `belongs_to`, `reads` and `writes`, and
+writes `waited_for`. The other core analyzers write only their sections. These
+plugins make a cycle:
 
-To avoid the cycle, take the targets from the records in `ctx.run` and get
-their node ids with `ctx.target()`, so `target` is a write only. Keep the
-other core types that core plugins read as writes only too. Or put what the
-plugin adds in its own `<plugin id>.<name>` types.
+- A plugin that reads `waited_for` and writes `belongs_to`:
+  `plugins read each other's data in a cycle: acme writes belongs_to, which core.schedule reads; core.schedule writes waited_for, which acme reads`.
+- A plugin that reads `section:core.tests` and writes `defined_in`, because
+  `core.tests` reads `defined_in`. The same holds for the section of any core
+  analyzer and a type that analyzer reads.
+
+To avoid the cycle, add to the graph from what `core.graph` made, or put what
+the plugin adds in its own `<plugin id>.<name>` types.
 
 ### Refusals
 

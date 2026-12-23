@@ -1,16 +1,14 @@
-"""The ``core.tests`` plugin: where a test is defined and which target it runs.
+"""The ``core.tests`` plugin: how the tests went.
 
 ``core.graph`` makes one ``test`` action per test that ran, with its runs and
-whether it passed, but ties it to nothing. This plugin ties each test action to
-the ``add_test`` line and to the target whose program it runs, so the critical
-path of a test session can name the target and ``core.schedule`` can see that
-the test waited for the link of its program. It reads the actions, the
+whether it passed, and ties it to its ``add_test`` line (``defined_in``) and
+to the target whose program it runs (``belongs_to``). This plugin adds them up
+into the ``core.tests`` section. It reads the actions, the targets, the
 ``belongs_to`` and ``defined_in`` edges and the test listing of ``ctx.run``
-(what ``ctest --show-only=json-v1`` prints). It writes ``defined_in``, ``reads``
-and ``belongs_to`` edges and the ``core.tests`` section.
+(what ``ctest --show-only=json-v1`` prints), and writes only its section.
 
-Example: the project of :mod:`longpole.plugins.core_graph` with a custom
-command that generates version.h. The parts that matter here:
+Example: the project of :mod:`longpole.plugins.core_graph`. The parts that
+matter here:
 
     src/CMakeLists.txt
         add_executable(app main.c ${CMAKE_CURRENT_BINARY_DIR}/version.h)
@@ -19,25 +17,18 @@ command that generates version.h. The parts that matter here:
 
     ctest --test-dir build
 
-Before the plugin, the graph has the test action, and the run has the test
-listing. ``@6890...`` is the File API id of the ``src`` directory, shortened:
+Before the plugin, the graph has the test action and its edges.
+``@6890...`` is the File API id of the ``src`` directory, shortened:
 
     test:app_runs  passed
     `-- test:1  /tmp/lp-demo2/build/app  256 ms, exit 0
 
-    listing: app_runs  program build:app  defined at source:CMakeLists.txt:11 add_test
-    target app::@6890...  artifacts: build:app
-
-After it, three edges:
-
     test:app_runs  --defined_in-->  file:source:CMakeLists.txt
         measured: "the test listing puts add_test at CMakeLists.txt:11"
-    file:build:app  --reads-->  test:app_runs
-        matched: "test app_runs runs app"
     test:app_runs  --belongs_to-->  target:app::@6890...
         matched: "test app_runs runs app, an artifact of app::@6890..."
 
-and the ``core.tests`` section, as ``report.json`` holds it:
+After it, the ``core.tests`` section, as ``report.json`` holds it:
 
     "core.tests": {"version": 1, "data": {
         "count": 1, "failed": 0, "total_ms": 256,
@@ -57,13 +48,6 @@ which ``longpole export`` draws as (table rules left out):
 
 The rules behind it:
 
-* Both edges come from the test listing. ``defined_in`` is measured: CMake
-  records the ``add_test`` call.
-* A test belongs to a target, and reads its file, when its program is the
-  artifact of a target; that is a match. A test that runs a script or a system
-  tool gets neither edge. Command lines are not looked at: ``program`` is what
-  the listing says ``argv[0]`` is.
-* A test that ran but is not in the listing gives a warning and no edge.
 * The section is written from the graph: how many tests ran, which failed,
   which were slowest and which the listing has but no session ran. A test that
   ran with ``--repeat`` adds up its runs and passes or fails by the last one.
@@ -76,10 +60,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from longpole import __version__
-from longpole.graphtypes import ActionNode, Reason, TargetNode
-from longpole.paths import RootedPath
+from longpole.graphtypes import ActionNode, TargetNode
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
-from longpole.run import Frame, TestDefinition
+from longpole.run import Frame
 
 ID = "core.tests"
 
@@ -138,7 +121,7 @@ class TestsData:
 
 
 class CoreTests:
-    """Plugin that ties test actions to the graph and writes the ``core.tests`` section.
+    """Plugin that writes the ``core.tests`` section.
 
     Attributes:
         id: Plugin id.
@@ -150,81 +133,12 @@ class CoreTests:
     version = __version__
     api_version = PLUGIN_API_VERSION
     reads: tuple[str, ...] = ("action", "target", "belongs_to", "defined_in")
-    writes: tuple[str, ...] = (
-        "file",
-        "target",
-        "reads",
-        "belongs_to",
-        "defined_in",
-        "section:core.tests",
-    )
+    writes: tuple[str, ...] = ("section:core.tests",)
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Tie the test actions to the graph, then write the section from what the graph holds."""
-        warnings = _tie_tests(ctx)
+        """Write the section from the test actions and the edges ``core.graph`` gave them."""
         _write_section(ctx)
-        return warnings
-
-
-def _tie_tests(ctx: AnalyzeContext) -> tuple[str, ...]:
-    """Tie each test action to its ``add_test`` line and to the target whose program it runs."""
-    definitions: dict[str, TestDefinition] = {}
-    for definition in ctx.run.tests:
-        definitions.setdefault(definition.name, definition)
-    owners: dict[RootedPath, list[str]] = {}
-    for node in ctx.run.targets.nodes:
-        if not node.imported:
-            for artifact in node.artifacts:
-                owners.setdefault(artifact, []).append(node.id)
-    warnings: list[str] = []
-    for action in ctx.nodes("action"):
-        if not isinstance(action, ActionNode) or action.kind != "test" or action.test is None:
-            continue
-        definition = definitions.get(action.test)
-        if definition is None:
-            warnings.append(f"test {action.test} ran but is not in the test listing")
-            continue
-        fact = f"test:{definition.name}"
-        if definition.defined_at:
-            frame = definition.defined_at[0]
-            ctx.add_edge(
-                "defined_in",
-                action.id,
-                ctx.file(frame.file),
-                origin="measured",
-                reason=Reason(
-                    text=f"the test listing puts add_test at {frame.file.path}:{frame.line}",
-                    facts=(fact,),
-                    at=(frame,),
-                ),
-            )
-        program = definition.program
-        if program is None or program not in owners:
-            continue
-        ctx.add_edge(
-            "reads",
-            ctx.file(program),
-            action.id,
-            origin="matched",
-            reason=Reason(
-                text=f"test {definition.name} runs {program.path}",
-                facts=(fact,),
-                at=definition.defined_at[:1],
-            ),
-        )
-        for fid in owners[program]:
-            ctx.add_edge(
-                "belongs_to",
-                action.id,
-                ctx.target(fid),
-                origin="matched",
-                reason=Reason(
-                    text=f"test {definition.name} runs {program.path}, an artifact of {fid}",
-                    facts=(fact, f"target:{fid}"),
-                    at=definition.defined_at[:1],
-                ),
-            )
-    return tuple(warnings)
+        return ()
 
 
 def _write_section(ctx: AnalyzeContext) -> None:
