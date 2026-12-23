@@ -1,9 +1,25 @@
 """The execution graph the core and the plugins build over a run, kept apart from the capture path.
 
-:class:`ExecutionGraph` stores nodes and edges in a ``networkx`` multigraph and
-enforces the rules of ``docs/graph.md`` as they are added: ids and types are
-the author's own, every edge has an origin and a reason that leads to a fact in
-the run, and each element remembers its author and the ``ext`` of every plugin.
+:class:`ExecutionGraph` stores nodes and edges in a ``networkx`` multigraph,
+each with its author and the ``ext`` of every plugin. It enforces the rules of
+``docs/graph.md`` as things are added or set, and refuses a bad call with
+:class:`~longpole.errors.PluginError` before anything changes:
+
+* ids are unique; a plugin's own node and edge types start with its id;
+* an action's id starts with its kind and it names known commands, at least
+  one; its outcome, placement and phases are values of the model, the same
+  on :meth:`~ExecutionGraph.add_node` and :meth:`~ExecutionGraph.set_action`;
+* a resource's id is ``resource:<name>`` and its capacity a whole number of at
+  least 1, or ``None``;
+* a core edge goes between the node types of
+  :data:`~longpole.graphtypes.EDGE_ENDS`;
+* a ``reads`` edge has a ``kind`` and a ``waited_for`` edge a ``cause``; no
+  other edge has either;
+* every edge has a known origin and a reason with facts that lead into the
+  run, and there is at most one per type, source and target;
+* a note is text or ``None``; a note or ``ext`` goes only on an element that
+  exists.
+
 The core steps get the graph itself; plugins do not touch it directly, each gets
 an :class:`~longpole.plugins.api.AnalyzeContext` over it. Only ``longpole.analyze``
 imports this module at run time, so ``networkx`` stays out of every build's

@@ -1,8 +1,8 @@
 """The types of the execution graph that the core and the plugins build over a run.
 
-The graph has actions, files and targets as nodes, and edges that say how one
-led to another. Every edge records where its fact came from (measured, matched
-or modeled) and why it exists. ``docs/graph.md`` describes it; the graph itself
+The graph has actions, files, targets and resources as nodes, and edges that say
+how one led to another. Every edge records where its fact came from (measured,
+matched or modeled) and why it exists. ``docs/graph.md`` describes it; the graph itself
 lives in :mod:`longpole.graph`.
 
 This module has no graph library in it, so plugins can import it cheaply.
@@ -290,12 +290,11 @@ def ctest_id(name: str) -> str:
 def action_span(action: ActionNode, commands: Mapping[str, Command]) -> tuple[int, int]:
     """Start and end of an action in milliseconds: from its earliest start to its latest end.
 
+    The graph takes no action without commands, so there is always one to measure.
+
     Raises:
         KeyError: One of its commands is not in ``commands``.
-        ValueError: The action has no commands.
     """
-    if not action.commands:
-        raise ValueError(f"action {action.id} has no commands")
     found = [commands[command_id] for command_id in action.commands]
     return (
         min(command.start_ms for command in found),

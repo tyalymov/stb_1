@@ -218,16 +218,12 @@ def _artifacts(graph: ExecutionGraph) -> list[Artifact]:
     targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     writers: dict[str, ActionNode] = {}
     for edge in graph.edges("writes"):
-        action = actions.get(edge.source)
-        if action is not None:
-            writers[edge.target] = action
+        writers[edge.target] = actions[edge.source]
     names = {t.id: t.name for t in graph.run.targets.nodes}
     types = {t.id: t.type for t in graph.run.targets.nodes}
     owners: dict[str, str] = {}
     for edge in graph.edges("belongs_to"):
-        target = targets.get(edge.target)
-        if target is not None:
-            owners.setdefault(edge.source, target.target)
+        owners.setdefault(edge.source, targets[edge.target].target)
     found: list[Artifact] = []
     for node in graph.nodes("file"):
         writer = writers.get(node.id)

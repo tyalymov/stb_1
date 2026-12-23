@@ -126,9 +126,8 @@ def section(graph: ExecutionGraph, *, top: int) -> TestsData:
     targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     owners: dict[str, str] = {}
     for edge in graph.edges("belongs_to"):
-        target = targets.get(edge.target)
-        if target is not None:
-            owners.setdefault(edge.source, names.get(target.target, target.target))
+        target = targets[edge.target]
+        owners.setdefault(edge.source, names.get(target.target, target.target))
     results: list[TestResult] = []
     for action in graph.nodes("action"):
         if not isinstance(action, ActionNode) or action.kind != "test" or action.test is None:

@@ -302,8 +302,8 @@ def _slowest_targets(
     targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     owned: dict[str, list[Command]] = {}
     for edge in graph.edges("belongs_to"):
-        action, target = by_id.get(edge.source), targets.get(edge.target)
-        if action is not None and target is not None:
+        action, target = by_id.get(edge.source), targets[edge.target]
+        if action is not None:
             owned.setdefault(names.get(target.target, target.target), []).extend(
                 commands[command_id] for command_id in action.commands
             )

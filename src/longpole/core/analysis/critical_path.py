@@ -330,9 +330,8 @@ def _target_names(graph: ExecutionGraph) -> dict[str, str]:
     targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     found: dict[str, str] = {}
     for edge in graph.edges("belongs_to"):
-        target = targets.get(edge.target)
-        if target is not None:
-            found.setdefault(edge.source, names.get(target.target, target.target))
+        target = targets[edge.target]
+        found.setdefault(edge.source, names.get(target.target, target.target))
     return found
 
 
