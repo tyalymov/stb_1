@@ -514,7 +514,7 @@ def test_a_node_a_failed_plugin_made_is_made_again_by_the_next_plugin_that_asks(
 
 
 def test_a_hook_that_returns_the_wrong_thing_is_a_failure_and_is_discarded() -> None:
-    """The engine finds it only after the hook ran; the graph is cleaned all the same."""
+    """The engine finds it only after the hook ran; its copy of the graph is dropped anyway."""
 
     def body(ctx: EnrichContext) -> object:
         _link(ctx)

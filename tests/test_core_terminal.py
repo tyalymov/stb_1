@@ -76,7 +76,7 @@ def test_sizes_and_the_timeline_line() -> None:
 
 
 def test_the_tests_section_says_where_a_test_was_defined() -> None:
-    """core.tests is a built-in plugin, so its section is in every report."""
+    """core.tests is a core analysis step, so its section is in every report."""
     text = _sample()
     assert "tests: 1 ran, 50 ms in total" in text
     assert "/s/CMakeLists.txt:12" in text

@@ -49,7 +49,7 @@ def analyze(
     plugins and store the report as <key>/reports/<build>/report.json. Print the report:
     tables for a terminal, or the report document itself with --output-format
     json. One status line goes to standard error. When a plugin fails the report
-    is still written, without that plugin's part, and the exit code is 1. A
+    is still written, as if the plugin was not selected, and the exit code is 1. A
     store without a build gives a report that says so, and exit code 0.
 
     Args:

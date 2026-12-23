@@ -63,8 +63,9 @@ def run(stage: Stage, plugin: Plugin, call: Callable[[], tuple[str, ...]]) -> Pl
     """Run one plugin's hook through ``call``, time it and say how it ended.
 
     Raising, exiting or returning anything but a tuple of strings marks the
-    plugin failed: one plugin failing must not stop the others. Undoing what a
-    failed plugin wrote is the caller's job. Warnings and the failure are logged.
+    plugin failed: one plugin failing must not stop the others. Export discards
+    what a failed plugin drew; analyze has nothing to undo, as a plugin writes
+    to a copy of the graph. Warnings and the failure are logged.
     """
     started = time.monotonic()
     warnings: tuple[str, ...] = ()

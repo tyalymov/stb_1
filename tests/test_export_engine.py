@@ -192,8 +192,8 @@ def test_a_plugin_that_does_not_know_the_version_leaves_the_tree() -> None:
     assert text == "acme.a\n  n: 1\n"
 
 
-def test_an_exporter_runs_whatever_the_report_says_about_the_analyzers() -> None:
-    """Nothing is skipped in export: a failed analyzer is shown, not a reason to stop."""
+def test_an_exporter_runs_whatever_the_report_says_about_the_enrich_plugins() -> None:
+    """Nothing is skipped in export: a failed enrich plugin is shown, not a reason to stop."""
     report = replace(
         _report(),
         plugins=(PluginStatus(id="acme.a", version="1", status="failed", elapsed_ms=1),),

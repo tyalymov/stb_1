@@ -32,8 +32,8 @@ import path.
 
 from __future__ import annotations
 
+import copy
 import json
-from copy import copy as shallow_copy
 from dataclasses import replace
 from typing import Any, cast, get_args
 
@@ -402,7 +402,7 @@ class ExecutionGraph:
         graph as it was; its entries are shared, as :meth:`set_ext` replaces an
         entry whole and nothing hands out one to change.
         """
-        staged = shallow_copy(self)
+        staged = copy.copy(self)
         staged._graph = self._graph.copy()
         for _, data in staged._node_items():
             data["ext"] = dict(data["ext"])

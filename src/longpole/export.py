@@ -3,8 +3,8 @@
 Export reads the report and nothing else. A format made of sections
 (``terminal``, ``markdown``) is put together here: each section in display
 order, as drawn by the plugin that claimed it, or else as a key and value tree
-of its data, so a section from a plugin the renderer has never heard of still
-shows up. A format that is one document (``perfetto``) is written whole by one
+of its data, so a section that no exporter knows how to draw still shows up.
+A format that is one document (``perfetto``) is written whole by one
 plugin.
 """
 
@@ -32,10 +32,10 @@ DISPLAY_ORDER: Final[tuple[str, ...]] = (
     "core.tests",
     "core.timeline",
 )
-"""Sections in the order a text format shows them; the rest follow, by id.
+"""Sections in the order a text format shows them; any other section follows, by id.
 
-This is presentation only: the built-ins come first because they answer the
-first questions about a run, not because they are privileged."""
+This is presentation only: the sections that answer the first questions about
+a run come first."""
 
 DEFAULT_LIMIT: Final = 900_000
 """Bytes a Markdown document stays under, leaving room for what surrounds it in a job summary.

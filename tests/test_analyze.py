@@ -84,10 +84,10 @@ def test_the_report_is_written_under_the_key_valid_and_printed_as_tables(
     assert f"longpole: wrote {path}: 6 sections, 0 plugins not ok" in err
 
 
-def test_every_selected_plugin_with_the_analyze_hook_gets_one_status(
+def test_every_selected_plugin_with_the_enrich_hook_gets_one_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Each analyze plugin is listed once; the core and the exporters are not listed."""
+    """Each enrich plugin is listed once; the core and the exporters are not listed."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=_PROBE)
     store = _store(tmp_path)
     assert _analyze(capsys, "--store", str(store.root), "--plugins=acme.probe")[0] == 0

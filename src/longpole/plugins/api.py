@@ -59,8 +59,9 @@ class EnrichContext:
 
     A plugin works on a copy of the graph that analyze keeps only if the hook
     returns without an error, so a failed plugin leaves nothing behind. A
-    refused call raises :class:`~longpole.errors.PluginError` and changes
-    nothing. Nodes and edges are frozen, and what :meth:`ext` returns is a
+    refused write raises :class:`~longpole.errors.PluginError` and changes
+    nothing; a read of something missing may raise ``KeyError`` (see
+    :meth:`command` and :meth:`ext`). Nodes and edges are frozen, and what :meth:`ext` returns is a
     copy. The run is not copied (see :attr:`run`).
     """
 
@@ -254,7 +255,7 @@ class ExportContext:
     _out: ExportDraft
 
     def section(self, plugin_id: str) -> Section | None:
-        """The section with this id, or ``None`` if there is none."""
+        """The section with this section id, such as ``core.summary``, or ``None``."""
         return self.report.sections.get(plugin_id)
 
     def render(self, section: str, text: str) -> None:

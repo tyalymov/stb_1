@@ -30,7 +30,7 @@ REPORT_FILE: Final = "report.json"
 
 @dataclass(frozen=True, kw_only=True)
 class Section:
-    """What one core step or plugin found.
+    """What one core analysis step found.
 
     Attributes:
         version: Format version of ``data``, declared by its writer. A renderer
