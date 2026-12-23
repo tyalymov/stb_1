@@ -154,12 +154,13 @@ fixed order:
    each test.
 
 Step 1 comes first because every other step starts from its actions. It hands
-them to the later steps as :class:`Action` values, so no step reads the
-graph and the plugin declares no reads. Steps 2 to 5 need only the actions of
-step 1 and ``ctx.run``, so their order changes no edge; it is fixed so that
-the graph is built the same way every time. The warnings of all steps go out
-together. A step that raises fails the whole plugin, and the engine removes
-everything the plugin added, the earlier steps' part too.
+them to the later steps as values, with the target of each compile and link
+for step 4, so no step reads the graph and the plugin declares no reads.
+Steps 2 to 5 need only the actions of step 1 and ``ctx.run``, so their order
+changes no edge; it is fixed so that the graph is built the same way every
+time. The warnings of all steps go out together. A step that raises fails the
+whole plugin, and the engine removes everything the plugin added, the earlier
+steps' part too.
 
 Because the steps see only the actions of step 1, a plugin that adds actions
 of its own has to add their files and edges itself.
@@ -189,20 +190,6 @@ from longpole.run import Command, TestDefinition
 ID = "core.graph"
 
 
-@dataclass(frozen=True, kw_only=True)
-class Action:
-    """An action the first step added, and the target its snippet names.
-
-    Attributes:
-        node: The action node.
-        target: File API id of the target, for a compile or a link whose
-            snippet names one the run knows; ``None`` otherwise.
-    """
-
-    node: ActionNode
-    target: str | None
-
-
 class CoreGraph:
     """Plugin that builds the graph of actions, targets and files from the run.
 
@@ -230,10 +217,10 @@ class CoreGraph:
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
         """Run the steps in order and return the warnings of all of them."""
         warnings: list[str] = []
-        actions = add_actions(ctx, warnings)
+        actions, targets = add_actions(ctx, warnings)
         add_custom_targets(ctx, actions, warnings)
         add_files(ctx, actions, warnings)
-        add_link_inputs(ctx, actions)
+        add_link_inputs(ctx, actions, targets)
         add_test_edges(ctx, actions, warnings)
         return tuple(warnings)
 
@@ -262,7 +249,9 @@ class _Group:
     commands: tuple[Command, ...]
 
 
-def add_actions(ctx: AnalyzeContext, warnings: list[str]) -> tuple[Action, ...]:
+def add_actions(
+    ctx: AnalyzeContext, warnings: list[str]
+) -> tuple[tuple[ActionNode, ...], dict[str, str]]:
     """Group the commands of the run into actions; tie compiles and links to their targets.
 
     The run holds one command for each snippet CMake wrote. A person thinks in
@@ -325,10 +314,15 @@ def add_actions(ctx: AnalyzeContext, warnings: list[str]) -> tuple[Action, ...]:
     * Targets: a compile or link snippet names its target, which the File API
       resolves to an id. A name that several File API targets share ties no
       command and gives a warning.
+
+    Returns:
+        The actions in the order they started, and the File API id of the
+        target of each compile and link that is tied to one, by action id.
     """
     ids = _ids_of_targets(ctx, warnings)
     taken: dict[str, str] = {}
-    made: list[Action] = []
+    made: list[ActionNode] = []
+    targets: dict[str, str] = {}
     for group in _groups(ctx.run.commands, ids, warnings):
         first = group.commands[0]
         label = group.label
@@ -341,8 +335,9 @@ def add_actions(ctx: AnalyzeContext, warnings: list[str]) -> tuple[Action, ...]:
             taken[label.id] = first.session
         node = _action(action_id, group)
         ctx.add_node(node)
-        made.append(Action(node=node, target=label.target))
+        made.append(node)
         if label.target is not None:
+            targets[action_id] = label.target
             ctx.add_edge(
                 "belongs_to",
                 action_id,
@@ -353,7 +348,7 @@ def add_actions(ctx: AnalyzeContext, warnings: list[str]) -> tuple[Action, ...]:
                     facts=(f"command:{first.id}",),
                 ),
             )
-    return tuple(made)
+    return tuple(made), targets
 
 
 def _ids_of_targets(ctx: AnalyzeContext, warnings: list[str]) -> dict[str, str]:
@@ -451,7 +446,9 @@ _RULE = ".rule"
 """Suffix of the file CMake lists as a source for the output of a custom command."""
 
 
-def add_custom_targets(ctx: AnalyzeContext, actions: Sequence[Action], warnings: list[str]) -> None:
+def add_custom_targets(
+    ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list[str]
+) -> None:
     """Add a ``belongs_to`` edge from each custom action to its targets.
 
     The snippet of an ``add_custom_command(OUTPUT ...)`` names no target, so
@@ -511,7 +508,9 @@ def add_custom_targets(ctx: AnalyzeContext, actions: Sequence[Action], warnings:
                 output = RootedPath(root=source.path.root, path=source.path.path[: -len(_RULE)])
                 ruled.setdefault(output, []).append(target.id)
     notes: dict[str, None] = {}
-    for action in (a.node for a in actions if a.node.kind == "custom"):
+    for action in actions:
+        if action.kind != "custom":
+            continue
         named = next(
             (ctx.command(c) for c in action.commands if ctx.command(c).target is not None), None
         )
@@ -570,7 +569,7 @@ def add_custom_targets(ctx: AnalyzeContext, actions: Sequence[Action], warnings:
 # Step 3: files.
 
 
-def add_files(ctx: AnalyzeContext, actions: Sequence[Action], warnings: list[str]) -> None:
+def add_files(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list[str]) -> None:
     """Add the files actions wrote and read and the targets' artifacts, with their edges.
 
     Example: before the step, the graph has the actions of step 1, each with
@@ -626,7 +625,7 @@ def add_files(ctx: AnalyzeContext, actions: Sequence[Action], warnings: list[str
     * Artifacts of imported targets are outside the build and get no edge.
     """
     writers: dict[RootedPath, list[str]] = {}
-    for action in (a.node for a in actions):
+    for action in actions:
         for output in action.outputs:
             by = tuple(
                 c for c in action.commands if any(o.path == output for o in ctx.command(c).outputs)
@@ -677,7 +676,9 @@ def add_files(ctx: AnalyzeContext, actions: Sequence[Action], warnings: list[str
 # Step 4: link inputs.
 
 
-def add_link_inputs(ctx: AnalyzeContext, actions: Sequence[Action]) -> None:
+def add_link_inputs(
+    ctx: AnalyzeContext, actions: Sequence[ActionNode], targets: dict[str, str]
+) -> None:
     """Add a matched ``reads`` edge from each object a target compiled to the target's link.
 
     A link's snippet does not record what it read. Without these edges
@@ -723,13 +724,13 @@ def add_link_inputs(ctx: AnalyzeContext, actions: Sequence[Action]) -> None:
     """
     compiles: dict[str, list[ActionNode]] = {}
     for action in actions:
-        if action.node.kind == "compile" and action.target is not None:
-            compiles.setdefault(action.target, []).append(action.node)
+        if action.kind == "compile" and action.id in targets:
+            compiles.setdefault(targets[action.id], []).append(action)
     for link in actions:
-        if link.node.kind != "link" or link.target is None:
+        if link.kind != "link" or link.id not in targets:
             continue
         linked: set[str] = set()
-        for compile_ in compiles.get(link.target, []):
+        for compile_ in compiles.get(targets[link.id], []):
             for output in compile_.outputs:
                 file_id = ctx.file(output)
                 if file_id in linked:
@@ -738,13 +739,13 @@ def add_link_inputs(ctx: AnalyzeContext, actions: Sequence[Action]) -> None:
                 ctx.add_edge(
                     "reads",
                     file_id,
-                    link.node.id,
+                    link.id,
                     origin="matched",
                     reason=Reason(
-                        text=f"{link.node.id} links the objects its target's compiles wrote",
+                        text=f"{link.id} links the objects its target's compiles wrote",
                         facts=(
                             f"command:{compile_.commands[0]}",
-                            f"command:{link.node.commands[0]}",
+                            f"command:{link.commands[0]}",
                         ),
                     ),
                 )
@@ -753,7 +754,7 @@ def add_link_inputs(ctx: AnalyzeContext, actions: Sequence[Action]) -> None:
 # Step 5: tests.
 
 
-def add_test_edges(ctx: AnalyzeContext, actions: Sequence[Action], warnings: list[str]) -> None:
+def add_test_edges(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings: list[str]) -> None:
     """Tie each test action to its ``add_test`` line and to the target whose program it runs.
 
     Step 1 makes one ``test`` action per test that ran, tied to nothing. These
@@ -798,7 +799,7 @@ def add_test_edges(ctx: AnalyzeContext, actions: Sequence[Action], warnings: lis
         if not node.imported:
             for artifact in node.artifacts:
                 owners.setdefault(artifact, []).append(node.id)
-    for action in (a.node for a in actions):
+    for action in actions:
         if action.kind != "test" or action.test is None:
             continue
         definition = definitions.get(action.test)
