@@ -26,15 +26,18 @@ from longpole.commands.enable import query_options
 CAPTURE_STUB = Path(__file__).with_name("capture_stub.py")
 
 
-def clang_with_traces() -> tuple[str, str]:
-    """Configure arguments that compile with Clang and ``-ftime-trace``; skip without Clang.
+def clang_with_traces(*, every_event: bool = False) -> tuple[str, str]:
+    """Configure arguments that compile C with Clang and ``-ftime-trace``; skip without Clang.
 
     The flag is Clang's, and GCC, the default compiler on Linux, fails the configure on it.
+    ``every_event`` adds ``-ftime-trace-granularity=0``, so that the trace keeps the
+    includes that take a few microseconds.
     """
     clang = shutil.which("clang")
     if clang is None:
         pytest.skip("-ftime-trace is a Clang flag and clang is not on PATH")
-    return f"-DCMAKE_C_COMPILER={clang}", "-DCMAKE_C_FLAGS=-ftime-trace"
+    flags = "-ftime-trace -ftime-trace-granularity=0" if every_event else "-ftime-trace"
+    return f"-DCMAKE_C_COMPILER={clang}", f"-DCMAKE_C_FLAGS={flags}"
 
 
 def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:

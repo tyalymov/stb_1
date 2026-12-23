@@ -53,8 +53,10 @@ and the edges that the graph has:
 
 The target graph of ``graph.run`` has three edges, all from line 9:
 ``target_edge:0`` app links util, ``target_edge:1`` app compiles with util and
-``target_edge:2`` app depends on util. Nothing records that main.c includes
-version.h as a ``reads`` edge.
+``target_edge:2`` app depends on util. Nothing in the core records that main.c
+includes version.h as a ``reads`` edge. With the ``clang`` plugin and a trace
+that keeps every include, a ``discovered`` read does, and compile main.c then
+waits for the custom command by the file rule, cause ``data``.
 
 The step adds six ``waited_for`` edges. Under each is the rule that gave it,
 the reason text and the facts of the reason:

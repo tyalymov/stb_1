@@ -3,34 +3,42 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
 from longpole import records
 from longpole.cli import main
+from longpole.plugins import clang
+from longpole.plugins.api import AnalyzeHook
 from longpole.store import Store
-from tests.conftest import make_project
-from tests.support.cmake import CMakeProject
+from tests.conftest import cmake_version_of, make_project
+from tests.support.cmake import CMakeProject, clang_with_traces
 from tests.support.runs import Graph, analysed
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
 
 def _pipeline(
-    project: CMakeProject, tmp_path: Path, *, ctest: bool = False, install: bool = False
+    project: CMakeProject,
+    tmp_path: Path,
+    *plugins: AnalyzeHook,
+    ctest: bool = False,
+    install: bool = False,
+    configure: Sequence[str] = (),
 ) -> Graph:
-    """Enable, build (and test, install), then the graph the core built."""
+    """Enable, build (and test, install), then the graph the core and the plugins built."""
     store = Store(tmp_path / "store")
     assert main(["enable", str(project.build_dir), "--store", str(store.root)]) == 0
-    project.configure()
+    project.configure(*configure)
     project.build()
     if ctest:
         project.run_ctest()
     if install:
         project.install(tmp_path / "prefix")
     run = records.load(store, store.find_build(), repo_root=None)
-    result = analysed(run)
+    result = analysed(run, *plugins)
     return result.graph
 
 
@@ -49,6 +57,15 @@ def _waits(graph: Graph) -> dict[tuple[str, str], tuple[str, tuple[int | None, .
             e.edge.reason.text,
             tuple(f.line for f in e.edge.reason.at),
         )
+        for e in graph.edges
+        if e.edge.type == "waited_for"
+    }
+
+
+def _causes(graph: Graph) -> dict[tuple[str, str], str | None]:
+    """The cause of each wait, by ``(waiter, waited)`` with the File API hashes dropped."""
+    return {
+        (_short(e.edge.source), _short(e.edge.target)): e.edge.cause
         for e in graph.edges
         if e.edge.type == "waited_for"
     }
@@ -159,3 +176,21 @@ def test_codegen_a_compile_waits_for_the_header_a_custom_target_owns(
     assert "hdr.h.rule as a source" in next(iter(belongs.values()))
     waits = {(_short(w), _short(d)) for w, d in _waits(graph)}
     assert ("compile:uses_hdr:source:main.c", customs[0]) in waits
+    assert _causes(graph)["compile:uses_hdr:source:main.c", customs[0]] == "order"
+
+
+def test_codegen_with_clang_traces_the_compile_waits_for_the_header_by_the_file_rule(
+    tmp_path: Path, cmake_on_path: Path
+) -> None:
+    """The trace names hdr.h, so clang adds the read that the file rule orders by."""
+    if cmake_version_of(cmake_on_path)[:2] < (4, 4):
+        pytest.skip("compileTrace needs CMake 4.4")
+    codegen = make_project("codegen", tmp_path, cmake_on_path)
+    graph = _pipeline(
+        codegen, tmp_path, clang.PLUGIN, configure=clang_with_traces(every_event=True)
+    )
+    (custom,) = _kinds(graph)["custom"]
+    pair = ("compile:uses_hdr:source:main.c", _short(custom))
+    assert _causes(graph)[pair] == "data"
+    reasons = {(_short(w), _short(d)): text for (w, d), (text, _) in _waits(graph).items()}
+    assert reasons[pair] == "compile main.c reads hdr.h, written by custom command hdr.h"

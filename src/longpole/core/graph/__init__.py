@@ -137,8 +137,10 @@ node at its end:
 
     install
 
-Nothing records that main.c includes version.h, so there is no edge between
-them; the schedule orders the two from the target. The link of app reads
+Nothing in the core records that main.c includes version.h, so there is no
+edge between them; the schedule orders the two from the target. The ``clang``
+plugin can add that read from the compile's trace, see
+:mod:`longpole.plugins.clang`. The link of app reads
 ``libutil.a`` too, but no fact says so; the schedule orders it after util
 from the File API's target dependencies.
 
