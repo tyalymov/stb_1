@@ -1,12 +1,12 @@
 """The ``core.sizes`` plugin: sizes of what the build produced, by kind, by target and by file.
 
-CMake records the size of every output a command wrote, and ``core.graph``
+CMake records the size of every output a command wrote, and ``core.execution_graph``
 turned each output into a file node with a ``writes`` edge from the action that
 wrote it. This plugin arranges those numbers so that a report can say what is
 large. It reads the ``action``, ``file`` and ``target`` nodes and the
 ``belongs_to`` and ``writes`` edges, and writes only its section.
 
-Example: the project of :mod:`longpole.plugins.core_graph`. The parts that
+Example: the project of :mod:`longpole.plugins.core_execution_graph`. The parts that
 matter here:
 
     add_custom_command(OUTPUT version.h
@@ -26,7 +26,7 @@ with its size at the end:
 Before the plugin, the graph holds a file node for each output, with the size
 in bytes the last command left it at, and a ``writes`` edge from its action.
 Each action drawn under a target has a ``belongs_to`` edge to it. For
-``version.h`` that edge is matched by ``core.graph``, since the file is a source
+``version.h`` that edge is matched by ``core.execution_graph``, since the file is a source
 of ``app``. ``@6890...`` is the File API id of the ``src`` directory,
 shortened:
 

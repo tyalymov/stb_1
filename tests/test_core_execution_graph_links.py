@@ -1,16 +1,16 @@
-"""The custom and link input steps of ``core.graph`` join custom commands and links to targets."""
+"""The custom and link input steps of ``core.execution_graph`` tie custom commands and links."""
 
 from __future__ import annotations
 
 import time
 
-from longpole.plugins import core_graph, core_schedule
+from longpole.plugins import core_execution_graph, core_schedule
 from longpole.run import Run
 from tests.support.runs import Analysed, analysed, command, run_of, target
 
 
 def _analyze(run: Run) -> Analysed:
-    return analysed(run, core_graph.PLUGIN)
+    return analysed(run, core_execution_graph.PLUGIN)
 
 
 def _edges(
@@ -150,7 +150,7 @@ def test_a_target_listing_both_the_output_and_its_rule_gets_one_edge() -> None:
 
 
 def _warnings(result: Analysed) -> tuple[str, ...]:
-    return next(s.warnings for s in result.report.plugins if s.id == "core.graph")
+    return next(s.warnings for s in result.report.plugins if s.id == "core.execution_graph")
 
 
 def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
@@ -179,7 +179,7 @@ def test_one_target_with_two_thousand_compiles_is_analyzed_in_seconds() -> None:
     ]
     link = command("build:link", "link", start=100, target="big", outputs=("libbig.a",))
     run = run_of(*compiles, link, targets=[target("big::@1", "big", artifacts=("libbig.a",))])
-    plugins = [core_graph.PLUGIN, core_schedule.PLUGIN]
+    plugins = [core_execution_graph.PLUGIN, core_schedule.PLUGIN]
     started = time.monotonic()
     result = analysed(run, *plugins)
     elapsed = time.monotonic() - started

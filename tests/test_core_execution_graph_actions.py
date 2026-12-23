@@ -1,9 +1,9 @@
-"""The actions step of ``core.graph`` groups commands into actions with stable ids."""
+"""The actions step of ``core.execution_graph`` groups commands into actions with stable ids."""
 
 from __future__ import annotations
 
 from longpole.graphtypes import ActionNode, Edge
-from longpole.plugins.core_graph import PLUGIN
+from longpole.plugins.core_execution_graph import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
@@ -31,7 +31,7 @@ def _belongs(result: Analysed) -> tuple[Edge, ...]:
 
 
 def _warnings(result: Analysed) -> tuple[str, ...]:
-    return next(s.warnings for s in result.report.plugins if s.id == "core.graph")
+    return next(s.warnings for s in result.report.plugins if s.id == "core.execution_graph")
 
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))
@@ -61,7 +61,7 @@ def test_a_compile_records_what_its_command_measured_and_belongs_to_its_target()
     assert (edge.edge.source, edge.edge.target) == ("compile:a::@1:source:a.c", "target:a::@1")
     assert edge.edge.origin == "measured"
     assert edge.edge.reason.facts == ("command:build:1",)
-    assert edge.by == "core.graph"
+    assert edge.by == "core.execution_graph"
 
 
 def test_ar_and_ranlib_are_one_link() -> None:

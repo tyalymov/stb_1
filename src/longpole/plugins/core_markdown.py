@@ -9,7 +9,7 @@ built-in analyzers for that ``markdown`` format: ``core.summary``,
 with the numbers that decide whether to look further, draws each critical path as
 a Gantt chart, and folds the long tables away.
 
-Example: the project of :mod:`longpole.plugins.core_graph`, built with clang and
+Example: the project of :mod:`longpole.plugins.core_execution_graph`, built with clang and
 ``-ftime-trace``, then analyzed and written with:
 
     longpole analyze --store store --plugins 'core.*,clang'

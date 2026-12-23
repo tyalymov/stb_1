@@ -1,13 +1,13 @@
 """The ``core.tests`` plugin: how the tests went.
 
-``core.graph`` makes one ``test`` action per test that ran, with its runs and
+``core.execution_graph`` makes one ``test`` action per test that ran, with its runs and
 whether it passed, and ties it to its ``add_test`` line (``defined_in``) and
 to the target whose program it runs (``belongs_to``). This plugin adds them up
 into the ``core.tests`` section. It reads the actions, the targets, the
 ``belongs_to`` and ``defined_in`` edges and the test listing of ``ctx.run``
 (what ``ctest --show-only=json-v1`` prints), and writes only its section.
 
-Example: the project of :mod:`longpole.plugins.core_graph`. The parts that
+Example: the project of :mod:`longpole.plugins.core_execution_graph`. The parts that
 matter here:
 
     src/CMakeLists.txt

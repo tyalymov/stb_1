@@ -1,10 +1,10 @@
-"""The files step of ``core.graph`` links actions, files and targets by what was measured."""
+"""The files step of ``core.execution_graph`` joins actions, files and targets by measured facts."""
 
 from __future__ import annotations
 
 from longpole.graphtypes import FileNode
 from longpole.plugins.api import AnalyzeContext
-from longpole.plugins.core_graph import PLUGIN
+from longpole.plugins.core_execution_graph import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
@@ -52,7 +52,7 @@ def test_a_compile_reads_its_source_and_writes_its_object() -> None:
     }
     assert _files(result)["file:build:a.o"].size == 100
     assert _files(result)["file:source:a.c"].size is None
-    assert all(e.by == "core.graph" for e in result.graph.edges)
+    assert all(e.by == "core.execution_graph" for e in result.graph.edges)
 
 
 def test_the_link_output_and_the_artifact_are_one_node() -> None:
@@ -90,7 +90,7 @@ def test_a_file_written_by_two_actions_warns_and_takes_its_size_from_the_later()
     second = command("build:2", "custom", start=50, outputs=("h.c", "shared.h"))
     result = _analyze(run_of(first, second))
     assert len(_edges(result, "writes")) == 4
-    warnings = next(s.warnings for s in result.report.plugins if s.id == "core.graph")
+    warnings = next(s.warnings for s in result.report.plugins if s.id == "core.execution_graph")
     assert warnings == (
         "build:shared.h is written by "
         "custom:build:g.c,build:shared.h, custom:build:h.c,build:shared.h",
@@ -115,7 +115,7 @@ def test_an_imported_target_has_no_artifact_edge_and_a_test_listing_adds_nothing
 
 
 class _FailsAfterTouchingFiles:
-    """A plugin that asks for the file nodes ``core.graph`` made, then raises."""
+    """A plugin that asks for the file nodes ``core.execution_graph`` made, then raises."""
 
     id = "acme.fails"
     version = "1"
@@ -130,7 +130,7 @@ class _FailsAfterTouchingFiles:
         raise RuntimeError("boom")
 
 
-def test_a_failed_plugin_does_not_take_the_files_of_core_graph_with_it() -> None:
+def test_a_failed_plugin_does_not_take_the_files_of_core_execution_graph_with_it() -> None:
     """Asking for a file node that exists does not make it the asker's, so nothing is undone."""
     run = run_of(
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
@@ -138,9 +138,11 @@ def test_a_failed_plugin_does_not_take_the_files_of_core_graph_with_it() -> None
     )
     result = analysed(run, PLUGIN, _FailsAfterTouchingFiles())
     assert {s.id: s.status for s in result.report.plugins} == {
-        "core.graph": "ok",
+        "core.execution_graph": "ok",
         "acme.fails": "failed",
     }
     writes = {(e.edge.source, e.edge.target) for e in result.graph.edges if e.edge.type == "writes"}
     assert writes == {("compile:a::@1:source:a.c", "file:build:a.o")}
-    assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {"core.graph"}
+    assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {
+        "core.execution_graph"
+    }

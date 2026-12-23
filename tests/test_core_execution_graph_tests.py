@@ -1,8 +1,8 @@
-"""The test step of ``core.graph`` ties test actions to the ``add_test`` line and the target."""
+"""The test step of ``core.execution_graph`` ties a test to its ``add_test`` line and target."""
 
 from __future__ import annotations
 
-from longpole.plugins.core_graph import PLUGIN
+from longpole.plugins.core_execution_graph import PLUGIN
 from longpole.run import Run
 from tests.support.runs import (
     Analysed,
@@ -69,14 +69,14 @@ def test_defined_in_points_at_the_add_test_frame() -> None:
     assert (edge.edge.origin, edge.edge.reason.facts) == ("measured", ("test:smoke",))
     (frame,) = edge.edge.reason.at
     assert (frame.file.path, frame.line, frame.command) == ("CMakeLists.txt", 12, "add_test")
-    assert edge.by == "core.graph"
+    assert edge.by == "core.execution_graph"
 
 
 def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge() -> None:
     """Only the listing says where a test is defined."""
     result = _analyze(run_of(command("test:1", "test", session="test", test_name="ghost")))
     assert _own(result, "defined_in") == {}
-    (status,) = [s for s in result.report.plugins if s.id == "core.graph"]
+    (status,) = [s for s in result.report.plugins if s.id == "core.execution_graph"]
     assert status.status == "ok"
     assert status.warnings == ("test ghost ran but is not in the test listing",)
 
@@ -85,5 +85,5 @@ def test_a_listed_test_that_did_not_run_makes_no_node_and_no_warning() -> None:
     """The listing alone adds nothing to the graph."""
     result = _analyze(run_of(targets=[APP], tests=[listed_test("later", "app", line=14)]))
     assert [e.node.id for e in result.graph.nodes if e.node.id.startswith("test:")] == []
-    (status,) = [s for s in result.report.plugins if s.id == "core.graph"]
+    (status,) = [s for s in result.report.plugins if s.id == "core.execution_graph"]
     assert status.warnings == ()

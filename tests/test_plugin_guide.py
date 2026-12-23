@@ -158,12 +158,16 @@ def test_declarations_are_refused_with_the_guides_messages(
 
 
 def test_a_plugin_that_reads_file_and_writes_belongs_to_runs_between_graph_and_schedule() -> None:
-    """``core.graph`` reads nothing, so a plugin that adds core edges to it is no cycle."""
+    """``core.execution_graph`` reads nothing, so a plugin adding core edges to it is no cycle."""
     acme = Probe("acme", reads=("file",), writes=("belongs_to",))
     ordered = [
         p.id for p in engine.order([*engine.select("core.*", "analyze"), cast("Plugin", acme)])
     ]
-    assert ordered.index("core.graph") < ordered.index("acme") < ordered.index("core.schedule")
+    assert (
+        ordered.index("core.execution_graph")
+        < ordered.index("acme")
+        < ordered.index("core.schedule")
+    )
 
 
 def test_a_plugin_that_reads_waited_for_and_writes_belongs_to_makes_the_guides_cycle() -> None:

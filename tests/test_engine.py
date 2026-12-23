@@ -197,7 +197,7 @@ def test_plugins_that_share_an_id_are_refused_by_name() -> None:
 def test_the_built_ins_and_clang_run_in_the_order_of_their_data() -> None:
     """The graph builders first, each after the writers of what it reads, then the sections."""
     assert [p.id for p in engine.order(engine.select("core.*,clang", "analyze"))] == [
-        "core.graph",
+        "core.execution_graph",
         "clang",
         "core.schedule",
         "core.critical_path",

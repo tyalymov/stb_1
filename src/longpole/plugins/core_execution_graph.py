@@ -1,9 +1,11 @@
-"""The ``core.graph`` plugin: builds the execution graph out of the facts of the run.
+"""The ``core.execution_graph`` plugin: builds the execution graph out of the facts of the run.
 
 The run holds facts: one command for each snippet CMake wrote, the targets of
 the File API and the test listing. This plugin turns them into the graph that
 every other analyzer reads. It reads only ``ctx.run`` and declares no reads,
 so no plugin has to run before it and no other plugin can form a cycle with it.
+``core.schedule`` then adds to the same graph what each action waited for, and
+other plugins may add nodes and edges of their own.
 
 The graph has three types of node:
 
@@ -187,10 +189,10 @@ from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
 from longpole.run import Command, TestDefinition
 
-ID = "core.graph"
+ID = "core.execution_graph"
 
 
-class CoreGraph:
+class CoreExecutionGraph:
     """Plugin that builds the graph of actions, targets and files from the run.
 
     Attributes:
@@ -663,5 +665,5 @@ def add_test_edges(ctx: AnalyzeContext, actions: Sequence[ActionNode], warnings:
             )
 
 
-PLUGIN = CoreGraph()
-"""The core.graph plugin."""
+PLUGIN = CoreExecutionGraph()
+"""The core.execution_graph plugin."""

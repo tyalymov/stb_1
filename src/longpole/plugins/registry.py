@@ -20,7 +20,9 @@ log = logging.getLogger(__name__)
 
 BUILTIN = (
     EntryPoint(
-        name="core.graph", value="longpole.plugins.core_graph:PLUGIN", group=ENTRY_POINT_GROUP
+        name="core.execution_graph",
+        value="longpole.plugins.core_execution_graph:PLUGIN",
+        group=ENTRY_POINT_GROUP,
     ),
     EntryPoint(
         name="core.schedule",

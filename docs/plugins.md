@@ -111,7 +111,7 @@ plugin does not declare them.
 A plugin may read any data type. It may write the core types, its own
 `<plugin id>.<name>` types, its own `section:<plugin id>` and its own
 `ext:<plugin id>`, and nothing else. Several plugins may write one core type:
-`core.graph` makes `file` nodes, and so does any plugin that calls
+`core.execution_graph` makes `file` nodes, and so does any plugin that calls
 `ctx.file()`. When
 the ids of two selected plugins nest, as `acme` and `acme.b`, the types
 `acme.b.<name>` belong to `acme.b`, and `acme` may not write them.
@@ -125,11 +125,11 @@ first. A plugin without the `analyze` hook has no place in this order.
 [graph.md](graph.md#core-plugins) lists what each core plugin reads and
 writes, in the order they run.
 
-`core.graph` builds the graph from `ctx.run` alone and reads nothing. No
+`core.execution_graph` builds the graph from `ctx.run` alone and reads nothing. No
 plugin has to run before it, and no plugin can make a cycle with it. A plugin
-that reads core types and writes core types runs after `core.graph` and
+that reads core types and writes core types runs after `core.execution_graph` and
 before the core analyzers that read what it writes. A plugin that reads
-`file` and writes `belongs_to`, for example, runs between `core.graph` and
+`file` and writes `belongs_to`, for example, runs between `core.execution_graph` and
 `core.schedule`.
 
 A cycle with core analyzers is still possible. It happens when a plugin reads
@@ -147,7 +147,7 @@ plugin makes a cycle in two cases:
   reads, such as `section:core.tests` and `defined_in`.
   [graph.md](graph.md#core-plugins) lists what each analyzer reads.
 
-To avoid the cycle, add to the graph from what `core.graph` made, or put what
+To avoid the cycle, add to the graph from what `core.execution_graph` made, or put what
 the plugin adds in its own `<plugin id>.<name>` types.
 
 ### Refusals
@@ -423,7 +423,7 @@ $ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & 
 `acme.slow` finds the slowest compiles. Analyze adds up the time of the
 commands of each compile action, stores it in `ext` for other plugins to read,
 ranks the compiles and writes a section. It reads `action` nodes and writes
-`ext:acme.slow` and `section:acme.slow`, so it runs after `core.graph`, the
+`ext:acme.slow` and `section:acme.slow`, so it runs after `core.execution_graph`, the
 writer of the actions. Export draws the section as plain text for the terminal
 and for Markdown.
 

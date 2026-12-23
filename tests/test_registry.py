@@ -42,7 +42,7 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
     assert "acme.probe" in registry.available()
     assert _ids("core.*") == [
         "core.critical_path",
-        "core.graph",
+        "core.execution_graph",
         "core.markdown",
         "core.perfetto",
         "core.schedule",
@@ -64,7 +64,7 @@ def test_a_selected_plugin_loads_in_id_order(
     assert _ids("core.*,acme.probe") == [
         "acme.probe",
         "core.critical_path",
-        "core.graph",
+        "core.execution_graph",
         "core.markdown",
         "core.perfetto",
         "core.schedule",
@@ -95,7 +95,7 @@ def test_core_names_and_invalid_names_are_ignored_with_a_warning(
     _install(tmp_path, monkeypatch, "Not-Valid")
     with caplog.at_level(logging.WARNING):
         known = registry.available()
-    assert "core.graph" in known
+    assert "core.execution_graph" in known
     assert "core.evil" not in known
     assert "Not-Valid" not in known
     assert "core.evil" in caplog.text
@@ -122,7 +122,7 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
     )
     assert _ids("core.*") == [
         "core.critical_path",
-        "core.graph",
+        "core.execution_graph",
         "core.markdown",
         "core.perfetto",
         "core.schedule",
@@ -167,12 +167,13 @@ def test_a_stage_with_no_plugin_that_has_its_hook_is_a_usage_error(
     """Selecting only plugins for another stage (or none) cannot run analyze."""
     _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
     with pytest.raises(
-        UsageError, match=r"selects no analyze plugin; known plugins: .*acme\.later.*core\.graph"
+        UsageError,
+        match=r"selects no analyze plugin; known plugins: .*acme\.later.*core\.execution_graph",
     ):
         _ids("acme.later")
     with pytest.raises(UsageError, match="selects no analyze plugin"):
         _ids("core.*,-core.*")
-    assert _ids("acme.later,core.graph") == ["acme.later", "core.graph"]
+    assert _ids("acme.later,core.execution_graph") == ["acme.later", "core.execution_graph"]
 
 
 def test_a_malformed_declaration_refuses_analyze_before_anything_runs(
@@ -253,7 +254,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
     with caplog.at_level(logging.DEBUG, logger="longpole"):
         assert _ids("core.*,acme.later") == [
             "core.critical_path",
-            "core.graph",
+            "core.execution_graph",
             "core.markdown",
             "core.perfetto",
             "core.schedule",

@@ -4,7 +4,7 @@ It is not built in: select it with ``--plugins "core.*,clang"``. CMake stores
 the trace of a compile only when the project passes ``-ftime-trace`` to Clang
 and CMake is 4.4 or newer; see ``docs/cmake-behaviors.md``.
 
-It reads the compile actions of ``core.graph`` and the trace of each compile
+It reads the compile actions of ``core.execution_graph`` and the trace of each compile
 command (``Command.trace``), and writes:
 
 - ``ext["clang"]`` on each compile action: the compiler, frontend, backend and
@@ -15,7 +15,7 @@ command (``Command.trace``), and writes:
 - the ``clang`` section, and the terminal and Markdown tables of that section
   (see :mod:`longpole.plugins.clang.render`).
 
-Example: the project of :mod:`longpole.plugins.core_graph`, in which main.c
+Example: the project of :mod:`longpole.plugins.core_execution_graph`, in which main.c
 includes the generated version.h:
 
     src/CMakeLists.txt

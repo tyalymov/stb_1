@@ -9,7 +9,7 @@ a test run, an install), and says why each link waited for the one before. It
 reads the actions, their targets and the waits, and writes the
 ``core.critical_path`` section of the report.
 
-Example: the project of :mod:`longpole.plugins.core_graph`, built with clang
+Example: the project of :mod:`longpole.plugins.core_execution_graph`, built with clang
 and analyzed with ``longpole analyze --store store --plugins 'core.*,clang'``. The
 plugin reads the build actions, each with its span in ms after
 ``cmake --build`` started, and the ``waited_for`` edges of
@@ -49,7 +49,7 @@ to 67 ms: 11 ms passed between each two of them:
     `-- test app_runs       app   model_start_ms   0  weight_ms 256  sum_ms 256
     install: lower_bound_ms 4, span_ms 4, sum_ms 4 (share 1.0)
     `-- install             -     model_start_ms   0  weight_ms   4  sum_ms  4
-    unattributed: none (core.graph gives version.h to app); unavailable: null
+    unattributed: none (core.execution_graph gives version.h to app); unavailable: null
 
 The build could not end before 201 ms with any number of cores; it took
 292 ms. The other 91 ms are the gaps between the actions of the chain and the
