@@ -4,28 +4,109 @@ It is not built in: select it with ``--plugins "core.*,clang"``. CMake stores
 the trace of a compile only when the project passes ``-ftime-trace`` to Clang
 and CMake is 4.4 or newer; see ``docs/cmake-behaviors.md``.
 
-It reads the trace of each compile command (``Command.trace``) and writes:
+It reads the compile actions of ``core.actions`` and the trace of each compile
+command (``Command.trace``), and writes:
 
 - ``ext["clang"]`` on each compile action: the compiler, frontend, backend and
   include totals, and every phase;
 - a ``clang.header`` node for each header, shared by all compiles;
 - a ``clang.includes`` edge from a compile action to each header it included,
-  with the time of that header in that compile. There are no edges between
-  headers: which header pulls in which differs from compile to compile
-  because of include guards.
+  with the time of that header in that compile;
+- the ``clang`` section, and the terminal and Markdown tables of that section
+  (see :mod:`longpole.plugins.clang.render`).
 
-All times are integer microseconds, as in the trace; a header that costs
-under a millisecond is the common case. The ``clang.includes`` edges have a
-type of their own so that no core plugin takes them for a dependency.
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom command
+that generates version.h, which main.c includes:
 
-A trace that cannot be used is a warning, not a failure: the plugin fails
-only on its own bugs.
+    src/CMakeLists.txt
+        add_custom_command(OUTPUT version.h ...)
+        add_library(util STATIC util.c)
+        add_executable(app main.c ${CMAKE_CURRENT_BINARY_DIR}/version.h)
+        target_include_directories(app PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+    src/main.c
+        #include "version.h"
+        ...
 
-Then it writes the ``clang`` section: headers ranked by their inclusive time
-added up over all compiles, the most expensive compiles, and the phases added
-up. The inclusive times of different headers overlap, because a header that
-includes another holds its time, so the column must not be summed; the self
-time is the one that adds up.
+built and measured as in that module, with clang and with ``-ftime-trace
+-ftime-trace-granularity=0`` in ``CMAKE_C_FLAGS`` so that the trace keeps every
+event, then analyzed and printed with:
+
+    longpole analyze --store store --plugins 'core.*,clang'
+    longpole export --store store --plugins 'core.*,clang'
+
+Before the plugin, the graph has the two compile actions, and the run has a
+trace for each compile command. ``@6890...`` is the File API id of the ``src``
+directory, shortened:
+
+    compile:util::@6890...:source:util.c  commands build:1
+    compile:app::@6890...:source:main.c   commands build:7
+
+    trace of build:7, main.c-83ce...json (140 events), among them:
+        {"name": "Source", "ph": "b", "ts": 1175, "args": {"detail": ".../build/version.h"}}
+        {"name": "Source", "ph": "e", "ts": 1178}
+        {"name": "Total ExecuteCompiler", "ph": "X", "dur": 2654}
+        {"name": "Total Frontend", "ph": "X", "dur": 550}
+        {"name": "Total Backend", "ph": "X", "dur": 972}
+        {"name": "Total Source", "ph": "X", "dur": 4}
+
+After it, each compile action has ``ext["clang"]``, and main.c has an edge to
+the one header it included:
+
+    compile:app::@6890...:source:main.c
+    |   ext {"compiler_us": 2654, "frontend_us": 550, "backend_us": 972, "headers_us": 4,
+    |        "headers": 1, "phases": [{"name": "Optimizer", "us": 377, "count": 1}, ...]}
+    `-- --clang.includes-->  clang.header:build:version.h
+            reason "compiling main.c spent 0.0 ms in version.h (-ftime-trace)"
+            fact command:build:7, ext {"us": 3, "self_us": 3, "count": 1}
+
+    compile:util::@6890...:source:util.c
+        ext {"compiler_us": 2418, "frontend_us": 404, "backend_us": 918, "headers_us": 2,
+             "headers": 0, "phases": [...]}
+
+The ``clang.header`` node holds only the header's path, ``{"root": "build",
+"path": "version.h"}``. The section ranks what the graph holds, and the export
+prints it (box characters drawn as ASCII, phases cut at ``...``):
+
+    clang: 2 compiles traced, 0 without a trace.
+
+    most expensive headers
+    header                                     |  total |   self | compiles |    max
+    -------------------------------------------+--------+--------+----------+-------
+    /private/tmp/lp-demo2-d/g0/build/version.h | 0.0 ms | 0.0 ms |        1 | 0.0 ms
+
+    Inclusive times of different headers overlap, because a header holds the time of the headers it
+    includes; do not add that column up. Self time adds up.
+
+    slowest compiles
+    compile                               |  total | frontend | backend | includes
+    --------------------------------------+--------+----------+---------+---------
+    /private/tmp/lp-demo2-d/g0/src/main.c | 2.7 ms |   0.6 ms |  1.0 ms |   0.0 ms
+    /private/tmp/lp-demo2-d/g0/src/util.c | 2.4 ms |   0.4 ms |  0.9 ms |   0.0 ms
+
+    phases: Optimizer 0.8 ms, ModuleToFunctionPassAdaptor 0.7 ms, ...
+
+With the default granularity of 500 us, as in ``-DCMAKE_C_FLAGS=-ftime-trace``
+alone, the 3 us of version.h is not written to the trace. The same project then
+gives no header node and no edge, and the section has the hint "the traces
+report include time but hold no include events: lower -ftime-trace-granularity
+(the default is 500 us)".
+
+The rules behind it:
+
+* There are no edges between headers: which header pulls in which differs from
+  compile to compile because of include guards.
+* The ``clang.includes`` edges have a type of their own so that no core plugin
+  takes them for a dependency.
+* All times are integer microseconds, as in the trace; a header that costs
+  under a millisecond is the common case.
+* The section ranks headers by their inclusive time added up over all
+  compiles, then the most expensive compiles, then the phases added up. The
+  inclusive times of different headers overlap, because a header that includes
+  another holds its time, so the column must not be summed; the self time is
+  the one that adds up.
+* A trace that cannot be used is a warning, not a failure: the plugin fails
+  only on its own bugs. So is a trace whose command belongs to no compile
+  action, and a second trace of one action.
 """
 
 from __future__ import annotations
