@@ -46,13 +46,9 @@ which ``longpole export`` draws as (table rules left out):
     name        time  runs  result  target  defined at
     app_runs  256 ms     1  passed  app     /private/tmp/lp-demo2/src/CMakeLists.txt:11
 
-The rules behind it:
-
-* The section is written from the graph: how many tests ran, which failed,
-  which were slowest and which the listing has but no session ran. A test that
-  ran with ``--repeat`` adds up its runs and passes or fails by the last one.
-  ``not_run`` is empty when the run has no test session, since then no test
-  was meant to run.
+A test that ran with ``--repeat`` adds up its runs and passes or fails by the
+last one. ``not_run`` is empty when the run has no test session, since then
+no test was meant to run.
 """
 
 from __future__ import annotations
@@ -136,54 +132,50 @@ class CoreTests:
     writes: tuple[str, ...] = ("section:core.tests",)
 
     def analyze(self, ctx: AnalyzeContext) -> tuple[str, ...]:
-        """Write the section from the test actions and the edges ``core.graph`` gave them."""
-        _write_section(ctx)
-        return ()
-
-
-def _write_section(ctx: AnalyzeContext) -> None:
-    """Add up the test actions and list the tests that never ran."""
-    run = ctx.run
-    commands = {c.id: c for c in run.commands}
-    names = {t.id: t.name for t in run.targets.nodes}
-    targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
-    owners: dict[str, str] = {}
-    for edge in ctx.edges("belongs_to"):
-        target = targets.get(edge.target)
-        if target is not None:
-            owners.setdefault(edge.source, names.get(target.target, target.target))
-    results: list[TestResult] = []
-    for action in ctx.nodes("action"):
-        if not isinstance(action, ActionNode) or action.kind != "test" or action.test is None:
-            continue
-        last = commands[action.commands[-1]]
-        defined = [e.reason.at[0] for e in ctx.edges("defined_in", source=action.id) if e.reason.at]
-        results.append(
-            TestResult(
-                name=action.test,
-                target=owners.get(action.id),
-                defined_at=defined[0] if defined else None,
-                runs=len(action.commands),
-                total_ms=sum(commands[c].duration_ms for c in action.commands),
-                passed=action.passed,
-                result=last.result,
+        """Add up the test actions and list the tests the listing has but no session ran."""
+        run = ctx.run
+        commands = {c.id: c for c in run.commands}
+        names = {t.id: t.name for t in run.targets.nodes}
+        targets = {t.id: t for t in ctx.nodes("target") if isinstance(t, TargetNode)}
+        owners: dict[str, str] = {}
+        for edge in ctx.edges("belongs_to"):
+            target = targets.get(edge.target)
+            if target is not None:
+                owners.setdefault(edge.source, names.get(target.target, target.target))
+        results: list[TestResult] = []
+        for action in ctx.nodes("action"):
+            if not isinstance(action, ActionNode) or action.kind != "test" or action.test is None:
+                continue
+            last = commands[action.commands[-1]]
+            edges = ctx.edges("defined_in", source=action.id)
+            defined = next((e.reason.at[0] for e in edges if e.reason.at), None)
+            results.append(
+                TestResult(
+                    name=action.test,
+                    target=owners.get(action.id),
+                    defined_at=defined,
+                    runs=len(action.commands),
+                    total_ms=sum(commands[c].duration_ms for c in action.commands),
+                    passed=action.passed,
+                    result=last.result,
+                )
             )
+        results.sort(key=lambda r: (-r.total_ms, r.name))
+        ran = {r.name for r in results}
+        has_session = any(s.kind == "test" for s in run.sessions)
+        missing = sorted({t.name for t in run.tests} - ran) if has_session else []
+        ctx.set_section(
+            TestsData(
+                count=len(results),
+                failed=sum(1 for r in results if r.passed is False),
+                total_ms=sum(r.total_ms for r in results),
+                slowest=tuple(results[: ctx.top]),
+                failures=tuple([r for r in results if r.passed is False][: ctx.top]),
+                not_run=tuple(missing[: ctx.top]),
+            ),
+            version=SECTION_VERSION,
         )
-    results.sort(key=lambda r: (-r.total_ms, r.name))
-    ran = {r.name for r in results}
-    has_session = any(s.kind == "test" for s in run.sessions)
-    missing = sorted({t.name for t in run.tests} - ran) if has_session else []
-    ctx.set_section(
-        TestsData(
-            count=len(results),
-            failed=sum(1 for r in results if r.passed is False),
-            total_ms=sum(r.total_ms for r in results),
-            slowest=tuple(results[: ctx.top]),
-            failures=tuple([r for r in results if r.passed is False][: ctx.top]),
-            not_run=tuple(missing[: ctx.top]),
-        ),
-        version=SECTION_VERSION,
-    )
+        return ()
 
 
 PLUGIN = CoreTests()

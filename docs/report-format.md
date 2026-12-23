@@ -174,8 +174,8 @@ cover every artifact.
 ## `core.tests`
 
 Version 1. The tests that ran and how they went. The plugin writes this
-section from the test actions and the edges `core.graph` gave them. When the plugin fails
-or is skipped, the report has no `core.tests` section.
+section from the test actions and the edges `core.graph` gave them. When the
+plugin fails or is skipped, the report has no `core.tests` section.
 
 | Key | Meaning |
 |-----|---------|
