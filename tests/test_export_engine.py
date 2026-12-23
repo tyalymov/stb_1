@@ -20,6 +20,7 @@ from longpole.model import PluginStatus
 from longpole.plugins.api import ExportContext, Plugin
 from longpole.report import Report, Section
 from tests.support.reports import report_of, sample_run
+from tests.support.runs import analysed, command, run_of
 
 
 @dataclass
@@ -161,6 +162,20 @@ def test_report_warnings_get_one_line_each() -> None:
     markdown, _ = _export(report, "markdown")
     assert markdown is not None and markdown.endswith(
         "\n\n- warning: one thing\n- warning: another\n"
+    )
+
+
+def test_a_core_warning_is_shown_after_the_runs_with_the_name_of_its_step() -> None:
+    """A compile with no target makes the graph step warn; the text says ``graph:``."""
+    run = replace(
+        run_of(command("build:1", "compile", source="a.c")), warnings=("tests not listed",)
+    )
+    report = analysed(run).report
+    message = "graph: build:1: a compile without a target or source; no action"
+    assert report.warnings == ("tests not listed", message)
+    text, _ = _export(report, "terminal")
+    assert text is not None and text.endswith(
+        f"\n\nwarning: tests not listed\nwarning: {message}\n"
     )
 
 

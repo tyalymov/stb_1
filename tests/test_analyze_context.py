@@ -611,6 +611,44 @@ def test_a_plugin_may_not_add_a_wait() -> None:
     assert result.graph.edges == ()
 
 
+def test_the_schedule_runs_after_the_plugins_and_uses_what_they_added() -> None:
+    """A header read that only a plugin knows gives a wait; inside the hook there are no waits.
+
+    The core alone sees the compile read ``main.c`` and the custom command
+    write ``version.h``, so it has no file wait between them. The plugin adds
+    the read of ``version.h``, and the schedule turns it into a wait. The
+    link gives the core a wait of its own, so a schedule that ran before the
+    plugins would show in the hook.
+    """
+    compile_ = compile_id("app::@1", RootedPath(root="source", path="main.c"))
+    seen: list[int] = []
+
+    def body(ctx: AnalyzeContext) -> None:
+        seen.append(len(ctx.edges("waited_for")))
+        header = ctx.file(RootedPath(root="build", path="version.h"))
+        ctx.add_edge(
+            "reads", header, compile_, origin="measured", reason=_reason("command:build:2")
+        )
+
+    run = run_of(
+        command("build:1", "custom", outputs=("version.h",)),
+        command("build:2", "compile", start=20, target="app", source="main.c", outputs=("main.o",)),
+        command("build:3", "link", start=40, target="app", outputs=("app",)),
+        targets=[target("app::@1", "app", type_="EXECUTABLE", artifacts=("app",))],
+    )
+    result = _analyze(Probe("acme.a", body), run=run)
+    assert _status(result, "acme.a").status == "ok"
+    assert seen == [0]
+    waits = {
+        (e.edge.source, e.edge.target): e.edge.reason.text
+        for e in result.graph.edges
+        if e.edge.type == "waited_for"
+    }
+    assert waits[(compile_, "custom:build:version.h")] == (
+        "compile main.c reads version.h, written by custom command version.h"
+    )
+
+
 @pytest.mark.parametrize("fails", [False, True])
 def test_a_reader_that_changes_what_it_read_changes_nothing_stored(fails: bool) -> None:
     """Reads return copies of attrs, ext and section, so no check or rollback is passed by.
