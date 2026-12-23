@@ -6,8 +6,33 @@ did, however many commands it took. This plugin is the first to run: it reads on
 ``ctx.run`` and writes the ``action`` and ``target`` nodes and the ``belongs_to``
 edges that every other analyzer starts from.
 
-Example, a ``cmake --build`` of a static library ``util`` and a program ``app``
-that links it, then ``ctest`` and ``cmake --install``. The run's commands::
+Example, a project of three files::
+
+    src/CMakeLists.txt
+        cmake_minimum_required(VERSION 4.3)
+        project(demo C)
+        add_library(util STATIC util.c)
+        add_executable(app main.c)
+        target_link_libraries(app PRIVATE util)
+        enable_testing()
+        add_test(NAME app_runs COMMAND app)
+        install(TARGETS app RUNTIME DESTINATION bin)
+    src/util.c
+        int util(void){return 0;}
+    src/main.c
+        int util(void);
+        int main(void){return util();}
+
+built and measured with::
+
+    longpole enable build --store store
+    cmake -S src -B build -G Ninja
+    cmake --build build
+    ctest --test-dir build
+    cmake --install build --prefix inst
+    longpole analyze --store store
+
+The run that ``analyze`` loads has one command for each snippet CMake wrote::
 
     id           role          target  command                               ms
     configure:0  configure     -       cmake -S src -B build -G Ninja       199
@@ -24,21 +49,42 @@ that links it, then ``ctest`` and ``cmake --install``. The run's commands::
     test:1       test          -       build/app  (test app_runs)           120
     install:0    cmakeInstall  -       cmake --install build --prefix inst    4
 
-become six actions, two targets and four edges::
+The plugin makes six actions and two targets out of them. An action of a compile or
+a link has a ``belongs_to`` edge to its target. The commands under an action are its
+``commands`` field, not edges. A "from" line names the line of
+``src/CMakeLists.txt`` behind the action; it is for the reader, the node does not
+hold it. ``@6890...`` is the File API id of the ``src`` directory, shortened::
 
-    action                      kind     commands                     outputs
-    compile:app:source:main.c   compile  build:1                      .../main.c.o
-    compile:util:source:util.c  compile  build:2                      .../util.c.o
-    link:util                   link     build:3 build:4 build:5      libutil.a
-                                         build:6
-    link:app                    link     build:7                      app
-    test:app_runs               test     test:1                       (passed)
-    install                     install  install:0
+    compile:app::@6890...:source:main.c  --belongs_to-->  target:app::@6890...
+    |   from add_executable(app main.c); output CMakeFiles/app.dir/main.c.o
+    `-- build:1  cc ... -c src/main.c
 
-    compile:app:source:main.c   --belongs_to-->  target:app   "build:1 names target app"
-    compile:util:source:util.c  --belongs_to-->  target:util  "build:2 names target util"
-    link:util                   --belongs_to-->  target:util  "build:3 names target util"
-    link:app                    --belongs_to-->  target:app   "build:7 names target app"
+    compile:util::@6890...:source:util.c  --belongs_to-->  target:util::@6890...
+    |   from add_library(util STATIC util.c); output CMakeFiles/util.dir/util.c.o
+    `-- build:2  cc ... -c src/util.c
+
+    link:util::@6890...  --belongs_to-->  target:util::@6890...
+    |   from add_library(util STATIC util.c); output libutil.a
+    |-- build:3  cmake -E rm -f libutil.a
+    |-- build:4  ar qc libutil.a util.c.o
+    |-- build:5  ranlib libutil.a
+    `-- build:6  cmake -E touch libutil.a
+
+    link:app::@6890...  --belongs_to-->  target:app::@6890...
+    |   from add_executable(app main.c) and target_link_libraries; output app
+    `-- build:7  cc ... -o app libutil.a
+
+    test:app_runs
+    |   from add_test(NAME app_runs COMMAND app); passed
+    `-- test:1  build/app
+
+    install
+    |   from install(TARGETS app ...)
+    `-- install:0  cmake --install build --prefix inst
+
+The wrappers ``configure:*``, ``build:0`` and ``test:0`` make no action. The reason
+of each edge names the first command of its action, as in "build:3 names target
+util".
 
 The rules behind it:
 
