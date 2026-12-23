@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from longpole.graphtypes import ActionNode
 from longpole.model import PluginStatus
 from longpole.plugins import clang
+from longpole.plugins.api import AnalyzeContext
 from longpole.plugins.clang import ID, NO_HEADERS_HINT, NO_TRACES_HINT
+from longpole.run import Command
 from tests.support.clang import discovered, total, trace, traced, two_traces
 from tests.support.runs import Analysed
 
@@ -45,7 +49,7 @@ def test_include_time_without_include_events_gives_the_granularity_hint(tmp_path
 
 
 def test_traces_of_files_without_includes_give_no_granularity_hint(tmp_path: Path) -> None:
-    """A trace with no include time at all (a C file, say) is not a granularity problem."""
+    """A trace with no include time at all is not a granularity problem."""
     result = traced(tmp_path, {1: trace()})
     assert _status(result).warnings == ()
 
@@ -54,11 +58,14 @@ def test_a_failure_after_the_graph_is_filled_leaves_nothing_of_the_plugin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Its header files, discovered reads and ext go; the report names the failure."""
+    add_trace = clang._add_trace  # pyright: ignore[reportPrivateUsage]
 
-    def boom(*args: object) -> list[str]:
-        raise RuntimeError("boom")
+    def boom(ctx: AnalyzeContext, action: ActionNode, command: Command, *rest: Any) -> None:
+        add_trace(ctx, action, command, *rest)
+        if command.id == "build:2":  # the last trace is in the graph
+            raise RuntimeError("boom")
 
-    monkeypatch.setattr(clang, "_hints", boom)
+    monkeypatch.setattr(clang, "_add_trace", boom)
     result = traced(tmp_path, two_traces())
     assert (_status(result).status, _status(result).message) == ("failed", "RuntimeError: boom")
     assert [e for e in result.graph.nodes if e.by == ID or ID in e.ext] == []

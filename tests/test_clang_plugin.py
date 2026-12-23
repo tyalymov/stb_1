@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -100,6 +101,44 @@ def test_a_relative_header_path_is_joined_to_the_compile_directory(tmp_path: Pat
     text = trace(*pair("../inc/x.h", 0, 10))
     result = traced(tmp_path, {1: text})
     assert ("file:external:/inc/x.h", "compile:app:source:a.cpp") in discovered(result)
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "header", "name"),
+    [
+        ("/s/include/x.h", "../s/include/x.h", "file:source:include/x.h", "x.h"),
+        ("/b/sub/../gen.h", "gen.h", "file:build:gen.h", "gen.h"),
+    ],
+    ids=["absolute-and-relative", "dotdot-and-relative"],
+)
+def test_two_spellings_of_one_header_are_one_read_with_the_times_added(
+    tmp_path: Path, first: str, second: str, header: str, name: str
+) -> None:
+    """The first spelling includes light.hpp, so its ``us`` and ``self_us`` differ.
+
+    The reason quotes the inclusive ``us`` of both spellings together.
+    """
+    text = trace(*pair(first, 0, 3000), *pair(LIGHT, 1000, 2000), *pair(second, 5000, 6500))
+    result = traced(tmp_path, {1: text})
+    reads = [e for e in result.graph.edges if e.edge.source == header]
+    assert len(reads) == 1
+    (read,) = reads
+    assert read.ext["clang"] == {"us": 4500, "self_us": 3500, "count": 2}
+    assert read.edge.reason.text == f"compiling a.cpp spent 4.5 ms in {name} (-ftime-trace)"
+
+
+def test_a_relative_header_without_a_compile_directory_is_skipped(tmp_path: Path) -> None:
+    """With no build tree in the header, a relative path has nothing to be joined to."""
+    file = tmp_path / "trace.json"
+    file.write_text(trace(*pair("x.h", 0, 10), *pair(LIGHT, 20, 30)), encoding="utf-8")
+    run = run_of(command("build:1", "compile", target="app", source="a.cpp", trace=file))
+    result = with_clang(replace(run, header=replace(run.header, tree=None)))
+    assert _status(result) == "ok"
+    (status,) = (p for p in result.report.plugins if p.id == "clang")
+    assert status.warnings == ("build:1: header x.h skipped, no base directory",)
+    assert list(discovered(result)) == [
+        ("file:source:include/light.hpp", "compile:app:source:a.cpp")
+    ]
 
 
 @pytest.mark.parametrize(

@@ -16,7 +16,9 @@ command (``Command.trace``), and writes:
 
 A header is a plain dependency of the compile in the graph. The times are an
 opaque blob in ``ext["clang"]``: longpole itself never reads them, and the
-plugin writes no section and draws nothing in export.
+plugin writes no section and draws nothing in export. Nothing writes the graph
+or its ``ext`` out yet, so today the one effect of the plugin outside the graph
+is the file-rule wait shown below.
 
 Example: the project of :mod:`longpole.core.graph`, in which main.c
 includes stdio.h and the generated version.h:
@@ -90,6 +92,12 @@ The rules behind it:
 * A header outside the source and build trees is a file node rooted
   ``external``. A header that is the compile's own source gets no edge, as the
   core already has that read as ``explicit``.
+* A header is rooted as the compiler spelled it: analyze does not resolve
+  paths, to keep the file system out of it. A header reached through a symlink,
+  or spelled in a different case on macOS, is a node apart from the output of
+  the command that wrote it, so the file rule does not find that writer.
+  Spellings that differ only by ``..`` or by being relative are one node, with
+  their times added up.
 * All times are integer microseconds, as in the trace; a header that costs
   under a millisecond is the common case.
 * ``us`` of a header is inclusive: it holds the time of the headers it
@@ -104,16 +112,16 @@ The rules behind it:
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
-from functools import lru_cache
+from collections.abc import Callable
+from dataclasses import asdict
+from functools import cache
 from pathlib import Path, PurePosixPath
 
 from longpole import __version__
 from longpole.graphtypes import ActionNode, Reason
 from longpole.paths import RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, AnalyzeContext
-from longpole.plugins.clang.trace import Include, TraceSummary, summarize
+from longpole.plugins.clang.trace import TraceSummary, summarize
 from longpole.run import Command
 
 ID = "clang"
@@ -127,21 +135,8 @@ NO_HEADERS_HINT = (
     "lower -ftime-trace-granularity (the default is 500 us)"
 )
 
-
-@dataclass(frozen=True, kw_only=True)
-class _Traced:
-    """What the trace of one compile measured.
-
-    Attributes:
-        action: The compile.
-        summary: The trace, summed up.
-        headers: Each header the compile read, its source left out, with the
-            times of every spelling of the header added up.
-    """
-
-    action: ActionNode
-    summary: TraceSummary
-    headers: dict[RootedPath, Include]
+_Times = tuple[int, int, int]
+"""``us``, ``self_us`` and ``count`` of one header in one compile, as in the edge's ``ext``."""
 
 
 class Clang:
@@ -165,10 +160,15 @@ class Clang:
             if isinstance(node, ActionNode) and node.kind == "compile"
         ]
         by_command = {command_id: node for node in compiles for command_id in node.commands}
+
         # Many compiles include the same headers, and rooting them was a third of the trace work.
-        rooted = lru_cache(maxsize=None)(ctx.run.roots.rooted)
+        @cache
+        def rooted(path: str, base: str) -> RootedPath:
+            return ctx.run.roots.rooted(path, base=base)
+
         warnings: list[str] = []
-        traced: dict[str, _Traced] = {}
+        traced: set[str] = set()
+        any_headers = any_include_time = False
         for command in ctx.run.commands:
             if command.trace is None:
                 continue
@@ -183,9 +183,18 @@ class Clang:
             else:
                 found = _read_trace(ctx, command.trace, command, action, rooted, warnings)
                 if found is not None:
-                    _add_trace(ctx, found, command)
-                    traced[action.id] = found
-        warnings.extend(_hints(list(traced.values())))
+                    summary, headers = found
+                    _add_trace(ctx, action, command, summary, headers)
+                    traced.add(action.id)
+                    any_headers = any_headers or bool(headers)
+                    any_include_time = any_include_time or bool(summary.headers_us)
+        if not traced:
+            warnings.append(NO_TRACES_HINT)
+        elif any_include_time and not any_headers:
+            # Clang counts its predefines (``<command line>``) as Source time, so even a file
+            # without includes reports a microsecond or two: the hint also fires for a project
+            # in which no file includes anything.
+            warnings.append(NO_HEADERS_HINT)
         return tuple(warnings)
 
 
@@ -194,10 +203,15 @@ def _read_trace(
     trace: Path,
     command: Command,
     action: ActionNode,
-    rooted: Callable[..., RootedPath],
+    rooted: Callable[[str, str], RootedPath],
     warnings: list[str],
-) -> _Traced | None:
-    """Read and sum up the trace of a compile command; ``None`` if it cannot be used."""
+) -> tuple[TraceSummary, dict[RootedPath, _Times]] | None:
+    """Read and sum up the trace of a compile command; ``None`` if it cannot be used.
+
+    Returns:
+        The summary, and the times of each header the compile read, its source
+        left out, with every spelling of one header added up.
+    """
     try:
         document = json.loads(trace.read_text(encoding="utf-8"))
         summary = summarize(document)
@@ -206,32 +220,28 @@ def _read_trace(
         warnings.append(f"trace of {command.id} skipped: {exc}")
         return None
     base = ctx.run.header.absolute(command.working_dir)
-    headers: dict[RootedPath, Include] = {}
+    headers: dict[RootedPath, _Times] = {}
     for include in summary.includes:
         try:
-            place = rooted(include.path, base=base)
+            place = rooted(include.path, base)
         except ValueError:  # a relative path, and the compile has no directory to join it to
             warnings.append(f"{command.id}: header {include.path} skipped, no base directory")
             continue
         if place == action.source:  # the core already has the compile reading its source
             continue
-        seen = headers.get(place)
-        headers[place] = (
-            include
-            if seen is None
-            else Include(
-                path=place.path,
-                us=seen.us + include.us,
-                self_us=seen.self_us + include.self_us,
-                count=seen.count + include.count,
-            )
-        )
-    return _Traced(action=action, summary=summary, headers=headers)
+        us, self_us, count = headers.get(place, (0, 0, 0))
+        headers[place] = (us + include.us, self_us + include.self_us, count + include.count)
+    return summary, headers
 
 
-def _add_trace(ctx: AnalyzeContext, traced: _Traced, command: Command) -> None:
+def _add_trace(
+    ctx: AnalyzeContext,
+    action: ActionNode,
+    command: Command,
+    summary: TraceSummary,
+    headers: dict[RootedPath, _Times],
+) -> None:
     """Write the compile's ``ext`` and a ``discovered`` read of each header it read."""
-    action, summary = traced.action, traced.summary
     ctx.set_ext(
         action.id,
         {
@@ -239,12 +249,12 @@ def _add_trace(ctx: AnalyzeContext, traced: _Traced, command: Command) -> None:
             "frontend_us": summary.frontend_us,
             "backend_us": summary.backend_us,
             "headers_us": summary.headers_us,
-            "headers": len(traced.headers),
+            "headers": len(headers),
             "phases": [asdict(phase) for phase in summary.phases],
         },
     )
     compiling = action.source.path if action.source else action.id
-    for path, include in traced.headers.items():
+    for path, (us, self_us, count) in headers.items():
         edge = ctx.add_edge(
             "reads",
             ctx.file(path),
@@ -253,23 +263,13 @@ def _add_trace(ctx: AnalyzeContext, traced: _Traced, command: Command) -> None:
             kind="discovered",
             reason=Reason(
                 text=(
-                    f"compiling {compiling} spent {include.us / 1000:.1f} ms "
+                    f"compiling {compiling} spent {us / 1000:.1f} ms "
                     f"in {PurePosixPath(path.path).name} (-ftime-trace)"
                 ),
                 facts=(f"command:{command.id}",),
             ),
         )
-        ctx.set_ext(edge, {"us": include.us, "self_us": include.self_us, "count": include.count})
-
-
-def _hints(traced: Sequence[_Traced]) -> list[str]:
-    """What to change when the traces hold nothing or no headers."""
-    if not traced:
-        return [NO_TRACES_HINT]
-    if not any(t.headers for t in traced) and any(t.summary.headers_us for t in traced):
-        # Without Total Source time, the compiles may simply be C files with no includes.
-        return [NO_HEADERS_HINT]
-    return []
+        ctx.set_ext(edge, {"us": us, "self_us": self_us, "count": count})
 
 
 PLUGIN = Clang()
