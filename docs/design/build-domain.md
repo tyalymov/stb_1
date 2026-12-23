@@ -5,7 +5,7 @@
 - [x] Ядро — код: `src/longpole/core/graph` и `core/analysis`, фиксированный порядок.
 - [x] Поля модели: `reads.kind`, `waited_for.cause`, `outcome`, `placement`, `phases`,
   `resource`, `uses`, `note`.
-- [ ] `clang`: заголовки как узлы `file` с рёбрами `reads` вида `discovered`.
+- [x] `clang`: заголовки как узлы `file` с рёбрами `reads` вида `discovered`.
 - [ ] Писатель и хук `enrich`.
 - [ ] Доки.
 
