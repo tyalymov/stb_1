@@ -1,18 +1,94 @@
 """The ``core.markdown`` plugin: the core report sections as a Markdown snapshot.
 
-GitHub renders a job summary and a check run's text as Markdown with tables,
-collapsible ``<details>`` blocks and Mermaid diagrams. A job summary is capped
-at about a megabyte, which the export stage's default budget fits; a check
-run's text is capped at 65,535 characters and needs a smaller budget. The
-snapshot leads with the numbers that decide whether to look further, draws each
-critical path as a Gantt chart, and folds the long tables away. ``ctx.rows``
-limits the rows of every table; when it is 0 the folded
-blocks are left out. The export stage lowers it until the whole document fits.
+``longpole export --markdown PATH`` writes the report for a CI job summary or a
+check run. GitHub renders both as Markdown with tables, collapsible
+``<details>`` blocks and Mermaid diagrams. This plugin draws the sections of the
+built-in analyzers for that ``markdown`` format: ``core.summary``,
+``core.critical_path``, ``core.utilization``, ``core.sizes``, ``core.tests`` and
+``core.timeline``. It reads only the report, never the graph. The snapshot leads
+with the numbers that decide whether to look further, draws each critical path as
+a Gantt chart, and folds the long tables away.
 
-A section this plugin does not know the version of, or whose data does not fit
-the section's shape, is left to the generic tree, and the plugin says so in a
-warning. It needs no other plugin: an analyzer that failed has no section, and the
-rest still draws.
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom command
+that generates version.h, built with clang and ``-ftime-trace``, then analyzed and
+written with:
+
+    longpole analyze --store store --plugins 'core.*,clang'
+    longpole export --store store --plugins 'core.*,clang' --markdown summary.md
+
+The report holds a section per analyzer; the build chain of
+``core.critical_path`` has five links, from ``util.c`` (26 ms) to ``app``
+(37 ms). The plugin writes this, shortened at ``...`` and with one long line
+wrapped:
+
+    ## longpole: build `2026-12-23_01-04-19.860`
+
+    `/private/tmp/lp-demo2/build`
+
+    **1.1 s** in sessions / 907 ms busy / 14 commands / critical path 256 ms (95% of the test span)
+
+    | session | span | busy | commands | failed |
+    |---|---|---|---|---|
+    | configure | 488 ms | 483 ms | 2 | 0 |
+    | build | 292 ms | 168 ms | 9 | 0 |
+    ...
+    <details><summary>Slowest targets</summary>
+
+    | name | time | commands | detail |
+    |---|---|---|---|
+    | `util` | 93 ms | 5 | 1 compile, 4 link |
+    | `app` | 75 ms | 3 | 1 custom, 1 compile, 1 link |
+
+    </details>
+    ...
+    ### Critical path
+
+    **build**: 201 ms lower bound, 69% of the 292 ms span. The session cannot finish
+    faster than this chain without changing what depends on what.
+
+    ```mermaid
+    gantt
+        dateFormat x
+        axisFormat %M:%S
+        section build
+        util compile (26 ms) :t0, 0, 26
+        util link (100 ms) :t1, 26, 126
+        app custom (9 ms) :t2, 126, 135
+        app compile (29 ms) :t3, 135, 164
+        app link (37 ms) :t4, 164, 201
+    ```
+
+    | target | kind | time | what | waited because |
+    |---|---|---|---|---|
+    | `util` | compile | 26 ms | `/private/tmp/lp-demo2/src/util.c` |  |
+    | `util` | link | 100 ms | `/private/tmp/lp-demo2/build/libutil.a` | link libutil.a reads ... |
+    ...
+    _Timeline: 14 commands, 7 actions, 6 waits; `longpole export --perfetto PATH` shows them._
+
+The headline separates its parts with a middle dot (U+00B7), written as ``/`` above.
+The ``clang`` section after the timeline line is drawn by the ``clang`` plugin, see
+:mod:`longpole.plugins.clang`.
+
+The rules behind it:
+
+* The headline adds up the sessions and names the longest critical path of any
+  session. Here that is the test chain, 256 ms, longer than the build chain.
+* Each chain is a Gantt chart of its links end to end at their model times, then a
+  table. Mermaid reads ``dateFormat x`` as milliseconds, so the bars start at 0. A
+  colon, comma, semicolon or ``#`` in a bar's label becomes a space, since Mermaid
+  would misread it.
+* Paths are shown absolute, joined with the roots of the build.
+* Size: a job summary is capped at about a megabyte, which the export stage's
+  default budget fits; a check run's text is capped at 65,535 characters and needs
+  a smaller budget. ``ctx.rows`` limits the rows of every table; when it is 0 the
+  folded blocks are left out. The export stage lowers it until the whole document
+  fits.
+* A section in a version this plugin does not know is left to the generic tree
+  of :mod:`longpole.export` without a word. A section in a known version whose
+  data does not fit its shape is left to the tree too, and the plugin says so in
+  a warning.
+* It needs no other plugin: an analyzer that failed has no section, and the rest
+  still draws.
 """
 
 from __future__ import annotations
