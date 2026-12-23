@@ -30,6 +30,8 @@ import path.
 from __future__ import annotations
 
 import json
+from copy import copy as shallow_copy
+from copy import deepcopy
 from dataclasses import replace
 from typing import Any, cast, get_args
 
@@ -363,6 +365,22 @@ class ExecutionGraph:
             data for _, _, _, data in found if _matches(data["edge"], type_, source, target)
         ]
         return tuple(data["edge"] for data in sorted(matching, key=lambda data: data["seq"]))
+
+    def copy(self) -> ExecutionGraph:
+        """A graph over the same run with the same nodes and edges, to change apart from this one.
+
+        Nodes and edges are frozen, so both graphs share them, and so the
+        indexes of the run, which nothing changes after they are built. Each
+        element's ``ext`` is copied, so a write to the copy, ``ext`` included,
+        leaves this graph as it was.
+        """
+        staged = shallow_copy(self)
+        staged._graph = self._graph.copy()
+        for _, data in staged._node_items():
+            data["ext"] = deepcopy(data["ext"])
+        for _, _, _, data in staged._edge_items():
+            data["ext"] = deepcopy(data["ext"])
+        return staged
 
     def discard(self, plugin_id: str) -> None:
         """Remove everything the plugin added or wrote: its edges, then its nodes, then its ext.

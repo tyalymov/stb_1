@@ -351,3 +351,45 @@ def test_a_note_or_ext_on_something_missing_is_refused() -> None:
         graph.set_ext("custom:#nope", {}, by="acme")
     with pytest.raises(PluginError, match="edge waited_for"):
         graph.set_ext(missing_edge, {}, by="acme")
+
+
+def _state(graph: ExecutionGraph) -> tuple[object, ...]:
+    """Everything a reader sees of a graph: nodes, edges, and the author and ext of each."""
+    elements: list[str | Edge] = [*(node.id for node in graph.nodes()), *graph.edges()]
+    return (
+        graph.nodes(),
+        graph.edges(),
+        [(graph.author(element), graph.ext(element)) for element in elements],
+    )
+
+
+def test_a_copy_has_the_same_nodes_edges_authors_and_ext() -> None:
+    """In the same order, over the same run."""
+    graph, first, second = _graph()
+    edge = graph.add_edge("waited_for", second, first, origin="modeled", reason=WHY, cause="order")
+    graph.file(build_file("x"), by="acme")
+    graph.set_ext(edge, {"n": [1]}, by="acme")
+    staged = graph.copy()
+    assert staged.run is graph.run
+    assert _state(staged) == _state(graph)
+
+
+def test_writes_to_a_copy_leave_the_original_as_it_was() -> None:
+    """Every kind of write, ext of the core's and a plugin's elements included."""
+    graph, first, second = _graph()
+    edge = graph.add_edge("waited_for", second, first, origin="modeled", reason=WHY, cause="order")
+    graph.set_ext(first, {"n": [1]}, by="acme")
+    before = _state(graph)
+
+    staged = graph.copy()
+    file = staged.file(build_file("x"), by="acme")
+    staged.add_edge("writes", first, file, origin="measured", reason=WHY, by="acme")
+    staged.add_node(_action("build:3"), by="acme")
+    staged.set_action(first, outcome="cache_hit", by="acme")
+    staged.set_note(edge, "late", by="acme")
+    staged.set_ext(first, {"n": [2]}, by="acme")
+    staged.set_ext(first, {"seen": True}, by="other")
+    staged.set_ext(edge, {"seen": True}, by="other")
+
+    assert _state(graph) == before
+    assert _state(staged) != before
