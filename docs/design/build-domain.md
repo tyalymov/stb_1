@@ -3,7 +3,7 @@
 Статус: согласовано на ревью 2026-12-23, делается.
 
 - [x] Ядро — код: `src/longpole/core/graph` и `core/analysis`, фиксированный порядок.
-- [ ] Поля модели: `reads.kind`, `waited_for.cause`, `outcome`, `placement`, `phases`,
+- [x] Поля модели: `reads.kind`, `waited_for.cause`, `outcome`, `placement`, `phases`,
   `resource`, `uses`, `note`.
 - [ ] `clang`: заголовки как узлы `file` с рёбрами `reads` вида `discovered`.
 - [ ] Писатель и хук `enrich`.
