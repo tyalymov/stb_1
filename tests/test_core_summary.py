@@ -168,7 +168,7 @@ def test_a_test_only_run_gets_the_configure_hint() -> None:
 
 
 def test_the_section_obeys_the_report_schema(tmp_path: Path) -> None:
-    """What the plugin writes is what the published schema describes."""
+    """What the core writes in this section is what the published schema describes."""
     write_report(tmp_path / REPORT_FILE, report_of(sample_run()))
     validate_report(tmp_path / REPORT_FILE)
 

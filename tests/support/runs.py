@@ -2,8 +2,8 @@
 
 :func:`analysed` runs the core around the plugins a test chooses, as
 ``analyze`` does. Tests read the warnings of the core through
-:func:`core_warnings`, and the statuses of their own plugins through
-:func:`plugin_statuses`.
+:func:`core_warnings`, and the statuses of their own plugins in
+``report.plugins``.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Literal
 from longpole.analyze import analyze_run
 from longpole.graph import ExecutionGraph
 from longpole.graphtypes import Edge, Node
-from longpole.model import BuildHeader, PluginStatus, Tree
+from longpole.model import BuildHeader, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins.api import AnalyzeHook
 from longpole.report import Report
@@ -264,8 +264,3 @@ def core_warnings(report: Report, step: Literal["graph", "schedule"]) -> tuple[s
     """The warnings of one core step, building the graph or the schedule, without the prefix."""
     prefix = f"{step}: "
     return tuple(w.removeprefix(prefix) for w in report.warnings if w.startswith(prefix))
-
-
-def plugin_statuses(report: Report) -> tuple[PluginStatus, ...]:
-    """The statuses of the plugins a test chose, in run order."""
-    return report.plugins

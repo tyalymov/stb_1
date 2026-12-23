@@ -1,7 +1,7 @@
 """The ``core.terminal`` plugin: the core report sections as plain-text tables.
 
 ``longpole export`` with no format option prints the report for a person at a
-terminal. This plugin draws the sections of the built-in analyzers for that
+terminal. This plugin draws the sections of the core for that
 ``terminal`` format, each in its own fragment: ``core.summary``,
 ``core.critical_path``, ``core.utilization``, ``core.sizes``, ``core.tests`` and
 ``core.timeline``. It reads only the report, never the graph, and writes text.
@@ -12,7 +12,7 @@ Example: the project of :mod:`longpole.core.graph`, built with clang and
     longpole analyze --store store --plugins 'core.*,clang'
     longpole export --store store --plugins 'core.*,clang'
 
-The report holds a section per analyzer. The one of ``core.critical_path`` has a
+The report holds a section per core step. The one of ``core.critical_path`` has a
 chain per session; the build chain starts like this (some fields left out):
 
     "chains": [{"session": "build", "lower_bound_ms": 201, "span_ms": 292, "links": [
@@ -69,7 +69,7 @@ The rules behind it:
   of :mod:`longpole.export` without a word. A section in a known version whose
   data does not fit its shape is left to the tree too, and the plugin says so in
   a warning.
-* It needs no other plugin: an analyzer that failed has no section, and the rest
+* It needs no other plugin: a section that is missing is left out, and the rest
   still draws.
 """
 

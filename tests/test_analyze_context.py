@@ -32,7 +32,7 @@ from longpole.run import (
     TargetGraph,
 )
 from tests.support.plugins import Probe
-from tests.support.runs import HEADER, Analysed, analysed, command, plugin_statuses, run_of, target
+from tests.support.runs import HEADER, Analysed, analysed, command, run_of, target
 
 OBJ = RootedPath(root="build", path="a.o")
 LIB = RootedPath(root="build", path="liba.a")
@@ -142,7 +142,7 @@ def _sections(report: Report) -> dict[str, Section]:
 
 
 def _status(result: Analysed, plugin_id: str) -> PluginStatus:
-    return next(s for s in plugin_statuses(result.report) if s.id == plugin_id)
+    return next(s for s in result.report.plugins if s.id == plugin_id)
 
 
 def test_a_plugin_reads_the_run_it_is_given_with_roots_that_never_resolve() -> None:
@@ -158,7 +158,7 @@ def test_a_plugin_reads_the_run_it_is_given_with_roots_that_never_resolve() -> N
     result = _analyze(Probe("acme.a", body))
     given = _run()
     assert seen == [replace(given, roots=replace(given.roots, resolve=False))]
-    assert [s.id for s in plugin_statuses(result.report)] == ["acme.a"]
+    assert [s.id for s in result.report.plugins] == ["acme.a"]
 
 
 def test_file_and_target_nodes_are_derived_from_the_run_and_the_same_for_everyone() -> None:
@@ -478,7 +478,7 @@ def test_a_plugin_writes_a_section_from_a_dataclass_or_plain_json() -> None:
     assert report.sections["acme.a"].data == {"names": ["a", "b"]}
     assert report.sections["acme.b"].data == {"n": [1, None]}
     assert report.header == HEADER
-    assert [s.status for s in plugin_statuses(report)] == ["ok", "ok"]
+    assert [s.status for s in report.plugins] == ["ok", "ok"]
 
 
 def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
@@ -567,7 +567,7 @@ def test_a_failed_plugins_section_is_dropped_before_the_next_plugin_runs() -> No
 
     report = _analyze(Probe("acme.a", writes_then_fails), Probe("acme.b", reads)).report
     assert _sections(report) == {}
-    assert [(s.id, s.status, s.message) for s in plugin_statuses(report)] == [
+    assert [(s.id, s.status, s.message) for s in report.plugins] == [
         ("acme.a", "failed", "RuntimeError: boom"),
         ("acme.b", "ok", None),
     ]
@@ -586,7 +586,7 @@ def test_plugins_run_in_id_order_and_a_section_is_there_for_the_later_ones() -> 
         seen.append(None if found is None else (found.version, found.data))
 
     report = _analyze(Probe("acme.b", reads), Probe("acme.a", writes)).report
-    assert [s.id for s in plugin_statuses(report)] == ["acme.a", "acme.b"]
+    assert [s.id for s in report.plugins] == ["acme.a", "acme.b"]
     assert seen == [(4, {"n": 3})]
 
 

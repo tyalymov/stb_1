@@ -217,7 +217,7 @@ def test_a_run_without_actions_says_so() -> None:
 
 
 def test_the_section_obeys_the_report_schema(tmp_path: Path) -> None:
-    """What the plugin writes is what the published schema describes."""
+    """What the core writes in this section is what the published schema describes."""
     write_report(tmp_path / REPORT_FILE, report_of(sample_run()))
     validate_report(tmp_path / REPORT_FILE)
 

@@ -95,7 +95,7 @@ The rules behind it:
 
 * There are no edges between headers: which header pulls in which differs from
   compile to compile because of include guards.
-* The ``clang.includes`` edges have a type of their own so that no core plugin
+* The ``clang.includes`` edges have a type of their own so that no core step
   takes them for a dependency.
 * All times are integer microseconds, as in the trace; a header that costs
   under a millisecond is the common case.

@@ -1,4 +1,4 @@
-"""The types of the execution graph plugins build over a run.
+"""The types of the execution graph that the core and the plugins build over a run.
 
 The graph has actions, files and targets as nodes, and edges that say how one
 led to another. Every edge records where its fact came from (measured, matched

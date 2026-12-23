@@ -1,9 +1,10 @@
 """The report: what ``longpole analyze`` finds in one build.
 
-``report.json`` names the build, holds one section per analyzer and one status
-per plugin. Export reads this file and nothing else, so a section must carry
-everything a renderer needs. ``docs/report-format.md`` describes the file;
-:func:`write_report` and :func:`read_report` are the only code that touches it.
+``report.json`` names the build, holds the core sections, one section per plugin
+that wrote one, and one status per plugin. Export reads this file and nothing
+else, so a section must carry everything a renderer needs.
+``docs/report-format.md`` describes the file; :func:`write_report` and
+:func:`read_report` are the only code that touches it.
 
 This module has no graph library in it, so plugins can import it cheaply.
 """
@@ -29,12 +30,12 @@ REPORT_FILE: Final = "report.json"
 
 @dataclass(frozen=True, kw_only=True)
 class Section:
-    """What one analyzer found.
+    """What one core step or plugin found.
 
     Attributes:
-        version: Format version of ``data``, declared by the analyzer. A renderer
+        version: Format version of ``data``, declared by its writer. A renderer
             draws the section its own way only if it knows this number.
-        data: Plain JSON, shaped as the analyzer's own documentation says.
+        data: Plain JSON, shaped as its writer's documentation says.
     """
 
     version: int
@@ -66,11 +67,11 @@ class Report:
 
 
 class ReportDraft:
-    """The sections the analyzers have written so far.
+    """The sections the plugins have written so far.
 
-    Each analyzer reaches it through its context, which fixes whose section it
+    Each plugin reaches it through its context, which fixes whose section it
     writes. A section is kept under its writer's id, so a plugin that failed
-    can be dropped whole: a report never holds half of an analyzer's output.
+    can be dropped whole: a report never holds half of a plugin's output.
     """
 
     def __init__(self) -> None:
@@ -104,7 +105,7 @@ def section_json(data: object) -> object:
     """Section data as plain JSON: a dataclass becomes its fields, tuples become lists.
 
     The value goes through ``json`` at once, so what cannot be stored fails
-    where the analyzer produced it, not when the report is written.
+    where it was produced, not when the report is written.
 
     Raises:
         TypeError: The data holds something JSON cannot carry.

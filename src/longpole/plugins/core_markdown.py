@@ -3,7 +3,7 @@
 ``longpole export --markdown PATH`` writes the report for a CI job summary or a
 check run. GitHub renders both as Markdown with tables, collapsible
 ``<details>`` blocks and Mermaid diagrams. This plugin draws the sections of the
-built-in analyzers for that ``markdown`` format: ``core.summary``,
+core for that ``markdown`` format: ``core.summary``,
 ``core.critical_path``, ``core.utilization``, ``core.sizes``, ``core.tests`` and
 ``core.timeline``. It reads only the report, never the graph. The snapshot leads
 with the numbers that decide whether to look further, draws each critical path as
@@ -15,7 +15,7 @@ Example: the project of :mod:`longpole.core.graph`, built with clang and
     longpole analyze --store store --plugins 'core.*,clang'
     longpole export --store store --plugins 'core.*,clang' --markdown summary.md
 
-The report holds a section per analyzer; the build chain of
+The report holds a section per core step; the build chain of
 ``core.critical_path`` has five links, from ``util.c`` (26 ms) to ``app``
 (37 ms). The plugin writes this, shortened at ``...`` and with one long line
 wrapped:
@@ -86,7 +86,7 @@ The rules behind it:
   of :mod:`longpole.export` without a word. A section in a known version whose
   data does not fit its shape is left to the tree too, and the plugin says so in
   a warning.
-* It needs no other plugin: an analyzer that failed has no section, and the rest
+* It needs no other plugin: a section that is missing is left out, and the rest
   still draws.
 """
 

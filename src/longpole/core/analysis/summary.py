@@ -9,7 +9,7 @@ action that belongs to it. Tests are left to ``core.tests``.
 
 It reads the sessions and commands of ``graph.run``, the ``action`` and
 ``target`` nodes and the ``belongs_to`` edges, and writes only its section.
-It also says when the run is missing something the other analyzers need, such
+It also says when the run is missing something the other sections need, such
 as a build recorded without its configure: ``hints`` holds those messages.
 
 Example: the project of :mod:`longpole.core.graph`, built with clang.
@@ -375,7 +375,7 @@ def _custom_name(action: ActionNode, commands: dict[str, Command]) -> str:
 
 
 def _hints(sessions: tuple[Session, ...]) -> tuple[str, ...]:
-    """The two setups that leave a run without what the analyzers need."""
+    """The two setups that leave a run without what the other sections need."""
     kinds = {session.kind for session in sessions}
     if not sessions:
         return (NO_BUILD_HINT,)

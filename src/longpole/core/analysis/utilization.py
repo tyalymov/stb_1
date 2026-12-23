@@ -123,9 +123,8 @@ class UtilizationData:
     sessions: tuple[SessionUtilization, ...]
 
 
-def section(graph: ExecutionGraph, *, top: int) -> UtilizationData:
+def section(graph: ExecutionGraph) -> UtilizationData:
     """Sweep the leaf commands of each session."""
-    del top  # every section takes it; this one has no list to cut
     found: list[SessionUtilization] = []
     for session in graph.run.sessions:
         leaves = [

@@ -174,7 +174,7 @@ def _draws(plugin: ExportHook, format: str) -> bool:
 def _joined(
     report: Report, format: str, draft: ExportDraft, *, rows: int | None, truncated: bool
 ) -> str:
-    """Put the sections in display order, then a line per analyzer not ok and per warning."""
+    """Put the sections in display order, then a line per plugin not ok and per warning."""
     parts: list[str] = []
     for section_id in display_order(report.sections):
         text = draft.drawn(section_id)

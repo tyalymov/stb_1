@@ -1,4 +1,4 @@
-"""A run: the records of one pass over a build tree, as plugins read them.
+"""A run: the records of one pass over a build tree, as the core and the plugins read them.
 
 A run holds sessions (one per stored operation of the pass), the target graph,
 one command per snippet, the test listing and the warnings raised while reading

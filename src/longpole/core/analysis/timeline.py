@@ -197,9 +197,8 @@ class TimelineData:
     sessions: tuple[SessionTimeline, ...]
 
 
-def section(graph: ExecutionGraph, *, top: int) -> TimelineData:
+def section(graph: ExecutionGraph) -> TimelineData:
     """Project the commands, actions and waits of every session."""
-    del top  # every section takes it; this one has no list to cut
     run = graph.run
     commands = {c.id: c for c in run.commands}
     names = {t.id: t.name for t in run.targets.nodes}

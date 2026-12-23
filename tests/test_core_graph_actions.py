@@ -205,7 +205,7 @@ def test_a_name_shared_by_two_targets_ties_no_commands() -> None:
 
 
 def test_the_same_key_in_two_sessions_is_two_actions() -> None:
-    """The later session's id gets a suffix, and the plugin says so."""
+    """The later session's id gets a suffix, and the graph step says so."""
     result = _analyze(
         run_of(
             command("build:1", "custom", start=0, outputs=("g.c",)),

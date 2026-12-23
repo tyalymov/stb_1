@@ -11,7 +11,6 @@ from tests.support.runs import (
     command,
     core_warnings,
     listed_test,
-    plugin_statuses,
     run_of,
     target,
 )
@@ -135,7 +134,7 @@ def test_a_failed_plugin_does_not_take_the_files_of_the_core_with_it() -> None:
         targets=[target("a::@1", "a")],
     )
     result = analysed(run, _FailsAfterTouchingFiles())
-    assert [(s.id, s.status) for s in plugin_statuses(result.report)] == [("acme.fails", "failed")]
+    assert [(s.id, s.status) for s in result.report.plugins] == [("acme.fails", "failed")]
     writes = {(e.edge.source, e.edge.target) for e in result.graph.edges if e.edge.type == "writes"}
     assert writes == {("compile:a::@1:source:a.c", "file:build:a.o")}
     assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {"core"}

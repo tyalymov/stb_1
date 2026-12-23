@@ -1,4 +1,4 @@
-"""A plugin may put a node of its own on a core edge; the core plugins look past it."""
+"""A plugin may put a node of its own on a core edge; the core looks past it."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import cast
 from longpole.graphtypes import ActionNode, PluginNode, Reason
 from longpole.plugins.api import AnalyzeContext
 from tests.support.reports import sample_run
-from tests.support.runs import analysed, plugin_statuses
+from tests.support.runs import analysed
 
 UNIT = "acme.pch.unit:all"
 
@@ -40,18 +40,18 @@ class Pch:
         return ()
 
 
-def test_core_plugins_give_the_same_graph_and_report_with_a_plugin_node_on_core_edges() -> None:
-    """Every core plugin stays ``ok``; its sections and edges are those of a run without ``Pch``.
+def test_the_core_gives_the_same_graph_and_report_with_a_plugin_node_on_core_edges() -> None:
+    """The core's sections and edges are those of a run without ``Pch``, which stays ``ok``.
 
-    The core plugins skip an edge end that is not of the type the edge has in
-    ``docs/graph.md``. The unit is read by every action but written by none,
-    so ``core.schedule`` adds no wait for it, and a custom command that
+    The core steps look past an edge end that is not of the type the edge
+    has in ``docs/graph.md``. The unit is read by every action but written by
+    none, so the schedule adds no wait for it, and a custom command that
     belongs only to the unit still belongs to no target.
     """
     alone = analysed(sample_run())
     shared = analysed(sample_run(), Pch())
 
-    assert [(s.id, s.status) for s in plugin_statuses(shared.report)] == [("acme.pch", "ok")]
+    assert [(s.id, s.status) for s in shared.report.plugins] == [("acme.pch", "ok")]
     assert shared.report.sections == alone.report.sections
     assert [e for e in shared.graph.edges if e.by != "acme.pch"] == list(alone.graph.edges)
     critical_path = cast("dict[str, object]", alone.report.sections["core.critical_path"].data)

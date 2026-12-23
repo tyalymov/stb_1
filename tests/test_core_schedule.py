@@ -1,4 +1,4 @@
-"""``core.schedule`` models waits from files, targets and ctest, each with its reason."""
+"""The schedule models waits from files, targets and ctest, each with its reason."""
 
 from __future__ import annotations
 
@@ -21,12 +21,10 @@ from tests.support.runs import (
 
 @dataclass
 class _Acme:
-    """A plugin with a step of its own that reads and writes a file the core plugins know."""
+    """A plugin with a step of its own that reads and writes a file the core knows."""
 
     reason: Reason
     id: str = "acme"
-    reads: tuple[str, ...] = ()
-    writes: tuple[str, ...] = ("acme.step", "file", "writes", "reads")
     version: str = "1"
     api_version: int = 1
 
@@ -270,7 +268,7 @@ def test_a_custom_command_waits_for_what_the_targets_of_its_target_end_with() ->
 
 
 def test_a_node_of_another_plugin_that_reads_or_writes_a_file_is_not_waited_for() -> None:
-    """Any plugin may add ``reads`` and ``writes``; core.schedule models actions only."""
+    """Any plugin may add ``reads`` and ``writes``; the schedule models actions only."""
     run = run_of(
         command("build:1", "compile", start=0, target="a", source="a.c", outputs=("a.o",)),
         command("build:2", "link", start=20, target="a", outputs=("liba.a",)),

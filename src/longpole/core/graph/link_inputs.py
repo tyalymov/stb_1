@@ -17,15 +17,11 @@ def add_link_inputs(
     """Add a matched ``reads`` edge from each object a target compiled to the target's link.
 
     A link's snippet does not record what it read, so the inputs are matched:
-    every output of a compile of the same target, as ``targets`` ties them.
-    Libraries of other targets get no edge; the schedule orders the link
-    after them from the File API's target dependencies. Objects of an
-    ``OBJECT`` library are not found yet.
-
-    Args:
-        graph: The graph being built.
-        actions: The actions of step 1.
-        targets: File API id of the target of a compile or a link, by action id.
+    every output of a compile of the same target. ``targets`` gives the File
+    API id of the target of each compile and link, by action id. Libraries of
+    other targets get no edge; the schedule orders the link after them from
+    the File API's target dependencies. Objects of an ``OBJECT`` library are
+    not found yet.
     """
     compiles: dict[str, list[ActionNode]] = {}
     for action in actions:

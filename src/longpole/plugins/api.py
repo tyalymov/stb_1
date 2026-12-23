@@ -217,7 +217,7 @@ class ExportContext:
     _out: ExportDraft
 
     def section(self, plugin_id: str) -> Section | None:
-        """The section an analyzer wrote, or ``None`` if it wrote none."""
+        """The section with this id, or ``None`` if there is none."""
         return self.report.sections.get(plugin_id)
 
     def render(self, section: str, text: str) -> None:

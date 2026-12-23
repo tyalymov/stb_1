@@ -27,7 +27,7 @@ from tests.support.schemas import report_errors
 
 
 def sample() -> Report:
-    """Two sections, one analyzer that failed, one that was skipped."""
+    """Two sections and four plugins, two of them failed."""
     return Report(
         header=BuildHeader(
             build="2026-12-17_10-15-00.123",
@@ -132,7 +132,7 @@ def test_the_report_of_a_store_without_a_build_fits_the_schema(tmp_path: Path) -
 
 
 def test_the_schema_leaves_section_data_open(tmp_path: Path) -> None:
-    """A section's shape is its analyzer's business; the envelope only wants a version."""
+    """A section's shape is its writer's business; the envelope only wants a version."""
     write_report(tmp_path / REPORT_FILE, sample())
     data = document(tmp_path / REPORT_FILE)
     data["sections"]["acme.other"] = {"version": 2, "data": [1, {"deep": None}]}
