@@ -1,15 +1,105 @@
 """The ``core.schedule`` plugin: what each action waited for, and why.
 
-It adds ``waited_for`` edges, from the waiter to what it waited for, using
-the semantics of Ninja and no limit on cores, so a longest path over them is
-a lower bound of the build time. Every edge is modeled and carries a reason
-that leads to facts in the run. Three rules, strongest reason first:
+The actions of a run say what ran and when. They do not say what had to end
+before an action could start. This plugin adds that as ``waited_for`` edges,
+from the waiter to what it waited for, using the semantics of Ninja and no
+limit on cores, so a longest path over them is a lower bound of the build
+time. Every edge is modeled and carries a reason that leads to facts in the
+run. It reads the actions and targets of ``core.actions``, the ``belongs_to``,
+``reads`` and ``writes`` edges that other plugins added, and the target graph
+of the File API in ``ctx.run``. :mod:`longpole.plugins.core_critical_path`
+finds the longest chain over the edges it writes.
 
-* file: an action that reads a file waits for the action that wrote it;
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom
+command that generates version.h, built with clang. The parts that matter
+here:
+
+    src/CMakeLists.txt
+        add_custom_command(OUTPUT version.h
+          COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/version.h.in version.h
+          DEPENDS version.h.in)
+        add_library(util STATIC util.c)
+        add_executable(app main.c ${CMAKE_CURRENT_BINARY_DIR}/version.h)
+        target_include_directories(app PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+        target_link_libraries(app PRIVATE util)                  # line 9
+        enable_testing()
+        add_test(NAME app_runs COMMAND app)
+    src/main.c
+        #include "version.h"
+
+The plugin reads the actions, each with its span: from the start of its first
+command to the end of its last, in ms after ``cmake --build`` started.
+``@6890...`` is the File API id of the ``src`` directory, shortened:
+
+    action                                start   end
+    compile:util::@6890...:source:util.c     23    49
+    link:util::@6890...                      67   167
+    custom:build:version.h                  182   191
+    compile:app::@6890...:source:main.c     205   234
+    link:app::@6890...                      249   286
+    test:app_runs                           426   682
+    install                                 798   802
+
+and the edges that earlier plugins added:
+
+    belongs_to   compile util.c, link util                        --> target util
+                 custom version.h, compile main.c, link app,
+                 test app_runs                                    --> target app
+    writes       compile util.c   --> CMakeFiles/util.dir/util.c.o
+                 link util        --> libutil.a
+                 custom version.h --> version.h
+                 compile main.c   --> CMakeFiles/app.dir/main.c.o
+                 link app         --> app
+    reads        util.c.o --> link util;  main.c.o --> link app;  app --> test app_runs
+
+The target graph of ``ctx.run`` has three edges, all from line 9:
+``target_edge:0`` app links util, ``target_edge:1`` app compiles with util and
+``target_edge:2`` app depends on util. Nothing records that main.c includes
+version.h as a ``reads`` edge.
+
+The plugin adds six ``waited_for`` edges. Under each is the rule that gave it,
+the reason text and the facts of the reason:
+
+    link:util::@6890...  --waited_for-->  compile:util::@6890...:source:util.c
+    |   file: link libutil.a reads CMakeFiles/util.dir/util.c.o, written by compile util.c
+    `-- command:build:1, command:build:2
+
+    custom:build:version.h  --waited_for-->  link:util::@6890...
+    |   target: app links util (CMakeLists.txt:9 target_link_libraries);
+    |   custom command version.h is a command of app
+    `-- target_edge:2, target_edge:0, command:build:6
+
+    compile:app::@6890...:source:main.c  --waited_for-->  custom:build:version.h
+    |   target: compile main.c waits for custom command version.h, a command of its own target
+    `-- command:build:6, target:app::@6890...
+
+    link:app::@6890...  --waited_for-->  compile:app::@6890...:source:main.c
+    |   file: link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c
+    `-- command:build:7, command:build:8
+
+    link:app::@6890...  --waited_for-->  link:util::@6890...
+    |   target: app links util (CMakeLists.txt:9 target_link_libraries)
+    `-- target_edge:2, target_edge:0
+
+    test:app_runs  --waited_for-->  link:app::@6890...
+    |   file: test app_runs reads app, written by link app
+    `-- test:app_runs, command:build:8
+
+The compile of main.c has no edge to the link of util: Ninja orders a compile
+only after the custom commands of the targets it depends on, and util has
+none. It still waits for that link through version.h, which the generated
+``build.ninja`` orders after ``libutil.a``. The measured times agree with
+every edge, and there is no cycle, so the plugin gives no warning. The edge
+of the test crosses from the test session to the build session;
+``core.critical_path`` keeps only the waits inside one session.
+
+The rules behind it, strongest reason first:
+
+* file: an action that reads a file waits for the action that wrote it.
 * target: a compile waits for the custom commands of its target and of the
   generated sources and utility commands of every target CMake orders it after;
   a link and a custom command wait for what those targets end with; a build
-  event runs before or after its target's link, whichever its times say;
+  event runs before or after its target's link, whichever its times say.
 * session: tests that ran one after another, as ``ctest`` does without
   ``-j``, each waited for the one before.
 
