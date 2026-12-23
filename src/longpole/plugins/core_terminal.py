@@ -1,13 +1,77 @@
 """The ``core.terminal`` plugin: the core report sections as plain-text tables.
 
-It draws the sections of the built-in analyzers for the ``terminal`` format,
-each in its own fragment. A section it does not know the version of, or whose
-data does not fit the section's shape, is left to the generic tree, and the
-plugin says so in a warning. It needs no other plugin: an analyzer that failed has
-no section, and the rest still draws.
+``longpole export`` with no format option prints the report for a person at a
+terminal. This plugin draws the sections of the built-in analyzers for that
+``terminal`` format, each in its own fragment: ``core.summary``,
+``core.critical_path``, ``core.utilization``, ``core.sizes``, ``core.tests`` and
+``core.timeline``. It reads only the report, never the graph, and writes text.
 
-Paths are shown absolute, joined with the roots of the build, and a directory
-that every path of one table shares moves into the table's caption.
+Example: the project of :mod:`longpole.plugins.core_actions` with a custom command
+that generates version.h, built with clang and ``-ftime-trace``, then analyzed and
+printed with:
+
+    longpole analyze --store store --plugins 'core.*,clang'
+    longpole export --store store --plugins 'core.*,clang'
+
+The report holds a section per analyzer. The one of ``core.critical_path`` has a
+chain per session; the build chain starts like this (some fields left out):
+
+    "chains": [{"session": "build", "lower_bound_ms": 201, "span_ms": 292, "links": [
+        {"kind": "compile", "target": "util", "weight_ms": 26,
+         "name": "util.c", "path": {"root": "source", "path": "util.c"},
+         "waited": null},
+        {"kind": "link", "target": "util", "weight_ms": 100,
+         "name": "libutil.a", "path": {"root": "build", "path": "libutil.a"},
+         "waited": {"text": "link libutil.a reads CMakeFiles/util.dir/util.c.o,
+                             written by compile util.c", ...}},
+        ...
+
+The plugin prints it as a table. Here is an excerpt of the output, with ASCII
+lines in place of the box characters and the long reasons cut at ``...``:
+
+    build 2026-12-23_01-04-19.860
+    key: 2026-12-23_01-04-19.0711_5ec3bc
+    build dir: /private/tmp/lp-demo2/build
+    source dir: /private/tmp/lp-demo2/src
+
+    sessions
+    session   |   span |   busy | commands | failed
+    ----------+--------+--------+----------+-------
+    configure | 488 ms | 483 ms |        2 |      0
+    build     | 292 ms | 168 ms |        9 |      0
+    test      | 270 ms | 256 ms |        2 |      0
+    install   |   4 ms |   0 ms |        1 |      0
+    ...
+    critical path, build: 201 ms lower bound, 69% of the 292 ms span (under /private/tmp/lp-demo2)
+    target | kind    |   time | what            | waited because
+    -------+---------+--------+-----------------+--------------------------------------------
+    util   | compile |  26 ms | src/util.c      |
+    util   | link    | 100 ms | build/libutil.a | link libutil.a reads CMakeFiles/util.dir/...
+    app    | custom  |   9 ms | build/version.h | app links util (CMakeLists.txt:9 ...
+    app    | compile |  29 ms | src/main.c      | compile main.c waits for custom command ...
+    app    | link    |  37 ms | build/app       | link app reads CMakeFiles/app.dir/main.c.o...
+    ...
+    tests: 1 ran, 256 ms in total
+    ...
+    timeline: 14 commands, 7 actions, 6 waits; `longpole export --perfetto PATH` shows them
+
+The ``clang`` section at the end of the same output is drawn by the ``clang``
+plugin, see :mod:`longpole.plugins.clang`.
+
+The rules behind it:
+
+* Paths are shown absolute, joined with the roots of the build. A directory that
+  every path of one table shares moves into the table's caption: above,
+  ``/private/tmp/lp-demo2`` leaves ``src/util.c`` and ``build/libutil.a``.
+* A reason gets the CMake line it came from appended, as ``(CMakeLists.txt:9)``,
+  unless its text names that line already, as the custom command's reason does.
+* The timeline is for Perfetto, not for reading, so it gets one line of counts.
+* A section in a version this plugin does not know is left to the generic tree
+  of :mod:`longpole.export` without a word. A section in a known version whose
+  data does not fit its shape is left to the tree too, and the plugin says so in
+  a warning.
+* It needs no other plugin: an analyzer that failed has no section, and the rest
+  still draws.
 """
 
 from __future__ import annotations
