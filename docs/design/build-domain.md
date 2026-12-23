@@ -6,7 +6,7 @@
 - [x] Поля модели: `reads.kind`, `waited_for.cause`, `outcome`, `placement`, `phases`,
   `resource`, `uses`, `note`.
 - [x] `clang`: заголовки как узлы `file` с рёбрами `reads` вида `discovered`.
-- [ ] Писатель и хук `enrich`.
+- [x] Писатель и хук `enrich`; `--plugins` по умолчанию пуст и выбирает только плагины вне ядра.
 - [ ] Доки.
 
 Остальные файлы `docs/` описывают код как он есть, этот — куда он идёт дальше.
