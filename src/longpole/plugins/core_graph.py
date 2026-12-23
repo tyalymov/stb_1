@@ -133,7 +133,9 @@ fixed order:
 
 Step 1 comes first because every other step starts from its actions. It hands
 them to the later steps as :class:`Action` values, so no step reads the
-graph and the plugin declares no reads. Steps 2 to 5 need only those actions
+graph and the plugin declares no reads. For the same reason, steps 2 to 5 see
+only the actions of step 1. A plugin that adds actions of its own adds their
+edges too. Steps 2 to 5 need only those actions
 and ``ctx.run``, so their order changes no edge; it is fixed so that the
 graph is built the same way every time. The warnings of all steps go out
 together. A step that raises fails the whole plugin, and the engine removes

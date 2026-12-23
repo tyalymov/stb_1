@@ -219,10 +219,12 @@ ties go by id ([plugins.md](plugins.md#order)).
 | `core.timeline` | `action`, `target`, `belongs_to`, `waited_for` | `section:core.timeline` | Every command with its times, and the waits. |
 | `core.utilization` | none | `section:core.utilization` | How many commands ran at once. It reads only the run. |
 
-`core.graph` reads nothing, so no plugin has to run before it. A
-`target` is written by every plugin that asks for the node of a target,
-because the node is made the first time a plugin asks for it.
-`tests/test_plugin_guide.py` checks this table against the plugins.
+`core.graph` reads nothing, so no plugin has to run before it. It adds files
+and edges only for the actions it made itself; a plugin that adds actions of
+its own adds their edges too. A `target` is written by every plugin that asks
+for the node of a target, because the node is made the first time a plugin
+asks for it. `tests/test_plugin_guide.py` checks this table against the
+plugins.
 
 No plugin reads a command line. Links between commands come from CMake's own
 facts: the target graph, the test listing and the outputs the snippets
