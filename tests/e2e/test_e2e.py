@@ -12,8 +12,12 @@ run.
 On a mismatch the test fails with the expected path, a unified diff, and the
 actual text written next to the expected file as
 ``<stem>.<id>.actual<suffix>``; a passing run deletes that file.
-``--update-expected`` writes the expected files instead; it runs without
-``-n``, so two combinations that share a file but disagree are caught.
+``--update-expected`` writes the expected files instead; ``conftest.py``
+refuses it with ``-n``, so two combinations that share a file but disagree
+are caught.
+
+Before normalizing, the test checks that the report names the CMake version
+of the combination, because normalizing masks that version.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import assert_never, cast
 
 import pytest
 
@@ -32,15 +37,15 @@ from longpole.cli import main
 from longpole.store import Store
 from tests.conftest import PROJECTS
 from tests.e2e import launcher
-from tests.e2e.cases import Combination, load_cases
+from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, load_cases
 from tests.e2e.normalize import normalize
 from tests.support.cmake import CMakeProject
 from tests.support.tools import require_tool
 
 COMBINATIONS = load_cases(PROJECTS)
 LAUNCHER = Path(launcher.__file__)
-BUILD_TOOLS = {"Ninja": "ninja", "Ninja Multi-Config": "ninja", "Unix Makefiles": "make"}
-CXX_NAMES = {"gcc": "g++", "clang": "clang++"}
+# Tools CMake finds by itself and writes into the cache; reports name them by path.
+CACHED_TOOLS = {"CMAKE_AR": "<ar>", "CMAKE_RANLIB": "<ranlib>"}
 
 # Expected file -> (text, combination id) written by --update-expected in this session.
 _written: dict[Path, tuple[str, str]] = {}
@@ -64,34 +69,35 @@ class Tools:
 
 @dataclass(frozen=True, kw_only=True)
 class Layout:
-    """Where one combination's files go inside its temp directory."""
+    """Where one combination's files go inside its temp directory.
+
+    Attributes:
+        root: The temp directory.
+        source: The copy of the project.
+        build: The build tree.
+        store: The longpole store, given to ``enable`` and ``analyze``.
+        prefix: The install prefix.
+        sleep: The launcher's table of sleeps.
+    """
 
     root: Path
+    source: Path
+    build: Path
+    store: Path
+    prefix: Path
+    sleep: Path
 
-    @property
-    def source(self) -> Path:
-        """The copy of the project."""
-        return self.root / "src"
-
-    @property
-    def build(self) -> Path:
-        """The build tree."""
-        return self.root / "build"
-
-    @property
-    def store(self) -> Path:
-        """The longpole store, given to ``enable`` and ``analyze``."""
-        return self.root / "store"
-
-    @property
-    def prefix(self) -> Path:
-        """The install prefix."""
-        return self.root / "prefix"
-
-    @property
-    def sleep(self) -> Path:
-        """The launcher's table of sleeps."""
-        return self.root / "sleep.json"
+    @classmethod
+    def under(cls, root: Path) -> Layout:
+        """The layout inside ``root``."""
+        return cls(
+            root=root,
+            source=root / "src",
+            build=root / "build",
+            store=root / "store",
+            prefix=root / "prefix",
+            sleep=root / "sleep.json",
+        )
 
 
 @pytest.mark.e2e
@@ -105,13 +111,12 @@ def test_e2e(
 ) -> None:
     """The normalized report and exports of one combination match its expected files."""
     update = bool(request.config.getoption("--update-expected"))
-    if update and "PYTEST_XDIST_WORKER" in os.environ:
-        pytest.fail("--update-expected runs without -n, to catch disagreeing shared files")
     tools = _tools(combination)
-    layout = Layout(root=tmp_path)
+    layout = Layout.under(tmp_path)
     _build(combination, tools, layout, monkeypatch)
     outputs = _outputs(combination, layout)
     capsys.readouterr()  # the report went to stdout too; a failure shows the diff instead
+    _check_cmake_version(combination, outputs[0][1])
     paths = _placeholders(tools, layout)
     failures = [
         failure
@@ -143,7 +148,7 @@ def _build(
         layout.source,
         ignore=shutil.ignore_patterns("case.toml", "expected"),
     )
-    layout.sleep.write_text(json.dumps(combination.sleep), encoding="utf-8")
+    layout.sleep.write_text(json.dumps(dict(combination.sleep)), encoding="utf-8")
     # The versioned cmake first, so `enable` asks it which query to write; the
     # venv next, so CMake finds `longpole capture` for the callback.
     search = [str(tools.cmake.parent), str(Path(sys.executable).parent), os.environ["PATH"]]
@@ -157,6 +162,8 @@ def _build(
         build_dir=layout.build,
         cmake=tools.cmake,
         generator=combination.generator,
+        # The runner never installs the callback stub that writes here:
+        # `longpole enable` writes the query, and the store gets the data.
         capture_root=layout.root / "capture",
     )
     for step in combination.steps:
@@ -172,7 +179,7 @@ def _build(
             case "install":
                 project.install(layout.prefix)
             case _:
-                raise AssertionError(f"cases.py let an unknown step through: {step}")
+                assert_never(step)
 
 
 def _compiler_options(tools: Tools, layout: Layout) -> list[str]:
@@ -207,6 +214,18 @@ def _outputs(combination: Combination, layout: Layout) -> list[tuple[Path, objec
     return outputs
 
 
+def _check_cmake_version(combination: Combination, report: object) -> None:
+    """Fail unless the report names the combination's CMake; normalizing masks the version."""
+    header = cast(dict[str, dict[str, dict[str, object]]], report)["header"]
+    recorded = header["tree"]["cmake_version"]
+    if recorded != combination.cmake:
+        pytest.fail(
+            f"{combination.id}: the report was made with CMake {recorded}, "
+            f"but the combination asks for {combination.cmake}",
+            pytrace=False,
+        )
+
+
 def _placeholders(tools: Tools, layout: Layout) -> dict[Path, str]:
     """Every path a report can hold for this run, with the placeholder it becomes."""
     python = Path(sys.executable)
@@ -222,11 +241,27 @@ def _placeholders(tools: Tools, layout: Layout) -> dict[Path, str]:
         python.resolve(): "<python>",
         tools.cmake.parent: "<cmake-bin>",
     }
-    for compiler, placeholder in ((tools.cc, "<cc>"), (tools.cxx, "<cxx>")):
-        if compiler is not None:
-            paths[compiler] = placeholder
-            paths[compiler.resolve()] = placeholder
+    found = [(tools.cc, "<cc>"), (tools.cxx, "<cxx>")]
+    found += [(path, CACHED_TOOLS[name]) for name, path in _cached_tools(layout.build).items()]
+    for tool, placeholder in found:
+        if tool is not None:
+            paths[tool] = placeholder
+            paths[tool.resolve()] = placeholder
     return paths
+
+
+def _cached_tools(build: Path) -> dict[str, Path]:
+    """The paths of :data:`CACHED_TOOLS` in the build's ``CMakeCache.txt``, those it has."""
+    cache = build / "CMakeCache.txt"
+    if not cache.is_file():
+        return {}
+    tools: dict[str, Path] = {}
+    for line in cache.read_text(encoding="utf-8").splitlines():
+        name, _, value = line.partition("=")
+        name = name.partition(":")[0]
+        if name in CACHED_TOOLS and value.startswith("/"):
+            tools[name] = Path(value)
+    return tools
 
 
 def _check(expected: Path, text: str, combination_id: str, update: bool) -> str | None:
@@ -235,12 +270,12 @@ def _check(expected: Path, text: str, combination_id: str, update: bool) -> str 
     Returns the failure message, which starts with the expected path, or ``None``.
     """
     actual = expected.with_name(f"{expected.stem}.{combination_id}.actual{expected.suffix}")
+    expected.parent.mkdir(parents=True, exist_ok=True)
     if update:
         earlier = _written.get(expected)
         if earlier is not None and earlier[0] != text:
             return f"{expected}: {earlier[1]} and {combination_id} differ; split the file"
         _written[expected] = (text, combination_id)
-        expected.parent.mkdir(parents=True, exist_ok=True)
         expected.write_text(text, encoding="utf-8")
         actual.unlink(missing_ok=True)
         return None

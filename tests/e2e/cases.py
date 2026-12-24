@@ -26,20 +26,24 @@ import itertools
 import re
 import string
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast, get_args
 
 CASE_FILE = "case.toml"
 AXES = ("cmake", "generator", "compiler")
 OUTPUTS = ("report", "perfetto")
 RUN_KEYS = frozenset({*AXES, *OUTPUTS, "steps", "configure", "analyze", "label"})
 TOP_KEYS = RUN_KEYS | {"sleep", "run"}
-STEPS = frozenset({"configure", "build", "clean", "test", "install"})
-GENERATORS = frozenset({"Ninja", "Unix Makefiles", "Ninja Multi-Config"})
+Step = Literal["configure", "build", "clean", "test", "install"]
+STEPS: tuple[Step, ...] = get_args(Step)
+# Generator name -> the build tool it drives.
+BUILD_TOOLS = {"Ninja": "ninja", "Ninja Multi-Config": "ninja", "Unix Makefiles": "make"}
+# Compiler family -> the name of its C++ driver; ``gcc-14`` goes with ``g++-14``.
+CXX_NAMES = {"gcc": "g++", "clang": "clang++"}
 CMAKE_VERSION = re.compile(r"\d+\.\d+\.\d+")
-COMPILER = re.compile(r"(gcc|clang)-\d+")
+COMPILER = re.compile(rf"({'|'.join(CXX_NAMES)})-\d+")
 LABEL = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
@@ -73,10 +77,10 @@ class Combination:
     generator: str
     compiler: str | None
     label: str | None
-    steps: tuple[str, ...]
+    steps: tuple[Step, ...]
     configure: tuple[str, ...]
     analyze: tuple[str, ...]
-    sleep: dict[str, int]
+    sleep: Mapping[str, int]
     report: Path
     perfetto: Path | None
 
@@ -112,13 +116,13 @@ def load_cases(projects: Path) -> list[Combination]:
         for path in sorted(projects.glob(f"*/{CASE_FILE}"))
         for combination in load_case(path)
     ]
-    seen: dict[str, Combination] = {}
+    seen: set[str] = set()
     for combination in combinations:
         if combination.id in seen:
             raise CaseError(
                 f"{combination.directory / CASE_FILE}: id {combination.id} is used twice"
             )
-        seen[combination.id] = combination
+        seen.add(combination.id)
     return combinations
 
 
@@ -155,20 +159,23 @@ def _combinations(directory: Path, document: dict[str, Any]) -> list[Combination
     return combinations
 
 
-def _expand(directory: Path, settings: dict[str, Any], sleep: dict[str, int]) -> list[Combination]:
+def _expand(
+    directory: Path, settings: dict[str, Any], sleep: Mapping[str, int]
+) -> list[Combination]:
     cmakes = _axis(settings, "cmake", CMAKE_VERSION.fullmatch)
-    generators = _axis(settings, "generator", lambda value: value in GENERATORS)
+    generators = _axis(settings, "generator", lambda value: value in BUILD_TOOLS)
     compilers: list[str | None] = [None]
     if "compiler" in settings:
         compilers = [*_axis(settings, "compiler", COMPILER.fullmatch)]
     label = _optional_string(settings, "label")
     if label is not None and not LABEL.fullmatch(label):
         raise CaseError(f"label {label!r} must be lowercase words joined by dashes")
-    steps = _strings(settings, "steps")
-    if not steps:
+    names = _strings(settings, "steps")
+    if not names:
         raise CaseError("steps must name at least one step")
-    if unknown := sorted(set(steps) - STEPS):
+    if unknown := sorted(set(names) - set(STEPS)):
         raise CaseError(f"unknown steps {unknown}; known: {sorted(STEPS)}")
+    steps = cast(tuple[Step, ...], names)
     configure, analyze = _strings(settings, "configure"), _strings(settings, "analyze")
     report = _optional_string(settings, "report")
     if report is None:
@@ -251,7 +258,7 @@ def _optional_string(settings: dict[str, Any], key: str) -> str | None:
     return value
 
 
-def _sleep(value: object) -> dict[str, int]:
+def _sleep(value: object) -> Mapping[str, int]:
     """The ``[sleep]`` table: output file name to whole milliseconds."""
     if not isinstance(value, dict):
         raise CaseError("sleep must be a table")

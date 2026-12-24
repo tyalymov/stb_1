@@ -33,6 +33,19 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    """Refuse ``--update-expected`` with ``-n``.
+
+    A serial run sees every combination that shares an expected file, so it
+    catches two that disagree; xdist workers would overwrite each other.
+
+    Raises:
+        pytest.UsageError: Both options were given.
+    """
+    if config.getoption("--update-expected") and config.getoption("numprocesses", None):
+        raise pytest.UsageError("--update-expected runs without -n")
+
+
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Give every test its own home, CMake config and ccache directories, and drop build settings.

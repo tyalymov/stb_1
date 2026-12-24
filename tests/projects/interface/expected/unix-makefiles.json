@@ -415,7 +415,7 @@
               },
               {
                 "argv": [
-                  "/usr/bin/ar",
+                  "<ar>",
                   "qc",
                   "libdeep.a",
                   "CMakeFiles/deep.dir/deep.c.o"
@@ -438,7 +438,7 @@
               },
               {
                 "argv": [
-                  "/usr/bin/ranlib",
+                  "<ranlib>",
                   "libdeep.a"
                 ],
                 "duration_ms": "<ms>",

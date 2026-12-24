@@ -26,7 +26,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 
-def sleep_for(table: Mapping[str, float], argv: Sequence[str]) -> float:
+def sleep_for(table: Mapping[str, int], argv: Sequence[str]) -> float:
     """Seconds to sleep before ``argv``: the table's milliseconds for its ``-o`` file name, or 0."""
     output: str | None = None
     for index, arg in enumerate(argv):
