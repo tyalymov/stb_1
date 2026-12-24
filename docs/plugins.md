@@ -9,8 +9,9 @@ in two stages ([graph.md](graph.md#stages) shows all of them):
 1. Enrich. The `analyze` command calls it between the graph and the
    analysis. A plugin adds to the graph what it knows of the run: nodes,
    edges and attributes of the model, notes and its own `ext` data.
-2. Export. In the `export` command, a plugin gets the stored report. Today
-   an export hook cannot do useful work: see [Export](#export).
+2. Export. In the `export` command, a plugin gets the stored report. The
+   export hook of a plugin you add cannot draw a section or write the
+   document yet: see [Export](#export).
 
 The built-in exporters `core.terminal`, `core.markdown` and `core.perfetto`
 keep their `core.` ids, but they are plugins with an export hook, not part of
@@ -76,7 +77,7 @@ $ pipx inject longpole acme-longpole
 ## Select plugins
 
 `analyze` and `export` take `--plugins`, a list of glob masks. The README
-describes the masks and the ones longpole refuses
+says how longpole reads the masks and which masks it refuses
 ([README.md](../README.md#plugins)). The default selects no plugin. Masks
 choose only among plugins outside the core, so they never select the built-in
 exporters.
@@ -203,13 +204,14 @@ Export reads `report.json` and nothing else. `ExportContext` has:
   section. The report must have that section, and only one plugin may draw it.
 - `write(text)`: for `perfetto`, write the whole document. One plugin writes it.
 
-An export hook cannot do useful work yet. The built-in exporters always run,
-and they draw every section of the report and write the Perfetto document.
-Plugins write no sections, so the report has no section that is left for a
-plugin to draw. Each section and the document take one plugin only. So when a
-plugin draws a section or writes the document, it clashes with a built-in
-exporter, and whichever of the two runs second in id order fails.
-Here the plugin `acme.draw` draws `core.summary` for the terminal:
+The export hook of a plugin you add cannot draw a section or write the
+document yet. The built-in exporters always run, and they draw every section
+of the report and write the Perfetto document. Plugins write no sections, so
+the report has no section that is left for a plugin to draw. Each section and
+the document take one plugin only. So when a plugin draws a section or writes
+the document, it clashes with a built-in exporter, and whichever of the two
+runs second in id order fails. Here the plugin `acme.draw` draws
+`core.summary` for the terminal:
 
 ```console
 $ longpole export --plugins acme.draw

@@ -41,7 +41,8 @@ The plugin opens the `trace` file of each compile command
   compile, and its reason names the time and the trace:
   `compiling main.c spent 0.0 ms in version.h (-ftime-trace)`. A header that
   is the compile's own source gets no edge, because the core already has that
-  read as `explicit`.
+  read as `explicit`. When a plugin that ran before has already added a
+  `reads` edge for the pair, that edge stays as it is, without clang's times.
 - `ext["clang"]` on each of those edges: `us`, `self_us` and `count`.
 - `ext["clang"]` on each compile action: `compiler_us`, `frontend_us`,
   `backend_us`, `headers_us`, the number of `headers`, and every phase
@@ -51,15 +52,15 @@ A header is a plain dependency of the compile in the graph. There are no
 edges between headers: which header pulls in which differs from compile to
 compile because of include guards.
 
-The plugin writes no section of the report, and longpole treats
-`ext["clang"]` as opaque data ([../plugins.md](../plugins.md#ext)). All
-times in it are integer microseconds, as in the trace. `us` of a header is inclusive: it holds the
-time of the headers it includes, so the `us` of different headers must not be
-added up. `self_us` leaves out the headers a header includes directly, and
+The plugin writes no section of the report, and longpole treats `ext["clang"]`
+as opaque data ([../plugins.md](../plugins.md#ext)). All times in it are
+integer microseconds, as in the trace. `us` of a header is inclusive: it holds
+the time of the headers it includes, so the `us` of different headers must not
+be added up. `self_us` leaves out the headers a header includes directly, and
 does add up. `headers_us` is Clang's own total for includes (`Total Source`).
 Clang leaves some includes out of it, so it need not equal the sum over the
-edges. The time of a header also varies from one trace to the next, so
-compare ranks and ratios, not exact numbers.
+edges. The time of a header also varies from one trace to the next, so compare
+ranks and ratios, not exact numbers.
 
 ## What it changes in the report
 

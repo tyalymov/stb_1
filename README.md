@@ -263,8 +263,9 @@ graph in between. What ships with longpole:
 | `clang` | adds the headers each compile read, from Clang's `-ftime-trace` | when selected: `--plugins clang` |
 
 `analyze` and `export` take `--plugins`, a comma-separated list of glob
-masks. The default is empty: no plugin runs, only the core. A mask adds the
-plugins it matches, and `-mask` removes them. Write `--plugins=MASKS` when
+masks. The default is empty: no plugin runs, only the core. The masks are
+read left to right: a mask adds the plugins it matches, and `-mask` removes
+the ones it matches from what was added so far. Write `--plugins=MASKS` when
 the list starts with `-`. `analyze` runs the `enrich` hook of each selected
 plugin, `export` its `export` hook.
 
@@ -273,8 +274,9 @@ longpole analyze --plugins clang                 # the core and clang
 longpole analyze --plugins "acme.*,-acme.slow"   # every acme plugin but one
 ```
 
-Masks choose only among plugins outside the core, so a mask that names the
-core is refused:
+longpole refuses an empty mask (`a,,b`, a trailing comma or a lone `-`) and
+a mask with a `"` or a space inside it. Masks choose only among plugins
+outside the core, so a mask that names the core is refused too:
 
 ```
 $ longpole analyze --plugins "core.*,clang"

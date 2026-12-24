@@ -61,7 +61,10 @@ the core sections, such as a wait it causes on the critical path.
 ## Sections
 
 A section is `{"version": <integer>, "data": <JSON>}`. Sections are written
-sorted by id, so the same findings always give the same file.
+sorted by id, so the same findings always give the same file. The terminal
+and Markdown exports show them in another order: the core sections first, as
+`core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`,
+`core.tests` and `core.timeline`, then any other section by id.
 
 `version` is the format version of that section's `data`, declared by the
 core step that writes it. It is not the longpole version. A renderer draws a

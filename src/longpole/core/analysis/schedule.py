@@ -10,9 +10,8 @@ run. It reads the actions and targets, the ``belongs_to``, ``reads`` and
 graph of the File API in ``graph.run``. :mod:`longpole.core.analysis.critical_path`
 finds the longest chain over the edges it writes.
 
-Example: the project of :mod:`longpole.core.graph`, built with clang
-and analyzed with ``longpole analyze --store store --plugins clang``. The
-parts that matter here:
+Example: the project of :mod:`longpole.core.graph`, built with clang and
+analyzed with ``longpole analyze --store store``. The parts that matter here:
 
     src/CMakeLists.txt
         add_custom_command(OUTPUT version.h
