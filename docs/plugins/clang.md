@@ -2,92 +2,113 @@
 
 How plugins work in general: [../plugins.md](../plugins.md).
 
-`clang` shows where Clang spends its compile time and which headers cost the
-most. It reads the `-ftime-trace` file of each compile. It is installed with
-longpole but not built in, so you select it.
+`clang` reads the `-ftime-trace` file of each compile and adds what it
+measured to the execution graph: the headers each compile read, and where
+Clang spent its time. It is installed with longpole but not built in, so you
+select it.
 
 ## Turn it on
 
 1. Use CMake 4.4 or newer. `longpole enable` and the CMake module ask
-   CMake for `compileTrace`, and the callback stores each compile's trace with its build.
-   Older CMake writes no trace file, and the section says so in a hint.
+   CMake for `compileTrace`, and the callback stores each compile's trace
+   with its build. Older CMake writes no trace file, and the plugin then
+   warns.
 2. Pass `-ftime-trace` to Clang yourself, for example
    `-DCMAKE_CXX_FLAGS=-ftime-trace`. CMake never adds the flag. AppleClang
    accepts it too.
-3. Add `clang` to the selection of `analyze` and `export`:
+3. Select `clang` in `analyze`:
 
    ```console
-   $ longpole analyze --plugins "core.*,clang"
-   $ longpole export  --plugins "core.*,clang"
+   $ longpole analyze --plugins clang
    ```
 
-`analyze` runs the plugin once. It adds what the traces measured to the
-graph, then writes the `clang` section from it. When the plugin fails, nothing
-it added is kept, and the report has no `clang` section.
-
-The plugin reads `action`, `clang.header`, `clang.includes` and `ext:clang`,
-and writes `clang.header`, `clang.includes`, `ext:clang` and `section:clang`
-([../plugins.md](../plugins.md#reads-and-writes)). Of the core data it reads
-only the actions, so with `core.*` it runs right after `core.execution_graph`. It
-reads its own headers, edges and `ext` back to build the section.
-
-In `export`, `--plugins=clang` alone draws only the `clang` section.
-
-## Granularity
-
-Clang writes an include only when it took longer than
-`-ftime-trace-granularity`, 500 microseconds by default. With the default, a
-small project often has no include events, and the section then shows the hint
-"the traces report include time but hold no include events". Lower the value
-to see more headers.
-
-`-ftime-trace-granularity=0` keeps every include, and the cost is large: 200
-translation units that include standard library headers gave about 198,000
-include edges. The default granularity keeps about a fifth of the include
-pairs. For a large build use the default or a value of 100 to 500
-microseconds; keep 0 for a small project or a single target.
+`analyze` runs the plugin once, after the core has built the graph and
+before the core analyses it. When the plugin fails, nothing it added is kept,
+and the report is the same as without it, apart from its status in
+`plugins`. The plugin has no export hook, so `export` needs no `--plugins`
+for it.
 
 ## What the plugin adds to the graph
 
 The plugin opens the `trace` file of each compile command
 ([../graph.md](../graph.md#compile-traces)) and writes:
 
+- A `file` node for each header a compile read. A header in the source or
+  the build tree is rooted there, so a header the build wrote is the node of
+  that output. A header outside both trees, such as a system header, is rooted
+  `external`.
+- A `reads` edge of kind `discovered` from each header to each compile that
+  read it. Its origin is `measured`, its fact is `command:<id>` of the
+  compile, and its reason names the time and the trace:
+  `compiling main.c spent 0.0 ms in version.h (-ftime-trace)`. A header that
+  is the compile's own source gets no edge, because the core already has that
+  read as `explicit`.
+- `ext["clang"]` on each of those edges: `us`, `self_us` and `count`.
 - `ext["clang"]` on each compile action: `compiler_us`, `frontend_us`,
-  `backend_us`, `headers_us`, the number of `headers`, and every
-  phase (`phases`: `name`, `us`, `count`; about 50 names per compile). A total the trace lacks is `null`.
-- A `clang.header` node per header, shared by all compiles. Its id is
-  `clang.header:<root>:<path>`, and `attrs.path` is the rooted path.
-- A `clang.includes` edge from the compile action to each header it included,
-  with origin `measured`, the fact `command:<id>` of the compile, and
-  `ext["clang"]` of `us`, `self_us` and `count`.
-  There are no edges between headers: which header pulls in which differs from
-  compile to compile.
+  `backend_us`, `headers_us`, the number of `headers`, and every phase
+  (`phases`: `name`, `us`, `count`). A total the trace lacks is `null`.
 
-A trace that cannot be used is a warning: a missing file, bad JSON, a second
-trace for one compile. The plugin fails only on its own bugs.
+A header is a plain dependency of the compile in the graph. There are no
+edges between headers: which header pulls in which differs from compile to
+compile because of include guards.
 
-## The section
+The `ext["clang"]` data is an opaque blob: longpole itself never reads it,
+and the plugin writes no section of the report. All times in it are integer
+microseconds, as in the trace. `us` of a header is inclusive: it holds the
+time of the headers it includes, so the `us` of different headers must not be
+added up. `self_us` leaves out the headers a header includes directly, and
+does add up. `headers_us` is Clang's own total for includes (`Total Source`).
+Clang leaves some includes out of it, so it need not equal the sum over the
+edges. The time of a header also varies from one trace to the next, so
+compare ranks and ratios, not exact numbers.
 
-Analyze writes the section `clang`, version 1. All times are integer
-microseconds.
+## What it changes in the report
 
-| Key | Meaning |
-|-----|---------|
-| `traced`, `untraced` | Compile actions with and without a trace. |
-| `headers` | Headers by total inclusive time, at most `--top`: `path`, `total_us`, `self_us`, `tus` (compiles in which the include survived the granularity), `max_us`, `worst` (action id of that compile). |
-| `compiles` | Compiles by compiler time: `action`, `source`, `compiler_us`, `frontend_us`, `backend_us`, `headers_us`. |
-| `phases` | Phases added up over all compiles: `name`, `us`, `count`. |
-| `hints` | What to change when the section is empty or thin. |
+The schedule's file rule takes every `reads` edge
+([../graph.md](../graph.md#waits)). So a compile that read a header the build
+wrote waits for the command that wrote it, and the critical path can change.
+Take a small project in which `main.c` includes `version.h`, and a custom
+command of the same target writes `version.h`. Without the plugin, the compile waits for it by the
+target rule, cause `order`:
+`compile main.c waits for custom command version.h, a command of its own target`.
+With the plugin and a trace that keeps every include, it waits by the file
+rule, cause `data`:
+`compile main.c reads version.h, written by custom command version.h`.
 
-`headers_us` is Clang's own total for includes (`Total Source`). Clang leaves
-some includes out of it, so it need not equal the sum over the header edges.
-A header that includes itself is counted once for the outermost entry.
+The plugin roots a header as the compiler spelled it, and `analyze` does not
+resolve paths, to keep the file system out of it. Spellings that differ only
+by `..` or by being relative are one node, with their times added up. A
+header reached through a symlink, or spelled in a different case on macOS, is
+a node apart from the output of the command that wrote it. Then the file rule
+does not find that writer, and the compile waits by the target rule only.
 
-The inclusive time of a header holds the time of the headers it includes, so
-the `total_us` of different headers overlap and the column must not be added
-up. `self_us` leaves out the headers a header includes directly, and does add
-up. The time of a header is also taken from one trace to the next, so compare
-ranks and ratios, not exact numbers.
+## Granularity
 
-Export draws the section as a table in the terminal and in Markdown. A section
-of a version the plugin does not know is shown as a generic tree.
+Clang writes an include only when it took longer than
+`-ftime-trace-granularity`, 500 microseconds by default. With the default, a
+small project often has few include events or none. In the small project
+above, the default leaves `main.c` reading 15 system headers and not
+`version.h`, so its wait stays on the target rule. Lower the value to see more headers.
+
+`-ftime-trace-granularity=0` keeps every include, and the cost is large: 200
+translation units that include standard library headers gave about 198,000
+header edges. The default granularity keeps about a fifth of the include
+pairs. For a large build use the default or a value of 100 to 500
+microseconds; keep 0 for a small project or a single target.
+
+## Warnings
+
+The plugin returns warnings, which go to its entry in the report's `plugins`
+and to standard error. It fails only on its own bugs. These give a warning:
+
+- a trace that cannot be used: a missing file, bad JSON, another format;
+- a trace whose command belongs to no compile action, and a second trace of
+  one compile;
+- a relative header path when the compile has no directory to join it to;
+- no trace at all, or include time in the traces but no include events.
+  The warnings say what to change:
+
+  ```text
+  no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; `longpole enable` already asks for compileTrace
+  the traces report include time but hold no include events: lower -ftime-trace-granularity (the default is 500 us)
+  ```
