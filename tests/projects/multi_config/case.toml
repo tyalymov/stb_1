@@ -1,0 +1,18 @@
+# Ninja Multi-Config, configured for its three configurations and built
+# for Release only. core.c compiles for 1500 ms and main.c for 600 ms, and
+# app links for 300 ms. The archive of core has no sleep, so core.c is
+# 600 ms slower than main.c and the link together, which keeps core first
+# among the targets.
+steps = ["configure", "build"]
+build = ["--config", "Release"]
+
+[sleep]
+"core.c.o" = 1500
+"main.c.o" = 600
+"app" = 300
+
+[[run]]
+cmake = ["4.3.6", "4.4.5", "4.5.1"]
+generator = "Ninja Multi-Config"
+compiler = "gcc-14"
+report = "expected/{generator}.json"
