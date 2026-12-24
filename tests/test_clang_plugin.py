@@ -11,9 +11,11 @@ from typing import Any
 import pytest
 
 from longpole.graph import CORE
-from longpole.paths import PathRoots
+from longpole.graphtypes import Reason
+from longpole.paths import PathRoots, RootedPath
 from longpole.plugins import registry
-from longpole.plugins.clang import NO_TRACES_HINT
+from longpole.plugins.api import EnrichContext
+from longpole.plugins.clang import NO_TRACES_HINT, PLUGIN
 from tests.support.clang import (
     LIGHT,
     discovered,
@@ -24,7 +26,8 @@ from tests.support.clang import (
     two_traces,
     with_clang,
 )
-from tests.support.runs import Analysed, command, run_of
+from tests.support.plugins import Probe
+from tests.support.runs import Analysed, analysed, command, run_of
 
 
 def _status(result: Analysed) -> str:
@@ -75,6 +78,31 @@ def test_a_header_the_build_wrote_is_read_through_the_core_node(tmp_path: Path) 
     assert list(discovered(result)) == [("file:build:gen.h", "compile:app:source:a.cpp")]
     (node,) = (e for e in result.graph.nodes if e.node.id == "file:build:gen.h")
     assert node.by == CORE
+
+
+def test_a_header_read_another_plugin_added_keeps_that_edge(tmp_path: Path) -> None:
+    """The graph takes one reads edge per pair, so clang skips the pair and stays ok."""
+    file = tmp_path / "trace.json"
+    file.write_text(trace(*pair(LIGHT, 0, 10)), encoding="utf-8")
+    compile_ = "compile:app:source:a.cpp"
+
+    def add_read(ctx: EnrichContext) -> None:
+        ctx.add_edge(
+            "reads",
+            ctx.file(RootedPath(root="source", path="include/light.hpp")),
+            compile_,
+            origin="matched",
+            kind="discovered",
+            reason=Reason(text="a.cpp includes light.hpp", facts=("command:build:1",)),
+        )
+
+    run = run_of(command("build:1", "compile", target="app", source="a.cpp", trace=file))
+    result = analysed(run, Probe("acme.headers", add_read), PLUGIN)
+    assert _status(result) == "ok"
+    (edge,) = discovered(result).values()
+    assert (edge.by, edge.ext) == ("acme.headers", {})
+    action = next(e for e in result.graph.nodes if e.node.id == compile_)
+    assert action.ext["clang"]["headers"] == 1  # pyright: ignore[reportIndexIssue]
 
 
 def test_the_compiles_own_source_in_the_trace_gets_no_discovered_read(tmp_path: Path) -> None:

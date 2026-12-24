@@ -73,7 +73,7 @@ class PluginError(LongpoleError):
     provided by several packages. These messages name the plugin.
 
     The context of a running plugin raises it too: in analyze for what the
-    graph or the report refuses, in export for text the plugin may not draw.
+    graph refuses, in export for text the plugin may not draw.
     That fails the plugin, not the command.
     """
 

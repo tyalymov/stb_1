@@ -241,7 +241,11 @@ def _add_trace(
     summary: TraceSummary,
     headers: dict[RootedPath, _Times],
 ) -> None:
-    """Write the compile's ``ext`` and a ``discovered`` read of each header it read."""
+    """Write the compile's ``ext`` and a ``discovered`` read of each header it read.
+
+    A header that already has a ``reads`` edge to the compile keeps that edge,
+    without clang's times.
+    """
     ctx.set_ext(
         action.id,
         {
@@ -255,9 +259,13 @@ def _add_trace(
     )
     compiling = action.source.path if action.source else action.id
     for path, (us, self_us, count) in headers.items():
+        header = ctx.file(path)
+        # The graph takes one reads edge per pair; a plugin that ran earlier may have added it.
+        if ctx.edges("reads", source=header, target=action.id):
+            continue
         edge = ctx.add_edge(
             "reads",
-            ctx.file(path),
+            header,
             action.id,
             origin="measured",
             kind="discovered",
