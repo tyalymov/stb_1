@@ -1,0 +1,261 @@
+"""Build every combination of every test project and compare its outputs with the expected files.
+
+A combination comes from a project's ``case.toml`` (see ``cases.py``). The
+test copies the project into its own temp directory, builds it with the
+named CMake, generator and compiler under ``longpole enable``, analyzes the
+build, normalizes the report and the exports (see ``normalize.py``) and
+compares each with its expected file. Builds and tests run on one job, and
+the launcher (``launcher.py``) sleeps before the compiles and links the case
+names, so the order of the steps and the critical path are the same on every
+run.
+
+On a mismatch the test fails with the expected path, a unified diff, and the
+actual text written next to the expected file as
+``<stem>.<id>.actual<suffix>``; a passing run deletes that file.
+``--update-expected`` writes the expected files instead; it runs without
+``-n``, so two combinations that share a file but disagree are caught.
+"""
+
+from __future__ import annotations
+
+import difflib
+import json
+import os
+import shutil
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from longpole.cli import main
+from longpole.store import Store
+from tests.conftest import PROJECTS
+from tests.e2e import launcher
+from tests.e2e.cases import Combination, load_cases
+from tests.e2e.normalize import normalize
+from tests.support.cmake import CMakeProject
+from tests.support.tools import require_tool
+
+COMBINATIONS = load_cases(PROJECTS)
+LAUNCHER = Path(launcher.__file__)
+BUILD_TOOLS = {"Ninja": "ninja", "Ninja Multi-Config": "ninja", "Unix Makefiles": "make"}
+CXX_NAMES = {"gcc": "g++", "clang": "clang++"}
+
+# Expected file -> (text, combination id) written by --update-expected in this session.
+_written: dict[Path, tuple[str, str]] = {}
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tools:
+    """The programs one combination runs, as found on ``PATH``.
+
+    Attributes:
+        cmake: The ``cmake`` of the combination's version, symlinks followed, so
+            ``ctest`` next to it is the same release.
+        cc: The C compiler; ``None`` for a project that compiles nothing.
+        cxx: The C++ compiler of the same family and version.
+    """
+
+    cmake: Path
+    cc: Path | None
+    cxx: Path | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class Layout:
+    """Where one combination's files go inside its temp directory."""
+
+    root: Path
+
+    @property
+    def source(self) -> Path:
+        """The copy of the project."""
+        return self.root / "src"
+
+    @property
+    def build(self) -> Path:
+        """The build tree."""
+        return self.root / "build"
+
+    @property
+    def store(self) -> Path:
+        """The longpole store, given to ``enable`` and ``analyze``."""
+        return self.root / "store"
+
+    @property
+    def prefix(self) -> Path:
+        """The install prefix."""
+        return self.root / "prefix"
+
+    @property
+    def sleep(self) -> Path:
+        """The launcher's table of sleeps."""
+        return self.root / "sleep.json"
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("combination", [pytest.param(c, id=c.id) for c in COMBINATIONS])
+def test_e2e(
+    combination: Combination,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The normalized report and exports of one combination match its expected files."""
+    update = bool(request.config.getoption("--update-expected"))
+    if update and "PYTEST_XDIST_WORKER" in os.environ:
+        pytest.fail("--update-expected runs without -n, to catch disagreeing shared files")
+    tools = _tools(combination)
+    layout = Layout(root=tmp_path)
+    _build(combination, tools, layout, monkeypatch)
+    outputs = _outputs(combination, layout)
+    capsys.readouterr()  # the report went to stdout too; a failure shows the diff instead
+    paths = _placeholders(tools, layout)
+    failures = [
+        failure
+        for expected, document in outputs
+        if (failure := _check(expected, normalize(document, paths), combination.id, update))
+    ]
+    if failures:
+        pytest.fail("\n\n".join(failures), pytrace=False)
+
+
+def _tools(combination: Combination) -> Tools:
+    """Find every program the combination needs; a missing one skips or fails the test."""
+    cmake = require_tool(f"cmake-{combination.cmake}").resolve()
+    require_tool(BUILD_TOOLS[combination.generator])
+    if combination.compiler is None:
+        return Tools(cmake=cmake, cc=None, cxx=None)
+    family, version = combination.compiler.split("-")
+    cc = require_tool(combination.compiler)
+    cxx = require_tool(f"{CXX_NAMES[family]}-{version}")
+    return Tools(cmake=cmake, cc=cc, cxx=cxx)
+
+
+def _build(
+    combination: Combination, tools: Tools, layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Copy the project, enable longpole and run the case's steps, all on one job."""
+    shutil.copytree(
+        combination.directory,
+        layout.source,
+        ignore=shutil.ignore_patterns("case.toml", "expected"),
+    )
+    layout.sleep.write_text(json.dumps(combination.sleep), encoding="utf-8")
+    # The versioned cmake first, so `enable` asks it which query to write; the
+    # venv next, so CMake finds `longpole capture` for the callback.
+    search = [str(tools.cmake.parent), str(Path(sys.executable).parent), os.environ["PATH"]]
+    monkeypatch.setenv("PATH", os.pathsep.join(search))
+    monkeypatch.setenv("CMAKE_BUILD_PARALLEL_LEVEL", "1")
+    monkeypatch.setenv("CTEST_PARALLEL_LEVEL", "1")
+    assert main(["enable", str(layout.build), "--store", str(layout.store)]) == 0
+
+    project = CMakeProject(
+        source_dir=layout.source,
+        build_dir=layout.build,
+        cmake=tools.cmake,
+        generator=combination.generator,
+        capture_root=layout.root / "capture",
+    )
+    for step in combination.steps:
+        match step:
+            case "configure":
+                project.configure(*_compiler_options(tools, layout), *combination.configure)
+            case "build":
+                project.build("--parallel", "1")
+            case "clean":
+                project.build("--target", "clean")
+            case "test":
+                project.run_ctest("--parallel", "1")
+            case "install":
+                project.install(layout.prefix)
+            case _:
+                raise AssertionError(f"cases.py let an unknown step through: {step}")
+
+
+def _compiler_options(tools: Tools, layout: Layout) -> list[str]:
+    """Pick the compilers and put the sleeping launcher in front of every compile and link."""
+    if tools.cc is None or tools.cxx is None:
+        return []
+    command = ";".join([sys.executable, "-S", str(LAUNCHER), str(layout.sleep)])
+    options: list[str] = []
+    for language, compiler in (("C", tools.cc), ("CXX", tools.cxx)):
+        options += [
+            f"-DCMAKE_{language}_COMPILER={compiler}",
+            f"-DCMAKE_{language}_COMPILER_LAUNCHER={command}",
+            f"-DCMAKE_{language}_LINKER_LAUNCHER={command}",
+        ]
+    return options
+
+
+def _outputs(combination: Combination, layout: Layout) -> list[tuple[Path, object]]:
+    """Analyze the build and export what the case asks for: (expected path, parsed document)."""
+    store = str(layout.store)
+    analyze = ["analyze", "--store", store, "--top", "1000", "--output-format", "json"]
+    assert main([*analyze, *combination.analyze]) == 0
+    where = Store(layout.store)
+    report = where.report_path(where.find_build())
+    outputs: list[tuple[Path, object]] = [
+        (combination.report, json.loads(report.read_text(encoding="utf-8")))
+    ]
+    if combination.perfetto is not None:
+        trace = layout.root / "trace.json"
+        assert main(["export", "--store", store, "--perfetto", str(trace)]) == 0
+        outputs.append((combination.perfetto, json.loads(trace.read_text(encoding="utf-8"))))
+    return outputs
+
+
+def _placeholders(tools: Tools, layout: Layout) -> dict[Path, str]:
+    """Every path a report can hold for this run, with the placeholder it becomes."""
+    python = Path(sys.executable)
+    paths = {
+        layout.root: "<tmp>",
+        layout.source: "<src>",
+        layout.build: "<build>",
+        layout.store: "<store>",
+        layout.prefix: "<prefix>",
+        Path(os.environ["HOME"]): "<home>",
+        LAUNCHER: "<launcher>",
+        python: "<python>",
+        python.resolve(): "<python>",
+        tools.cmake.parent: "<cmake-bin>",
+    }
+    for compiler, placeholder in ((tools.cc, "<cc>"), (tools.cxx, "<cxx>")):
+        if compiler is not None:
+            paths[compiler] = placeholder
+            paths[compiler.resolve()] = placeholder
+    return paths
+
+
+def _check(expected: Path, text: str, combination_id: str, update: bool) -> str | None:
+    """Compare ``text`` with the expected file, or write it with ``--update-expected``.
+
+    Returns the failure message, which starts with the expected path, or ``None``.
+    """
+    actual = expected.with_name(f"{expected.stem}.{combination_id}.actual{expected.suffix}")
+    if update:
+        earlier = _written.get(expected)
+        if earlier is not None and earlier[0] != text:
+            return f"{expected}: {earlier[1]} and {combination_id} differ; split the file"
+        _written[expected] = (text, combination_id)
+        expected.parent.mkdir(parents=True, exist_ok=True)
+        expected.write_text(text, encoding="utf-8")
+        actual.unlink(missing_ok=True)
+        return None
+    if not expected.is_file():
+        actual.write_text(text, encoding="utf-8")
+        return f"{expected}: missing; the actual text is in {actual}"
+    current = expected.read_text(encoding="utf-8")
+    if current == text:
+        actual.unlink(missing_ok=True)
+        return None
+    actual.write_text(text, encoding="utf-8")
+    diff = difflib.unified_diff(
+        current.splitlines(keepends=True),
+        text.splitlines(keepends=True),
+        fromfile=str(expected),
+        tofile=str(actual),
+    )
+    return f"{expected}: differs from {actual}\n{''.join(diff)}"

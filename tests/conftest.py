@@ -24,6 +24,15 @@ PROJECTS = Path(__file__).parent / "projects"
 MINIMUM_VERSION = (4, 3)
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """``--update-expected``: the e2e test writes its expected files instead of comparing."""
+    parser.addoption(
+        "--update-expected",
+        action="store_true",
+        help="e2e: write the normalized outputs as the expected files; run without -n",
+    )
+
+
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Give every test its own home, CMake config and ccache directories, and drop build settings.

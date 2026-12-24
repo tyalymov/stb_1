@@ -1,0 +1,1166 @@
+{
+  "displayTimeUnit": "ms",
+  "otherData": {
+    "build": "<when>",
+    "build_dir": "<build>",
+    "cmake_version": "<version>",
+    "generator": "Ninja",
+    "key": "<when>",
+    "labels": [],
+    "longpole": "<version>",
+    "sessions": [
+      {
+        "kind": "configure",
+        "start_ms": "<ms>"
+      },
+      {
+        "kind": "build",
+        "start_ms": "<ms>"
+      }
+    ],
+    "source_dir": "<src>",
+    "tool_version": "<version>"
+  },
+  "traceEvents": [
+    {
+      "args": {
+        "name": "cmake"
+      },
+      "name": "process_name",
+      "ph": "M",
+      "pid": 0,
+      "tid": 0
+    },
+    {
+      "args": {
+        "sort_index": 0
+      },
+      "name": "process_sort_index",
+      "ph": "M",
+      "pid": 0,
+      "tid": 0
+    },
+    {
+      "args": {
+        "name": "critical path"
+      },
+      "name": "process_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 0
+    },
+    {
+      "args": {
+        "sort_index": 1
+      },
+      "name": "process_sort_index",
+      "ph": "M",
+      "pid": 1,
+      "tid": 0
+    },
+    {
+      "args": {
+        "name": "tests"
+      },
+      "name": "process_name",
+      "ph": "M",
+      "pid": 2,
+      "tid": 0
+    },
+    {
+      "args": {
+        "sort_index": 2
+      },
+      "name": "process_sort_index",
+      "ph": "M",
+      "pid": 2,
+      "tid": 0
+    },
+    {
+      "args": {
+        "name": "custom commands outside targets"
+      },
+      "name": "process_name",
+      "ph": "M",
+      "pid": 3,
+      "tid": 0
+    },
+    {
+      "args": {
+        "sort_index": 3
+      },
+      "name": "process_sort_index",
+      "ph": "M",
+      "pid": 3,
+      "tid": 0
+    },
+    {
+      "args": {
+        "name": "a"
+      },
+      "name": "process_name",
+      "ph": "M",
+      "pid": 10,
+      "tid": 0
+    },
+    {
+      "args": {
+        "sort_index": 10
+      },
+      "name": "process_sort_index",
+      "ph": "M",
+      "pid": 10,
+      "tid": 0
+    },
+    {
+      "args": {
+        "name": "b"
+      },
+      "name": "process_name",
+      "ph": "M",
+      "pid": 11,
+      "tid": 0
+    },
+    {
+      "args": {
+        "sort_index": 11
+      },
+      "name": "process_sort_index",
+      "ph": "M",
+      "pid": 11,
+      "tid": 0
+    },
+    {
+      "args": {
+        "name": "c"
+      },
+      "name": "process_name",
+      "ph": "M",
+      "pid": 12,
+      "tid": 0
+    },
+    {
+      "args": {
+        "sort_index": 12
+      },
+      "name": "process_sort_index",
+      "ph": "M",
+      "pid": 12,
+      "tid": 0
+    },
+    {
+      "args": {
+        "name": "configure"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 0,
+      "tid": 1
+    },
+    {
+      "args": {
+        "name": "generate"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 0,
+      "tid": 2
+    },
+    {
+      "args": {
+        "name": "cmakeBuild"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 0,
+      "tid": 3
+    },
+    {
+      "args": {
+        "name": "custom"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 10,
+      "tid": 1
+    },
+    {
+      "args": {
+        "name": "compile"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 10,
+      "tid": 2
+    },
+    {
+      "args": {
+        "name": "link"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 10,
+      "tid": 3
+    },
+    {
+      "args": {
+        "name": "custom"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 11,
+      "tid": 1
+    },
+    {
+      "args": {
+        "name": "compile"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 11,
+      "tid": 2
+    },
+    {
+      "args": {
+        "name": "link"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 11,
+      "tid": 3
+    },
+    {
+      "args": {
+        "name": "custom"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 12,
+      "tid": 1
+    },
+    {
+      "args": {
+        "name": "compile"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 12,
+      "tid": 2
+    },
+    {
+      "args": {
+        "name": "link"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 12,
+      "tid": 3
+    },
+    {
+      "args": {
+        "argv": [
+          "<cmake-bin>/cmake",
+          "-S",
+          "<src>",
+          "-B",
+          "<build>",
+          "-G",
+          "Ninja",
+          "-DCMAKE_C_COMPILER=<cc>",
+          "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+          "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+          "-DCMAKE_CXX_COMPILER=<cxx>",
+          "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+          "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+        ],
+        "result": 0,
+        "role": "configure"
+      },
+      "cat": "configure",
+      "dur": "<us>",
+      "name": "configure",
+      "ph": "X",
+      "pid": 0,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "argv": [
+          "<cmake-bin>/cmake",
+          "-S",
+          "<src>",
+          "-B",
+          "<build>",
+          "-G",
+          "Ninja",
+          "-DCMAKE_C_COMPILER=<cc>",
+          "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+          "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+          "-DCMAKE_CXX_COMPILER=<cxx>",
+          "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+          "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+        ],
+        "result": 0,
+        "role": "generate"
+      },
+      "cat": "generate",
+      "dur": "<us>",
+      "name": "generate",
+      "ph": "X",
+      "pid": 0,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "argv": [
+          "<cmake-bin>/cmake",
+          "--build",
+          "<build>",
+          "--parallel",
+          "1"
+        ],
+        "result": 0,
+        "role": "cmakeBuild"
+      },
+      "cat": "cmakeBuild",
+      "dur": "<us>",
+      "name": "cmakeBuild",
+      "ph": "X",
+      "pid": 0,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "custom:build:gen_a.c",
+        "argv": [
+          "<cmake-bin>/cmake",
+          "-DSLEEP=0.6",
+          "-DINPUT=<src>/a.c.in",
+          "-DOUTPUT=<build>/gen_a.c",
+          "-P",
+          "<src>/generate.cmake"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/gen_a.c"
+        ],
+        "result": 0,
+        "role": "custom",
+        "system_time_us": "<us>",
+        "target": "a",
+        "user_time_us": "<us>"
+      },
+      "cat": "custom",
+      "dur": "<us>",
+      "name": "gen_a.c",
+      "ph": "X",
+      "pid": 10,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "compile:a::@<hash>:build:gen_a.c",
+        "argv": [
+          "<python>",
+          "-S",
+          "<launcher>",
+          "<tmp>/sleep.json",
+          "<cc>",
+          "-Da_EXPORTS",
+          "-fPIC",
+          "-MD",
+          "-MT",
+          "CMakeFiles/a.dir/gen_a.c.o",
+          "-MF",
+          "CMakeFiles/a.dir/gen_a.c.o.d",
+          "-o",
+          "CMakeFiles/a.dir/gen_a.c.o",
+          "-c",
+          "<build>/gen_a.c"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/CMakeFiles/a.dir/gen_a.c.o"
+        ],
+        "result": 0,
+        "role": "compile",
+        "system_time_us": "<us>",
+        "target": "a",
+        "user_time_us": "<us>"
+      },
+      "cat": "compile",
+      "dur": "<us>",
+      "name": "gen_a.c",
+      "ph": "X",
+      "pid": 10,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "link:a::@<hash>",
+        "argv": [
+          "<python>",
+          "-S",
+          "<launcher>",
+          "<tmp>/sleep.json",
+          "<cc>",
+          "-fPIC",
+          "-shared",
+          "-Xlinker",
+          "--dependency-file=CMakeFiles/a.dir/link.d",
+          "-Wl,-soname,liba.so",
+          "-o",
+          "liba.so",
+          "CMakeFiles/a.dir/gen_a.c.o"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/liba.so"
+        ],
+        "result": 0,
+        "role": "link",
+        "system_time_us": "<us>",
+        "target": "a",
+        "user_time_us": "<us>"
+      },
+      "cat": "link",
+      "dur": "<us>",
+      "name": "liba.so",
+      "ph": "X",
+      "pid": 10,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "custom:build:gen_b.c",
+        "argv": [
+          "<cmake-bin>/cmake",
+          "-DSLEEP=0.3",
+          "-DINPUT=<src>/b.c.in",
+          "-DOUTPUT=<build>/gen_b.c",
+          "-P",
+          "<src>/generate.cmake"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/gen_b.c"
+        ],
+        "result": 0,
+        "role": "custom",
+        "system_time_us": "<us>",
+        "target": "b",
+        "user_time_us": "<us>"
+      },
+      "cat": "custom",
+      "dur": "<us>",
+      "name": "gen_b.c",
+      "ph": "X",
+      "pid": 11,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "compile:b::@<hash>:build:gen_b.c",
+        "argv": [
+          "<python>",
+          "-S",
+          "<launcher>",
+          "<tmp>/sleep.json",
+          "<cc>",
+          "-Db_EXPORTS",
+          "-fPIC",
+          "-MD",
+          "-MT",
+          "CMakeFiles/b.dir/gen_b.c.o",
+          "-MF",
+          "CMakeFiles/b.dir/gen_b.c.o.d",
+          "-o",
+          "CMakeFiles/b.dir/gen_b.c.o",
+          "-c",
+          "<build>/gen_b.c"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/CMakeFiles/b.dir/gen_b.c.o"
+        ],
+        "result": 0,
+        "role": "compile",
+        "system_time_us": "<us>",
+        "target": "b",
+        "user_time_us": "<us>"
+      },
+      "cat": "compile",
+      "dur": "<us>",
+      "name": "gen_b.c",
+      "ph": "X",
+      "pid": 11,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "link:b::@<hash>",
+        "argv": [
+          "<python>",
+          "-S",
+          "<launcher>",
+          "<tmp>/sleep.json",
+          "<cc>",
+          "-fPIC",
+          "-shared",
+          "-Xlinker",
+          "--dependency-file=CMakeFiles/b.dir/link.d",
+          "-Wl,-soname,libb.so",
+          "-o",
+          "libb.so",
+          "CMakeFiles/b.dir/gen_b.c.o",
+          "-Wl,-rpath,<build>",
+          "liba.so"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/libb.so"
+        ],
+        "result": 0,
+        "role": "link",
+        "system_time_us": "<us>",
+        "target": "b",
+        "user_time_us": "<us>"
+      },
+      "cat": "link",
+      "dur": "<us>",
+      "name": "libb.so",
+      "ph": "X",
+      "pid": 11,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "custom:build:gen_c.c",
+        "argv": [
+          "<cmake-bin>/cmake",
+          "-DSLEEP=0.2",
+          "-DINPUT=<src>/c.c.in",
+          "-DOUTPUT=<build>/gen_c.c",
+          "-P",
+          "<src>/generate.cmake"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/gen_c.c"
+        ],
+        "result": 0,
+        "role": "custom",
+        "system_time_us": "<us>",
+        "target": "c",
+        "user_time_us": "<us>"
+      },
+      "cat": "custom",
+      "dur": "<us>",
+      "name": "gen_c.c",
+      "ph": "X",
+      "pid": 12,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "compile:c::@<hash>:build:gen_c.c",
+        "argv": [
+          "<python>",
+          "-S",
+          "<launcher>",
+          "<tmp>/sleep.json",
+          "<cc>",
+          "-MD",
+          "-MT",
+          "CMakeFiles/c.dir/gen_c.c.o",
+          "-MF",
+          "CMakeFiles/c.dir/gen_c.c.o.d",
+          "-o",
+          "CMakeFiles/c.dir/gen_c.c.o",
+          "-c",
+          "<build>/gen_c.c"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/CMakeFiles/c.dir/gen_c.c.o"
+        ],
+        "result": 0,
+        "role": "compile",
+        "system_time_us": "<us>",
+        "target": "c",
+        "user_time_us": "<us>"
+      },
+      "cat": "compile",
+      "dur": "<us>",
+      "name": "gen_c.c",
+      "ph": "X",
+      "pid": 12,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "action": "link:c::@<hash>",
+        "argv": [
+          "<python>",
+          "-S",
+          "<launcher>",
+          "<tmp>/sleep.json",
+          "<cc>",
+          "-Xlinker",
+          "--dependency-file=CMakeFiles/c.dir/link.d",
+          "CMakeFiles/c.dir/gen_c.c.o",
+          "-o",
+          "c",
+          "-Wl,-rpath,<build>:",
+          "libb.so",
+          "liba.so"
+        ],
+        "max_rss_kib": "<kib>",
+        "output_sizes": "<bytes>",
+        "outputs": [
+          "<build>/c"
+        ],
+        "result": 0,
+        "role": "link",
+        "system_time_us": "<us>",
+        "target": "c",
+        "user_time_us": "<us>"
+      },
+      "cat": "link",
+      "dur": "<us>",
+      "name": "c",
+      "ph": "X",
+      "pid": 12,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 1,
+      "name": "compile gen_a.c reads gen_a.c, written by custom command gen_a.c",
+      "ph": "s",
+      "pid": 10,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 1,
+      "name": "compile gen_a.c reads gen_a.c, written by custom command gen_a.c",
+      "ph": "f",
+      "pid": 10,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 2,
+      "name": "b links a (CMakeLists.txt:40 target_link_libraries); custom command gen_a.c is a command of a",
+      "ph": "s",
+      "pid": 10,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 2,
+      "name": "b links a (CMakeLists.txt:40 target_link_libraries); custom command gen_a.c is a command of a",
+      "ph": "f",
+      "pid": 11,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 3,
+      "name": "compile gen_b.c reads gen_b.c, written by custom command gen_b.c",
+      "ph": "s",
+      "pid": 11,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 3,
+      "name": "compile gen_b.c reads gen_b.c, written by custom command gen_b.c",
+      "ph": "f",
+      "pid": 11,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 4,
+      "name": "CMake orders c after a; custom command gen_a.c is a command of a",
+      "ph": "s",
+      "pid": 10,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 4,
+      "name": "CMake orders c after a; custom command gen_a.c is a command of a",
+      "ph": "f",
+      "pid": 12,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 5,
+      "name": "c links b (CMakeLists.txt:50 target_link_libraries); custom command gen_b.c is a command of b",
+      "ph": "s",
+      "pid": 11,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 5,
+      "name": "c links b (CMakeLists.txt:50 target_link_libraries); custom command gen_b.c is a command of b",
+      "ph": "f",
+      "pid": 12,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 6,
+      "name": "compile gen_c.c reads gen_c.c, written by custom command gen_c.c",
+      "ph": "s",
+      "pid": 12,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 6,
+      "name": "compile gen_c.c reads gen_c.c, written by custom command gen_c.c",
+      "ph": "f",
+      "pid": 12,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 7,
+      "name": "b links a (CMakeLists.txt:40 target_link_libraries); custom command gen_b.c is a command of b",
+      "ph": "s",
+      "pid": 10,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 7,
+      "name": "b links a (CMakeLists.txt:40 target_link_libraries); custom command gen_b.c is a command of b",
+      "ph": "f",
+      "pid": 11,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 8,
+      "name": "CMake orders c after a; custom command gen_c.c is a command of c",
+      "ph": "s",
+      "pid": 10,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 8,
+      "name": "CMake orders c after a; custom command gen_c.c is a command of c",
+      "ph": "f",
+      "pid": 12,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 9,
+      "name": "c links b (CMakeLists.txt:50 target_link_libraries); custom command gen_c.c is a command of c",
+      "ph": "s",
+      "pid": 11,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 9,
+      "name": "c links b (CMakeLists.txt:50 target_link_libraries); custom command gen_c.c is a command of c",
+      "ph": "f",
+      "pid": 12,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 10,
+      "name": "link liba.so reads CMakeFiles/a.dir/gen_a.c.o, written by compile gen_a.c",
+      "ph": "s",
+      "pid": 10,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 10,
+      "name": "link liba.so reads CMakeFiles/a.dir/gen_a.c.o, written by compile gen_a.c",
+      "ph": "f",
+      "pid": 10,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 11,
+      "name": "link libb.so reads CMakeFiles/b.dir/gen_b.c.o, written by compile gen_b.c",
+      "ph": "s",
+      "pid": 11,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 11,
+      "name": "link libb.so reads CMakeFiles/b.dir/gen_b.c.o, written by compile gen_b.c",
+      "ph": "f",
+      "pid": 11,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 12,
+      "name": "b links a (CMakeLists.txt:40 target_link_libraries)",
+      "ph": "s",
+      "pid": 10,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 12,
+      "name": "b links a (CMakeLists.txt:40 target_link_libraries)",
+      "ph": "f",
+      "pid": 11,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 13,
+      "name": "link c reads CMakeFiles/c.dir/gen_c.c.o, written by compile gen_c.c",
+      "ph": "s",
+      "pid": 12,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 13,
+      "name": "link c reads CMakeFiles/c.dir/gen_c.c.o, written by compile gen_c.c",
+      "ph": "f",
+      "pid": 12,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 14,
+      "name": "CMake orders c after a",
+      "ph": "s",
+      "pid": 10,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 14,
+      "name": "CMake orders c after a",
+      "ph": "f",
+      "pid": 12,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "cat": "dependency",
+      "id": 15,
+      "name": "c links b (CMakeLists.txt:50 target_link_libraries)",
+      "ph": "s",
+      "pid": 11,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "bp": "e",
+      "cat": "dependency",
+      "id": 15,
+      "name": "c links b (CMakeLists.txt:50 target_link_libraries)",
+      "ph": "f",
+      "pid": 12,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "a custom"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 1
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "gen_a.c",
+        "sum_ms": "<ms>",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "a custom",
+      "ph": "X",
+      "pid": 1,
+      "tid": 1,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "a compile"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 2
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "gen_a.c",
+        "sum_ms": "<ms>",
+        "waited": "compile gen_a.c reads gen_a.c, written by custom command gen_a.c",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "a compile",
+      "ph": "X",
+      "pid": 1,
+      "tid": 2,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "a link"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 3
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "liba.so",
+        "sum_ms": "<ms>",
+        "waited": "link liba.so reads CMakeFiles/a.dir/gen_a.c.o, written by compile gen_a.c",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "a link",
+      "ph": "X",
+      "pid": 1,
+      "tid": 3,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "b custom"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 4
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "gen_b.c",
+        "sum_ms": "<ms>",
+        "waited": "b links a (CMakeLists.txt:40 target_link_libraries); custom command gen_b.c is a command of b",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "b custom",
+      "ph": "X",
+      "pid": 1,
+      "tid": 4,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "b compile"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 5
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "gen_b.c",
+        "sum_ms": "<ms>",
+        "waited": "compile gen_b.c reads gen_b.c, written by custom command gen_b.c",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "b compile",
+      "ph": "X",
+      "pid": 1,
+      "tid": 5,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "b link"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 6
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "libb.so",
+        "sum_ms": "<ms>",
+        "waited": "link libb.so reads CMakeFiles/b.dir/gen_b.c.o, written by compile gen_b.c",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "b link",
+      "ph": "X",
+      "pid": 1,
+      "tid": 6,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "c custom"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 7
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "gen_c.c",
+        "sum_ms": "<ms>",
+        "waited": "c links b (CMakeLists.txt:50 target_link_libraries); custom command gen_c.c is a command of c",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "c custom",
+      "ph": "X",
+      "pid": 1,
+      "tid": 7,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "c compile"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 8
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "gen_c.c",
+        "sum_ms": "<ms>",
+        "waited": "compile gen_c.c reads gen_c.c, written by custom command gen_c.c",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "c compile",
+      "ph": "X",
+      "pid": 1,
+      "tid": 8,
+      "ts": "<us>"
+    },
+    {
+      "args": {
+        "name": "c link"
+      },
+      "name": "thread_name",
+      "ph": "M",
+      "pid": 1,
+      "tid": 9
+    },
+    {
+      "args": {
+        "model_start_ms": "<ms>",
+        "name": "c",
+        "sum_ms": "<ms>",
+        "waited": "link c reads CMakeFiles/c.dir/gen_c.c.o, written by compile gen_c.c",
+        "weight_ms": "<ms>"
+      },
+      "cat": "critical-path",
+      "dur": "<us>",
+      "name": "c link",
+      "ph": "X",
+      "pid": 1,
+      "tid": 9,
+      "ts": "<us>"
+    }
+  ]
+}

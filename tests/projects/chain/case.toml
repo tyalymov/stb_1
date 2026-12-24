@@ -1,0 +1,48 @@
+# Three targets in a strict chain. The custom commands sleep 0.6, 0.3 and
+# 0.2 s themselves; the launcher adds 300, 200 and 100 ms to the compiles, so
+# the slowest-source and slowest-target lists have one order.
+#
+# The runs are grouped by what their outputs share. CMake 4.5 adds process
+# metrics to every command; Clang links pass -Xlinker where GCC passes -Wl;
+# Clang 17 numbers the target edges of the codemodel differently.
+steps = ["configure", "build"]
+
+[sleep]
+"gen_a.c.o" = 300
+"gen_b.c.o" = 200
+"gen_c.c.o" = 100
+
+[[run]]
+cmake = ["4.3.6", "4.4.5"]
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+perfetto = "expected/{generator}.perfetto.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}-cmake4.5.json"
+perfetto = "expected/{generator}-cmake4.5.perfetto.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Ninja"
+compiler = ["gcc-12", "gcc-13", "gcc-15"]
+report = "expected/{generator}-cmake4.5.json"
+perfetto = "expected/{generator}-cmake4.5.perfetto.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Ninja"
+compiler = ["clang-18", "clang-19", "clang-20", "clang-21"]
+report = "expected/{generator}-cmake4.5-clang.json"
+perfetto = "expected/{generator}-cmake4.5-clang.perfetto.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Ninja"
+compiler = "clang-17"
+report = "expected/{generator}-cmake4.5-{compiler}.json"
+perfetto = "expected/{generator}-cmake4.5-{compiler}.perfetto.json"

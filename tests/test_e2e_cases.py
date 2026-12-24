@@ -39,7 +39,7 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     assert combination.steps == ("configure", "build")
     assert (combination.configure, combination.analyze, combination.sleep) == ((), (), {})
     assert combination.report == tmp_path / "chain" / "expected" / "report.json"
-    assert (combination.perfetto, combination.markdown, combination.label) == (None, None, None)
+    assert (combination.perfetto, combination.label) == (None, None)
 
 
 def test_a_run_is_the_product_of_its_axes_and_fills_the_templates(tmp_path: Path) -> None:
@@ -57,7 +57,7 @@ cmake = ["4.3.6", "4.4.5"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
 report = "expected/cmake{cmake}-{generator}-{compiler}.json"
-markdown = "expected/chain.md"
+perfetto = "expected/chain.perfetto.json"
 [[run]]
 label = "clang-plugin"
 cmake = "4.5.1"
@@ -78,14 +78,14 @@ report = "expected/{label}.json"
     ]
     expected = tmp_path / "chain" / "expected"
     assert combinations[1].report == expected / "cmake4.3.6-unix-makefiles-clang19.json"
-    assert {c.markdown for c in combinations[:4]} == {expected / "chain.md"}
+    assert {c.perfetto for c in combinations[:4]} == {expected / "chain.perfetto.json"}
     assert combinations[0].configure == ("-DTOP=1",)
     assert combinations[0].sleep == {"a.c.o": 100}
     plugin = combinations[4]
     assert plugin.configure == ("-DCMAKE_C_FLAGS=-ftime-trace",)
     assert plugin.analyze == ("--plugins", "clang")
     assert plugin.report == expected / "clang-plugin.json"
-    assert plugin.markdown is None
+    assert plugin.perfetto is None
 
 
 def test_a_project_without_a_compiler_leaves_it_out_of_the_id(tmp_path: Path) -> None:

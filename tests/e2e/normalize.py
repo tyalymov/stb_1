@@ -14,9 +14,10 @@ everything else stays, including the order of lists. The rules:
   ``*_ms`` (durations and wall-clock times), ``ts`` and ``dur`` (Perfetto
   times), ``started_at``, ``size``, ``size_bytes``, ``total_bytes`` and
   ``output_sizes`` (sizes differ by compiler and architecture),
-  ``cpu_count`` (the machine), ``metrics`` (process time and memory),
-  ``cmake_version``, ``tool_version`` and Perfetto's ``longpole`` (the
-  versions that ran; the id names the CMake version).
+  ``cpu_count`` (the machine), ``metrics`` (process time and memory, which
+  Perfetto spreads over a slice's args, hence also every ``*_us`` and
+  ``*_kib``), ``cmake_version``, ``tool_version`` and Perfetto's
+  ``longpole`` (the versions that ran; the id names the CMake version).
 - Store names. ``2026-12-24_18-34-50.0186_8b20b2`` and the like, the build
   and configure key names that appear in ``header`` and ``operation``,
   become ``<when>``.
@@ -54,6 +55,7 @@ MASKED = {
     "tool_version": "<version>",
     "longpole": "<version>",
 }
+MASKED_SUFFIXES = {"_ms": "<ms>", "_us": "<us>", "_kib": "<kib>"}
 STORE_NAME = re.compile(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d+(_[0-9a-f]{6})?")
 FILE_API_HASH = re.compile(r"::@[0-9a-f]+")
 NUMBER = re.compile(r"\d+(\.\d+)?")
@@ -92,8 +94,12 @@ def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str] | None:
 def _walk(
     value: object, key: str | None, pattern: re.Pattern[str] | None, spellings: Mapping[str, str]
 ) -> object:
-    if key is not None and value is not None and (key in MASKED or key.endswith("_ms")):
-        return MASKED.get(key, "<ms>")
+    if key is not None and value is not None:
+        if key in MASKED:
+            return MASKED[key]
+        for suffix, token in MASKED_SUFFIXES.items():
+            if key.endswith(suffix):
+                return token
     if isinstance(value, dict):
         items = cast(dict[str, object], value).items()
         return {name: _walk(item, name, pattern, spellings) for name, item in items}

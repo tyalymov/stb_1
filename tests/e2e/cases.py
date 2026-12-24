@@ -10,7 +10,7 @@ The other keys are single values:
     analyze = ["--plugins", "clang"]     # extra `longpole analyze` arguments
     label = "clang-plugin"               # tells apart runs with the same axes
     report = "expected/cmake{cmake}-{generator}.json"
-    perfetto = "..."                     # optional, like markdown
+    perfetto = "..."                     # optional: the expected Perfetto trace
     [sleep]                              # top level only: ms per output file name
     "gen_a.c.o" = 100
 
@@ -33,7 +33,7 @@ from typing import Any, cast
 
 CASE_FILE = "case.toml"
 AXES = ("cmake", "generator", "compiler")
-OUTPUTS = ("report", "perfetto", "markdown")
+OUTPUTS = ("report", "perfetto")
 RUN_KEYS = frozenset({*AXES, *OUTPUTS, "steps", "configure", "analyze", "label"})
 TOP_KEYS = RUN_KEYS | {"sleep", "run"}
 STEPS = frozenset({"configure", "build", "clean", "test", "install"})
@@ -65,7 +65,6 @@ class Combination:
         sleep: Milliseconds the launcher sleeps per output file name.
         report: Expected normalized ``report.json``.
         perfetto: Expected normalized Perfetto trace, if the run checks one.
-        markdown: Expected normalized Markdown, if the run checks one.
     """
 
     project: str
@@ -80,7 +79,6 @@ class Combination:
     sleep: dict[str, int]
     report: Path
     perfetto: Path | None
-    markdown: Path | None
 
     @property
     def id(self) -> str:
@@ -176,7 +174,6 @@ def _expand(directory: Path, settings: dict[str, Any], sleep: dict[str, int]) ->
     if report is None:
         raise CaseError("report is required")
     perfetto = _optional_string(settings, "perfetto")
-    markdown = _optional_string(settings, "markdown")
 
     combinations: list[Combination] = []
     for cmake, generator, compiler in itertools.product(cmakes, generators, compilers):
@@ -200,7 +197,6 @@ def _expand(directory: Path, settings: dict[str, Any], sleep: dict[str, int]) ->
                 sleep=sleep,
                 report=directory / _fill(report, values),
                 perfetto=None if perfetto is None else directory / _fill(perfetto, values),
-                markdown=None if markdown is None else directory / _fill(markdown, values),
             )
         )
     return combinations

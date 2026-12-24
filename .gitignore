@@ -11,6 +11,9 @@ build/
 .coverage
 htmlcov/
 
+# e2e outputs that differ from the expected files
+*.actual.*
+
 # Editors
 .idea/
 .vscode/
