@@ -1,0 +1,35 @@
+# Eight static libraries in a line, then app. The sources compile for times
+# that do not follow the line, so the slowest-source list has to sort them:
+# l1.c 1800, l2.c 2700, l3.c 900, l4.c 2400, l5.c 600, l6.c 2100, l7.c 1500,
+# l8.c 1200 and main.c 300 ms. ar, ranlib and the link of app have no sleep
+# and take tens of ms each.
+#
+# The critical path lets each compile start at once and chains only the
+# archives, so it is l2.c, then the archives of l2 to l8, then app. Every
+# chain from a later library starts with a compile at least 300 ms shorter,
+# which more archives cannot make up. main.c is the shortest compile, so the
+# path through it never competes: the archives would decide that race.
+steps = ["configure", "build"]
+
+[sleep]
+"l1.c.o" = 1800
+"l2.c.o" = 2700
+"l3.c.o" = 900
+"l4.c.o" = 2400
+"l5.c.o" = 600
+"l6.c.o" = 2100
+"l7.c.o" = 1500
+"l8.c.o" = 1200
+"main.c.o" = 300
+
+[[run]]
+cmake = ["4.3.6", "4.4.5", "4.5.1"]
+generator = "Ninja"
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Unix Makefiles"
+compiler = "gcc-14"
+report = "expected/{generator}.json"

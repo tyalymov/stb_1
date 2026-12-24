@@ -1,0 +1,7 @@
+/* Level @level@: one more than the level below. */
+#if @level@ == 1
+int level1(void) { return 1; }
+#else
+int level@below@(void);
+int level@level@(void) { return level@below@() + 1; }
+#endif

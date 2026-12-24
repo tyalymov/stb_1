@@ -1,0 +1,1948 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Unix Makefiles"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "compile:l2::@<hash>:build:l2.c",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "l2.c",
+                "path": {
+                  "path": "l2.c",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "l2",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:l2::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libl2.a",
+                "path": {
+                  "path": "libl2.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "l2",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:4",
+                    "command:build:5"
+                  ],
+                  "text": "link libl2.a reads CMakeFiles/l2.dir/l2.c.o, written by compile l2.c"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:l3::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libl3.a",
+                "path": {
+                  "path": "libl3.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "l3",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "target_link_libraries",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 16
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "l3 links l2 (CMakeLists.txt:16 target_link_libraries)"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:l4::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libl4.a",
+                "path": {
+                  "path": "libl4.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "l4",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "target_link_libraries",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 16
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "l4 links l3 (CMakeLists.txt:16 target_link_libraries)"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:l5::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libl5.a",
+                "path": {
+                  "path": "libl5.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "l5",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "target_link_libraries",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 16
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "l5 links l4 (CMakeLists.txt:16 target_link_libraries)"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:l6::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libl6.a",
+                "path": {
+                  "path": "libl6.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "l6",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "target_link_libraries",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 16
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "l6 links l5 (CMakeLists.txt:16 target_link_libraries)"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:l7::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libl7.a",
+                "path": {
+                  "path": "libl7.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "l7",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "target_link_libraries",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 16
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "l7 links l6 (CMakeLists.txt:16 target_link_libraries)"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:l8::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libl8.a",
+                "path": {
+                  "path": "libl8.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "l8",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "target_link_libraries",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 16
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "l8 links l7 (CMakeLists.txt:16 target_link_libraries)"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:app::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "app",
+                "path": {
+                  "path": "app",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "app",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "target_link_libraries",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 22
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "app links l8 (CMakeLists.txt:22 target_link_libraries)"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 1,
+            "kind": "executable",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 8,
+            "kind": "library",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 9,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 2,
+            "target": "app",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "l1",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "l2",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "l3",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "l4",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "l5",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "l6",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "l7",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "l8",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "executable",
+            "path": {
+              "path": "app",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libl1.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l1"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libl2.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l2"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libl3.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l3"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libl4.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l4"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libl5.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l5"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libl6.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l6"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libl7.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l7"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libl8.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l8"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/app.dir/main.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/l1.dir/l1.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l1"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/l2.dir/l2.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l2"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/l3.dir/l3.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l3"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/l4.dir/l4.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l4"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/l5.dir/l5.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l5"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/l6.dir/l6.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l6"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/l7.dir/l7.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l7"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/l8.dir/l8.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "l8"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 9,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 17,
+            "role": "link",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 27,
+            "failed_count": 0,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [],
+        "slowest_sources": [
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "l2.c",
+            "path": {
+              "path": "l2.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "l4.c",
+            "path": {
+              "path": "l4.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "l6.c",
+            "path": {
+              "path": "l6.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "l1.c",
+            "path": {
+              "path": "l1.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "l7.c",
+            "path": {
+              "path": "l7.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "l8.c",
+            "path": {
+              "path": "l8.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "l3.c",
+            "path": {
+              "path": "l3.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "l5.c",
+            "path": {
+              "path": "l5.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "main.c",
+            "path": {
+              "path": "main.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "l2",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "l4",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "l6",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "l1",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "l7",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "l8",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "l3",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "l5",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "1 compile, 1 link",
+            "name": "app",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 0,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Unix Makefiles",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Unix Makefiles",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1"
+                ],
+                "id": "compile:l1::@<hash>:build:l1.c",
+                "kind": "compile",
+                "name": "l1.c",
+                "target": "l1"
+              },
+              {
+                "commands": [
+                  "build:2",
+                  "build:3"
+                ],
+                "id": "link:l1::@<hash>",
+                "kind": "link",
+                "name": "libl1.a",
+                "target": "l1"
+              },
+              {
+                "commands": [
+                  "build:4"
+                ],
+                "id": "compile:l2::@<hash>:build:l2.c",
+                "kind": "compile",
+                "name": "l2.c",
+                "target": "l2"
+              },
+              {
+                "commands": [
+                  "build:5",
+                  "build:6"
+                ],
+                "id": "link:l2::@<hash>",
+                "kind": "link",
+                "name": "libl2.a",
+                "target": "l2"
+              },
+              {
+                "commands": [
+                  "build:7"
+                ],
+                "id": "compile:l3::@<hash>:build:l3.c",
+                "kind": "compile",
+                "name": "l3.c",
+                "target": "l3"
+              },
+              {
+                "commands": [
+                  "build:8",
+                  "build:9"
+                ],
+                "id": "link:l3::@<hash>",
+                "kind": "link",
+                "name": "libl3.a",
+                "target": "l3"
+              },
+              {
+                "commands": [
+                  "build:10"
+                ],
+                "id": "compile:l4::@<hash>:build:l4.c",
+                "kind": "compile",
+                "name": "l4.c",
+                "target": "l4"
+              },
+              {
+                "commands": [
+                  "build:11",
+                  "build:12"
+                ],
+                "id": "link:l4::@<hash>",
+                "kind": "link",
+                "name": "libl4.a",
+                "target": "l4"
+              },
+              {
+                "commands": [
+                  "build:13"
+                ],
+                "id": "compile:l5::@<hash>:build:l5.c",
+                "kind": "compile",
+                "name": "l5.c",
+                "target": "l5"
+              },
+              {
+                "commands": [
+                  "build:14",
+                  "build:15"
+                ],
+                "id": "link:l5::@<hash>",
+                "kind": "link",
+                "name": "libl5.a",
+                "target": "l5"
+              },
+              {
+                "commands": [
+                  "build:16"
+                ],
+                "id": "compile:l6::@<hash>:build:l6.c",
+                "kind": "compile",
+                "name": "l6.c",
+                "target": "l6"
+              },
+              {
+                "commands": [
+                  "build:17",
+                  "build:18"
+                ],
+                "id": "link:l6::@<hash>",
+                "kind": "link",
+                "name": "libl6.a",
+                "target": "l6"
+              },
+              {
+                "commands": [
+                  "build:19"
+                ],
+                "id": "compile:l7::@<hash>:build:l7.c",
+                "kind": "compile",
+                "name": "l7.c",
+                "target": "l7"
+              },
+              {
+                "commands": [
+                  "build:20",
+                  "build:21"
+                ],
+                "id": "link:l7::@<hash>",
+                "kind": "link",
+                "name": "libl7.a",
+                "target": "l7"
+              },
+              {
+                "commands": [
+                  "build:22"
+                ],
+                "id": "compile:l8::@<hash>:build:l8.c",
+                "kind": "compile",
+                "name": "l8.c",
+                "target": "l8"
+              },
+              {
+                "commands": [
+                  "build:23",
+                  "build:24"
+                ],
+                "id": "link:l8::@<hash>",
+                "kind": "link",
+                "name": "libl8.a",
+                "target": "l8"
+              },
+              {
+                "commands": [
+                  "build:25"
+                ],
+                "id": "compile:app::@<hash>:source:main.c",
+                "kind": "compile",
+                "name": "main.c",
+                "target": "app"
+              },
+              {
+                "commands": [
+                  "build:26"
+                ],
+                "id": "link:app::@<hash>",
+                "kind": "link",
+                "name": "app",
+                "target": "app"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/l1.dir/l1.c.o",
+                  "-MF",
+                  "CMakeFiles/l1.dir/l1.c.o.d",
+                  "-o",
+                  "CMakeFiles/l1.dir/l1.c.o",
+                  "-c",
+                  "<build>/l1.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/l1.dir/l1.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libl1.a",
+                  "CMakeFiles/l1.dir/l1.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl1.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libl1.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:3",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl1.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/l2.dir/l2.c.o",
+                  "-MF",
+                  "CMakeFiles/l2.dir/l2.c.o.d",
+                  "-o",
+                  "CMakeFiles/l2.dir/l2.c.o",
+                  "-c",
+                  "<build>/l2.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:4",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/l2.dir/l2.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libl2.a",
+                  "CMakeFiles/l2.dir/l2.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:5",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl2.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libl2.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:6",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl2.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/l3.dir/l3.c.o",
+                  "-MF",
+                  "CMakeFiles/l3.dir/l3.c.o.d",
+                  "-o",
+                  "CMakeFiles/l3.dir/l3.c.o",
+                  "-c",
+                  "<build>/l3.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:7",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/l3.dir/l3.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libl3.a",
+                  "CMakeFiles/l3.dir/l3.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:8",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl3.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libl3.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:9",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl3.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/l4.dir/l4.c.o",
+                  "-MF",
+                  "CMakeFiles/l4.dir/l4.c.o.d",
+                  "-o",
+                  "CMakeFiles/l4.dir/l4.c.o",
+                  "-c",
+                  "<build>/l4.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:10",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/l4.dir/l4.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libl4.a",
+                  "CMakeFiles/l4.dir/l4.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:11",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl4.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libl4.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:12",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl4.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/l5.dir/l5.c.o",
+                  "-MF",
+                  "CMakeFiles/l5.dir/l5.c.o.d",
+                  "-o",
+                  "CMakeFiles/l5.dir/l5.c.o",
+                  "-c",
+                  "<build>/l5.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:13",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/l5.dir/l5.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libl5.a",
+                  "CMakeFiles/l5.dir/l5.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:14",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl5.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libl5.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:15",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl5.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/l6.dir/l6.c.o",
+                  "-MF",
+                  "CMakeFiles/l6.dir/l6.c.o.d",
+                  "-o",
+                  "CMakeFiles/l6.dir/l6.c.o",
+                  "-c",
+                  "<build>/l6.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:16",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/l6.dir/l6.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libl6.a",
+                  "CMakeFiles/l6.dir/l6.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:17",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl6.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libl6.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:18",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl6.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/l7.dir/l7.c.o",
+                  "-MF",
+                  "CMakeFiles/l7.dir/l7.c.o.d",
+                  "-o",
+                  "CMakeFiles/l7.dir/l7.c.o",
+                  "-c",
+                  "<build>/l7.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:19",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/l7.dir/l7.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libl7.a",
+                  "CMakeFiles/l7.dir/l7.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:20",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl7.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libl7.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:21",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl7.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/l8.dir/l8.c.o",
+                  "-MF",
+                  "CMakeFiles/l8.dir/l8.c.o.d",
+                  "-o",
+                  "CMakeFiles/l8.dir/l8.c.o",
+                  "-c",
+                  "<build>/l8.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:22",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/l8.dir/l8.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libl8.a",
+                  "CMakeFiles/l8.dir/l8.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:23",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl8.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libl8.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:24",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libl8.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/app.dir/main.c.o",
+                  "-MF",
+                  "CMakeFiles/app.dir/main.c.o.d",
+                  "-o",
+                  "CMakeFiles/app.dir/main.c.o",
+                  "-c",
+                  "<src>/main.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:25",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/main.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-Wl,--dependency-file=CMakeFiles/app.dir/link.d",
+                  "CMakeFiles/app.dir/main.c.o",
+                  "-o",
+                  "app",
+                  "libl8.a",
+                  "libl7.a",
+                  "libl6.a",
+                  "libl5.a",
+                  "libl4.a",
+                  "libl3.a",
+                  "libl2.a",
+                  "libl1.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:26",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "app",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c",
+                "waited": "compile:app::@<hash>:source:main.c",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "CMake orders app after l1",
+                "waited": "link:l1::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "CMake orders app after l2",
+                "waited": "link:l2::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "CMake orders app after l3",
+                "waited": "link:l3::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "CMake orders app after l4",
+                "waited": "link:l4::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "CMake orders app after l5",
+                "waited": "link:l5::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "CMake orders app after l6",
+                "waited": "link:l6::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "CMake orders app after l7",
+                "waited": "link:l7::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "app links l8 (CMakeLists.txt:22 target_link_libraries)",
+                "waited": "link:l8::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "link libl1.a reads CMakeFiles/l1.dir/l1.c.o, written by compile l1.c",
+                "waited": "compile:l1::@<hash>:build:l1.c",
+                "waiter": "link:l1::@<hash>"
+              },
+              {
+                "reason": "link libl2.a reads CMakeFiles/l2.dir/l2.c.o, written by compile l2.c",
+                "waited": "compile:l2::@<hash>:build:l2.c",
+                "waiter": "link:l2::@<hash>"
+              },
+              {
+                "reason": "l2 links l1 (CMakeLists.txt:16 target_link_libraries)",
+                "waited": "link:l1::@<hash>",
+                "waiter": "link:l2::@<hash>"
+              },
+              {
+                "reason": "link libl3.a reads CMakeFiles/l3.dir/l3.c.o, written by compile l3.c",
+                "waited": "compile:l3::@<hash>:build:l3.c",
+                "waiter": "link:l3::@<hash>"
+              },
+              {
+                "reason": "CMake orders l3 after l1",
+                "waited": "link:l1::@<hash>",
+                "waiter": "link:l3::@<hash>"
+              },
+              {
+                "reason": "l3 links l2 (CMakeLists.txt:16 target_link_libraries)",
+                "waited": "link:l2::@<hash>",
+                "waiter": "link:l3::@<hash>"
+              },
+              {
+                "reason": "link libl4.a reads CMakeFiles/l4.dir/l4.c.o, written by compile l4.c",
+                "waited": "compile:l4::@<hash>:build:l4.c",
+                "waiter": "link:l4::@<hash>"
+              },
+              {
+                "reason": "CMake orders l4 after l1",
+                "waited": "link:l1::@<hash>",
+                "waiter": "link:l4::@<hash>"
+              },
+              {
+                "reason": "CMake orders l4 after l2",
+                "waited": "link:l2::@<hash>",
+                "waiter": "link:l4::@<hash>"
+              },
+              {
+                "reason": "l4 links l3 (CMakeLists.txt:16 target_link_libraries)",
+                "waited": "link:l3::@<hash>",
+                "waiter": "link:l4::@<hash>"
+              },
+              {
+                "reason": "link libl5.a reads CMakeFiles/l5.dir/l5.c.o, written by compile l5.c",
+                "waited": "compile:l5::@<hash>:build:l5.c",
+                "waiter": "link:l5::@<hash>"
+              },
+              {
+                "reason": "CMake orders l5 after l1",
+                "waited": "link:l1::@<hash>",
+                "waiter": "link:l5::@<hash>"
+              },
+              {
+                "reason": "CMake orders l5 after l2",
+                "waited": "link:l2::@<hash>",
+                "waiter": "link:l5::@<hash>"
+              },
+              {
+                "reason": "CMake orders l5 after l3",
+                "waited": "link:l3::@<hash>",
+                "waiter": "link:l5::@<hash>"
+              },
+              {
+                "reason": "l5 links l4 (CMakeLists.txt:16 target_link_libraries)",
+                "waited": "link:l4::@<hash>",
+                "waiter": "link:l5::@<hash>"
+              },
+              {
+                "reason": "link libl6.a reads CMakeFiles/l6.dir/l6.c.o, written by compile l6.c",
+                "waited": "compile:l6::@<hash>:build:l6.c",
+                "waiter": "link:l6::@<hash>"
+              },
+              {
+                "reason": "CMake orders l6 after l1",
+                "waited": "link:l1::@<hash>",
+                "waiter": "link:l6::@<hash>"
+              },
+              {
+                "reason": "CMake orders l6 after l2",
+                "waited": "link:l2::@<hash>",
+                "waiter": "link:l6::@<hash>"
+              },
+              {
+                "reason": "CMake orders l6 after l3",
+                "waited": "link:l3::@<hash>",
+                "waiter": "link:l6::@<hash>"
+              },
+              {
+                "reason": "CMake orders l6 after l4",
+                "waited": "link:l4::@<hash>",
+                "waiter": "link:l6::@<hash>"
+              },
+              {
+                "reason": "l6 links l5 (CMakeLists.txt:16 target_link_libraries)",
+                "waited": "link:l5::@<hash>",
+                "waiter": "link:l6::@<hash>"
+              },
+              {
+                "reason": "link libl7.a reads CMakeFiles/l7.dir/l7.c.o, written by compile l7.c",
+                "waited": "compile:l7::@<hash>:build:l7.c",
+                "waiter": "link:l7::@<hash>"
+              },
+              {
+                "reason": "CMake orders l7 after l1",
+                "waited": "link:l1::@<hash>",
+                "waiter": "link:l7::@<hash>"
+              },
+              {
+                "reason": "CMake orders l7 after l2",
+                "waited": "link:l2::@<hash>",
+                "waiter": "link:l7::@<hash>"
+              },
+              {
+                "reason": "CMake orders l7 after l3",
+                "waited": "link:l3::@<hash>",
+                "waiter": "link:l7::@<hash>"
+              },
+              {
+                "reason": "CMake orders l7 after l4",
+                "waited": "link:l4::@<hash>",
+                "waiter": "link:l7::@<hash>"
+              },
+              {
+                "reason": "CMake orders l7 after l5",
+                "waited": "link:l5::@<hash>",
+                "waiter": "link:l7::@<hash>"
+              },
+              {
+                "reason": "l7 links l6 (CMakeLists.txt:16 target_link_libraries)",
+                "waited": "link:l6::@<hash>",
+                "waiter": "link:l7::@<hash>"
+              },
+              {
+                "reason": "link libl8.a reads CMakeFiles/l8.dir/l8.c.o, written by compile l8.c",
+                "waited": "compile:l8::@<hash>:build:l8.c",
+                "waiter": "link:l8::@<hash>"
+              },
+              {
+                "reason": "CMake orders l8 after l1",
+                "waited": "link:l1::@<hash>",
+                "waiter": "link:l8::@<hash>"
+              },
+              {
+                "reason": "CMake orders l8 after l2",
+                "waited": "link:l2::@<hash>",
+                "waiter": "link:l8::@<hash>"
+              },
+              {
+                "reason": "CMake orders l8 after l3",
+                "waited": "link:l3::@<hash>",
+                "waiter": "link:l8::@<hash>"
+              },
+              {
+                "reason": "CMake orders l8 after l4",
+                "waited": "link:l4::@<hash>",
+                "waiter": "link:l8::@<hash>"
+              },
+              {
+                "reason": "CMake orders l8 after l5",
+                "waited": "link:l5::@<hash>",
+                "waiter": "link:l8::@<hash>"
+              },
+              {
+                "reason": "CMake orders l8 after l6",
+                "waited": "link:l6::@<hash>",
+                "waiter": "link:l8::@<hash>"
+              },
+              {
+                "reason": "l8 links l7 (CMakeLists.txt:16 target_link_libraries)",
+                "waited": "link:l7::@<hash>",
+                "waiter": "link:l8::@<hash>"
+              }
+            ]
+          }
+        ],
+        "targets": [
+          "app",
+          "l1",
+          "l2",
+          "l3",
+          "l4",
+          "l5",
+          "l6",
+          "l7",
+          "l8"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": "<parallelism>",
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": "<parallelism>",
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}
