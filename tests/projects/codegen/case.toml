@@ -1,0 +1,42 @@
+# A custom command sleeps 0.3 s and writes hdr.h; main.c includes it and
+# compiles for 200 ms, and uses_hdr links for 400 ms, so the targets sort as
+# uses_hdr, then headers. With GCC the compile waits for the header because
+# of add_dependencies. With Clang, -ftime-trace and the clang plugin, the
+# trace shows that main.c reads hdr.h, and the wait says so instead.
+steps = ["configure", "build"]
+
+[sleep]
+"main.c.o" = 200
+"uses_hdr" = 400
+
+# CMake 4.5 records process metrics on every command, so it has its own files.
+[[run]]
+cmake = ["4.3.6", "4.4.5"]
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}-cmake4.5.json"
+
+# CMake records compile traces from 4.4 on.
+[[run]]
+cmake = "4.4.5"
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "clang-19"
+configure = ["-DCMAKE_C_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
+analyze = ["--plugins", "clang"]
+label = "clang-plugin"
+report = "expected/{generator}-{label}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "clang-19"
+configure = ["-DCMAKE_C_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
+analyze = ["--plugins", "clang"]
+label = "clang-plugin"
+report = "expected/{generator}-cmake4.5-{label}.json"

@@ -1,0 +1,536 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Ninja"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "custom:build:hdr.h",
+                "end_ms": "<ms>",
+                "kind": "custom",
+                "model_start_ms": "<ms>",
+                "name": "hdr.h",
+                "path": {
+                  "path": "hdr.h",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "headers",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "compile:uses_hdr::@<hash>:source:main.c",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "main.c",
+                "path": {
+                  "path": "main.c",
+                  "root": "source"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "uses_hdr",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "add_dependencies",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 20
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>",
+                    "command:build:1"
+                  ],
+                  "text": "uses_hdr is ordered after headers (CMakeLists.txt:20 add_dependencies); custom command hdr.h is a command of headers"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:uses_hdr::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "uses_hdr",
+                "path": {
+                  "path": "uses_hdr",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "uses_hdr",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:3",
+                    "command:build:4"
+                  ],
+                  "text": "link uses_hdr reads CMakeFiles/uses_hdr.dir/main.c.o, written by compile main.c"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 1,
+            "kind": "executable",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 1,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 1,
+            "kind": "generated",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 1,
+            "target": "headers",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "uses_hdr",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "executable",
+            "path": {
+              "path": "uses_hdr",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "uses_hdr"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "hdr.h",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "headers"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/uses_hdr.dir/main.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "uses_hdr"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "role": "custom",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "link",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 5,
+            "failed_count": 0,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [
+          {
+            "count": 2,
+            "detail": "passed",
+            "name": "hdr.h",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_sources": [
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "main.c",
+            "path": {
+              "path": "main.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 2,
+            "detail": "1 compile, 1 link",
+            "name": "uses_hdr",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "2 custom",
+            "name": "headers",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 0,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1",
+                  "build:2"
+                ],
+                "id": "custom:build:hdr.h",
+                "kind": "custom",
+                "name": "hdr.h",
+                "target": "headers"
+              },
+              {
+                "commands": [
+                  "build:3"
+                ],
+                "id": "compile:uses_hdr::@<hash>:source:main.c",
+                "kind": "compile",
+                "name": "main.c",
+                "target": "uses_hdr"
+              },
+              {
+                "commands": [
+                  "build:4"
+                ],
+                "id": "link:uses_hdr::@<hash>",
+                "kind": "link",
+                "name": "uses_hdr",
+                "target": "uses_hdr"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-E",
+                  "sleep",
+                  "0.3"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "hdr.h",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-E",
+                  "copy",
+                  "<src>/hdr.h.in",
+                  "<build>/hdr.h"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "hdr.h",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-I<build>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/uses_hdr.dir/main.c.o",
+                  "-MF",
+                  "CMakeFiles/uses_hdr.dir/main.c.o.d",
+                  "-o",
+                  "CMakeFiles/uses_hdr.dir/main.c.o",
+                  "-c",
+                  "<src>/main.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:3",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/uses_hdr.dir/main.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-Wl,--dependency-file=CMakeFiles/uses_hdr.dir/link.d",
+                  "CMakeFiles/uses_hdr.dir/main.c.o",
+                  "-o",
+                  "uses_hdr"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:4",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "uses_hdr",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "uses_hdr is ordered after headers (CMakeLists.txt:20 add_dependencies); custom command hdr.h is a command of headers",
+                "waited": "custom:build:hdr.h",
+                "waiter": "compile:uses_hdr::@<hash>:source:main.c"
+              },
+              {
+                "reason": "link uses_hdr reads CMakeFiles/uses_hdr.dir/main.c.o, written by compile main.c",
+                "waited": "compile:uses_hdr::@<hash>:source:main.c",
+                "waiter": "link:uses_hdr::@<hash>"
+              },
+              {
+                "reason": "uses_hdr is ordered after headers (CMakeLists.txt:20 add_dependencies)",
+                "waited": "custom:build:hdr.h",
+                "waiter": "link:uses_hdr::@<hash>"
+              }
+            ]
+          }
+        ],
+        "targets": [
+          "headers",
+          "uses_hdr"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": 1.0,
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": 1,
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}
