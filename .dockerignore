@@ -1,5 +1,4 @@
-# The image needs only the Python lock files; everything else is mounted later.
+# The image needs only the files `uv sync` reads; everything else is mounted later.
 *
 !pyproject.toml
 !uv.lock
-!.python-version

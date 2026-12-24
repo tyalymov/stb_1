@@ -21,7 +21,7 @@ format:
 image:
 	docker build -f .devcontainer/Dockerfile -t $(IMAGE) .
 
-# The checkout is mounted at /work; the image keeps its Python environment in
-# /opt/venv, so the host .venv is never used.
+# Needs `make image` first. The checkout is mounted at /work; the image keeps
+# its Python environment in /opt/venv, so the host .venv is never used.
 check-container:
-	docker run --rm -v "$(CURDIR):/work" -w /work $(IMAGE) bash -c 'uv sync --locked && make check'
+	docker run --rm --init -v "$(CURDIR):/work" -w /work $(IMAGE) bash -c 'uv sync --locked && make check'
