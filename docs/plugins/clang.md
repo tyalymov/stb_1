@@ -90,11 +90,11 @@ small project often has few include events or none. In the small project
 above, the default leaves `main.c` reading 15 system headers and not
 `version.h`, so its wait stays on the target rule. Lower the value to see more headers.
 
-`-ftime-trace-granularity=0` keeps every include, and the cost is large: 200
-translation units that include standard library headers gave about 198,000
-header edges. The default granularity keeps about a fifth of the include
-pairs. For a large build use the default or a value of 100 to 500
-microseconds; keep 0 for a small project or a single target.
+`-ftime-trace-granularity=0` keeps every include, and every header a compile
+read gets a `reads` edge. In the small project above, the compile of `main.c`
+then gets 40 of them, `version.h` among them. For a large build use the
+default or a value of 100 to 500 microseconds; keep 0 for a small project or
+a single target.
 
 ## Warnings
 

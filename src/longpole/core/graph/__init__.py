@@ -7,7 +7,7 @@ runs first, before any plugin. The selected plugins may then add nodes and
 edges of the model, and :mod:`longpole.core.analysis.schedule` adds what each
 action waited for.
 
-The graph has three types of node:
+:func:`build` makes three of the node types of the model:
 
     node    what it is
     action  something the build did: a compile, a link, a custom command, a test
@@ -16,7 +16,7 @@ The graph has three types of node:
     file    a file of the build: a source, an intermediate (an object, a generated
             header) or an artifact; with its size when a command wrote it
 
-and five types of edge:
+and five of its edge types; each ``reads`` it makes has kind ``explicit``:
 
     edge         from -> to           meaning
     belongs_to   action -> target     the action builds or tests the target
@@ -104,13 +104,13 @@ An arrow down is the edge named next to it; an edge to the right goes to the
 node at its end:
 
     file:source:util.c
-      | reads
+      | reads (explicit)
       v
     compile:util::@6890...:source:util.c    --belongs_to-->  target:util::@6890...
       | writes
       v
     file:build:CMakeFiles/util.dir/util.c.o
-      | reads
+      | reads (explicit)
       v
     link:util::@6890...                     --belongs_to-->  target:util::@6890...
       | writes
@@ -123,19 +123,19 @@ node at its end:
     file:build:version.h
 
     file:source:main.c
-      | reads
+      | reads (explicit)
       v
     compile:app::@6890...:source:main.c     --belongs_to-->  target:app::@6890...
       | writes
       v
     file:build:CMakeFiles/app.dir/main.c.o
-      | reads
+      | reads (explicit)
       v
     link:app::@6890...                      --belongs_to-->  target:app::@6890...
       | writes
       v
     file:build:app                          --artifact_of--> target:app::@6890...
-      | reads
+      | reads (explicit)
       v
     test:app_runs                           --belongs_to-->  target:app::@6890...
                                             --defined_in-->  file:source:CMakeLists.txt

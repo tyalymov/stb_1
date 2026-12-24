@@ -40,7 +40,7 @@ command to the end of its last, in ms after ``cmake --build`` started.
     test:app_runs                          1074  1303
     install                                1433  1437
 
-and the edges that the graph has:
+and, of the edges of the graph, those that matter here:
 
     belongs_to   compile util.c, link util                        --> target util
                  custom version.h, compile main.c, link app,

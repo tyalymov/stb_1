@@ -18,7 +18,7 @@ sees. The Python types are in `longpole.run` (the run) and
 | enrich | the `enrich` hook of each plugin | Each plugin chosen with `--plugins` adds nodes, edges and attributes of the model, in id order ([plugins.md](plugins.md)). The default chooses none. |
 | analyze | `longpole.core.analysis` | The core adds the waits ([Waits](#waits)) and computes the sections of the report. |
 | report | `longpole.report` | `analyze` stores the report as `report.json` in the store and prints it ([report-format.md](report-format.md)). |
-| export | `longpole export` | The built-in exporters, and the export hooks of the plugins chosen with `--plugins`, draw a stored report for a terminal, as Markdown or as a Perfetto trace. They read the report only. |
+| export | `longpole export` | The built-in exporters draw a stored report for a terminal, as Markdown or as a Perfetto trace. They read the report only. A plugin's `export` hook cannot do useful work yet ([plugins.md](plugins.md#export)). |
 
 The core runs every time, in a fixed order, and `--plugins` cannot leave a
 part of it out. In `analyze`, plugins run in the enrich stage only, between
@@ -48,8 +48,10 @@ A run holds no path as written on the capture machine. A path is a
 - `source` and `build`: `path` is POSIX and relative to the source root or the
   build directory, and `.` for the root itself.
 - `external`: anything in neither tree, such as a system header. `path` is
-  absolute and resolved through symlinks (`realpath`), so it is the file's real
-  location on the capture machine.
+  absolute. In the paths of the run it is resolved through symlinks
+  (`realpath`), so it is the file's real location on the capture machine. A
+  path that a plugin roots with `run.roots` in `analyze` is normalized but
+  not resolved, because those roots never ask the file system.
 
 The source root is `--repo-root` when given and the project's source dir
 otherwise, so a project in a subdirectory of a repository gets paths like
@@ -133,10 +135,9 @@ can remove it, so a plugin that reads it handles a missing file.
 The graph has nodes and edges of the types below, and no others: a plugin
 adds nodes and edges of these types only. Every node and edge has an `ext`
 and a `note`. `ext` is plugin output, one key per plugin id, and a plugin
-writes only its own key. `note` is free text for a person, `None` by default,
-set with `ExecutionGraph.set_note`. longpole never reads either, and nothing
-writes the graph out yet. The graph also records who added each node and
-edge: `core` or the id of a plugin. A plugin does not see it.
+writes only its own key. `note` is free text for a person, `None` by default.
+A plugin sets it with `set_note` ([plugins.md](plugins.md#enrich)). longpole
+never reads either, and nothing writes the graph out yet.
 
 ### Nodes
 
@@ -149,11 +150,12 @@ Every node has `id`, `type` and `note`.
 | `file` | `path`, `size`, `generated` | A file the build read or wrote. `size` is `None` when no command wrote it. `generated` says whether the build makes it. |
 | `resource` | `capacity` | A shared capacity an action must get before it starts, such as a job pool or a remote executor. `capacity` is how many actions may hold it at once, or `None` if unknown. Nothing in longpole makes one yet. |
 
-A node holds only what its commands measured. Relations are edges. Two
-things change on a node after it is made. `ExecutionGraph.set_action` sets an
+An action node holds only what its commands measured. Relations are edges.
+After a node is made, a plugin can change two things on it besides its own
+`ext` entry ([plugins.md](plugins.md#enrich)). With `set_action` it sets an
 action's `outcome`, `placement` and `phases`, for what the commands alone do
-not show, such as a cache hit or remote execution. `ExecutionGraph.set_note`
-sets the `note` of any node or edge.
+not show, such as a cache hit or remote execution. With `set_note` it sets the
+`note` of any node or edge.
 
 Commands that wrap other commands make no action: `configure`, `generate`,
 `build`, `cmakeBuild`, `cmakeInstall` and `ctest`. They stay in `commands`.

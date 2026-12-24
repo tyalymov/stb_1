@@ -16,7 +16,7 @@ after each configure, build, install and test run, and the callback copies
 what CMake recorded into the store before CMake deletes it. `longpole
 analyze` turns what is stored into a report, and `longpole export` draws the
 report for a terminal, a CI job summary or Perfetto. Plugins can add to
-both.
+the graph that `analyze` builds.
 
 ## Install
 
@@ -253,7 +253,7 @@ recorded nothing.
 
 The core of longpole always runs. It builds the execution graph of a build,
 adds the waits and writes the six sections of the report. Plugins add to the
-graph in between, and draw the report in `export`. What is built in:
+graph in between. What ships with longpole:
 
 | Part | What it does | How it runs |
 |------|--------------|-------------|

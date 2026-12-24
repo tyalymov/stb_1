@@ -9,7 +9,7 @@ terminal. This plugin draws the sections of the core for that
 Example: the project of :mod:`longpole.core.graph`, built with clang and
 ``-ftime-trace``, then analyzed and printed with:
 
-    longpole analyze --store store --plugins clang
+    longpole analyze --store store
     longpole export --store store
 
 The report holds a section per core step. The one of ``core.critical_path`` has a

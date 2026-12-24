@@ -9,8 +9,8 @@ in two stages ([graph.md](graph.md#stages) shows all of them):
 1. Enrich. The `analyze` command calls it between the graph and the
    analysis. A plugin adds to the graph what it knows of the run: nodes,
    edges and attributes of the model, notes and its own `ext` data.
-2. Export. In the `export` command, a plugin draws the report for a
-   terminal, a Markdown document or Perfetto.
+2. Export. In the `export` command, a plugin gets the stored report. Today
+   an export hook cannot do useful work: see [Export](#export).
 
 A plugin fills the model and nothing else. It has no node or edge types of
 its own and writes no section of the report. What it adds changes the core's
@@ -175,6 +175,23 @@ Export reads `report.json` and nothing else. `ExportContext` has:
   section. The report must have that section, and only one plugin may draw it.
 - `write(text)`: for `perfetto`, write the whole document. One plugin writes it.
 
+An export hook cannot do useful work yet. The built-in exporters always run,
+and they draw every section of the report and write the Perfetto document.
+Plugins write no sections, so the report has no section that is left for a
+plugin to draw. Each section and the document take one plugin only. So when a
+plugin draws a section or writes the document, it clashes with a built-in
+exporter, and whichever of the two runs second in id order fails.
+Here the plugin `acme.draw` draws `core.summary` for the terminal:
+
+```console
+$ longpole export --plugins acme.draw
+ERROR: core.terminal failed in export: PluginError: plugin core.terminal drew section core.summary, which acme.draw already drew
+```
+
+Nothing that `core.terminal` drew is kept, so the other sections show as
+generic trees, and the command exits with 1. Only a report edited by hand can
+have a section that no built-in exporter draws.
+
 ## What a plugin writes
 
 A plugin adds to the graph and never removes anything. It uses the node and
@@ -224,8 +241,7 @@ formats, and only they count toward its exit code. Without `formats`, the
 plugin is called for every format, and it must return early for those it does
 not draw.
 
-A section that no plugin draws is shown as a generic key and value tree. The
-display order is the core sections first, then the others sorted by id.
+A section that no plugin draws is shown as a generic key and value tree.
 
 ## When a plugin fails
 
@@ -242,14 +258,32 @@ longpole then does this:
 - `analyze` still writes the report, with the statuses in `plugins`.
 - The command exits with 1.
 
-Here the plugin `acme.bad` adds a `reads` edge with no facts in its reason:
+Here the plugin `acme.bad` adds a `reads` edge from `version.h` to the
+compile of `main.c`, with no facts in its reason:
 
 ```console
 $ longpole analyze --plugins acme.bad
-ERROR: acme.bad failed in enrich: PluginError: acme.bad added edge reads file:build:CMakeFiles/util.dir/util.c.o -> compile:util::@6890427a1f51a3e7e1df:source:util.c with no facts in its reason
+ERROR: acme.bad failed in enrich: PluginError: acme.bad added edge reads file:build:version.h -> compile:app::@6890427a1f51a3e7e1df:source:main.c with no facts in its reason
 longpole: wrote .longpole/2026-12-23_22-16-30.0707_5ec3bc/reports/2026-12-23_22-16-30.845/report.json: 6 sections, 1 plugin not ok
-longpole: acme.bad failed: PluginError: acme.bad added edge reads file:build:CMakeFiles/util.dir/util.c.o -> compile:util::@6890427a1f51a3e7e1df:source:util.c with no facts in its reason
+longpole: acme.bad failed: PluginError: acme.bad added edge reads file:build:version.h -> compile:app::@6890427a1f51a3e7e1df:source:main.c with no facts in its reason
 ```
+
+The correct call names the compile command as its fact. `Reason` is in
+`longpole.graphtypes` and `RootedPath` in `longpole.paths`:
+
+```python
+ctx.add_edge(
+    "reads",
+    ctx.file(RootedPath(root="build", path="version.h")),
+    "compile:app::@6890427a1f51a3e7e1df:source:main.c",
+    origin="measured",
+    reason=Reason(text="main.c includes version.h", facts=("command:build:7",)),
+    kind="discovered",
+)
+```
+
+With that edge, the schedule's file rule makes the compile of `main.c` wait
+for the custom command that wrote `version.h`.
 
 An error in the core is no plugin failure. It is a bug of longpole: `analyze`
 stops, writes no report and exits with 1 ([graph.md](graph.md#warnings-and-failures)).
@@ -287,7 +321,8 @@ The helper modules the built-in plugins share, `longpole.tables`,
 the promised API and may change before 1.0.
 
 A test can check the import in a fresh interpreter, as
-`tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` does:
+`tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` does for
+`clang`:
 
 ```console
 $ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & set(sys.modules) else 0)"

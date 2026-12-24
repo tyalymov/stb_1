@@ -12,7 +12,7 @@ a Gantt chart, and folds the long tables away.
 Example: the project of :mod:`longpole.core.graph`, built with clang and
 ``-ftime-trace``, then analyzed and written with:
 
-    longpole analyze --store store --plugins clang
+    longpole analyze --store store
     longpole export --store store --markdown summary.md
 
 The report holds a section per core step; the build chain of

@@ -10,7 +10,7 @@ reads the actions, their targets and the waits, and writes the
 ``core.critical_path`` section of the report.
 
 Example: the project of :mod:`longpole.core.graph`, built with clang
-and analyzed with ``longpole analyze --store store --plugins clang``. The
+and analyzed with ``longpole analyze --store store``. The
 step reads the build actions, each with its span in ms after
 ``cmake --build`` started, and the ``waited_for`` edges of
 :mod:`longpole.core.analysis.schedule` between them. ``@6890...`` is the File

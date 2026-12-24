@@ -202,8 +202,11 @@ def test_clang_is_installed_but_not_built_in() -> None:
 
 
 def test_importing_the_plugin_stays_cheap() -> None:
-    """A fresh interpreter loads it without networkx."""
-    code = "import sys, longpole.plugins.clang; sys.exit(1 if 'networkx' in sys.modules else 0)"
+    """A fresh interpreter loads it without networkx or rich, as docs/plugins.md shows."""
+    code = (
+        "import sys, longpole.plugins.clang; "
+        "sys.exit(1 if {'networkx', 'rich'} & set(sys.modules) else 0)"
+    )
     assert subprocess.run([sys.executable, "-I", "-c", code], check=False).returncode == 0
 
 
