@@ -1,0 +1,30 @@
+# Eight generators sleep 0.1 to 0.8 s (CMakeLists.txt) and each part's
+# compile sleeps as long as its generator. main.c compiles after every
+# generator, for 900 ms, so the critical path is part7.c's generator, then
+# main.c, then the link: 100 ms longer than through part7.c's own compile.
+steps = ["configure", "build"]
+
+[sleep]
+"part0.c.o" = 100
+"part1.c.o" = 200
+"part2.c.o" = 300
+"part3.c.o" = 400
+"part4.c.o" = 500
+"part5.c.o" = 600
+"part6.c.o" = 700
+"part7.c.o" = 800
+"main.c.o" = 900
+"fanout" = 100
+
+# CMake 4.5 records process metrics on every command, so it has its own files.
+[[run]]
+cmake = ["4.3.6", "4.4.5"]
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}-cmake4.5.json"

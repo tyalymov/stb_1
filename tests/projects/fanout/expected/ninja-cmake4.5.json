@@ -1,0 +1,1725 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Ninja"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "custom:build:part7.c",
+                "end_ms": "<ms>",
+                "kind": "custom",
+                "model_start_ms": "<ms>",
+                "name": "part7.c",
+                "path": {
+                  "path": "part7.c",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "fanout",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "compile:fanout::@<hash>:source:main.c",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "main.c",
+                "path": {
+                  "path": "main.c",
+                  "root": "source"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "fanout",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:8",
+                    "target:fanout::@<hash>"
+                  ],
+                  "text": "compile main.c waits for custom command part7.c, a command of its own target"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:fanout::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "fanout",
+                "path": {
+                  "path": "fanout",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "fanout",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:9",
+                    "command:build:18"
+                  ],
+                  "text": "link fanout reads CMakeFiles/fanout.dir/main.c.o, written by compile main.c"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 1,
+            "kind": "executable",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 9,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 8,
+            "kind": "generated",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 18,
+            "target": "fanout",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "executable",
+            "path": {
+              "path": "fanout",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "part0.c",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "part1.c",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "part2.c",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "part3.c",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "part4.c",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "part5.c",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "part6.c",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "generated",
+            "path": {
+              "path": "part7.c",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/main.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/part0.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/part1.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/part2.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/part3.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/part4.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/part5.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/part6.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/fanout.dir/part7.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "fanout"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 8,
+            "role": "custom",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 9,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "link",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 19,
+            "failed_count": 0,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [
+          {
+            "count": 1,
+            "detail": "passed",
+            "name": "part7.c",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "passed",
+            "name": "part6.c",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "passed",
+            "name": "part5.c",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "passed",
+            "name": "part4.c",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "passed",
+            "name": "part3.c",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "passed",
+            "name": "part2.c",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "passed",
+            "name": "part1.c",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "passed",
+            "name": "part0.c",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_sources": [
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "main.c",
+            "path": {
+              "path": "main.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "part7.c",
+            "path": {
+              "path": "part7.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "part6.c",
+            "path": {
+              "path": "part6.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "part5.c",
+            "path": {
+              "path": "part5.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "part4.c",
+            "path": {
+              "path": "part4.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "part3.c",
+            "path": {
+              "path": "part3.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "part2.c",
+            "path": {
+              "path": "part2.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "part1.c",
+            "path": {
+              "path": "part1.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "part0.c",
+            "path": {
+              "path": "part0.c",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 18,
+            "detail": "8 custom, 9 compile, 1 link",
+            "name": "fanout",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 0,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1"
+                ],
+                "id": "custom:build:part0.c",
+                "kind": "custom",
+                "name": "part0.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:2"
+                ],
+                "id": "custom:build:part1.c",
+                "kind": "custom",
+                "name": "part1.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:3"
+                ],
+                "id": "custom:build:part2.c",
+                "kind": "custom",
+                "name": "part2.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:4"
+                ],
+                "id": "custom:build:part3.c",
+                "kind": "custom",
+                "name": "part3.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:5"
+                ],
+                "id": "custom:build:part4.c",
+                "kind": "custom",
+                "name": "part4.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:6"
+                ],
+                "id": "custom:build:part5.c",
+                "kind": "custom",
+                "name": "part5.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:7"
+                ],
+                "id": "custom:build:part6.c",
+                "kind": "custom",
+                "name": "part6.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:8"
+                ],
+                "id": "custom:build:part7.c",
+                "kind": "custom",
+                "name": "part7.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:9"
+                ],
+                "id": "compile:fanout::@<hash>:source:main.c",
+                "kind": "compile",
+                "name": "main.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:10"
+                ],
+                "id": "compile:fanout::@<hash>:build:part0.c",
+                "kind": "compile",
+                "name": "part0.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:11"
+                ],
+                "id": "compile:fanout::@<hash>:build:part1.c",
+                "kind": "compile",
+                "name": "part1.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:12"
+                ],
+                "id": "compile:fanout::@<hash>:build:part2.c",
+                "kind": "compile",
+                "name": "part2.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:13"
+                ],
+                "id": "compile:fanout::@<hash>:build:part3.c",
+                "kind": "compile",
+                "name": "part3.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:14"
+                ],
+                "id": "compile:fanout::@<hash>:build:part4.c",
+                "kind": "compile",
+                "name": "part4.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:15"
+                ],
+                "id": "compile:fanout::@<hash>:build:part5.c",
+                "kind": "compile",
+                "name": "part5.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:16"
+                ],
+                "id": "compile:fanout::@<hash>:build:part6.c",
+                "kind": "compile",
+                "name": "part6.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:17"
+                ],
+                "id": "compile:fanout::@<hash>:build:part7.c",
+                "kind": "compile",
+                "name": "part7.c",
+                "target": "fanout"
+              },
+              {
+                "commands": [
+                  "build:18"
+                ],
+                "id": "link:fanout::@<hash>",
+                "kind": "link",
+                "name": "fanout",
+                "target": "fanout"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-DSLEEP=0.1",
+                  "-DINPUT=<build>/part0.c.in",
+                  "-DOUTPUT=<build>/part0.c",
+                  "-P",
+                  "<src>/generate.cmake"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "part0.c",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-DSLEEP=0.2",
+                  "-DINPUT=<build>/part1.c.in",
+                  "-DOUTPUT=<build>/part1.c",
+                  "-P",
+                  "<src>/generate.cmake"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "part1.c",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-DSLEEP=0.3",
+                  "-DINPUT=<build>/part2.c.in",
+                  "-DOUTPUT=<build>/part2.c",
+                  "-P",
+                  "<src>/generate.cmake"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:3",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "part2.c",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-DSLEEP=0.4",
+                  "-DINPUT=<build>/part3.c.in",
+                  "-DOUTPUT=<build>/part3.c",
+                  "-P",
+                  "<src>/generate.cmake"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:4",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "part3.c",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-DSLEEP=0.5",
+                  "-DINPUT=<build>/part4.c.in",
+                  "-DOUTPUT=<build>/part4.c",
+                  "-P",
+                  "<src>/generate.cmake"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:5",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "part4.c",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-DSLEEP=0.6",
+                  "-DINPUT=<build>/part5.c.in",
+                  "-DOUTPUT=<build>/part5.c",
+                  "-P",
+                  "<src>/generate.cmake"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:6",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "part5.c",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-DSLEEP=0.7",
+                  "-DINPUT=<build>/part6.c.in",
+                  "-DOUTPUT=<build>/part6.c",
+                  "-P",
+                  "<src>/generate.cmake"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:7",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "part6.c",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-DSLEEP=0.8",
+                  "-DINPUT=<build>/part7.c.in",
+                  "-DOUTPUT=<build>/part7.c",
+                  "-P",
+                  "<src>/generate.cmake"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:8",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "part7.c",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "custom",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/main.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/main.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/main.c.o",
+                  "-c",
+                  "<src>/main.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:9",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/main.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/part0.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/part0.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/part0.c.o",
+                  "-c",
+                  "<build>/part0.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:10",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/part0.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/part1.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/part1.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/part1.c.o",
+                  "-c",
+                  "<build>/part1.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:11",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/part1.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/part2.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/part2.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/part2.c.o",
+                  "-c",
+                  "<build>/part2.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:12",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/part2.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/part3.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/part3.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/part3.c.o",
+                  "-c",
+                  "<build>/part3.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:13",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/part3.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/part4.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/part4.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/part4.c.o",
+                  "-c",
+                  "<build>/part4.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:14",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/part4.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/part5.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/part5.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/part5.c.o",
+                  "-c",
+                  "<build>/part5.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:15",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/part5.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/part6.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/part6.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/part6.c.o",
+                  "-c",
+                  "<build>/part6.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:16",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/part6.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/fanout.dir/part7.c.o",
+                  "-MF",
+                  "CMakeFiles/fanout.dir/part7.c.o.d",
+                  "-o",
+                  "CMakeFiles/fanout.dir/part7.c.o",
+                  "-c",
+                  "<build>/part7.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:17",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/fanout.dir/part7.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-Wl,--dependency-file=CMakeFiles/fanout.dir/link.d",
+                  "CMakeFiles/fanout.dir/main.c.o",
+                  "CMakeFiles/fanout.dir/part0.c.o",
+                  "CMakeFiles/fanout.dir/part1.c.o",
+                  "CMakeFiles/fanout.dir/part2.c.o",
+                  "CMakeFiles/fanout.dir/part3.c.o",
+                  "CMakeFiles/fanout.dir/part4.c.o",
+                  "CMakeFiles/fanout.dir/part5.c.o",
+                  "CMakeFiles/fanout.dir/part6.c.o",
+                  "CMakeFiles/fanout.dir/part7.c.o",
+                  "-o",
+                  "fanout"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:18",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "fanout",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "compile part0.c reads part0.c, written by custom command part0.c",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:build:part0.c"
+              },
+              {
+                "reason": "compile part0.c waits for custom command part1.c, a command of its own target",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:build:part0.c"
+              },
+              {
+                "reason": "compile part0.c waits for custom command part2.c, a command of its own target",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:build:part0.c"
+              },
+              {
+                "reason": "compile part0.c waits for custom command part3.c, a command of its own target",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:build:part0.c"
+              },
+              {
+                "reason": "compile part0.c waits for custom command part4.c, a command of its own target",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:build:part0.c"
+              },
+              {
+                "reason": "compile part0.c waits for custom command part5.c, a command of its own target",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:build:part0.c"
+              },
+              {
+                "reason": "compile part0.c waits for custom command part6.c, a command of its own target",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:build:part0.c"
+              },
+              {
+                "reason": "compile part0.c waits for custom command part7.c, a command of its own target",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:build:part0.c"
+              },
+              {
+                "reason": "compile part1.c waits for custom command part0.c, a command of its own target",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:build:part1.c"
+              },
+              {
+                "reason": "compile part1.c reads part1.c, written by custom command part1.c",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:build:part1.c"
+              },
+              {
+                "reason": "compile part1.c waits for custom command part2.c, a command of its own target",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:build:part1.c"
+              },
+              {
+                "reason": "compile part1.c waits for custom command part3.c, a command of its own target",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:build:part1.c"
+              },
+              {
+                "reason": "compile part1.c waits for custom command part4.c, a command of its own target",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:build:part1.c"
+              },
+              {
+                "reason": "compile part1.c waits for custom command part5.c, a command of its own target",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:build:part1.c"
+              },
+              {
+                "reason": "compile part1.c waits for custom command part6.c, a command of its own target",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:build:part1.c"
+              },
+              {
+                "reason": "compile part1.c waits for custom command part7.c, a command of its own target",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:build:part1.c"
+              },
+              {
+                "reason": "compile part2.c waits for custom command part0.c, a command of its own target",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:build:part2.c"
+              },
+              {
+                "reason": "compile part2.c waits for custom command part1.c, a command of its own target",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:build:part2.c"
+              },
+              {
+                "reason": "compile part2.c reads part2.c, written by custom command part2.c",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:build:part2.c"
+              },
+              {
+                "reason": "compile part2.c waits for custom command part3.c, a command of its own target",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:build:part2.c"
+              },
+              {
+                "reason": "compile part2.c waits for custom command part4.c, a command of its own target",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:build:part2.c"
+              },
+              {
+                "reason": "compile part2.c waits for custom command part5.c, a command of its own target",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:build:part2.c"
+              },
+              {
+                "reason": "compile part2.c waits for custom command part6.c, a command of its own target",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:build:part2.c"
+              },
+              {
+                "reason": "compile part2.c waits for custom command part7.c, a command of its own target",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:build:part2.c"
+              },
+              {
+                "reason": "compile part3.c waits for custom command part0.c, a command of its own target",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:build:part3.c"
+              },
+              {
+                "reason": "compile part3.c waits for custom command part1.c, a command of its own target",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:build:part3.c"
+              },
+              {
+                "reason": "compile part3.c waits for custom command part2.c, a command of its own target",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:build:part3.c"
+              },
+              {
+                "reason": "compile part3.c reads part3.c, written by custom command part3.c",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:build:part3.c"
+              },
+              {
+                "reason": "compile part3.c waits for custom command part4.c, a command of its own target",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:build:part3.c"
+              },
+              {
+                "reason": "compile part3.c waits for custom command part5.c, a command of its own target",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:build:part3.c"
+              },
+              {
+                "reason": "compile part3.c waits for custom command part6.c, a command of its own target",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:build:part3.c"
+              },
+              {
+                "reason": "compile part3.c waits for custom command part7.c, a command of its own target",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:build:part3.c"
+              },
+              {
+                "reason": "compile part4.c waits for custom command part0.c, a command of its own target",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:build:part4.c"
+              },
+              {
+                "reason": "compile part4.c waits for custom command part1.c, a command of its own target",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:build:part4.c"
+              },
+              {
+                "reason": "compile part4.c waits for custom command part2.c, a command of its own target",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:build:part4.c"
+              },
+              {
+                "reason": "compile part4.c waits for custom command part3.c, a command of its own target",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:build:part4.c"
+              },
+              {
+                "reason": "compile part4.c reads part4.c, written by custom command part4.c",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:build:part4.c"
+              },
+              {
+                "reason": "compile part4.c waits for custom command part5.c, a command of its own target",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:build:part4.c"
+              },
+              {
+                "reason": "compile part4.c waits for custom command part6.c, a command of its own target",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:build:part4.c"
+              },
+              {
+                "reason": "compile part4.c waits for custom command part7.c, a command of its own target",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:build:part4.c"
+              },
+              {
+                "reason": "compile part5.c waits for custom command part0.c, a command of its own target",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:build:part5.c"
+              },
+              {
+                "reason": "compile part5.c waits for custom command part1.c, a command of its own target",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:build:part5.c"
+              },
+              {
+                "reason": "compile part5.c waits for custom command part2.c, a command of its own target",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:build:part5.c"
+              },
+              {
+                "reason": "compile part5.c waits for custom command part3.c, a command of its own target",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:build:part5.c"
+              },
+              {
+                "reason": "compile part5.c waits for custom command part4.c, a command of its own target",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:build:part5.c"
+              },
+              {
+                "reason": "compile part5.c reads part5.c, written by custom command part5.c",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:build:part5.c"
+              },
+              {
+                "reason": "compile part5.c waits for custom command part6.c, a command of its own target",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:build:part5.c"
+              },
+              {
+                "reason": "compile part5.c waits for custom command part7.c, a command of its own target",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:build:part5.c"
+              },
+              {
+                "reason": "compile part6.c waits for custom command part0.c, a command of its own target",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:build:part6.c"
+              },
+              {
+                "reason": "compile part6.c waits for custom command part1.c, a command of its own target",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:build:part6.c"
+              },
+              {
+                "reason": "compile part6.c waits for custom command part2.c, a command of its own target",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:build:part6.c"
+              },
+              {
+                "reason": "compile part6.c waits for custom command part3.c, a command of its own target",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:build:part6.c"
+              },
+              {
+                "reason": "compile part6.c waits for custom command part4.c, a command of its own target",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:build:part6.c"
+              },
+              {
+                "reason": "compile part6.c waits for custom command part5.c, a command of its own target",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:build:part6.c"
+              },
+              {
+                "reason": "compile part6.c reads part6.c, written by custom command part6.c",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:build:part6.c"
+              },
+              {
+                "reason": "compile part6.c waits for custom command part7.c, a command of its own target",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:build:part6.c"
+              },
+              {
+                "reason": "compile part7.c waits for custom command part0.c, a command of its own target",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:build:part7.c"
+              },
+              {
+                "reason": "compile part7.c waits for custom command part1.c, a command of its own target",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:build:part7.c"
+              },
+              {
+                "reason": "compile part7.c waits for custom command part2.c, a command of its own target",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:build:part7.c"
+              },
+              {
+                "reason": "compile part7.c waits for custom command part3.c, a command of its own target",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:build:part7.c"
+              },
+              {
+                "reason": "compile part7.c waits for custom command part4.c, a command of its own target",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:build:part7.c"
+              },
+              {
+                "reason": "compile part7.c waits for custom command part5.c, a command of its own target",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:build:part7.c"
+              },
+              {
+                "reason": "compile part7.c waits for custom command part6.c, a command of its own target",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:build:part7.c"
+              },
+              {
+                "reason": "compile part7.c reads part7.c, written by custom command part7.c",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:build:part7.c"
+              },
+              {
+                "reason": "compile main.c waits for custom command part0.c, a command of its own target",
+                "waited": "custom:build:part0.c",
+                "waiter": "compile:fanout::@<hash>:source:main.c"
+              },
+              {
+                "reason": "compile main.c waits for custom command part1.c, a command of its own target",
+                "waited": "custom:build:part1.c",
+                "waiter": "compile:fanout::@<hash>:source:main.c"
+              },
+              {
+                "reason": "compile main.c waits for custom command part2.c, a command of its own target",
+                "waited": "custom:build:part2.c",
+                "waiter": "compile:fanout::@<hash>:source:main.c"
+              },
+              {
+                "reason": "compile main.c waits for custom command part3.c, a command of its own target",
+                "waited": "custom:build:part3.c",
+                "waiter": "compile:fanout::@<hash>:source:main.c"
+              },
+              {
+                "reason": "compile main.c waits for custom command part4.c, a command of its own target",
+                "waited": "custom:build:part4.c",
+                "waiter": "compile:fanout::@<hash>:source:main.c"
+              },
+              {
+                "reason": "compile main.c waits for custom command part5.c, a command of its own target",
+                "waited": "custom:build:part5.c",
+                "waiter": "compile:fanout::@<hash>:source:main.c"
+              },
+              {
+                "reason": "compile main.c waits for custom command part6.c, a command of its own target",
+                "waited": "custom:build:part6.c",
+                "waiter": "compile:fanout::@<hash>:source:main.c"
+              },
+              {
+                "reason": "compile main.c waits for custom command part7.c, a command of its own target",
+                "waited": "custom:build:part7.c",
+                "waiter": "compile:fanout::@<hash>:source:main.c"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/part0.c.o, written by compile part0.c",
+                "waited": "compile:fanout::@<hash>:build:part0.c",
+                "waiter": "link:fanout::@<hash>"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/part1.c.o, written by compile part1.c",
+                "waited": "compile:fanout::@<hash>:build:part1.c",
+                "waiter": "link:fanout::@<hash>"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/part2.c.o, written by compile part2.c",
+                "waited": "compile:fanout::@<hash>:build:part2.c",
+                "waiter": "link:fanout::@<hash>"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/part3.c.o, written by compile part3.c",
+                "waited": "compile:fanout::@<hash>:build:part3.c",
+                "waiter": "link:fanout::@<hash>"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/part4.c.o, written by compile part4.c",
+                "waited": "compile:fanout::@<hash>:build:part4.c",
+                "waiter": "link:fanout::@<hash>"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/part5.c.o, written by compile part5.c",
+                "waited": "compile:fanout::@<hash>:build:part5.c",
+                "waiter": "link:fanout::@<hash>"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/part6.c.o, written by compile part6.c",
+                "waited": "compile:fanout::@<hash>:build:part6.c",
+                "waiter": "link:fanout::@<hash>"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/part7.c.o, written by compile part7.c",
+                "waited": "compile:fanout::@<hash>:build:part7.c",
+                "waiter": "link:fanout::@<hash>"
+              },
+              {
+                "reason": "link fanout reads CMakeFiles/fanout.dir/main.c.o, written by compile main.c",
+                "waited": "compile:fanout::@<hash>:source:main.c",
+                "waiter": "link:fanout::@<hash>"
+              }
+            ]
+          }
+        ],
+        "targets": [
+          "fanout"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": 1.0,
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": 1,
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}
