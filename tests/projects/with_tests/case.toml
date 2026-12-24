@@ -2,8 +2,8 @@
 # 0.3, 0.5 and 0.2 s, and failing then fails. Nothing compiles, so there is
 # no compiler axis. The build step builds nothing, but a test run belongs to
 # the build before it: without one, the store holds no build to analyze.
-# The failing test is part of the expected report: ctest's exit code is
-# data here, not an error.
+# The failing test is part of the expected report: here ctest's exit code
+# is data that the report shows.
 steps = ["configure", "build", "test"]
 
 [[run]]

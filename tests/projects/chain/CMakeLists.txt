@@ -16,7 +16,7 @@ project(chain C)
 #
 # The libraries are shared on purpose: a static library is created by two
 # launched commands (ar, then ranlib) and therefore yields two link snippets,
-# which would blur the one-step-per-target picture this fixture is for.
+# which would blur the one-step-per-target picture this project is for.
 
 set(generate ${CMAKE_CURRENT_SOURCE_DIR}/generate.cmake)
 

@@ -2,8 +2,8 @@
 
 CMake, CTest, the compilers and ccache read user-level state from the home
 directory and settings from the environment. A developer's machine or a CI
-runner may carry either, and a test that inherits them checks that machine,
-not longpole.
+runner may carry either, and a test that inherits them checks that machine
+along with longpole.
 """
 
 from __future__ import annotations

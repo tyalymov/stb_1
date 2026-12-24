@@ -5,7 +5,7 @@ project(fanout C)
 # sleeps (i + 1) / 10 s, from 0.1 to 0.8 s, and depends on nothing else, so
 # with enough jobs the eight steps overlap and the build takes about the
 # longest sleep instead of their sum. The sleeps differ so that a list of
-# them sorted by time has one order. This is the fixture for measuring
+# them sorted by time has one order. This is the test project for measuring
 # parallelism and utilization.
 
 set(generate ${CMAKE_CURRENT_SOURCE_DIR}/generate.cmake)

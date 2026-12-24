@@ -117,7 +117,7 @@ class CMakeProject:
     of producing confusing empty data.
 
     Attributes:
-        source_dir: Fixture project directory containing ``CMakeLists.txt``.
+        source_dir: Test project directory containing ``CMakeLists.txt``.
         build_dir: Build tree; created on first configure.
         cmake: Path to the ``cmake`` executable to use.
         generator: CMake generator name, e.g. ``Ninja`` or ``Unix Makefiles``.

@@ -190,10 +190,10 @@ longpole: wrote .longpole/2026-12-17_11-11-47.0685_5c1d2e/reports/2026-12-17_11-
 its build system, which supplies the target graph, and the test run and
 install that followed the build. It reads them, builds the graph and writes
 the report in one go; nothing is written in between. `export` takes the
-report of the newest build. Here is the `chain` fixture of this repository,
-three targets that link one after another, each with a custom command that
-generates its source (shortened). On macOS the tool prints `/tmp` as its real
-path under `/private`; the output below shows `/tmp/lpd`:
+report of the newest build. Here is the `chain` test project of this
+repository, three targets that link one after another, each with a custom
+command that generates its source (shortened). On macOS the tool prints
+`/tmp` as its real path under `/private`; the output below shows `/tmp/lpd`:
 
 ```
 build 2026-12-17_11-11-49.204
@@ -365,7 +365,7 @@ uv sync                 # environment with the pinned dependencies
 make check              # lint, types, docstrings, tests
 ```
 
-The tests drive real CMake builds of small fixture projects and pin what
+The tests drive real CMake builds of small test projects and pin what
 each CMake release does, so they need CMake 4.3 or newer and a C and C++
 toolchain; the dev container in `.devcontainer/` has both. `LONGPOLE_CMAKE`
 selects a `cmake` that is not first on `PATH`, and CI runs the tests on

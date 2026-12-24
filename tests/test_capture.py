@@ -50,7 +50,7 @@ EVERY_HOOK = (
 
 
 def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | None = None) -> None:
-    """Point a fixture project at the real callback and at a store of the test's own."""
+    """Point a test project at the real callback and at a store of the test's own."""
     callback = f'{sys.executable} -m longpole capture --store "{store}"'
     if label is not None:
         callback += f" --label {label}"
