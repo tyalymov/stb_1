@@ -1,0 +1,22 @@
+# One program, one test, one install rule, run as configure, build, test and
+# install. The compile and the link sleep 200 and 100 ms; the test runs
+# hello, which sleeps 0.2 s (see hello.c for why it must not be instant).
+# The test waits for the link of hello in the build session before it.
+steps = ["configure", "build", "test", "install"]
+
+[sleep]
+"hello.c.o" = 200
+"hello" = 100
+
+# CMake 4.5 records process metrics on every command, so it has its own files.
+[[run]]
+cmake = ["4.3.6", "4.4.5"]
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}-cmake4.5.json"

@@ -1,0 +1,552 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Unix Makefiles"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "compile:hello::@<hash>:source:hello.c",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "hello.c",
+                "path": {
+                  "path": "hello.c",
+                  "root": "source"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "hello",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:hello::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "hello",
+                "path": {
+                  "path": "hello",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "hello",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:1",
+                    "command:build:2"
+                  ],
+                  "text": "link hello reads CMakeFiles/hello.dir/hello.c.o, written by compile hello.c"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          },
+          {
+            "links": [
+              {
+                "action": "test:hello_runs",
+                "end_ms": "<ms>",
+                "kind": "test",
+                "model_start_ms": "<ms>",
+                "name": "hello_runs",
+                "path": null,
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "hello",
+                "waited": null,
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "test",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 1,
+            "kind": "executable",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 1,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 2,
+            "target": "hello",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "executable",
+            "path": {
+              "path": "hello",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "hello"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/hello.dir/hello.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "hello"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "link",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "test",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 3,
+            "failed_count": 0,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "test",
+            "operation": "<when>/test/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 1,
+            "failed_count": 0,
+            "kind": "install",
+            "operation": "<when>/install/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [],
+        "slowest_sources": [
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "hello.c",
+            "path": {
+              "path": "hello.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 2,
+            "detail": "1 compile, 1 link",
+            "name": "hello",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 1,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [
+          {
+            "defined_at": {
+              "command": "add_test",
+              "file": {
+                "path": "CMakeLists.txt",
+                "root": "source"
+              },
+              "line": 10
+            },
+            "name": "hello_runs",
+            "passed": true,
+            "result": 0,
+            "runs": 1,
+            "target": "hello",
+            "total_ms": "<ms>"
+          }
+        ],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Unix Makefiles",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Unix Makefiles",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1"
+                ],
+                "id": "compile:hello::@<hash>:source:hello.c",
+                "kind": "compile",
+                "name": "hello.c",
+                "target": "hello"
+              },
+              {
+                "commands": [
+                  "build:2"
+                ],
+                "id": "link:hello::@<hash>",
+                "kind": "link",
+                "name": "hello",
+                "target": "hello"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/hello.dir/hello.c.o",
+                  "-MF",
+                  "CMakeFiles/hello.dir/hello.c.o.d",
+                  "-o",
+                  "CMakeFiles/hello.dir/hello.c.o",
+                  "-c",
+                  "<src>/hello.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/hello.dir/hello.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-Wl,--dependency-file=CMakeFiles/hello.dir/link.d",
+                  "CMakeFiles/hello.dir/hello.c.o",
+                  "-o",
+                  "hello"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "hello",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "link hello reads CMakeFiles/hello.dir/hello.c.o, written by compile hello.c",
+                "waited": "compile:hello::@<hash>:source:hello.c",
+                "waiter": "link:hello::@<hash>"
+              }
+            ]
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "test:1"
+                ],
+                "id": "test:hello_runs",
+                "kind": "test",
+                "name": "hello_runs",
+                "target": "hello"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/ctest",
+                  "--test-dir",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "test:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "ctest",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<build>/hello"
+                ],
+                "duration_ms": "<ms>",
+                "id": "test:1",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "test",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "test",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "test hello_runs reads hello, written by link hello",
+                "waited": "link:hello::@<hash>",
+                "waiter": "test:hello_runs"
+              }
+            ]
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "install:0"
+                ],
+                "id": "install",
+                "kind": "install",
+                "name": "install",
+                "target": null
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--install",
+                  "<build>",
+                  "--prefix",
+                  "<prefix>"
+                ],
+                "duration_ms": "<ms>",
+                "id": "install:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeInstall",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "install",
+            "start_ms": "<ms>",
+            "waits": []
+          }
+        ],
+        "targets": [
+          "hello"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": 1.0,
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": 1,
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          },
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": 1.0,
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "test",
+            "peak_parallelism": 1,
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}
