@@ -132,6 +132,8 @@ def _tools(combination: Combination) -> Tools:
     """Find every program the combination needs; a missing one skips or fails the test."""
     cmake = require_tool(f"cmake-{combination.cmake}").resolve()
     require_tool(BUILD_TOOLS[combination.generator])
+    if combination.launcher is not None:
+        require_tool(combination.launcher)
     if combination.compiler is None:
         return Tools(cmake=cmake, cc=None, cxx=None)
     family, version = combination.compiler.split("-")
@@ -188,7 +190,9 @@ def _run_step(
     """
     match step:
         case "configure":
-            project.configure(*_compiler_options(tools, layout), *combination.configure)
+            project.configure(
+                *_compiler_options(tools, layout, combination.launcher), *combination.configure
+            )
         case "build":
             project.build("--parallel", "1", *combination.build)
         case "clean":
@@ -201,16 +205,21 @@ def _run_step(
             assert_never(step)
 
 
-def _compiler_options(tools: Tools, layout: Layout) -> list[str]:
-    """Pick the compilers and put the sleeping launcher in front of every compile and link."""
+def _compiler_options(tools: Tools, layout: Layout, launcher: str | None) -> list[str]:
+    """Pick the compilers and put the sleeping launcher in front of every compile and link.
+
+    A case's own ``launcher`` follows the sleeping one in front of the compiles
+    and is named as the case writes it, so the reports do not hold its path.
+    """
     if tools.cc is None or tools.cxx is None:
         return []
     command = ";".join([sys.executable, "-S", str(LAUNCHER), str(layout.sleep)])
+    compile_command = command if launcher is None else f"{command};{launcher}"
     options: list[str] = []
     for language, compiler in (("C", tools.cc), ("CXX", tools.cxx)):
         options += [
             f"-DCMAKE_{language}_COMPILER={compiler}",
-            f"-DCMAKE_{language}_COMPILER_LAUNCHER={command}",
+            f"-DCMAKE_{language}_COMPILER_LAUNCHER={compile_command}",
             f"-DCMAKE_{language}_LINKER_LAUNCHER={command}",
         ]
     return options

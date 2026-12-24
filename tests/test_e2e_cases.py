@@ -39,7 +39,7 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     assert combination.steps == ("configure", "build")
     assert combination.fails == frozenset()
     assert (combination.configure, combination.analyze, combination.sleep) == ((), (), {})
-    assert combination.build == ()
+    assert (combination.build, combination.launcher) == ((), None)
     assert combination.report == tmp_path / "chain" / "expected" / "report.json"
     assert (combination.perfetto, combination.label) == (None, None)
 
@@ -104,6 +104,13 @@ def test_a_run_passes_build_arguments(tmp_path: Path) -> None:
     assert combination.build == ("--config", "Release")
 
 
+def test_a_run_names_a_second_launcher(tmp_path: Path) -> None:
+    """``launcher`` is the name of a tool, kept as written."""
+    path = _write(tmp_path, "cached", MINIMAL + 'launcher = "ccache"\n')
+    (combination,) = load_case(path)
+    assert combination.launcher == "ccache"
+
+
 def test_a_project_without_a_compiler_leaves_it_out_of_the_id(tmp_path: Path) -> None:
     """A project that compiles nothing names no compiler."""
     path = _write(
@@ -126,7 +133,7 @@ report = "expected/report.json"
     ("change", "message"),
     [
         pytest.param(("", "colour = 1\n"), r"unknown keys \['colour'\] at the top level", id="top"),
-        pytest.param(("[[run]]\n", "[[run]]\nlauncher = []\n"), r"run 1: unknown keys", id="run"),
+        pytest.param(("[[run]]\n", "[[run]]\nlaunch = []\n"), r"run 1: unknown keys", id="run"),
         pytest.param(("report.json", "{arch}.json"), r"unknown placeholder \{arch\}", id="field"),
         pytest.param(("report.json", "{label}.json"), r"\{label\} in .*no label", id="no-label"),
         pytest.param(('"4.4.5"', '"4.4"'), r"bad cmake \['4.4'\]", id="version"),
@@ -141,6 +148,7 @@ report = "expected/report.json"
             ('"build"]', '"build", "test"]\nfails = ["test"]'), r"cannot name test", id="fails-test"
         ),
         pytest.param(("", 'build = "-v"\n'), r"build must be a list", id="build"),
+        pytest.param(("", "launcher = []\n"), r"launcher must be a string", id="launcher"),
         pytest.param(("[[run]]", "[run]"), r"at least one \[\[run\]\]", id="no-run"),
         pytest.param(("[[run]]", "[[run"), r"Expected", id="toml"),
     ],
