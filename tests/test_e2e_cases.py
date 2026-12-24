@@ -39,6 +39,7 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     assert combination.steps == ("configure", "build")
     assert combination.fails == frozenset()
     assert (combination.configure, combination.analyze, combination.sleep) == ((), (), {})
+    assert combination.build == ()
     assert combination.report == tmp_path / "chain" / "expected" / "report.json"
     assert (combination.perfetto, combination.label) == (None, None)
 
@@ -96,6 +97,13 @@ def test_a_run_names_the_steps_that_fail(tmp_path: Path) -> None:
     assert combination.fails == {"build"}
 
 
+def test_a_run_passes_build_arguments(tmp_path: Path) -> None:
+    """``build`` holds extra ``cmake --build`` arguments, like ``configure`` for configure."""
+    path = _write(tmp_path, "multi", MINIMAL + 'build = ["--config", "Release"]\n')
+    (combination,) = load_case(path)
+    assert combination.build == ("--config", "Release")
+
+
 def test_a_project_without_a_compiler_leaves_it_out_of_the_id(tmp_path: Path) -> None:
     """A project that compiles nothing names no compiler."""
     path = _write(
@@ -132,6 +140,7 @@ report = "expected/report.json"
         pytest.param(
             ('"build"]', '"build", "test"]\nfails = ["test"]'), r"cannot name test", id="fails-test"
         ),
+        pytest.param(("", 'build = "-v"\n'), r"build must be a list", id="build"),
         pytest.param(("[[run]]", "[run]"), r"at least one \[\[run\]\]", id="no-run"),
         pytest.param(("[[run]]", "[[run"), r"Expected", id="toml"),
     ],

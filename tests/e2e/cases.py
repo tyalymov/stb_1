@@ -8,6 +8,7 @@ The other keys are single values:
     steps = ["configure", "build"]       # what the test does, in order
     fails = ["build"]                    # steps that must exit non-zero; not test
     configure = ["-DX=1"]                # extra `cmake` arguments on configure
+    build = ["--config", "Release"]      # extra `cmake --build` arguments
     analyze = ["--plugins", "clang"]     # extra `longpole analyze` arguments
     label = "clang-plugin"               # tells apart runs with the same axes
     report = "expected/cmake{cmake}-{generator}.json"
@@ -39,7 +40,7 @@ from typing import Any, Literal, cast, get_args
 CASE_FILE = "case.toml"
 AXES = ("cmake", "generator", "compiler")
 OUTPUTS = ("report", "perfetto")
-RUN_KEYS = frozenset({*AXES, *OUTPUTS, "steps", "fails", "configure", "analyze", "label"})
+RUN_KEYS = frozenset({*AXES, *OUTPUTS, "steps", "fails", "configure", "build", "analyze", "label"})
 TOP_KEYS = RUN_KEYS | {"sleep", "run"}
 Step = Literal["configure", "build", "clean", "test", "install"]
 STEPS: tuple[Step, ...] = get_args(Step)
@@ -71,6 +72,7 @@ class Combination:
         steps: What the test does, in order.
         fails: The steps that must exit non-zero; the others must succeed.
         configure: Extra arguments for the configure step.
+        build: Extra arguments for the build step.
         analyze: Extra arguments for ``longpole analyze``.
         sleep: Milliseconds the launcher sleeps per output file name.
         report: Expected normalized ``report.json``.
@@ -86,6 +88,7 @@ class Combination:
     steps: tuple[Step, ...]
     fails: frozenset[Step]
     configure: tuple[str, ...]
+    build: tuple[str, ...]
     analyze: tuple[str, ...]
     sleep: Mapping[str, int]
     report: Path
@@ -189,6 +192,7 @@ def _expand(
     if "test" in fails:
         raise CaseError("fails cannot name test: ctest's exit code is not checked")
     configure, analyze = _strings(settings, "configure"), _strings(settings, "analyze")
+    build = _strings(settings, "build")
     report = _optional_string(settings, "report")
     if report is None:
         raise CaseError("report is required")
@@ -213,6 +217,7 @@ def _expand(
                 steps=steps,
                 fails=cast(frozenset[Step], fails),
                 configure=configure,
+                build=build,
                 analyze=analyze,
                 sleep=sleep,
                 report=directory / _fill(report, values),

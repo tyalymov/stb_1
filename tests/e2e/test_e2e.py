@@ -190,7 +190,7 @@ def _run_step(
         case "configure":
             project.configure(*_compiler_options(tools, layout), *combination.configure)
         case "build":
-            project.build("--parallel", "1")
+            project.build("--parallel", "1", *combination.build)
         case "clean":
             project.build("--target", "clean")
         case "test":
