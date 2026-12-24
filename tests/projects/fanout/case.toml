@@ -1,20 +1,21 @@
-# Eight generators sleep 0.1 to 0.8 s (CMakeLists.txt) and each part's
-# compile sleeps as long as its generator. main.c compiles after every
-# generator, for 900 ms, so the critical path is part7.c's generator, then
-# main.c, then the link: 100 ms longer than through part7.c's own compile.
+# Eight generators sleep 0.1 to 0.8 s (CMakeLists.txt), and the parts
+# compile for 300 to 2400 ms, part0.c the shortest. main.c compiles after
+# every generator, for 2700 ms, so the critical path is part7.c's generator,
+# then main.c, then the link: 300 ms longer than through part7.c's own
+# compile.
 steps = ["configure", "build"]
 
 [sleep]
-"part0.c.o" = 100
-"part1.c.o" = 200
-"part2.c.o" = 300
-"part3.c.o" = 400
-"part4.c.o" = 500
-"part5.c.o" = 600
-"part6.c.o" = 700
-"part7.c.o" = 800
-"main.c.o" = 900
-"fanout" = 100
+"part0.c.o" = 300
+"part1.c.o" = 600
+"part2.c.o" = 900
+"part3.c.o" = 1200
+"part4.c.o" = 1500
+"part5.c.o" = 1800
+"part6.c.o" = 2100
+"part7.c.o" = 2400
+"main.c.o" = 2700
+"fanout" = 300
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]

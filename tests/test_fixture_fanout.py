@@ -38,5 +38,5 @@ def test_independent_steps_overlap_in_time(fanout: CMakeProject) -> None:
     ends = [snippet["timeStart"] + snippet["duration"] for snippet in customs]
     span = max(ends) - min(starts)
     total = sum(snippet["duration"] for snippet in customs)
-    assert total >= 8 * 300
+    assert total >= 3600  # the generators sleep 0.1, 0.2, ... 0.8 s
     assert span < total / 2

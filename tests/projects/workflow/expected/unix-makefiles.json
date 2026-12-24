@@ -85,6 +85,27 @@
             "session": "test",
             "span_ms": "<ms>",
             "sum_ms": "<ms>"
+          },
+          {
+            "links": [
+              {
+                "action": "install",
+                "end_ms": "<ms>",
+                "kind": "install",
+                "model_start_ms": "<ms>",
+                "name": "install",
+                "path": null,
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": null,
+                "waited": null,
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "install",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
           }
         ],
         "unattributed": [],

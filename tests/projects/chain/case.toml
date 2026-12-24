@@ -1,5 +1,5 @@
 # Three targets in a strict chain. The custom commands sleep 0.6, 0.3 and
-# 0.2 s themselves; the launcher adds 300, 200 and 100 ms to the compiles, so
+# 0.2 s themselves; the launcher adds 900, 600 and 300 ms to the compiles, so
 # the slowest-source and slowest-target lists have one order.
 #
 # The runs are grouped by what their outputs share. The reports mask process
@@ -10,9 +10,9 @@
 steps = ["configure", "build"]
 
 [sleep]
-"gen_a.c.o" = 300
-"gen_b.c.o" = 200
-"gen_c.c.o" = 100
+"gen_a.c.o" = 900
+"gen_b.c.o" = 600
+"gen_c.c.o" = 300
 
 [[run]]
 cmake = ["4.3.6", "4.4.5"]

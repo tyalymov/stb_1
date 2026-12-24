@@ -1,13 +1,13 @@
 # app links deep through the INTERFACE library iface. deep.c compiles for
-# 300 ms and is archived by ar, which has no launcher; app.c compiles for
-# 100 ms and app links for 400 ms. The critical path is deep.c, libdeep.a,
-# app; the targets sort as app (500 ms), then deep (300 ms).
+# 900 ms and is archived by ar, which has no launcher; app.c compiles for
+# 300 ms and app links for 1200 ms. The critical path is deep.c, libdeep.a,
+# app; the targets sort as app (1500 ms), then deep (900 ms).
 steps = ["configure", "build"]
 
 [sleep]
-"deep.c.o" = 300
-"app.c.o" = 100
-"app" = 400
+"deep.c.o" = 900
+"app.c.o" = 300
+"app" = 1200
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]

@@ -12,7 +12,11 @@ The other keys are single values:
     report = "expected/cmake{cmake}-{generator}.json"
     perfetto = "..."                     # optional: the expected Perfetto trace
     [sleep]                              # top level only: ms per output file name
-    "gen_a.c.o" = 100
+    "gen_a.c.o" = 300
+
+Sleeps that a list of the report sorts should differ by 300 ms or more:
+under load a 200 ms compile was measured at 402 ms, and a 100 ms gap let
+two sources swap places.
 
 Expected paths are templates relative to the project. ``{cmake}``,
 ``{generator}``, ``{compiler}`` and ``{label}`` take the id form of the

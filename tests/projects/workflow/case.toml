@@ -1,12 +1,13 @@
 # One program, one test, one install rule, run as configure, build, test and
-# install. The compile and the link sleep 200 and 100 ms; the test runs
+# install. The compile and the link sleep 600 and 300 ms; the test runs
 # hello, which sleeps 0.2 s (see hello.c for why it must not be instant).
-# The test waits for the link of hello in the build session before it.
+# The test waits for the link of hello in the build session before it. The
+# install sleeps 0.3 s (CMakeLists.txt), so it always has a critical path.
 steps = ["configure", "build", "test", "install"]
 
 [sleep]
-"hello.c.o" = 200
-"hello" = 100
+"hello.c.o" = 600
+"hello" = 300
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]

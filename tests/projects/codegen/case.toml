@@ -1,13 +1,13 @@
 # A custom command sleeps 0.3 s and writes hdr.h; main.c includes it and
-# compiles for 200 ms, and uses_hdr links for 400 ms, so the targets sort as
+# compiles for 600 ms, and uses_hdr links for 1200 ms, so the targets sort as
 # uses_hdr, then headers. With GCC the compile waits for the header because
 # of add_dependencies. With Clang, -ftime-trace and the clang plugin, the
 # trace shows that main.c reads hdr.h, and the wait says so instead.
 steps = ["configure", "build"]
 
 [sleep]
-"main.c.o" = 200
-"uses_hdr" = 400
+"main.c.o" = 600
+"uses_hdr" = 1200
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
