@@ -1,0 +1,270 @@
+"""Read the ``case.toml`` of each test project into the combinations the e2e test runs.
+
+A ``case.toml`` holds defaults at the top level and one ``[[run]]`` table per
+group of combinations. ``cmake``, ``generator`` and ``compiler`` are the axes:
+each is a string or a list, and a run expands to every combination of them.
+The other keys are single values:
+
+    steps = ["configure", "build"]       # what the test does, in order
+    configure = ["-DX=1"]                # extra `cmake` arguments on configure
+    analyze = ["--plugins", "clang"]     # extra `longpole analyze` arguments
+    label = "clang-plugin"               # tells apart runs with the same axes
+    report = "expected/cmake{cmake}-{generator}.json"
+    perfetto = "..."                     # optional, like markdown
+    [sleep]                              # top level only: ms per output file name
+    "gen_a.c.o" = 100
+
+Expected paths are templates relative to the project. ``{cmake}``,
+``{generator}``, ``{compiler}`` and ``{label}`` take the id form of the
+value: ``4.4.5``, ``unix-makefiles``, ``gcc14``. Unknown keys and
+placeholders are errors that name the file.
+"""
+
+from __future__ import annotations
+
+import itertools
+import re
+import string
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+CASE_FILE = "case.toml"
+AXES = ("cmake", "generator", "compiler")
+OUTPUTS = ("report", "perfetto", "markdown")
+RUN_KEYS = frozenset({*AXES, *OUTPUTS, "steps", "configure", "analyze", "label"})
+TOP_KEYS = RUN_KEYS | {"sleep", "run"}
+STEPS = frozenset({"configure", "build", "clean", "test", "install"})
+GENERATORS = frozenset({"Ninja", "Unix Makefiles", "Ninja Multi-Config"})
+CMAKE_VERSION = re.compile(r"\d+\.\d+\.\d+")
+COMPILER = re.compile(r"(gcc|clang)-\d+")
+LABEL = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
+
+class CaseError(Exception):
+    """A ``case.toml`` that cannot be read; the message starts with the file."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Combination:
+    """One run of one project: the tools, the steps, and where its expected outputs are.
+
+    Attributes:
+        project: Name of the project directory.
+        directory: The project directory.
+        cmake: CMake version, such as ``4.4.5``; the tool is ``cmake-4.4.5``.
+        generator: CMake generator name, such as ``Unix Makefiles``.
+        compiler: Compiler tool name, such as ``gcc-14``; ``None`` for a project
+            that compiles nothing.
+        label: Tells apart runs with the same axes; ``None`` when not needed.
+        steps: What the test does, in order.
+        configure: Extra arguments for the configure step.
+        analyze: Extra arguments for ``longpole analyze``.
+        sleep: Milliseconds the launcher sleeps per output file name.
+        report: Expected normalized ``report.json``.
+        perfetto: Expected normalized Perfetto trace, if the run checks one.
+        markdown: Expected normalized Markdown, if the run checks one.
+    """
+
+    project: str
+    directory: Path
+    cmake: str
+    generator: str
+    compiler: str | None
+    label: str | None
+    steps: tuple[str, ...]
+    configure: tuple[str, ...]
+    analyze: tuple[str, ...]
+    sleep: dict[str, int]
+    report: Path
+    perfetto: Path | None
+    markdown: Path | None
+
+    @property
+    def id(self) -> str:
+        """``{project}-cmake{cmake}-{generator}[-{compiler}][-{label}]`` in id form."""
+        parts = [self.project, f"cmake{self.cmake}", generator_id(self.generator)]
+        if self.compiler is not None:
+            parts.append(compiler_id(self.compiler))
+        if self.label is not None:
+            parts.append(self.label)
+        return "-".join(parts)
+
+
+def generator_id(generator: str) -> str:
+    """``Unix Makefiles`` becomes ``unix-makefiles``."""
+    return generator.lower().replace(" ", "-")
+
+
+def compiler_id(compiler: str) -> str:
+    """``clang-19`` becomes ``clang19``."""
+    return compiler.replace("-", "")
+
+
+def load_cases(projects: Path) -> list[Combination]:
+    """Every combination of every ``<projects>/*/case.toml``, ordered by project.
+
+    Raises:
+        CaseError: A file is invalid, or two combinations share an id.
+    """
+    combinations = [
+        combination
+        for path in sorted(projects.glob(f"*/{CASE_FILE}"))
+        for combination in load_case(path)
+    ]
+    seen: dict[str, Combination] = {}
+    for combination in combinations:
+        if combination.id in seen:
+            raise CaseError(
+                f"{combination.directory / CASE_FILE}: id {combination.id} is used twice"
+            )
+        seen[combination.id] = combination
+    return combinations
+
+
+def load_case(path: Path) -> list[Combination]:
+    """The combinations one ``case.toml`` describes, in the order of its runs.
+
+    Raises:
+        CaseError: The file is not valid TOML or does not follow the format.
+    """
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+        return _combinations(path.parent, document)
+    except (tomllib.TOMLDecodeError, CaseError) as error:
+        raise CaseError(f"{path}: {error}") from error
+
+
+def _combinations(directory: Path, document: dict[str, Any]) -> list[Combination]:
+    _refuse_unknown(document, TOP_KEYS, "the top level")
+    runs = document.get("run")
+    if not isinstance(runs, list) or not runs:
+        raise CaseError("needs at least one [[run]]")
+    sleep = _sleep(document.get("sleep", {}))
+    defaults = {key: value for key, value in document.items() if key in RUN_KEYS}
+    combinations: list[Combination] = []
+    for number, run in enumerate(cast(list[object], runs), start=1):
+        if not isinstance(run, dict):
+            raise CaseError(f"run {number} is not a table")
+        settings = cast(dict[str, Any], run)
+        try:
+            _refuse_unknown(settings, RUN_KEYS, "a run")
+            combinations += _expand(directory, defaults | settings, sleep)
+        except CaseError as error:
+            raise CaseError(f"run {number}: {error}") from error
+    return combinations
+
+
+def _expand(directory: Path, settings: dict[str, Any], sleep: dict[str, int]) -> list[Combination]:
+    cmakes = _axis(settings, "cmake", CMAKE_VERSION.fullmatch)
+    generators = _axis(settings, "generator", lambda value: value in GENERATORS)
+    compilers: list[str | None] = [None]
+    if "compiler" in settings:
+        compilers = [*_axis(settings, "compiler", COMPILER.fullmatch)]
+    label = _optional_string(settings, "label")
+    if label is not None and not LABEL.fullmatch(label):
+        raise CaseError(f"label {label!r} must be lowercase words joined by dashes")
+    steps = _strings(settings, "steps")
+    if not steps:
+        raise CaseError("steps must name at least one step")
+    if unknown := sorted(set(steps) - STEPS):
+        raise CaseError(f"unknown steps {unknown}; known: {sorted(STEPS)}")
+    configure, analyze = _strings(settings, "configure"), _strings(settings, "analyze")
+    report = _optional_string(settings, "report")
+    if report is None:
+        raise CaseError("report is required")
+    perfetto = _optional_string(settings, "perfetto")
+    markdown = _optional_string(settings, "markdown")
+
+    combinations: list[Combination] = []
+    for cmake, generator, compiler in itertools.product(cmakes, generators, compilers):
+        values = {
+            "cmake": cmake,
+            "generator": generator_id(generator),
+            "compiler": None if compiler is None else compiler_id(compiler),
+            "label": label,
+        }
+        combinations.append(
+            Combination(
+                project=directory.name,
+                directory=directory,
+                cmake=cmake,
+                generator=generator,
+                compiler=compiler,
+                label=label,
+                steps=steps,
+                configure=configure,
+                analyze=analyze,
+                sleep=sleep,
+                report=directory / _fill(report, values),
+                perfetto=None if perfetto is None else directory / _fill(perfetto, values),
+                markdown=None if markdown is None else directory / _fill(markdown, values),
+            )
+        )
+    return combinations
+
+
+def _fill(template: str, values: dict[str, str | None]) -> str:
+    """Put the id forms into a path template; a placeholder without a value is an error."""
+    for _, field, _, _ in string.Formatter().parse(template):
+        if field is None:
+            continue
+        if field not in values:
+            raise CaseError(f"unknown placeholder {{{field}}} in {template!r}")
+        if values[field] is None:
+            raise CaseError(f"{{{field}}} in {template!r}, but the run has no {field}")
+    return template.format_map(values)
+
+
+def _refuse_unknown(table: dict[str, Any], known: frozenset[str], where: str) -> None:
+    if unknown := sorted(set(table) - known):
+        raise CaseError(f"unknown keys {unknown} at {where}; known: {sorted(known)}")
+
+
+def _axis(settings: dict[str, Any], key: str, valid: Callable[[str], object]) -> tuple[str, ...]:
+    """A string or a non-empty list of strings, each accepted by ``valid``."""
+    value = settings.get(key)
+    if value is None:
+        raise CaseError(f"{key} is required")
+    values = (value,) if isinstance(value, str) else _strings(settings, key)
+    if not values:
+        raise CaseError(f"{key} must not be an empty list")
+    if bad := [item for item in values if not valid(item)]:
+        raise CaseError(f"bad {key} {bad}")
+    return values
+
+
+def _strings(settings: dict[str, Any], key: str) -> tuple[str, ...]:
+    """An optional list of strings; absent means empty."""
+    value = settings.get(key, [])
+    if not isinstance(value, list):
+        raise CaseError(f"{key} must be a list of strings")
+    items = cast(list[object], value)
+    strings = tuple(item for item in items if isinstance(item, str))
+    if len(strings) != len(items):
+        raise CaseError(f"{key} must be a list of strings")
+    return strings
+
+
+def _optional_string(settings: dict[str, Any], key: str) -> str | None:
+    value = settings.get(key)
+    if value is not None and not isinstance(value, str):
+        raise CaseError(f"{key} must be a string")
+    return value
+
+
+def _sleep(value: object) -> dict[str, int]:
+    """The ``[sleep]`` table: output file name to whole milliseconds."""
+    if not isinstance(value, dict):
+        raise CaseError("sleep must be a table")
+    table = cast(dict[str, object], value)
+    sleep = {
+        name: ms
+        for name, ms in table.items()
+        if isinstance(ms, int) and not isinstance(ms, bool) and ms >= 0
+    }
+    if len(sleep) != len(table):
+        raise CaseError("sleep values must be whole milliseconds, 0 or more")
+    return sleep
