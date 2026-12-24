@@ -10,7 +10,13 @@ repos:
     hooks:
       - id: pydoclint
         args: [src]
-  - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.414
+  # pyright reads the packages of the environment uv runs it in, so the hook
+  # runs it through uv rather than in an environment of its own.
+  - repo: local
     hooks:
       - id: pyright
+        name: pyright
+        entry: uv run pyright
+        language: system
+        types: [python]
+        pass_filenames: false
