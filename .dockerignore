@@ -1,0 +1,5 @@
+# The image needs only the Python lock files; everything else is mounted later.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
