@@ -14,12 +14,14 @@ from typing import cast
 import pytest
 
 from longpole.cli import main
+from longpole.errors import PluginError
+from longpole.graphtypes import Reason
 from longpole.plugins import engine
-from longpole.plugins.api import EnrichHook
+from longpole.plugins.api import EnrichContext, EnrichHook
 from longpole.report import read_report
 from longpole.store import Store
 from tests.support.captures import sample_pass
-from tests.support.plugins import install_plugin
+from tests.support.plugins import Probe, install_plugin
 from tests.support.runs import analysed, command, run_of, target
 
 DOCS = Path(__file__).parent.parent / "docs"
@@ -109,3 +111,41 @@ def test_a_section_the_report_lacks_fails_the_exporter_with_the_guides_message(
         "PluginError: the report has no core.timeline section in a known version"
     )
     assert f"ERROR: {_quoted(message)}\n" in capsys.readouterr().err
+
+
+def test_a_mask_that_names_the_core_is_refused_with_the_guides_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``core.*`` chooses nothing outside the core, so analyze stops before it reads the store."""
+    store = _store(tmp_path)
+    assert main(["analyze", "--store", str(store.root), "--plugins", "core.*,clang"]) == 1
+    message = (
+        "--plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), "
+        "which are always on; --plugins chooses only plugins outside the core"
+    )
+    assert f"ERROR: {_quoted(message)}\n" in capsys.readouterr().err
+
+
+def test_a_wait_from_a_plugin_is_refused_with_the_guides_message() -> None:
+    """The schedule derives the waits, so the context refuses a waited_for edge."""
+    refused: list[str] = []
+
+    def body(ctx: EnrichContext) -> None:
+        [link] = [n.id for n in ctx.nodes("action") if n.id.startswith("link:")]
+        reason = Reason(text="guessed", facts=("command:build:1",))
+        try:
+            ctx.add_edge("waited_for", link, link, origin="modeled", reason=reason)
+        except PluginError as exc:
+            refused.append(str(exc))
+
+    run = run_of(
+        command("build:1", "link", target="a", outputs=("a",)),
+        targets=[target("a::@1", "a")],
+    )
+    analysed(run, Probe("acme.slow", body))
+    assert refused == [
+        _quoted(
+            "plugin acme.slow added a waited_for edge; "
+            "the schedule derives the waits after the plugins"
+        )
+    ]
