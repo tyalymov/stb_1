@@ -146,7 +146,7 @@ These are the rules for plugins in this repository.
   per step: the graph steps in `core/graph/`, the analysis steps in
   `core/analysis/`. `analyze` calls them in a fixed order written in code, and
   nothing registers them. A new step is a module and a call in the order.
-- The built-in plugins are the exporters. Each is
+- The built-in exporters are the only built-in plugins. Each is
   `src/longpole/plugins/core_<name>.py` that exposes `PLUGIN`. They are
   listed as literal `EntryPoint`s in `registry.BUILTIN`, so that importing
   the registry imports no plugin. They are always loaded, and `--plugins`

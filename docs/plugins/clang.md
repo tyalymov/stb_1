@@ -22,11 +22,10 @@ select it.
    $ longpole analyze --plugins clang
    ```
 
-`analyze` runs the plugin once, after the core has built the graph and
-before the core analyses it. When the plugin fails, nothing it added is kept,
-and the report is the same as without it, apart from its status in
-`plugins`. The plugin has no export hook, so `export` needs no `--plugins`
-for it.
+`analyze` runs the plugin in the enrich stage
+([../plugins.md](../plugins.md#enrich)). When it fails, nothing it added is
+kept ([../plugins.md](../plugins.md#when-a-plugin-fails)). The plugin has no
+export hook, so `export` needs no `--plugins` for it.
 
 ## What the plugin adds to the graph
 
@@ -52,9 +51,9 @@ A header is a plain dependency of the compile in the graph. There are no
 edges between headers: which header pulls in which differs from compile to
 compile because of include guards.
 
-The `ext["clang"]` data is an opaque blob: longpole itself never reads it,
-and the plugin writes no section of the report. All times in it are integer
-microseconds, as in the trace. `us` of a header is inclusive: it holds the
+The plugin writes no section of the report, and longpole treats
+`ext["clang"]` as opaque data ([../plugins.md](../plugins.md#ext)). All
+times in it are integer microseconds, as in the trace. `us` of a header is inclusive: it holds the
 time of the headers it includes, so the `us` of different headers must not be
 added up. `self_us` leaves out the headers a header includes directly, and
 does add up. `headers_us` is Clang's own total for includes (`Total Source`).
@@ -68,8 +67,8 @@ The schedule's file rule takes every `reads` edge
 ([../graph.md](../graph.md#waits)). So a compile that read a header the build
 wrote waits for the command that wrote it, and the critical path can change.
 Take a small project in which `main.c` includes `version.h`, and a custom
-command of the same target writes `version.h`. Without the plugin, the compile waits for it by the
-target rule, cause `order`:
+command of the same target writes `version.h`. Without the plugin, the
+compile waits for it by the target rule, cause `order`:
 `compile main.c waits for custom command version.h, a command of its own target`.
 With the plugin and a trace that keeps every include, it waits by the file
 rule, cause `data`:
@@ -88,7 +87,8 @@ Clang writes an include only when it took longer than
 `-ftime-trace-granularity`, 500 microseconds by default. With the default, a
 small project often has few include events or none. In the small project
 above, the default leaves `main.c` reading 15 system headers and not
-`version.h`, so its wait stays on the target rule. Lower the value to see more headers.
+`version.h`, so its wait stays on the target rule. Lower the value to see
+more headers.
 
 `-ftime-trace-granularity=0` keeps every include, and every header a compile
 read gets a `reads` edge. In the small project above, the compile of `main.c`

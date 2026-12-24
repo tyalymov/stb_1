@@ -1,7 +1,8 @@
 """The plugin guide says what the code does.
 
 The example in ``docs/plugins.md`` installs, runs through analyze, and fills
-the graph. Every message the guide quotes is the one longpole gives.
+the graph. Every message the guide quotes is the one longpole gives, and so
+is the message for a mask that names the core, which the README quotes.
 """
 
 from __future__ import annotations
@@ -26,12 +27,13 @@ from tests.support.runs import analysed, command, run_of, target
 
 DOCS = Path(__file__).parent.parent / "docs"
 GUIDE = DOCS / "plugins.md"
+README = DOCS.parent / "README.md"
 SELECTION = "--plugins=acme.slow"
 
 
-def _quoted(message: str) -> str:
-    """The message, after checking that the guide quotes it."""
-    assert message in GUIDE.read_text(encoding="utf-8"), f"docs/plugins.md lacks: {message}"
+def _quoted(message: str, page: Path = GUIDE) -> str:
+    """The message, after checking that the page, the guide by default, quotes it."""
+    assert message in page.read_text(encoding="utf-8"), f"{page.name} lacks: {message}"
     return message
 
 
@@ -113,7 +115,7 @@ def test_a_section_the_report_lacks_fails_the_exporter_with_the_guides_message(
     assert f"ERROR: {_quoted(message)}\n" in capsys.readouterr().err
 
 
-def test_a_mask_that_names_the_core_is_refused_with_the_guides_message(
+def test_a_mask_that_names_the_core_is_refused_with_the_readmes_message(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """``core.*`` chooses nothing outside the core, so analyze stops before it reads the store."""
@@ -123,7 +125,7 @@ def test_a_mask_that_names_the_core_is_refused_with_the_guides_message(
         "--plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), "
         "which are always on; --plugins chooses only plugins outside the core"
     )
-    assert f"ERROR: {_quoted(message)}\n" in capsys.readouterr().err
+    assert f"ERROR: {_quoted(message, README)}\n" in capsys.readouterr().err
 
 
 def test_a_wait_from_a_plugin_is_refused_with_the_guides_message() -> None:

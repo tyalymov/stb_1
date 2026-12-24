@@ -15,16 +15,15 @@ sees. The Python types are in `longpole.run` (the run) and
 |-------|------|--------------|
 | capture | `longpole capture` | CMake runs it at every instrumentation hook. It stores the snippets, the compile traces, the File API reply and the test listing ([store-format.md](store-format.md)). |
 | graph | `longpole.records`, `longpole.core.graph` | `analyze` reads a run from the store, and the core turns its facts into the graph of actions, targets and files ([Core steps](#core-steps)). |
-| enrich | the `enrich` hook of each plugin | Each plugin chosen with `--plugins` adds nodes, edges and attributes of the model, in id order ([plugins.md](plugins.md)). The default chooses none. |
+| enrich | the `enrich` hook of each plugin | Each plugin chosen with `--plugins` adds nodes, edges and attributes of the model ([plugins.md](plugins.md#enrich)). The default chooses none. |
 | analyze | `longpole.core.analysis` | The core adds the waits ([Waits](#waits)) and computes the sections of the report. |
 | report | `longpole.report` | `analyze` stores the report as `report.json` in the store and prints it ([report-format.md](report-format.md)). |
 | export | `longpole export` | The built-in exporters draw a stored report for a terminal, as Markdown or as a Perfetto trace. They read the report only. A plugin's `export` hook cannot do useful work yet ([plugins.md](plugins.md#export)). |
 
 The core runs every time, in a fixed order, and `--plugins` cannot leave a
 part of it out. In `analyze`, plugins run in the enrich stage only, between
-the graph and the analysis. So a plugin sees the graph the core built and
-what the plugins before it added, but no waits, and the waits take its edges
-into account.
+the graph and the analysis. In what order they run and what each one sees is
+in [plugins.md](plugins.md#enrich).
 
 ## The run
 
@@ -134,10 +133,9 @@ can remove it, so a plugin that reads it handles a missing file.
 
 The graph has nodes and edges of the types below, and no others: a plugin
 adds nodes and edges of these types only. Every node and edge has an `ext`
-and a `note`. `ext` is plugin output, one key per plugin id, and a plugin
-writes only its own key. `note` is free text for a person, `None` by default.
-A plugin sets it with `set_note` ([plugins.md](plugins.md#enrich)). longpole
-never reads either, and nothing writes the graph out yet.
+and a `note`. `ext` holds the data of plugins, one entry per plugin id
+([plugins.md](plugins.md#ext)). `note` is free text for a person, `None` by
+default, and longpole never reads it.
 
 ### Nodes
 
@@ -146,13 +144,24 @@ Every node has `id`, `type` and `note`.
 | Type | Fields | Meaning |
 |------|--------|---------|
 | `target` | `target` | A CMake target. `target` is its File API id, the `id` of a node of `targets`. |
-| `action` | `kind`, `session`, `commands`, `source`, `language`, `outputs`, `test`, `config`, `passed`, `outcome`, `placement`, `phases` | Something the build did. `kind` is `compile`, `link`, `custom`, `test` or `install`. `commands` lists ids from `commands`, in the order they ran. `passed` is set for a test only. `outcome` is `executed`, `cache_hit` or `failed`; the core gives `failed` when the last command exited non-zero, `executed` otherwise. `placement` is `local` (the default) or `remote`. `phases` is the time spent in `queued`, `running` or `transferring`, each at most once; empty by default. |
+| `action` | `kind`, `session`, `commands`, `source`, `language`, `outputs`, `test`, `config`, `passed`, `outcome`, `placement`, `phases` | Something the build did: one or more commands that belong together. |
 | `file` | `path`, `size`, `generated` | A file the build read or wrote. `size` is `None` when no command wrote it. `generated` says whether the build makes it. |
 | `resource` | `capacity` | A shared capacity an action must get before it starts, such as a job pool or a remote executor. `capacity` is how many actions may hold it at once, or `None` if unknown. Nothing in longpole makes one yet. |
 
+Some of the fields of an action in detail:
+
+- `kind`: `compile`, `link`, `custom`, `test` or `install`.
+- `commands`: ids from `commands`, in the order they ran.
+- `passed`: set for a test only.
+- `outcome`: `executed`, `cache_hit` or `failed`. The core gives `failed` when
+  the last command exited non-zero, `executed` otherwise.
+- `placement`: `local` (the default) or `remote`.
+- `phases`: the time spent in `queued`, `running` or `transferring`, each at
+  most once; empty by default.
+
 An action node holds only what its commands measured. Relations are edges.
 After a node is made, a plugin can change two things on it besides its own
-`ext` entry ([plugins.md](plugins.md#enrich)). With `set_action` it sets an
+`ext` entry ([plugins.md](plugins.md#what-a-plugin-writes)). With `set_action` it sets an
 action's `outcome`, `placement` and `phases`, for what the commands alone do
 not show, such as a cache hit or remote execution. With `set_note` it sets the
 `note` of any node or edge.
@@ -192,8 +201,7 @@ not know (a run with no configure recorded) stands in for the File API id in
 
 An edge has `type`, `source`, `target`, `origin`, `reason`, `kind`,
 `cause` and `note`. There is at most one edge per `(type, source, target)`.
-`cause` is set on a `waited_for` edge only ([Waits](#waits)). `kind` is set on
-a `reads` edge only and says how the action read the file:
+`kind` is set on a `reads` edge only and says how the action read the file:
 
 - `explicit`: an input the build declares. The core sets it for the source of
   a compile, the objects of a link and the program of a test;
@@ -202,6 +210,15 @@ a `reads` edge only and says how the action read the file:
   ([plugins/clang.md](plugins/clang.md));
 - `order_only`: a file the build only orders before the action;
 - `tool`: a program the action ran to do its work, such as a code generator.
+
+`cause` is set on a `waited_for` edge only and says why the waiter waited
+([Waits](#waits)):
+
+- `data`: it read a file the other action wrote (the file rule);
+- `order`: the build tool ordered it after the other action (the target rule);
+- `session`: it ran after the other action in one session, as tests do
+  without `-j` (the session rule);
+- `resource`: both needed one resource. Nothing sets it yet.
 
 `origin` says how the edge is known:
 
@@ -228,7 +245,7 @@ The edge types:
 | `writes` | action to file | The action produced the file. |
 | `reads` | file to action | The action consumed the file. |
 | `artifact_of` | file to target | The file is an artifact of the target. |
-| `defined_in` | action or target to file | The `CMakeLists.txt` that holds the test's `add_test`, or that defines the target. The core makes it for tests only. |
+| `defined_in` | action or target to file | The `CMakeLists.txt` that holds the test's `add_test`, or that defines the target. The core makes it for tests; for a target, nothing makes it yet. |
 | `waited_for` | action to action | The waiter, at the source, could not start before the action it waited for ended. Only the core's schedule makes it. |
 | `uses` | action to resource | The action held the resource while it ran. Nothing in longpole makes one yet. |
 
@@ -243,10 +260,19 @@ build the graph from the run (`longpole.core.graph`):
 | Step | Adds |
 |------|------|
 | `actions` | Action nodes, and `belongs_to` from each compile and link to its target, measured from the target name in the snippet. Sets `outcome`. |
-| `custom` | `belongs_to` from a custom command to a target: measured when the snippet names the target (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`); matched when the command makes a generated source the target lists, or an output `<path>` for which the target lists `<path>.rule` (how CMake shows a custom target whose `DEPENDS` has the output). |
+| `custom` | `belongs_to` from a custom command to a target, measured or matched (see below). |
 | `files` | File nodes, with `writes`, `reads` of kind `explicit` from a source to its compile, and `artifact_of`, all measured. |
 | `link_inputs` | `reads` of kind `explicit` from the objects a target compiled to its own link, matched. |
 | `tests` | For each test, `defined_in` to its `add_test` line, measured, and `belongs_to` and a `reads` of kind `explicit` when its program is a target's artifact, matched. |
+
+`custom` ties a custom command to a target in one of three ways:
+
+- measured, when the snippet names the target, as for a build event
+  (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`);
+- matched, when the command makes a generated source that the target lists;
+- matched, when the command makes an output `<path>` and the target lists
+  `<path>.rule`. This is how CMake shows a custom target whose `DEPENDS` has
+  the output.
 
 Then the plugins run ([Stages](#stages)). Then the analysis steps run
 (`longpole.core.analysis`). The schedule adds the waits, and each other step
@@ -277,10 +303,9 @@ API's `objectDependencies` could close this gap later.
 
 The schedule models Ninja: unlimited cores, a command starts when what it
 needs has ended. A longest path over `waited_for` with each action weighted by
-`action_span` is a lower bound of the build time. There are three rules. When
-several give the same pair, the strongest reason is kept. The rule gives the
-wait its `cause`: file gives `data`, target `order`, session `session`
-(nothing sets `resource` yet):
+`action_span` is a lower bound of the build time. There are three rules,
+listed strongest first. When several give the same pair, the strongest
+reason is kept. Each rule gives its waits a `cause` ([Edges](#edges)):
 
 1. File: an action that reads a file waits for each action that wrote it. The
    facts are the commands of both edges. The text names actions by what they
@@ -358,12 +383,5 @@ An error in a core step is a bug of longpole. `analyze` stops, logs the error,
 writes no report and exits with 1.
 
 A plugin returns its own warnings from `enrich`, and they go to its entry in
-the report's `plugins`. A plugin fails when its hook raises, exits, or returns
-anything but a tuple of strings. A write that the graph refuses raises
-`PluginError`, so it fails the plugin unless the plugin catches it. A plugin
-works on a copy of the graph, and `analyze` keeps the copy only when the
-hook ends without an error. So a failed plugin leaves nothing in the graph,
-and the plugins after it and the analysis run as if it had not been chosen.
-Its entry in `plugins` has status `failed` and the error, the report is still
-written, and the exit code is 1.
-[plugins.md](plugins.md) describes what a plugin may write.
+the report's `plugins`. A plugin that fails leaves nothing in the graph
+([plugins.md](plugins.md#when-a-plugin-fails)).

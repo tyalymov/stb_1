@@ -12,6 +12,11 @@ in two stages ([graph.md](graph.md#stages) shows all of them):
 2. Export. In the `export` command, a plugin gets the stored report. Today
    an export hook cannot do useful work: see [Export](#export).
 
+The built-in exporters `core.terminal`, `core.markdown` and `core.perfetto`
+keep their `core.` ids, but they are plugins with an export hook, not part of
+the core. They ship with longpole and always run in `export`, and in
+`analyze` when it prints the report.
+
 A plugin fills the model and nothing else. It has no node or edge types of
 its own and writes no section of the report. What it adds changes the core's
 analysis: an edge a plugin adds can make an action wait for another, and so
@@ -70,22 +75,11 @@ $ pipx inject longpole acme-longpole
 
 ## Select plugins
 
-`analyze` and `export` take `--plugins`, a comma-separated list of glob
-masks. The default is empty: no plugin runs, only the core. The masks are
-read from left to right. A mask adds the plugins it matches. A mask that
-starts with `-` removes the plugins it matches from what was added so far.
-For example, `acme.*,-acme.slow` selects every `acme.` plugin except
-`acme.slow`. Write `--plugins=MASKS` when the list starts with `-`.
-
-Masks choose only among plugins outside the core. The core always runs, and
-the built-in exporters `core.terminal`, `core.markdown` and `core.perfetto`
-are always there for `export`. So a mask that names the core is refused
-before anything runs:
-
-```console
-$ longpole analyze --plugins 'core.*,clang'
-ERROR: --plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), which are always on; --plugins chooses only plugins outside the core
-```
+`analyze` and `export` take `--plugins`, a list of glob masks. The README
+describes the masks and the ones longpole refuses
+([README.md](../README.md#plugins)). The default selects no plugin. Masks
+choose only among plugins outside the core, so they never select the built-in
+exporters.
 
 A mask that matches no installed plugin is not an error. longpole imports
 only the plugins that a mask selects. A package that is installed and not
@@ -110,8 +104,8 @@ and ctest run, and it copies what CMake wrote into the store. That is core
 code, and no plugin runs there. Reading the stored files of a build into the
 run is core code as well, so a plugin starts from the run. When a plugin
 needs to store something CMake does not write, such as Ninja's `.ninja_log`
-or the statistics of a distributed build, a capture hook can come back as an
-extension of the plugin API.
+or the statistics of a distributed build, a capture hook may be added to the
+plugin API.
 
 ### Enrich
 
@@ -122,33 +116,19 @@ The core's analysis runs after the last plugin. So a plugin sees no
 `waited_for` edges, and the schedule takes the edges of every plugin into
 account when it adds them.
 
-The context reads the run and the graph, and writes to the graph as the
-plugin:
+The context reads the run and the graph:
 
-| Call | What it does | Refused with `PluginError` when |
-|------|--------------|----------------------------------|
-| `plugin_id` | The id of the plugin the context was made for. | |
-| `run` | The run: header, path roots, sessions, targets, commands and tests. | |
-| `command(id)` | One command of the run. | Never; an unknown id raises `KeyError`. |
-| `node(id)` | The node with the id, or `None`. | |
-| `nodes(type)` | The nodes of one type, in the order they were added. | The type is not a node type of the model. |
-| `edges(type, source=, target=)` | The edges of one type, from or to one node if given. | The type is not an edge type of the model. |
-| `ext(node_or_edge, plugin_id)` | A copy of the entry of one plugin, this one or another, in the `ext` of a node or an edge, or `None`. | Never; an unknown node or edge raises `KeyError`. |
-| `add_node(node)` | Adds an `ActionNode` or a `ResourceNode`. | The node is of another type or its id is taken. A field of an action has a value the model does not have; its id does not start with its kind; it has no commands or names one the run does not have. A resource id is not `resource:<name>`, or its capacity is not a whole number of at least 1 or `None`. |
-| `file(path)` | The id of the node of a file; the node is made, with its size and `generated` from the run, if it is new. | The path is not a `RootedPath` with a known root. |
-| `target(fileapi_id)` | The id of the node of a target; the node is made if it is new. | The run has no target with the File API id. |
-| `add_edge(type, source, target, origin=..., reason=..., kind=None)` | Adds an edge ([What a plugin writes](#what-a-plugin-writes)). | The type is `waited_for`. An end is not a node, or the type or its ends are not in the model. A `reads` edge has no `kind`, or another edge has one. The origin is unknown. The reason has no facts, or a fact does not lead into the run. The edge already exists. |
-| `set_action(id, outcome=, placement=, phases=)` | Sets what is given of an action's outcome, placement and phases; the rest stays. | No action has the id, or a value is not one the model allows, such as a phase name that repeats or a negative duration. |
-| `set_note(node_or_edge, note)` | Replaces the note of a node or an edge; `None` clears it. | The node or edge does not exist, or the note is not text or `None`. |
-| `set_ext(node_or_edge, data)` | Replaces this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). | The node or edge does not exist, or `data` is not a dict with text keys that JSON can hold. |
+| Call | What it gives |
+|------|---------------|
+| `plugin_id` | The id of the plugin the context was made for. |
+| `run` | The run: header, path roots, sessions, targets, commands and tests. |
+| `command(id)` | One command of the run; an unknown id raises `KeyError`. |
+| `node(id)` | The node with the id, or `None`. |
+| `nodes(type)` | The nodes of one type, in the order they were added. |
+| `edges(type, source=, target=)` | The edges of one type, from or to one node if given. |
+| `ext(node_or_edge, plugin_id)` | A copy of the entry of one plugin, this one or another, in the `ext` of a node or an edge, or `None`; an unknown node or edge raises `KeyError`. |
 
-A refused call changes nothing. The plugin may catch the `PluginError` and go
-on; if it does not, the plugin fails ([When a plugin fails](#when-a-plugin-fails)).
-A plugin that adds a `waited_for` edge gets:
-
-```text
-plugin acme.slow added a waited_for edge; the schedule derives the waits after the plugins
-```
+`nodes` and `edges` raise `PluginError` for a type that is not in the model.
 
 Nodes and edges are frozen, and `ext()` gives a copy. So a plugin may change
 what it gets, and the graph stays as it was. `run` and `command()` give the run
@@ -162,6 +142,54 @@ root paths with them. A compile command's `trace` is the path of its compile
 trace in the store, or `None`. Open the file yourself; a prune may have
 removed it since `analyze` read the store
 ([graph.md](graph.md#compile-traces)).
+
+#### What a plugin writes
+
+A plugin adds to the graph and never removes anything. It uses only the node
+and edge types of the model, as [graph.md](graph.md#the-execution-graph)
+gives them, and writes through these calls:
+
+| Call | What it does |
+|------|--------------|
+| `add_node(node)` | Adds an `ActionNode` or a `ResourceNode`. |
+| `file(path)` | Gives the id of the node of a file. The node is made, with its size and `generated` from the run, if it is new. |
+| `target(fileapi_id)` | Gives the id of the node of a target. The node is made if it is new. |
+| `add_edge(type, source, target, origin=..., reason=..., kind=None)` | Adds an edge of any type but `waited_for`, between nodes of the types the [table of edges](graph.md#edges) gives. |
+| `set_action(id, outcome=, placement=, phases=)` | Sets what is given of an action's outcome, placement and phases, for what the commands do not show, such as a cache hit or remote execution. The rest stays. |
+| `set_note(node_or_edge, note)` | Replaces the note of a node or an edge; `None` clears it. |
+| `set_ext(node_or_edge, data)` | Replaces this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). |
+
+A plugin cannot change any other field of a node or an edge, write the `ext`
+entry of another plugin, add waits, or write a section of the report. The
+calls raise `PluginError` when:
+
+- `add_node`: the node is of another type, or its id is taken. An action has
+  a field with a value the model does not have, or an id that does not start
+  with its kind. An action has no commands, or names one the run does not
+  have. A resource id is not `resource:<name>`, or its capacity is not a
+  whole number of at least 1 or `None`.
+- `file`: the path is not a `RootedPath` with a known root.
+- `target`: the run has no target with the File API id.
+- `add_edge`: the type is `waited_for`. An end is not a node, or the type or
+  its ends are not in the model. A `reads` edge has no `kind`, or another
+  edge has one. The origin is unknown. The reason has no facts, or a fact
+  does not lead into the run. The edge already exists.
+  [graph.md](graph.md#edges) says what the origin, reason, facts and kind of
+  an edge are.
+- `set_action`: no action has the id, or a value is not one the model
+  allows, such as a phase name that repeats or a negative duration.
+- `set_note`: the node or edge does not exist, or the note is not text or
+  `None`.
+- `set_ext`: the node or edge does not exist, or `data` is not a dict with
+  text keys that JSON can hold.
+
+A refused call changes nothing. The plugin may catch the `PluginError` and go
+on; if it does not, the plugin fails ([When a plugin fails](#when-a-plugin-fails)).
+A plugin that adds a `waited_for` edge gets:
+
+```text
+plugin acme.slow added a waited_for edge; the schedule derives the waits after the plugins
+```
 
 ### Export
 
@@ -191,35 +219,6 @@ ERROR: core.terminal failed in export: PluginError: plugin core.terminal drew se
 Nothing that `core.terminal` drew is kept, so the other sections show as
 generic trees, and the command exits with 1. Only a report edited by hand can
 have a section that no built-in exporter draws.
-
-## What a plugin writes
-
-A plugin adds to the graph and never removes anything. It uses the node and
-edge types of the model only, as [graph.md](graph.md) gives them:
-
-- action and resource nodes through `add_node()`, and file and target nodes
-  through `file()` and `target()`;
-- edges of every type but `waited_for`, between nodes of the types the
-  [table of edges](graph.md#edges) gives; the graph refuses any other end;
-- an action's `outcome`, `placement` and `phases`, for what the commands do
-  not show, such as a cache hit or remote execution;
-- the `note` of any node or edge, and its own entry in the `ext` of any node
-  or edge.
-
-It cannot change any other field of a node or an edge, write the `ext` entry
-of another plugin, add waits, or write a section of the report.
-
-An edge has an `origin`: `measured`, `matched` or `modeled`. It has a
-`Reason(text, facts, at)`. The `facts` must not be empty, and each one must
-point at something in the run: `command:<id>`, `target:<id>`,
-`target_edge:<n>`, `test:<name>` or `session:<kind>`. A `reads` edge has a
-`kind`: `explicit`, `discovered`, `order_only` or `tool`. There is one edge
-for each (type, source, target). [graph.md](graph.md) has the tables of
-nodes and edges and the rules for ids.
-
-The graph steps of the core add files and edges only for the actions they
-made. A plugin that adds actions of its own adds their files and edges
-itself.
 
 ## ext
 
@@ -288,11 +287,11 @@ for the custom command that wrote `version.h`.
 An error in the core is no plugin failure. It is a bug of longpole: `analyze`
 stops, writes no report and exits with 1 ([graph.md](graph.md#warnings-and-failures)).
 
-Export runs every selected exporter that draws the format, in id order. It
-does not check how the enrich plugins ended. The report is finished, so an
-exporter that needs a section the report does not have fails and names the
-section. For a report that lacks `core.timeline`, such as one edited by hand,
-`export` cannot draw the Perfetto trace:
+Export runs the built-in exporters and the selected plugins that draw the
+format, in id order. It does not check how the enrich plugins ended. The
+report is finished, so an exporter that needs a section the report does not
+have fails and names the section. For a report that lacks `core.timeline`,
+such as one edited by hand, `export` cannot draw the Perfetto trace:
 
 ```console
 $ longpole export --perfetto trace.json
@@ -302,7 +301,7 @@ longpole: no export plugin wrote the perfetto document; nothing written
 
 These errors stop the whole command before any plugin runs:
 
-- a mask that names the core ([Select plugins](#select-plugins));
+- a mask that names the core ([README.md](../README.md#plugins));
 - a plugin that cannot be imported;
 - a wrong `api_version` or a missing attribute;
 - a class where an object belongs;
@@ -316,7 +315,7 @@ hook. At module level import only the standard library,
 your own heavy dependencies inside the hook. A plugin must not import another
 plugin.
 
-The helper modules the built-in plugins share, `longpole.tables`,
+The helper modules the built-in exporters share, `longpole.tables`,
 `longpole.markdown` and `longpole.jsonfields.load_dataclass`, are not part of
 the promised API and may change before 1.0.
 

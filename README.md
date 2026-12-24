@@ -242,12 +242,12 @@ cores the machine has, the build cannot finish before that chain does. When
 the bound is well below the span, the build was waiting for cores or for an
 ordering that CMake does not record.
 
-When a plugin fails, nothing it added is kept, and the report is what it
-would be without the plugin, with the plugin's status `failed`. The file is
-still written, the status line says `1 plugin not ok`, the next line names
-the plugin and its error, and the command exits with 1. A store with no build still gets a report, which says
-so and exits with 0, so `analyze` then `export` works in a CI job that
-recorded nothing.
+When a plugin fails, the report is still written without what the plugin
+added, and the command exits with 1
+([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
+
+A store with no build still gets a report, which says so and exits with 0,
+so `analyze` then `export` works in a CI job that recorded nothing.
 
 ## Plugins
 
@@ -259,7 +259,7 @@ graph in between. What ships with longpole:
 |------|--------------|-------------|
 | core graph steps | build the execution graph from the run | always, in `analyze` |
 | core analysis steps | add the waits and write `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` | always, in `analyze` |
-| `core.terminal`, `core.markdown`, `core.perfetto` | draw the report | always, in `export` and in `analyze` for its own output |
+| built-in exporters: `core.terminal`, `core.markdown`, `core.perfetto` | draw the report | always, in `export` and in `analyze` for its own output |
 | `clang` | adds the headers each compile read, from Clang's `-ftime-trace` | when selected: `--plugins clang` |
 
 `analyze` and `export` take `--plugins`, a comma-separated list of glob
