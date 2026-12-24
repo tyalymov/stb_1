@@ -8,8 +8,10 @@ everything else stays, including the order of lists. The rules:
   such as ``<src>`` or ``<build>``, longest first so a nested path wins. A
   path under ``/tmp`` or ``/var`` also matches with ``/private`` in front,
   and the other way round, because macOS reports both. A match must end at a
-  path boundary, so ``<build>`` never eats the start of ``build2``. The
-  caller passes the resolved spelling of a symlinked tool as a second path.
+  path boundary, so ``<build>`` never eats the start of ``build2``. It
+  starts at a boundary too, or right after a one-letter option at the start
+  of an argument, as in ``-I<build>``. The caller passes the resolved
+  spelling of a symlinked tool as a second path.
 - Masked by key, wherever the key is, unless the value is null: every
   ``*_ms`` (durations and wall-clock times), ``ts`` and ``dur`` (Perfetto
   times), ``started_at``, ``size``, ``size_bytes``, ``total_bytes`` and
@@ -23,8 +25,16 @@ everything else stays, including the order of lists. The rules:
   become ``<when>``.
 - File API hashes. ``::@6890427a1f51a3e7e1df`` in action ids becomes
   ``::@<hash>``; the rest of the id stays.
+- Target edge numbers. ``target_edge:10`` becomes ``target_edge:<n>``. The
+  number is an index into the target edges, which follow the order of
+  CMake's ``dependencies`` arrays, and CMake does not keep that order from
+  one configure to the next: chain's ``c`` listed ``a`` then ``b`` in most
+  runs and ``b`` then ``a`` in a few. The reason text still names the edge.
 - ``recommendation``: its numbers come from the core count and the times,
   so every number in it becomes ``<n>``.
+- Plugin versions. The ``version`` of each entry in ``plugins`` is the
+  version of longpole that ships the plugin, so it becomes ``<version>``
+  like ``tool_version``. Other ``version`` keys are format versions and stay.
 - Order. ``core.sizes`` lists ``by_target`` and ``largest`` by byte size,
   which differs by compiler, so they are sorted after masking. Other lists
   keep their order: the launcher's sleeps make it stable.
@@ -58,6 +68,7 @@ MASKED = {
 MASKED_SUFFIXES = {"_ms": "<ms>", "_us": "<us>", "_kib": "<kib>"}
 STORE_NAME = re.compile(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d+(_[0-9a-f]{6})?")
 FILE_API_HASH = re.compile(r"::@[0-9a-f]+")
+TARGET_EDGE = re.compile(r"\btarget_edge:\d+")
 NUMBER = re.compile(r"\d+(\.\d+)?")
 SORTED_SIZE_LISTS = ("by_target", "largest")
 
@@ -67,6 +78,7 @@ def normalize(document: object, paths: Mapping[Path, str]) -> str:
     spellings = _spellings(paths)
     normal = _walk(document, None, _path_pattern(spellings), spellings)
     _sort_sizes(normal)
+    _mask_plugin_versions(normal)
     return json.dumps(normal, sort_keys=True, indent=2) + "\n"
 
 
@@ -87,8 +99,11 @@ def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str] | None:
         return None
     longest_first = sorted(spellings, key=len, reverse=True)
     alternatives = "|".join(re.escape(spelling) for spelling in longest_first)
-    # A path ends where a name cannot go on; a dot ends it too unless a name follows.
-    return re.compile(rf"(?<![\w.-])(?:{alternatives})(?![\w-]|\.\w)")
+    # A path starts where no name goes on before it, or right after an option
+    # such as -I at the start of an argument. It ends where a name cannot go
+    # on; a dot ends it too unless a name follows.
+    start = r"(?:(?<![\w.-])|(?<=^-[A-Za-z]))"
+    return re.compile(rf"{start}(?:{alternatives})(?![\w-]|\.\w)")
 
 
 def _walk(
@@ -110,6 +125,7 @@ def _walk(
         if pattern is not None:
             text = pattern.sub(lambda match: spellings[match.group()], text)
         text = FILE_API_HASH.sub("::@<hash>", STORE_NAME.sub("<when>", text))
+        text = TARGET_EDGE.sub("target_edge:<n>", text)
         if key == "recommendation":
             text = NUMBER.sub("<n>", text)
         return text
@@ -126,6 +142,16 @@ def _sort_sizes(document: object) -> None:
         items = table.get(name)
         if isinstance(items, list):
             table[name] = sorted(cast(list[object], items), key=_canonical)
+
+
+def _mask_plugin_versions(document: object) -> None:
+    """Mask ``plugins[].version`` in place, if the document has plugins."""
+    plugins = _child(document, "plugins")
+    if not isinstance(plugins, list):
+        return
+    for plugin in cast(list[object], plugins):
+        if isinstance(plugin, dict) and "version" in plugin:
+            cast(dict[str, object], plugin)["version"] = "<version>"
 
 
 def _child(value: object, key: str) -> object:

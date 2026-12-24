@@ -25,6 +25,8 @@ def _normal(document: object) -> Any:  # parsed JSON, which the tests index into
         pytest.param("/private/tmp/run/src", "<src>", id="private-spelling"),
         pytest.param("-DOUT=/tmp/run/build/x.c", "-DOUT=<build>/x.c", id="inside-an-argument"),
         pytest.param("-Wl,-rpath,/tmp/run/build", "-Wl,-rpath,<build>", id="after-a-comma"),
+        pytest.param("-I/tmp/run/build", "-I<build>", id="after-an-option"),
+        pytest.param("x-I/tmp/run/build", "x-I/tmp/run/build", id="option-inside-a-word"),
         pytest.param("/tmp/run/build2/x", "<tmp>/build2/x", id="no-partial-name"),
         pytest.param("nothing in /tmp/run/build.", "nothing in <build>.", id="sentence-end"),
         pytest.param("/usr/bin/cc1", "/usr/bin/cc1", id="longer-tool-name"),
@@ -91,6 +93,12 @@ def test_store_names_and_file_api_hashes_are_masked_and_the_rest_of_an_id_stays(
     }
 
 
+def test_target_edge_numbers_are_masked_and_other_facts_keep_theirs() -> None:
+    """CMake does not keep the order of the edges a target_edge number counts."""
+    document = {"facts": ["target_edge:10", "target_edge:6", "command:build:7"]}
+    assert _normal(document) == {"facts": ["target_edge:<n>", "target_edge:<n>", "command:build:7"]}
+
+
 def test_only_the_recommendation_loses_its_numbers() -> None:
     """A wait reason keeps its line number; the recommendation depends on the machine."""
     document = {
@@ -100,6 +108,18 @@ def test_only_the_recommendation_loses_its_numbers() -> None:
     assert _normal(document) == {
         "reason": "b links a (CMakeLists.txt:40 target_link_libraries)",
         "recommendation": "At most <n> of <n> cores were busy at once (<n> on average).",
+    }
+
+
+def test_plugin_versions_are_masked_and_format_versions_stay() -> None:
+    """A plugin's version is longpole's; a section's version is its format."""
+    document = {
+        "plugins": [{"id": "clang", "status": "ok", "version": "0.0.1.dev0"}],
+        "sections": {"core.tests": {"data": {"count": 0}, "version": 1}},
+    }
+    assert _normal(document) == {
+        "plugins": [{"id": "clang", "status": "ok", "version": "<version>"}],
+        "sections": {"core.tests": {"data": {"count": 0}, "version": 1}},
     }
 
 

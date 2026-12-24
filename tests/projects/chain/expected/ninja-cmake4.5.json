@@ -107,8 +107,8 @@
                     }
                   ],
                   "facts": [
-                    "target_edge:5",
-                    "target_edge:0",
+                    "target_edge:<n>",
+                    "target_edge:<n>",
                     "command:build:4"
                   ],
                   "text": "b links a (CMakeLists.txt:40 target_link_libraries); custom command gen_b.c is a command of b"
@@ -186,8 +186,8 @@
                     }
                   ],
                   "facts": [
-                    "target_edge:10",
-                    "target_edge:6",
+                    "target_edge:<n>",
+                    "target_edge:<n>",
                     "command:build:7"
                   ],
                   "text": "c links b (CMakeLists.txt:50 target_link_libraries); custom command gen_c.c is a command of c"
