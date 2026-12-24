@@ -6,6 +6,7 @@ each is a string or a list, and a run expands to every combination of them.
 The other keys are single values:
 
     steps = ["configure", "build"]       # what the test does, in order
+    fails = ["build"]                    # steps that must exit non-zero; not test
     configure = ["-DX=1"]                # extra `cmake` arguments on configure
     analyze = ["--plugins", "clang"]     # extra `longpole analyze` arguments
     label = "clang-plugin"               # tells apart runs with the same axes
@@ -38,7 +39,7 @@ from typing import Any, Literal, cast, get_args
 CASE_FILE = "case.toml"
 AXES = ("cmake", "generator", "compiler")
 OUTPUTS = ("report", "perfetto")
-RUN_KEYS = frozenset({*AXES, *OUTPUTS, "steps", "configure", "analyze", "label"})
+RUN_KEYS = frozenset({*AXES, *OUTPUTS, "steps", "fails", "configure", "analyze", "label"})
 TOP_KEYS = RUN_KEYS | {"sleep", "run"}
 Step = Literal["configure", "build", "clean", "test", "install"]
 STEPS: tuple[Step, ...] = get_args(Step)
@@ -68,6 +69,7 @@ class Combination:
             that compiles nothing.
         label: Tells apart runs with the same axes; ``None`` when not needed.
         steps: What the test does, in order.
+        fails: The steps that must exit non-zero; the others must succeed.
         configure: Extra arguments for the configure step.
         analyze: Extra arguments for ``longpole analyze``.
         sleep: Milliseconds the launcher sleeps per output file name.
@@ -82,6 +84,7 @@ class Combination:
     compiler: str | None
     label: str | None
     steps: tuple[Step, ...]
+    fails: frozenset[Step]
     configure: tuple[str, ...]
     analyze: tuple[str, ...]
     sleep: Mapping[str, int]
@@ -180,6 +183,11 @@ def _expand(
     if unknown := sorted(set(names) - set(STEPS)):
         raise CaseError(f"unknown steps {unknown}; known: {sorted(STEPS)}")
     steps = cast(tuple[Step, ...], names)
+    fails = frozenset(_strings(settings, "fails"))
+    if stray := sorted(fails - set(steps)):
+        raise CaseError(f"fails names {stray}, which are not in steps")
+    if "test" in fails:
+        raise CaseError("fails cannot name test: ctest's exit code is not checked")
     configure, analyze = _strings(settings, "configure"), _strings(settings, "analyze")
     report = _optional_string(settings, "report")
     if report is None:
@@ -203,6 +211,7 @@ def _expand(
                 compiler=compiler,
                 label=label,
                 steps=steps,
+                fails=cast(frozenset[Step], fails),
                 configure=configure,
                 analyze=analyze,
                 sleep=sleep,

@@ -26,6 +26,7 @@ import difflib
 import json
 import os
 import shutil
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,7 +38,7 @@ from longpole.cli import main
 from longpole.store import Store
 from tests.conftest import PROJECTS
 from tests.e2e import launcher
-from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, load_cases
+from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, Step, load_cases
 from tests.e2e.normalize import normalize
 from tests.support.cmake import CMakeProject
 from tests.support.tools import require_tool
@@ -167,19 +168,37 @@ def _build(
         capture_root=layout.root / "capture",
     )
     for step in combination.steps:
-        match step:
-            case "configure":
-                project.configure(*_compiler_options(tools, layout), *combination.configure)
-            case "build":
-                project.build("--parallel", "1")
-            case "clean":
-                project.build("--target", "clean")
-            case "test":
-                project.run_ctest("--parallel", "1")
-            case "install":
-                project.install(layout.prefix)
-            case _:
-                assert_never(step)
+        try:
+            _run_step(step, project, combination, tools, layout)
+        except subprocess.CalledProcessError:
+            if step not in combination.fails:
+                raise
+            continue
+        if step in combination.fails:
+            pytest.fail(f"{combination.id}: {step} exited 0, but the case says it fails")
+
+
+def _run_step(
+    step: Step, project: CMakeProject, combination: Combination, tools: Tools, layout: Layout
+) -> None:
+    """Run one step of the case.
+
+    Raises:
+        subprocess.CalledProcessError: The step exited non-zero; a test step never raises.
+    """
+    match step:
+        case "configure":
+            project.configure(*_compiler_options(tools, layout), *combination.configure)
+        case "build":
+            project.build("--parallel", "1")
+        case "clean":
+            project.build("--target", "clean")
+        case "test":
+            project.run_ctest("--parallel", "1")
+        case "install":
+            project.install(layout.prefix)
+        case _:
+            assert_never(step)
 
 
 def _compiler_options(tools: Tools, layout: Layout) -> list[str]:

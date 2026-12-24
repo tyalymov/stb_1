@@ -37,6 +37,7 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
         "gcc-14",
     )
     assert combination.steps == ("configure", "build")
+    assert combination.fails == frozenset()
     assert (combination.configure, combination.analyze, combination.sleep) == ((), (), {})
     assert combination.report == tmp_path / "chain" / "expected" / "report.json"
     assert (combination.perfetto, combination.label) == (None, None)
@@ -88,6 +89,13 @@ report = "expected/{label}.json"
     assert plugin.perfetto is None
 
 
+def test_a_run_names_the_steps_that_fail(tmp_path: Path) -> None:
+    """``fails`` is a set of steps from ``steps``; the default is none."""
+    path = _write(tmp_path, "broken", MINIMAL.replace("[[run]]", 'fails = ["build"]\n[[run]]'))
+    (combination,) = load_case(path)
+    assert combination.fails == {"build"}
+
+
 def test_a_project_without_a_compiler_leaves_it_out_of_the_id(tmp_path: Path) -> None:
     """A project that compiles nothing names no compiler."""
     path = _write(
@@ -120,6 +128,10 @@ report = "expected/report.json"
         pytest.param(('"build"]', '"bulid"]'), r"unknown steps \['bulid'\]", id="step"),
         pytest.param(('report = "expected/report.json"\n', ""), r"report is required", id="report"),
         pytest.param(("", '[sleep]\n"a.o" = 0.5\n'), r"whole milliseconds", id="sleep"),
+        pytest.param(("", 'fails = ["test"]\n'), r"fails names \['test'\], which", id="fails"),
+        pytest.param(
+            ('"build"]', '"build", "test"]\nfails = ["test"]'), r"cannot name test", id="fails-test"
+        ),
         pytest.param(("[[run]]", "[run]"), r"at least one \[\[run\]\]", id="no-run"),
         pytest.param(("[[run]]", "[[run"), r"Expected", id="toml"),
     ],
