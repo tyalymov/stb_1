@@ -1,0 +1,24 @@
+# The build fails on purpose: broken.c stops on #error after its launcher
+# sleeps 300 ms. good.c compiles for 1500 ms and main.c for 600 ms before
+# it, and app is never linked. The analysis still runs on what was built.
+# The archive of good has no sleep; good.c is 600 ms slower than the two
+# compiles of app together, which keeps good first among the targets.
+steps = ["configure", "build"]
+fails = ["build"]
+
+[sleep]
+"good.c.o" = 1500
+"main.c.o" = 600
+"broken.c.o" = 300
+
+[[run]]
+cmake = ["4.3.6", "4.4.5", "4.5.1"]
+generator = "Ninja"
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Unix Makefiles"
+compiler = "gcc-14"
+report = "expected/{generator}.json"

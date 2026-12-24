@@ -1,0 +1,572 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Ninja"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "compile:good::@<hash>:source:good.c",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "good.c",
+                "path": {
+                  "path": "good.c",
+                  "root": "source"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "good",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:good::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libgood.a",
+                "path": {
+                  "path": "libgood.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "good",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:1",
+                    "command:build:2"
+                  ],
+                  "text": "link libgood.a reads CMakeFiles/good.dir/good.c.o, written by compile good.c"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 1,
+            "kind": "library",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 3,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 2,
+            "target": "app",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "good",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "library",
+            "path": {
+              "path": "libgood.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "good"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/app.dir/broken.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/app.dir/main.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/good.dir/good.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "good"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "role": "link",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 7,
+            "failed_count": 1,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [],
+        "slowest_sources": [
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "good.c",
+            "path": {
+              "path": "good.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "main.c",
+            "path": {
+              "path": "main.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "broken.c",
+            "path": {
+              "path": "broken.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 4,
+            "detail": "1 compile, 3 link",
+            "name": "good",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "2 compile",
+            "name": "app",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 0,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1"
+                ],
+                "id": "compile:good::@<hash>:source:good.c",
+                "kind": "compile",
+                "name": "good.c",
+                "target": "good"
+              },
+              {
+                "commands": [
+                  "build:2",
+                  "build:3",
+                  "build:4"
+                ],
+                "id": "link:good::@<hash>",
+                "kind": "link",
+                "name": "libgood.a",
+                "target": "good"
+              },
+              {
+                "commands": [
+                  "build:5"
+                ],
+                "id": "compile:app::@<hash>:source:main.c",
+                "kind": "compile",
+                "name": "main.c",
+                "target": "app"
+              },
+              {
+                "commands": [
+                  "build:6"
+                ],
+                "id": "compile:app::@<hash>:source:broken.c",
+                "kind": "compile",
+                "name": "broken.c",
+                "target": "app"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 1,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/good.dir/good.c.o",
+                  "-MF",
+                  "CMakeFiles/good.dir/good.c.o.d",
+                  "-o",
+                  "CMakeFiles/good.dir/good.c.o",
+                  "-c",
+                  "<src>/good.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/good.dir/good.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-E",
+                  "rm",
+                  "-f",
+                  "libgood.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libgood.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libgood.a",
+                  "CMakeFiles/good.dir/good.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:3",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libgood.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libgood.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:4",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libgood.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/app.dir/main.c.o",
+                  "-MF",
+                  "CMakeFiles/app.dir/main.c.o.d",
+                  "-o",
+                  "CMakeFiles/app.dir/main.c.o",
+                  "-c",
+                  "<src>/main.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:5",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/main.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/app.dir/broken.c.o",
+                  "-MF",
+                  "CMakeFiles/app.dir/broken.c.o.d",
+                  "-o",
+                  "CMakeFiles/app.dir/broken.c.o",
+                  "-c",
+                  "<src>/broken.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:6",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/broken.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 1,
+                "role": "compile",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "link libgood.a reads CMakeFiles/good.dir/good.c.o, written by compile good.c",
+                "waited": "compile:good::@<hash>:source:good.c",
+                "waiter": "link:good::@<hash>"
+              }
+            ]
+          }
+        ],
+        "targets": [
+          "app",
+          "good"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": "<parallelism>",
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": "<parallelism>",
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}
