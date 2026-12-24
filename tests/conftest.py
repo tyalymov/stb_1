@@ -18,6 +18,7 @@ from tests.support.cmake import (
     instrumentation_options,
 )
 from tests.support.isolation import isolated_environment
+from tests.support.tools import missing_tool, require_tool
 
 PROJECTS = Path(__file__).parent / "projects"
 MINIMUM_VERSION = (4, 3)
@@ -40,21 +41,24 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(name, value)
 
 
-def _cmake_from_environment() -> Path | None:
-    """Resolve the CMake binary the suite should use.
+def _cmake_from_environment() -> Path:
+    """Resolve the CMake binary the suite should use, symlinks followed.
 
-    ``LONGPOLE_CMAKE`` may point at the ``cmake`` executable or at the
-    directory that contains it, as an absolute or a relative path; without
-    it we take whatever is on ``PATH``.
+    ``LONGPOLE_CMAKE`` names the ``cmake`` executable or its directory; a
+    value without a slash is a program on ``PATH``, as in a shell, such as
+    ``cmake-4.4.5``. The default is ``cmake``. Following the symlinks puts
+    ``ctest`` and the directory :func:`cmake_on_path` adds to ``PATH`` in the
+    same release as the binary.
     """
-    configured = os.environ.get("LONGPOLE_CMAKE")
-    if configured:
-        candidate = Path(configured).expanduser().resolve()
-        if candidate.is_dir():
-            candidate = candidate / "cmake"
-        return candidate if candidate.is_file() else None
-    found = shutil.which("cmake")
-    return Path(found) if found else None
+    configured = os.environ.get("LONGPOLE_CMAKE", "cmake")
+    if "/" not in configured:
+        return require_tool(configured).resolve()
+    candidate = Path(configured).expanduser()
+    if candidate.is_dir():
+        candidate = candidate / "cmake"
+    if not candidate.is_file():
+        missing_tool(f"LONGPOLE_CMAKE={configured} is not a cmake executable")
+    return candidate.resolve()
 
 
 def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
@@ -76,8 +80,6 @@ def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
 def cmake_binary() -> Path:
     """The CMake executable for this session; skips when none is usable."""
     cmake = _cmake_from_environment()
-    if cmake is None:
-        pytest.skip("no cmake found; set LONGPOLE_CMAKE or put cmake on PATH")
     version = cmake_version_of(cmake)
     if version[:2] < MINIMUM_VERSION:
         pytest.skip(f"cmake {'.'.join(map(str, version))} predates the instrumentation API")
@@ -101,8 +103,8 @@ def cmake_version(cmake_binary: Path) -> tuple[int, int, int]:
 def generator(request: pytest.FixtureRequest) -> str:
     """Each generator that supports instrumentation, one test run per value."""
     name: str = request.param
-    if name == "Ninja" and shutil.which("ninja") is None:
-        pytest.skip("ninja not on PATH")
+    if name == "Ninja":
+        require_tool("ninja")
     return name
 
 

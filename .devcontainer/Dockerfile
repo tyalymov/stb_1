@@ -111,3 +111,7 @@ RUN set -eu; \
     cd /; \
     rm -rf /tmp/longpole; \
     uv cache clean
+
+# Every tool the tests look for is in this image, so a missing one is a broken
+# image: fail the test instead of skipping it.
+ENV LONGPOLE_REQUIRE_TOOLS=1

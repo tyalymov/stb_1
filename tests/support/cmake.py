@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -18,10 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from longpole.cmake.tooling import data_version_for_line
 from longpole.commands.enable import query_options
+from tests.support.tools import require_tool
 
 CAPTURE_STUB = Path(__file__).with_name("capture_stub.py")
 
@@ -33,9 +31,7 @@ def clang_with_traces(*, every_event: bool = False) -> tuple[str, str]:
     ``every_event`` adds ``-ftime-trace-granularity=0``, so that the trace keeps the
     includes that take a few microseconds.
     """
-    clang = shutil.which("clang")
-    if clang is None:
-        pytest.skip("-ftime-trace is a Clang flag and clang is not on PATH")
+    clang = require_tool("clang")
     flags = "-ftime-trace -ftime-trace-granularity=0" if every_event else "-ftime-trace"
     return f"-DCMAKE_C_COMPILER={clang}", f"-DCMAKE_C_FLAGS={flags}"
 

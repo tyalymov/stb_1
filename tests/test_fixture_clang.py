@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,6 +19,7 @@ from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject
 from tests.support.reports import validate_report
 from tests.support.runs import EdgeEntry, Graph, analysed
+from tests.support.tools import require_tool
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -84,9 +84,7 @@ def _build(
     store = tmp_path / "store"
     assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
     # The project adds -ftime-trace only for Clang, and the default C++ compiler on Linux is GCC.
-    clang_cxx = shutil.which("clang++")
-    if clang_cxx is None:
-        pytest.skip("-ftime-trace is a Clang flag and clang++ is not on PATH")
+    clang_cxx = require_tool("clang++")
     project.configure(f"-DCMAKE_CXX_COMPILER={clang_cxx}")
     project.build()
     capsys.readouterr()

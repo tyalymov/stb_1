@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import stat
 import subprocess
 import sys
@@ -20,6 +19,7 @@ from longpole.commands.enable import HOOKS, query_options
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
+from tests.support.tools import missing_tool, require_tool
 
 LONGPOLE = Path(sys.executable).with_name("longpole")
 """The script of the environment the tests run in, so no test depends on PATH."""
@@ -197,9 +197,7 @@ def test_module_does_nothing_when_switched_off(module_project: CMakeProject) -> 
 
 def _without_longpole(project: CMakeProject, *args: str) -> str:
     """Configure with find_program unable to see any longpole; assert nothing was registered."""
-    ninja = shutil.which("ninja")
-    if ninja is None:
-        pytest.skip("ninja not on PATH")
+    ninja = require_tool("ninja")
     # These switches also hide the build tool from CMake, so it is named.
     return _disabled(
         project,
@@ -401,8 +399,7 @@ def test_module_records_a_ninja_multi_config_build(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Two configurations still make one report, which warns that the first was read."""
-    if shutil.which("ninja") is None:
-        pytest.skip("ninja not on PATH")
+    require_tool("ninja")
     project = make_project("module", tmp_path, cmake_binary, "Ninja Multi-Config")
     cmake_dir = project.source_dir / "cmake"
     cmake_dir.mkdir()
@@ -438,12 +435,11 @@ def test_module_says_so_when_the_generator_records_no_steps(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
     """Xcode builds do not go through the launcher, so the module warns and registers nothing."""
-    xcodebuild = shutil.which("xcodebuild")
-    if (
-        xcodebuild is None
-        or subprocess.run([xcodebuild, "-version"], capture_output=True).returncode
-    ):
-        pytest.skip("Xcode is not installed")
+    if sys.platform != "darwin":
+        pytest.skip("Xcode runs only on macOS")
+    # The Command Line Tools ship an xcodebuild that only says Xcode is missing.
+    if subprocess.run([require_tool("xcodebuild"), "-version"], capture_output=True).returncode:
+        missing_tool("Xcode is not installed")
     project = make_project("module", tmp_path, cmake_binary, "Xcode")
     cmake_dir = project.source_dir / "cmake"
     cmake_dir.mkdir()

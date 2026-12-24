@@ -14,7 +14,10 @@ The tests build small CMake projects, so they also need CMake 4.3 or newer
 and a C and C++ toolchain. Either install those, or open the repository in
 its dev container (`.devcontainer/`), which has them and runs `uv sync` on
 creation; Codespaces uses the same definition. `LONGPOLE_CMAKE` points the
-tests at a `cmake` that is not first on `PATH`.
+tests at a `cmake` that is not first on `PATH`: the executable, its
+directory, or a name on `PATH` such as `cmake-4.4.5`. A test whose tool is
+not on `PATH` skips; with `LONGPOLE_REQUIRE_TOOLS=1`, which the dev container
+sets, it fails instead.
 
 `make format` applies ruff's formatter and auto-fixes. `pre-commit install`
 runs the same checks before every commit.
@@ -223,8 +226,12 @@ Where tests go (a convention):
 
 Helpers in `tests/support/`:
 
-- `cmake.py`: runs a fixture project through a given CMake and collects what
+- `cmake.py`: runs a test project through a given CMake and collects what
   it recorded.
+- `isolation.py`: the private home, XDG, CMake config and ccache directories
+  every test runs with, and the build settings it drops from the environment.
+- `tools.py`: `require_tool`, which finds a tool on `PATH` and skips or fails
+  the test when it is missing.
 - `captures.py`: a fake build tree and the CMake files of an index, stored
   through the real callback code; `sample_pass` records a whole pass.
 - `runs.py`: hand-made runs for tests of the core and the plugins, and
