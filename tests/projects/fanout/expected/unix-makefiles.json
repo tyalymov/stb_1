@@ -535,7 +535,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:0",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "configure",
@@ -559,7 +559,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:1",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "generate",
@@ -746,7 +746,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:0",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "cmakeBuild",
@@ -763,7 +763,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:1",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -788,7 +788,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:2",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -813,7 +813,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:3",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -838,7 +838,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:4",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -863,7 +863,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:5",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -888,7 +888,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:6",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -913,7 +913,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:7",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -938,7 +938,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:8",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -971,7 +971,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:9",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1004,7 +1004,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:10",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1037,7 +1037,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:11",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1070,7 +1070,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:12",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1103,7 +1103,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:13",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1136,7 +1136,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:14",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1169,7 +1169,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:15",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1202,7 +1202,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:16",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1235,7 +1235,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:17",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -1271,7 +1271,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:18",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {

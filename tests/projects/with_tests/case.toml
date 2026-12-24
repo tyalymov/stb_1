@@ -6,13 +6,7 @@
 # data here, not an error.
 steps = ["configure", "build", "test"]
 
-# CMake 4.5 records process metrics on every command, so it has its own files.
 [[run]]
-cmake = ["4.3.6", "4.4.5"]
+cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = ["Ninja", "Unix Makefiles"]
 report = "expected/{generator}.json"
-
-[[run]]
-cmake = "4.5.1"
-generator = ["Ninja", "Unix Makefiles"]
-report = "expected/{generator}-cmake4.5.json"

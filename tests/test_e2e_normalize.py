@@ -46,7 +46,11 @@ def test_a_private_path_also_matches_without_the_prefix() -> None:
 
 
 def test_run_specific_values_are_masked_by_key_and_nulls_stay() -> None:
-    """Times, sizes, machine and versions are masked; a null still shows it was absent."""
+    """Times, sizes, machine and versions are masked; a null still shows it was absent.
+
+    ``metrics`` is the exception: null or not, it is masked, because only
+    the CMake version decides whether it is null.
+    """
     document = {
         "lower_bound_ms": 1347,
         "waited_ms": None,
@@ -72,7 +76,7 @@ def test_run_specific_values_are_masked_by_key_and_nulls_stay() -> None:
         "total_bytes": "<bytes>",
         "cpu_count": "<cpus>",
         "metrics": "<metrics>",
-        "other": {"metrics": None},
+        "other": {"metrics": "<metrics>"},
         "tree": {"cmake_version": "<version>", "generator": "Ninja"},
         "tool_version": "<version>",
         "otherData": {"longpole": "<version>"},

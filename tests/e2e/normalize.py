@@ -16,10 +16,14 @@ everything else stays, including the order of lists. The rules:
   ``*_ms`` (durations and wall-clock times), ``ts`` and ``dur`` (Perfetto
   times), ``started_at``, ``size``, ``size_bytes``, ``total_bytes`` and
   ``output_sizes`` (sizes differ by compiler and architecture),
-  ``cpu_count`` (the machine), ``metrics`` (process time and memory, which
-  Perfetto spreads over a slice's args, hence also every ``*_us`` and
-  ``*_kib``), ``cmake_version``, ``tool_version`` and Perfetto's
-  ``longpole`` (the versions that ran; the id names the CMake version).
+  ``cpu_count`` (the machine), Perfetto's ``*_us`` and ``*_kib`` (process
+  time and memory, spread over a slice's args), ``cmake_version``,
+  ``tool_version`` and Perfetto's ``longpole`` (the versions that ran; the
+  id names the CMake version, and the runner checks it before normalizing).
+- ``metrics`` is masked even when it is null. CMake 4.3 and 4.4 write null
+  and 4.5 writes numbers, so without this every report would need one
+  expected file per CMake version. Perfetto has no such key: its args show
+  the numbers or leave them out, so a trace still tells the versions apart.
 - Store names. ``2026-12-24_18-34-50.0186_8b20b2`` and the like, the build
   and configure key names that appear in ``header`` and ``operation``,
   become ``<when>``.
@@ -60,12 +64,12 @@ MASKED = {
     "total_bytes": "<bytes>",
     "output_sizes": "<bytes>",
     "cpu_count": "<cpus>",
-    "metrics": "<metrics>",
     "cmake_version": "<version>",
     "tool_version": "<version>",
     "longpole": "<version>",
 }
 MASKED_SUFFIXES = {"_ms": "<ms>", "_us": "<us>", "_kib": "<kib>"}
+MASKED_WITH_NULL = {"metrics": "<metrics>"}
 STORE_NAME = re.compile(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d+(_[0-9a-f]{6})?")
 FILE_API_HASH = re.compile(r"::@[0-9a-f]+")
 TARGET_EDGE = re.compile(r"\btarget_edge:\d+")
@@ -109,6 +113,8 @@ def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str] | None:
 def _walk(
     value: object, key: str | None, pattern: re.Pattern[str] | None, spellings: Mapping[str, str]
 ) -> object:
+    if key in MASKED_WITH_NULL:
+        return MASKED_WITH_NULL[key]
     if key is not None and value is not None:
         if key in MASKED:
             return MASKED[key]

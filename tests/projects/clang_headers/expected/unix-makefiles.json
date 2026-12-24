@@ -10,7 +10,7 @@
     "tree": {
       "build_dir": "<build>",
       "cmake_version": "<version>",
-      "generator": "Ninja"
+      "generator": "Unix Makefiles"
     }
   },
   "plugins": [
@@ -20,9 +20,7 @@
       "message": null,
       "status": "ok",
       "version": "<version>",
-      "warnings": [
-        "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; `longpole enable` already asks for compileTrace"
-      ]
+      "warnings": []
     }
   ],
   "sections": {
@@ -260,7 +258,7 @@
                   "-B",
                   "<build>",
                   "-G",
-                  "Ninja",
+                  "Unix Makefiles",
                   "-DCMAKE_C_COMPILER=<cc>",
                   "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
                   "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
@@ -270,7 +268,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:0",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "configure",
@@ -284,7 +282,7 @@
                   "-B",
                   "<build>",
                   "-G",
-                  "Ninja",
+                  "Unix Makefiles",
                   "-DCMAKE_C_COMPILER=<cc>",
                   "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
                   "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
@@ -294,7 +292,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:1",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "generate",
@@ -355,7 +353,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:0",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "cmakeBuild",
@@ -369,6 +367,8 @@
                   "<tmp>/sleep.json",
                   "<cxx>",
                   "-I<src>/include",
+                  "-ftime-trace",
+                  "-ftime-trace-granularity=0",
                   "-MD",
                   "-MT",
                   "CMakeFiles/app.dir/a.cpp.o",
@@ -403,6 +403,8 @@
                   "<tmp>/sleep.json",
                   "<cxx>",
                   "-I<src>/include",
+                  "-ftime-trace",
+                  "-ftime-trace-granularity=0",
                   "-MD",
                   "-MT",
                   "CMakeFiles/app.dir/b.cpp.o",
@@ -437,6 +439,8 @@
                   "<tmp>/sleep.json",
                   "<cxx>",
                   "-I<src>/include",
+                  "-ftime-trace",
+                  "-ftime-trace-granularity=0",
                   "-MD",
                   "-MT",
                   "CMakeFiles/app.dir/c.cpp.o",
@@ -470,7 +474,8 @@
                   "<launcher>",
                   "<tmp>/sleep.json",
                   "<cxx>",
-                  "-Wl,--dependency-file=CMakeFiles/app.dir/link.d",
+                  "-Xlinker",
+                  "--dependency-file=CMakeFiles/app.dir/link.d",
                   "CMakeFiles/app.dir/a.cpp.o",
                   "CMakeFiles/app.dir/b.cpp.o",
                   "CMakeFiles/app.dir/c.cpp.o",

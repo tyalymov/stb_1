@@ -13,24 +13,17 @@ analyze = ["--plugins", "clang"]
 "c.cpp.o" = 100
 "app" = 100
 
-# CMake 4.5 records process metrics on every command, so it has its own files.
 [[run]]
-cmake = "4.4.5"
+cmake = ["4.4.5", "4.5.1"]
 generator = "Ninja"
 compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
 report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.5.1"
-generator = "Ninja"
-compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
-report = "expected/{generator}-cmake4.5.json"
-
-[[run]]
-cmake = "4.5.1"
 generator = "Unix Makefiles"
 compiler = "clang-19"
-report = "expected/{generator}-cmake4.5.json"
+report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.3.6"
@@ -42,4 +35,4 @@ report = "expected/{generator}-cmake4.3.json"
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = "gcc-14"
-report = "expected/{generator}-cmake4.5-{compiler}.json"
+report = "expected/{generator}-{compiler}.json"

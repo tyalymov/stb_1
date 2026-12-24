@@ -293,7 +293,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:0",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "configure",
@@ -317,7 +317,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:1",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "generate",
@@ -370,7 +370,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:0",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [],
                 "result": 0,
                 "role": "cmakeBuild",
@@ -385,7 +385,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:1",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -409,7 +409,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:2",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -443,7 +443,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:3",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
@@ -471,7 +471,7 @@
                 ],
                 "duration_ms": "<ms>",
                 "id": "build:4",
-                "metrics": null,
+                "metrics": "<metrics>",
                 "outputs": [
                   {
                     "path": {
