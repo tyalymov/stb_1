@@ -101,7 +101,10 @@ def test_the_real_listing_of_the_with_tests_fixture(with_tests: CMakeProject) ->
     for test, line in zip(tests, (9, 10, 11, 12), strict=True):
         assert test.defined_at == (Frame(file=top, line=line, command="add_test"),)
         assert test.argv is not None
-        assert test.argv[1:3] == ("-E", "sleep") or test.argv[1:] == ("-E", "false")
+        assert test.argv[1:3] in (
+            ("-E", "sleep"),
+            ("-P", str(with_tests.source_dir / "fail.cmake")),
+        )
         assert test.working_dir == RootedPath(root="build", path=".")
     assert tests[0].argv is not None
     assert tests[0].program is not None
