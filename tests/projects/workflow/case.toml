@@ -2,8 +2,10 @@
 # install. The compile and the link sleep 600 and 300 ms; the test runs
 # hello, which sleeps 0.2 s (see hello.c for why it must not be instant).
 # The test waits for the link of hello in the build session before it. The
-# install sleeps 0.3 s (CMakeLists.txt), so it always has a critical path.
+# install sleeps 0.3 s (INSTALL_SLEEP in CMakeLists.txt), so it always has
+# a critical path.
 steps = ["configure", "build", "test", "install"]
+configure = ["-DINSTALL_SLEEP=0.3"]
 
 [sleep]
 "hello.c.o" = 600

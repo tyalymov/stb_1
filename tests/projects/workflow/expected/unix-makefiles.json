@@ -299,7 +299,8 @@
                   "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
                   "-DCMAKE_CXX_COMPILER=<cxx>",
                   "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
-                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DINSTALL_SLEEP=0.3"
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:0",
@@ -323,7 +324,8 @@
                   "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
                   "-DCMAKE_CXX_COMPILER=<cxx>",
                   "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
-                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DINSTALL_SLEEP=0.3"
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:1",
