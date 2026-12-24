@@ -1,4 +1,4 @@
-"""Shared fixtures: which CMake to run, and ready-to-use fixture projects."""
+"""Shared fixtures: which CMake to run, and ready-to-use test projects."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from tests.support.cmake import (
     instrumentation_options,
 )
 
-FIXTURES = Path(__file__).parent / "fixtures"
+PROJECTS = Path(__file__).parent / "projects"
 MINIMUM_VERSION = (4, 3)
 
 
@@ -88,16 +88,14 @@ def generator(request: pytest.FixtureRequest) -> str:
     return name
 
 
-def make_project(
-    fixture: str, tmp_path: Path, cmake: Path, generator: str = "Ninja"
-) -> CMakeProject:
-    """Build a :class:`CMakeProject` for one fixture inside a fresh temp directory.
+def make_project(name: str, tmp_path: Path, cmake: Path, generator: str = "Ninja") -> CMakeProject:
+    """Build a :class:`CMakeProject` for one project inside a fresh temp directory.
 
-    The fixture sources are copied, so a test may edit them without touching
+    The project sources are copied, so a test may edit them without touching
     the checked-in files.
     """
     source = tmp_path / "source"
-    shutil.copytree(FIXTURES / fixture, source)
+    shutil.copytree(PROJECTS / name, source)
     return CMakeProject(
         source_dir=source,
         build_dir=tmp_path / "build",
@@ -109,19 +107,19 @@ def make_project(
 
 @pytest.fixture
 def chain(tmp_path: Path, cmake_on_path: Path, generator: str) -> CMakeProject:
-    """The ``chain`` fixture project: three targets in a strict dependency chain."""
+    """The ``chain`` test project: three targets in a strict dependency chain."""
     return make_project("chain", tmp_path, cmake_on_path, generator)
 
 
 @pytest.fixture
 def fanout(tmp_path: Path, cmake_on_path: Path, generator: str) -> CMakeProject:
-    """The ``fanout`` fixture project: eight independent generated sources, one executable."""
+    """The ``fanout`` test project: eight independent generated sources, one executable."""
     return make_project("fanout", tmp_path, cmake_on_path, generator)
 
 
 @pytest.fixture
 def with_tests(tmp_path: Path, cmake_on_path: Path) -> CMakeProject:
-    """The ``with_tests`` fixture project: four ctest tests, one failing, nothing to compile.
+    """The ``with_tests`` test project: four ctest tests, one failing, nothing to compile.
 
     Uses Ninja only; the generator does not matter for a project with no
     languages, and ctest writes test snippets itself.
@@ -131,7 +129,7 @@ def with_tests(tmp_path: Path, cmake_on_path: Path) -> CMakeProject:
 
 @dataclass(frozen=True, kw_only=True)
 class BuiltChain:
-    """The ``chain`` fixture configured and built once with a particular CMake.
+    """The ``chain`` project configured and built once with a particular CMake.
 
     Attributes:
         project: The build tree; still usable for further CMake invocations.
@@ -154,7 +152,7 @@ _BUILT_CHAINS: dict[Path, BuiltChain] = {}
 
 @pytest.fixture
 def built_chain(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) -> BuiltChain:
-    """The chain fixture built once per session and shared by read-only tests.
+    """The chain project built once per session and shared by read-only tests.
 
     A full configure and build costs a couple of seconds; tests that only
     parse what CMake wrote share one build instead of repeating it. The File

@@ -201,7 +201,7 @@ These are the rules for plugins in this repository.
   subprocesses for our own code.
 - Unit tests cover the pure functions: section steps and parsers take a model
   and return a result, without touching the file system.
-- CMake fixtures are real projects under `tests/fixtures/`, configured,
+- Test projects under `tests/projects/` are real CMake projects, configured,
   built and tested with real CMake versions.
 - Behaviour of CMake that the documentation does not spell out is pinned
   by a test that records what we observed, with the date and version.
@@ -217,7 +217,7 @@ Where tests go (a convention):
   `tests/support/reports.py` and `tests/support/runs.py`.
 - `tests/test_clang_*.py` for the `clang` plugin.
 - `tests/test_fixture_<name>.py` for end-to-end tests on
-  `tests/fixtures/<name>`.
+  `tests/projects/<name>`.
 - `tests/test_cmake_behaviors.py` for observed CMake facts. A new fact gets a
   dated row in `docs/cmake-behaviors.md` and a test there.
 

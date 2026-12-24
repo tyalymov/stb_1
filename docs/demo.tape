@@ -8,7 +8,7 @@ Set FontSize 16
 Set TypingSpeed 40ms
 
 Hide
-Type "export DEMO=$(mktemp -d) && cp -r ../tests/fixtures/chain $DEMO/src && export CMAKE_CONFIG_DIR=$DEMO/cfg && cd $DEMO && clear"
+Type "export DEMO=$(mktemp -d) && cp -r ../tests/projects/chain $DEMO/src && export CMAKE_CONFIG_DIR=$DEMO/cfg && cd $DEMO && clear"
 Enter
 Show
 

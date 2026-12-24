@@ -7,7 +7,7 @@ Make it for a README or a release page, and again when the output changes.
 
 ## What is recorded
 
-1. `longpole enable build` on a fresh tree of `tests/fixtures/chain`.
+1. `longpole enable build` on a fresh tree of `tests/projects/chain`.
 2. `cmake -S src -B build -G Ninja` and `cmake --build build`; the status line
    from the callback ends the build output.
 3. `longpole analyze`. The report scrolls past the critical path table, and

@@ -20,7 +20,7 @@ from longpole.cmake import fileapi
 from longpole.jsonfields import Fields
 from longpole.paths import RootedPath
 from longpole.store import Operation, Store, operation_name
-from tests.conftest import FIXTURES, cmake_version_of, make_project
+from tests.conftest import PROJECTS, cmake_version_of, make_project
 from tests.support.captures import (
     CONTENT,
     SAMPLE_TARGETS,
@@ -364,7 +364,7 @@ def test_a_build_tree_with_a_space_in_its_path_is_recorded(
     """CMake hands the index path to the callback intact even when the path has a space."""
     root = tmp_path / "with space"
     source = root / "src"
-    shutil.copytree(FIXTURES / "chain", source)
+    shutil.copytree(PROJECTS / "chain", source)
     project = CMakeProject(
         source_dir=source,
         build_dir=root / "build dir",

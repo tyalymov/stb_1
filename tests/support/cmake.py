@@ -1,6 +1,6 @@
-"""Drive a fixture project through a specific CMake binary and collect what it recorded.
+"""Drive a test project through a specific CMake binary and collect what it recorded.
 
-The tests configure and build small projects under ``tests/fixtures`` with the
+The tests configure and build small projects under ``tests/projects`` with the
 instrumentation API switched on, then look at the indexes and snippets CMake
 produced. :class:`CMakeProject` wraps that cycle; :class:`InstrumentationQuery`
 builds the query file; :class:`CapturedIndex` is what the callback stub saved.
@@ -114,10 +114,10 @@ class CapturedIndex:
 
 @dataclass(kw_only=True)
 class CMakeProject:
-    """One build tree of a fixture project, driven through a chosen CMake binary.
+    """One build tree of a test project, driven through a chosen CMake binary.
 
     Every method shells out to CMake and raises ``CalledProcessError`` on a
-    non-zero exit, so a failing fixture build fails the test loudly instead
+    non-zero exit, so a failing project build fails the test loudly instead
     of producing confusing empty data.
 
     Attributes:
@@ -230,7 +230,7 @@ class CMakeProject:
     def run_ctest(self, *extra_args: str) -> subprocess.CompletedProcess[str]:
         """Capture ``ctest --test-dir <build>`` without failing on failing tests.
 
-        A fixture may contain a test that is meant to fail; ctest's non-zero
+        A project may contain a test that is meant to fail; ctest's non-zero
         exit in that case is data, not an error.
         """
         return self._run(self.ctest, "--test-dir", str(self.build_dir), *extra_args, check=False)
