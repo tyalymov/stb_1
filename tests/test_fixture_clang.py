@@ -63,7 +63,7 @@ class Built:
 
 def _build(
     tmp_path: Path,
-    cmake_binary: Path,
+    cmake_on_path: Path,
     capsys: pytest.CaptureFixture[str],
     *,
     default_granularity: bool = False,
@@ -71,11 +71,12 @@ def _build(
     """Capture a build with ``-ftime-trace``, then analyze it with ``clang``.
 
     The report comes from ``analyze``; the graph, which ``analyze`` keeps to itself,
-    is built again in memory the same way.
+    is built again in memory the same way. ``enable`` asks the CMake on ``PATH``
+    which query to write, so that CMake must be the one that builds.
     """
-    if cmake_version_of(cmake_binary)[:2] < (4, 4):
+    if cmake_version_of(cmake_on_path)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
-    project: CMakeProject = make_project("clang_headers", tmp_path, cmake_binary)
+    project: CMakeProject = make_project("clang_headers", tmp_path, cmake_on_path)
     if default_granularity:
         lists = project.source_dir / "CMakeLists.txt"
         lists.write_text(
@@ -98,18 +99,18 @@ def _build(
 
 
 @pytest.fixture
-def built(tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]) -> Built:
+def built(tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]) -> Built:
     """The fixture at granularity 0, as the project sets it."""
-    return _build(tmp_path, cmake_binary, capsys)
+    return _build(tmp_path, cmake_on_path, capsys)
 
 
 def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
-    built: Built, tmp_path_factory: pytest.TempPathFactory, cmake_binary: Path,
+    built: Built, tmp_path_factory: pytest.TempPathFactory, cmake_on_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:  # fmt: skip
     """Short includes are dropped at 500 us, but heavy.hpp stays in both compiles."""
     coarse = _build(
-        tmp_path_factory.mktemp("coarse"), cmake_binary, capsys, default_granularity=True
+        tmp_path_factory.mktemp("coarse"), cmake_on_path, capsys, default_granularity=True
     )
 
     def edges(run: Built) -> int:
