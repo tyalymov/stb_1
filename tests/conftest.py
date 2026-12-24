@@ -104,7 +104,7 @@ def cmake_binary() -> Path:
     cmake = _cmake_from_environment()
     version = cmake_version_of(cmake)
     if version[:2] < MINIMUM_VERSION:
-        pytest.skip(f"cmake {'.'.join(map(str, version))} predates the instrumentation API")
+        missing_tool(f"cmake {'.'.join(map(str, version))} predates the instrumentation API")
     return cmake
 
 

@@ -3,6 +3,8 @@
 On a developer's machine a test whose tool is not installed skips. The dev
 container and CI set ``LONGPOLE_REQUIRE_TOOLS=1``: there every tool must be
 present, and a missing one fails the test, so a broken image cannot pass.
+Any value other than an empty string or ``0`` turns the switch on, so a
+typo such as ``true`` cannot turn it off.
 """
 
 from __future__ import annotations
@@ -16,9 +18,10 @@ import pytest
 
 
 def missing_tool(reason: str) -> NoReturn:
-    """Skip the test, or fail it when ``LONGPOLE_REQUIRE_TOOLS=1``."""
-    if os.environ.get("LONGPOLE_REQUIRE_TOOLS") == "1":
-        pytest.fail(f"{reason}, and LONGPOLE_REQUIRE_TOOLS=1")
+    """Skip the test, or fail it when ``LONGPOLE_REQUIRE_TOOLS`` is set and not ``0``."""
+    switch = os.environ.get("LONGPOLE_REQUIRE_TOOLS", "")
+    if switch not in ("", "0"):
+        pytest.fail(f"{reason}, and LONGPOLE_REQUIRE_TOOLS={switch}")
     pytest.skip(reason)
 
 

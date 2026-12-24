@@ -16,8 +16,8 @@ its dev container (`.devcontainer/`), which has them and runs `uv sync` on
 creation; Codespaces uses the same definition. `LONGPOLE_CMAKE` points the
 tests at a `cmake` that is not first on `PATH`: the executable, its
 directory, or a name on `PATH` such as `cmake-4.4.5`. A test whose tool is
-not on `PATH` skips; with `LONGPOLE_REQUIRE_TOOLS=1`, which the dev container
-sets, it fails instead.
+not on `PATH`, or whose CMake is older than 4.3, skips; with `LONGPOLE_REQUIRE_TOOLS=1`, which the dev container
+sets, it fails instead. Any value other than empty or `0` counts as on.
 
 `make format` applies ruff's formatter and auto-fixes. `pre-commit install`
 runs the same checks before every commit.
