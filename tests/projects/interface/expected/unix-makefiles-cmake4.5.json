@@ -1,0 +1,571 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Unix Makefiles"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "compile:deep::@<hash>:source:deep.c",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "deep.c",
+                "path": {
+                  "path": "deep.c",
+                  "root": "source"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "deep",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:deep::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "libdeep.a",
+                "path": {
+                  "path": "libdeep.a",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "deep",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:1",
+                    "command:build:2"
+                  ],
+                  "text": "link libdeep.a reads CMakeFiles/deep.dir/deep.c.o, written by compile deep.c"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:app::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "app",
+                "path": {
+                  "path": "app",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "app",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "target_edge:<n>"
+                  ],
+                  "text": "CMake orders app after deep"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 1,
+            "kind": "executable",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 1,
+            "kind": "library",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 2,
+            "target": "app",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "deep",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "executable",
+            "path": {
+              "path": "app",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libdeep.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "deep"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/app.dir/app.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/deep.dir/deep.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "deep"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "role": "link",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 6,
+            "failed_count": 0,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [],
+        "slowest_sources": [
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "deep.c",
+            "path": {
+              "path": "deep.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "app.c",
+            "path": {
+              "path": "app.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 2,
+            "detail": "1 compile, 1 link",
+            "name": "app",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "1 compile, 2 link",
+            "name": "deep",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 0,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Unix Makefiles",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Unix Makefiles",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1"
+                ],
+                "id": "compile:deep::@<hash>:source:deep.c",
+                "kind": "compile",
+                "name": "deep.c",
+                "target": "deep"
+              },
+              {
+                "commands": [
+                  "build:2",
+                  "build:3"
+                ],
+                "id": "link:deep::@<hash>",
+                "kind": "link",
+                "name": "libdeep.a",
+                "target": "deep"
+              },
+              {
+                "commands": [
+                  "build:4"
+                ],
+                "id": "compile:app::@<hash>:source:app.c",
+                "kind": "compile",
+                "name": "app.c",
+                "target": "app"
+              },
+              {
+                "commands": [
+                  "build:5"
+                ],
+                "id": "link:app::@<hash>",
+                "kind": "link",
+                "name": "app",
+                "target": "app"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": null,
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/deep.dir/deep.c.o",
+                  "-MF",
+                  "CMakeFiles/deep.dir/deep.c.o.d",
+                  "-o",
+                  "CMakeFiles/deep.dir/deep.c.o",
+                  "-c",
+                  "<src>/deep.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/deep.dir/deep.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "/usr/bin/ar",
+                  "qc",
+                  "libdeep.a",
+                  "CMakeFiles/deep.dir/deep.c.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libdeep.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "/usr/bin/ranlib",
+                  "libdeep.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:3",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libdeep.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/app.dir/app.c.o",
+                  "-MF",
+                  "CMakeFiles/app.dir/app.c.o.d",
+                  "-o",
+                  "CMakeFiles/app.dir/app.c.o",
+                  "-c",
+                  "<src>/app.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:4",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/app.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-Wl,--dependency-file=CMakeFiles/app.dir/link.d",
+                  "CMakeFiles/app.dir/app.c.o",
+                  "-o",
+                  "app",
+                  "libdeep.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:5",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "app",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "link app reads CMakeFiles/app.dir/app.c.o, written by compile app.c",
+                "waited": "compile:app::@<hash>:source:app.c",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "CMake orders app after deep",
+                "waited": "link:deep::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "link libdeep.a reads CMakeFiles/deep.dir/deep.c.o, written by compile deep.c",
+                "waited": "compile:deep::@<hash>:source:deep.c",
+                "waiter": "link:deep::@<hash>"
+              }
+            ]
+          }
+        ],
+        "targets": [
+          "app",
+          "deep",
+          "iface"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": 1.0,
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": 1,
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}
