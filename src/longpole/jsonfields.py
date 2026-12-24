@@ -225,6 +225,16 @@ class Fields:
             raise FieldError(f"field {key!r} must be a number, got {value!r}")
         return float(value)
 
+    def optional_number(self, key: str) -> float | None:
+        """A numeric field that may be absent or ``null``; integers are widened.
+
+        Raises:
+            FieldError: When the field is present but not a number.
+        """
+        if self._document.get(key) is None:
+            return None
+        return self.number(key)
+
     def strings(self, key: str) -> tuple[str, ...]:
         """An optional array of strings; absent means empty.
 

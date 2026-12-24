@@ -68,14 +68,16 @@ class HostLoad:
     Attributes:
         memory_used_before_kib: Host memory in use when the step started.
         memory_used_after_kib: Host memory in use when the step finished.
-        load_average_before: One-minute load average at start.
-        load_average_after: One-minute load average at finish.
+        load_average_before: One-minute load average at start, ``None`` when
+            CMake wrote ``null``: it does so when the average is not above zero,
+            as on an idle machine, or the platform cannot read it.
+        load_average_after: One-minute load average at finish, ``None`` likewise.
     """
 
     memory_used_before_kib: float
     memory_used_after_kib: float
-    load_average_before: float
-    load_average_after: float
+    load_average_before: float | None
+    load_average_after: float | None
 
 
 @dataclass(frozen=True, kw_only=True)

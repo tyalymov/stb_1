@@ -180,6 +180,27 @@ def test_null_metrics_and_result_are_none() -> None:
     assert command.result is None
 
 
+def test_a_null_load_average_is_none() -> None:
+    """CMake writes ``null`` when the load average is not above zero, as on an idle host."""
+    command, _ = _command(
+        _compile_snippet(
+            minor=2,
+            dynamicSystemInformation={
+                "beforeHostMemoryUsed": 1.0,
+                "afterHostMemoryUsed": 2.0,
+                "beforeCPULoadAverage": None,
+                "afterCPULoadAverage": 0.25,
+            },
+        )
+    )
+    assert command.host_load == HostLoad(
+        memory_used_before_kib=1.0,
+        memory_used_after_kib=2.0,
+        load_average_before=None,
+        load_average_after=0.25,
+    )
+
+
 def test_the_command_line_is_kept_as_cmake_wrote_it() -> None:
     """CMake does not shell-quote the line, so the raw text is the fact and argv a guess."""
     line = r"""/usr/bin/cc -DBS=a\b "-DNAME="a b"" -DS='x' -c "/tmp/x/src dir/u v.c" """.strip()

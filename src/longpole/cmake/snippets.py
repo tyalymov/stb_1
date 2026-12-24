@@ -186,15 +186,16 @@ def _process_metrics(metrics: Json) -> ProcessMetrics:
 
 
 def _host_load(load: Json) -> HostLoad:
-    """Convert a ``dynamicSystemInformation`` object.
+    """Convert a ``dynamicSystemInformation`` object; a ``null`` load average is ``None``.
 
     Raises:
-        FieldError: A field is missing or not a number.
+        FieldError: A memory field is missing or not a number, or a load
+            average is neither a number nor ``null``.
     """
     fields = Fields(load)
     return HostLoad(
         memory_used_before_kib=fields.number("beforeHostMemoryUsed"),
         memory_used_after_kib=fields.number("afterHostMemoryUsed"),
-        load_average_before=fields.number("beforeCPULoadAverage"),
-        load_average_after=fields.number("afterCPULoadAverage"),
+        load_average_before=fields.optional_number("beforeCPULoadAverage"),
+        load_average_after=fields.optional_number("afterCPULoadAverage"),
     )
