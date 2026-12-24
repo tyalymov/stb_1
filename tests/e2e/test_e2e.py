@@ -46,7 +46,13 @@ from tests.support.tools import require_tool
 COMBINATIONS = load_cases(PROJECTS)
 LAUNCHER = Path(launcher.__file__)
 # Tools CMake finds by itself and writes into the cache; reports name them by path.
-CACHED_TOOLS = {"CMAKE_AR": "<ar>", "CMAKE_RANLIB": "<ranlib>"}
+CACHED_TOOLS = {
+    "CMAKE_AR": "<ar>",
+    "CMAKE_RANLIB": "<ranlib>",
+    # Scans C++ module sources with Clang. CMake 4.3 finds clang-scan-deps-19
+    # in /usr/bin and 4.5 finds clang-scan-deps in /usr/lib/llvm-19/bin.
+    "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS": "<clang-scan-deps>",
+}
 
 # Expected file -> (text, combination id) written by --update-expected in this session.
 _written: dict[Path, tuple[str, str]] = {}
