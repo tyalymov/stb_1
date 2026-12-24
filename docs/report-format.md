@@ -20,8 +20,8 @@ build and the file is left alone.
 |-----|---------|
 | `format_version` | `1`. A reader refuses any other number. |
 | `header` | The build the report describes; see below. Carried so an exporter can name the build and resolve paths even when the summary section is missing. |
-| `sections` | The core sections (`core.summary`, `core.critical_path` and the others below), and one entry per plugin that wrote a section and ended `ok`, keyed by plugin id. |
-| `plugins` | One status per selected plugin with the analyze hook: `id`, `version`, `status` (`ok` or `failed`), `elapsed_ms`, `message`, `warnings`. The core is not a plugin and is not listed. |
+| `sections` | The core sections, keyed by id: `core.summary`, `core.critical_path` and the others below. Plugins write no sections. |
+| `plugins` | One status per selected plugin with the enrich hook, saying how it ended: `id`, `version`, `status` (`ok` or `failed`), `elapsed_ms`, `message`, `warnings`. The core is not a plugin and is not listed. |
 | `warnings` | What `analyze` noticed while reading the build from the store, such as a configure that was not recorded, and the manifest warnings of the operations it read, each after the operation's id. Then the warnings of the core: those of building the graph after `graph: `, those of the schedule after `schedule: `. The terminal and Markdown exports show one line for each. A plugin's own warnings are in its status. |
 
 The `header` has these keys:
@@ -38,25 +38,27 @@ The `header` has these keys:
 
 The envelope is closed: the schema rejects unknown keys.
 
-`plugins` holds one status per selected plugin with the analyze hook, in id
-order, the order they ran in. The core always runs and is not in this list;
-if a core step fails, `analyze` stops with an error and writes no report.
+`plugins` holds one status per plugin that `--plugins` selected and that has
+the enrich hook, in id order, the order they ran in. It is empty when no
+plugin was selected, as by default. The core always runs and is not in this
+list; if a core step fails, `analyze` stops with an error and writes no
+report.
 Export does not check exporters against this list: the text formats show a
 line for each plugin that did not end `ok`.
 
-A plugin that failed has an entry in `plugins` and no section, so a reader
-can tell such a plugin from one that found nothing. Sections are written
-sorted by id, so the same findings always give the same file.
+A plugin that failed has status `failed` and its error in `message`. Nothing
+it added to the graph was kept, so the sections are what they would be
+without it. Sections are written sorted by id, so the same findings always
+give the same file.
 
 ## Sections
 
 A section is `{"version": <integer>, "data": <JSON>}`.
 
 `version` is the format version of that section's `data`, declared by the
-analyzer. It is not the plugin version, which `plugins` already holds. A
-renderer draws a section its own way only when it knows the version. Any other
-section, and any section from a plugin it has never heard of, is shown as a
-generic tree of its `data`. The shape of `data` is the analyzer's to document.
+core step that writes it. It is not the longpole version. A renderer draws a
+section its own way only when it knows the version. Any other section is shown
+as a generic tree of its `data`. Each section's shape is documented below.
 
 Paths inside a section are rooted: a root (`source`, `build` or `external`)
 and a path under it. They are joined with the roots in `header` only when
@@ -66,7 +68,7 @@ shown.
 
 `format_version` changes when the envelope changes in a way an old reader would
 misread. A new key is such a change, because the envelope is closed. A section's
-`version` changes on its own, so one analyzer can move on without the others.
+`version` changes on its own, so one section can move on without the others.
 A reader of this version refuses a file with another `format_version` and says
 which number it found.
 
@@ -215,5 +217,6 @@ A session has `kind`, `start_ms` and three lists:
 
 The report is large for a big build: it carries `argv` of every command.
 
-Sections of non-core plugins are documented by the plugin; see
-[plugins.md](plugins.md) and [plugins/clang.md](plugins/clang.md).
+A plugin adds to the graph and writes no section
+([plugins.md](plugins.md#what-a-plugin-writes)). What it adds shows up in
+the core sections, such as a wait it causes on the critical path.

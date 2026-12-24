@@ -142,21 +142,25 @@ ruff's `T20` rule flags `print` anywhere in the package.
 How a plugin is written and registered is in [docs/plugins.md](docs/plugins.md).
 These are the rules for plugins in this repository.
 
-- A built-in plugin is `src/longpole/plugins/core_<name>.py` that exposes
-  `PLUGIN`. It is listed as a literal `EntryPoint` in `registry.BUILTIN`, so
-  that importing the registry imports no plugin. The ids `core` and `core.*`
-  are reserved for built-ins; the registry ignores an installed package that
-  claims one.
+- The core is no plugin. It is plain code in `src/longpole/core/`, one module
+  per step: the graph steps in `core/graph/`, the analysis steps in
+  `core/analysis/`. `analyze` calls them in a fixed order written in code, and
+  nothing registers them. A new step is a module and a call in the order.
+- The built-in plugins are the exporters. Each is
+  `src/longpole/plugins/core_<name>.py` that exposes `PLUGIN`. They are
+  listed as literal `EntryPoint`s in `registry.BUILTIN`, so that importing
+  the registry imports no plugin. They are always loaded, and `--plugins`
+  does not select them. The ids `core` and `core.*` are reserved for them;
+  the registry ignores an installed package that claims one.
 - A plugin in this repository that is not built in, like `clang`, is a package
   under `src/longpole/plugins/`. It is registered in the entry points of
   `pyproject.toml` and chosen by a mask.
 - A plugin talks to longpole only through its context. By convention a plugin
   never imports another plugin. Drawing code that several plugins share goes
   into `longpole/tables.py` or `longpole/markdown.py`.
-- A plugin with the `analyze` hook declares the data types it reads and
-  writes. When a core plugin's `reads` or `writes` change, change its row in
-  the core plugins table of `docs/graph.md` too;
-  `tests/test_plugin_guide.py` compares the two.
+- A plugin fills the model through its `enrich` hook and writes no section
+  of the report. When a core step changes what it adds, change its row in
+  the core steps tables of `docs/graph.md` too.
 - Keep imports cheap. A selected plugin is imported by every command that
   selects it, even one whose hook it does not have. Do not import `networkx`
   or `rich` at module level in a plugin. Only `longpole/graph.py` imports
@@ -195,7 +199,7 @@ These are the rules for plugins in this repository.
 - Integration tests go through `main`: call `main([...])` with `tmp_path`
   and `capsys`, then assert on the exit code and the captured output. No
   subprocesses for our own code.
-- Unit tests cover the pure functions: analyzers and parsers take a model
+- Unit tests cover the pure functions: section steps and parsers take a model
   and return a result, without touching the file system.
 - CMake fixtures are real projects under `tests/fixtures/`, configured,
   built and tested with real CMake versions.
@@ -207,7 +211,9 @@ These are the rules for plugins in this repository.
 Where tests go (a convention):
 
 - `tests/test_<module>.py` for a module or a command.
-- `tests/test_core_<plugin>.py` for a built-in plugin, driven through
+- `tests/test_core_<step>.py` for a core step, such as
+  `test_core_schedule.py` or `test_core_graph_actions.py`, and for a built-in
+  exporter, such as `test_core_terminal.py`. They are driven through
   `tests/support/reports.py` and `tests/support/runs.py`.
 - `tests/test_clang_*.py` for the `clang` plugin.
 - `tests/test_fixture_<name>.py` for end-to-end tests on
@@ -221,11 +227,12 @@ Helpers in `tests/support/`:
   it recorded.
 - `captures.py`: a fake build tree and the CMake files of an index, stored
   through the real callback code; `sample_pass` records a whole pass.
-- `runs.py`: hand-made runs for tests of the plugins, and `analysed`,
-  which analyzes one in memory and keeps the graph.
-- `reports.py`: a sample run and the built-in plugins, for tests of the
-  plugins that write sections and of the exporters.
-- `plugins.py`: `Probe`, an analyze plugin made in the test, and
+- `runs.py`: hand-made runs for tests of the core and the plugins, and
+  `analysed`, which runs the core and the chosen plugins over one in memory
+  and keeps the graph.
+- `reports.py`: a sample run analyzed in memory, for tests of the core
+  sections and of the exporters.
+- `plugins.py`: `Probe`, an enrich plugin made in the test, and
   `install_plugin`, which installs a test plugin package onto `sys.path`.
 - `schemas.py`: checks a document against the published schemas and the
   vendored CMake ones.

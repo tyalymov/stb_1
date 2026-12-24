@@ -15,7 +15,8 @@ It works through CMake's instrumentation API. CMake calls `longpole capture`
 after each configure, build, install and test run, and the callback copies
 what CMake recorded into the store before CMake deletes it. `longpole
 analyze` turns what is stored into a report, and `longpole export` draws the
-report for a terminal, a CI job summary or Perfetto. Both are made of plugins.
+report for a terminal, a CI job summary or Perfetto. Plugins can add to
+both.
 
 ## Install
 
@@ -241,47 +242,49 @@ cores the machine has, the build cannot finish before that chain does. When
 the bound is well below the span, the build was waiting for cores or for an
 ordering that CMake does not record.
 
-When a plugin fails, its section is left out of the report, and so are the
-sections of the plugins that read its data. The file is still written, and the
-command exits with 1. A store with no build still gets a report, which says
+When a plugin fails, nothing it added is kept, and the report is what it
+would be without the plugin, with the plugin's status `failed`. The file is
+still written, the status line says `1 plugin not ok`, the next line names
+the plugin and its error, and the command exits with 1. A store with no build still gets a report, which says
 so and exits with 0, so `analyze` then `export` works in a CI job that
 recorded nothing.
 
 ## Plugins
 
-Capture, and reading what it stored for a build, are core code. Everything
-after that is done by plugins. The built-in plugins:
+The core of longpole always runs. It builds the execution graph of a build,
+adds the waits and writes the six sections of the report. Plugins add to the
+graph in between, and draw the report in `export`. What is built in:
 
-| Command | What the plugins do | Plugins |
-|---------|---------------------|---------|
-| `analyze` | build the execution graph | `core.execution_graph`, `core.schedule` |
-| `analyze` | write report sections | `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` |
-| `export` | draw the report | `core.terminal`, `core.markdown`, `core.perfetto` |
+| Part | What it does | How it runs |
+|------|--------------|-------------|
+| core graph steps | build the execution graph from the run | always, in `analyze` |
+| core analysis steps | add the waits and write `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` | always, in `analyze` |
+| `core.terminal`, `core.markdown`, `core.perfetto` | draw the report | always, in `export` and in `analyze` for its own output |
+| `clang` | adds the headers each compile read, from Clang's `-ftime-trace` | when selected: `--plugins clang` |
 
 `analyze` and `export` take `--plugins`, a comma-separated list of glob
-masks. `analyze` runs the plugins with the analyze hook, `export` those with
-the export hook. A mask adds the plugins it
-matches, and `-mask` removes them. The default is `core.*`. Write
-`--plugins=MASKS` when the list starts with `-`. Each command has its own
-list. Give both the same list.
+masks. The default is empty: no plugin runs, only the core. A mask adds the
+plugins it matches, and `-mask` removes them. Write `--plugins=MASKS` when
+the list starts with `-`. `analyze` runs the `enrich` hook of each selected
+plugin, `export` its `export` hook.
 
 ```sh
-longpole analyze --plugins "core.*,-core.sizes"    # a report without sizes
+longpole analyze --plugins clang                 # the core and clang
+longpole analyze --plugins "acme.*,-acme.slow"   # every acme plugin but one
 ```
 
-A plugin of `analyze` declares the data it reads and writes, and `analyze`
-runs the writers of each type before its readers. If you leave out the only
-writer of what a plugin reads, the command refuses:
+Masks choose only among plugins outside the core, so a mask that names the
+core is refused:
 
 ```
-$ longpole analyze --plugins "core.*,-core.schedule"
-ERROR: plugin core.critical_path reads "waited_for", which no selected plugin writes
+$ longpole analyze --plugins "core.*,clang"
+ERROR: --plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), which are always on; --plugins chooses only plugins outside the core
 ```
 
 The `clang` plugin is installed with longpole but not built in. It reads
-the `-ftime-trace` files of Clang and shows which headers cost the most. It
-needs CMake 4.4 or newer, `-DCMAKE_CXX_FLAGS=-ftime-trace`, and
-`--plugins "core.*,clang"` at analyze and export. See
+the `-ftime-trace` files of Clang and adds the headers each compile read to
+the graph, so a compile waits for the command that wrote a header it read.
+It needs CMake 4.4 or newer and `-DCMAKE_CXX_FLAGS=-ftime-trace`. See
 [docs/plugins/clang.md](docs/plugins/clang.md).
 
 A package can add plugins. It registers them in the entry point group
@@ -324,8 +327,8 @@ could not be copied. The callback copies and stops. Parsing happens later, in
 writes the manifests, the test listings and a `tree.json` per configure key,
 and `analyze` writes the report of each build it reads, under its configure
 key: [docs/report-format.md](docs/report-format.md). What `analyze` reads out of
-a build, and the graph its plugins build, stay in memory; plugins see them
-as [docs/graph.md](docs/graph.md) describes.
+a build, and the graph the core and the plugins build, stay in memory;
+[docs/graph.md](docs/graph.md) describes them.
 
 ## Limits
 
@@ -344,7 +347,7 @@ as [docs/graph.md](docs/graph.md) describes.
   not modeled: the `DEPENDS` of a custom command, objects that come from an
   `OBJECT` library, and the `DEPENDS` and `FIXTURES` of a test. Makefiles
   wait for more than the model shows.
-- The core plugins do not look inside the compiler. The `clang` plugin reads
+- The core does not look inside the compiler. The `clang` plugin reads
   `-ftime-trace`.
 - The recorded steps are what CMake launched. Work that happens outside
   them, such as `ccache` serving a hit, appears only as a short step.
