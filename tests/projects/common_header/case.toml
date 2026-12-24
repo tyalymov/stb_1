@@ -1,0 +1,47 @@
+# Four sources include include/common.hpp. They compile for 1200 (a.cpp),
+# 900 (b.cpp), 600 (c.cpp) and 300 ms (main.cpp), and app links for 300 ms,
+# so the critical path is a.cpp, then the link.
+#
+# The Clang runs build with -ftime-trace and analyze with the clang plugin,
+# which finds that every compile reads common.hpp. Nothing in the build
+# writes the header, so those reads add no wait, and the report shows only
+# the plugin's status. GCC writes no trace, so its runs leave the plugin out.
+steps = ["configure", "build"]
+
+[sleep]
+"a.cpp.o" = 1200
+"b.cpp.o" = 900
+"c.cpp.o" = 600
+"main.cpp.o" = 300
+"app" = 300
+
+[[run]]
+cmake = ["4.3.6", "4.4.5", "4.5.1"]
+generator = "Ninja"
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Unix Makefiles"
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+
+# CMake records compile traces from 4.4 on.
+[[run]]
+cmake = ["4.4.5", "4.5.1"]
+generator = "Ninja"
+compiler = "clang-19"
+configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
+analyze = ["--plugins", "clang"]
+label = "clang-plugin"
+report = "expected/{generator}-{label}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Unix Makefiles"
+compiler = "clang-21"
+configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
+analyze = ["--plugins", "clang"]
+label = "clang-plugin"
+report = "expected/{generator}-{label}.json"
