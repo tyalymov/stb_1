@@ -1,0 +1,33 @@
+# Eight static libraries feed app. Their sources compile for times out of
+# line with their names: w1.c 1500, w2.c 600, w3.c 2700, w4.c 1200,
+# w5.c 2100, w6.c 900, w7.c 2400 and w8.c 1800 ms. main.c compiles for
+# 300 ms. ar, ranlib and the link of app have no sleep and take tens of ms
+# each.
+#
+# Every library is one compile and one archive, so the critical path is the
+# slowest compile, w3.c, then its archive, then the link of app. main.c is
+# the shortest compile and never competes.
+steps = ["configure", "build"]
+
+[sleep]
+"w1.c.o" = 1500
+"w2.c.o" = 600
+"w3.c.o" = 2700
+"w4.c.o" = 1200
+"w5.c.o" = 2100
+"w6.c.o" = 900
+"w7.c.o" = 2400
+"w8.c.o" = 1800
+"main.c.o" = 300
+
+[[run]]
+cmake = ["4.3.6", "4.4.5", "4.5.1"]
+generator = "Ninja"
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Unix Makefiles"
+compiler = "gcc-14"
+report = "expected/{generator}.json"
