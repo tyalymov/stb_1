@@ -519,11 +519,11 @@
         "sessions": [
           {
             "active_ms": "<ms>",
-            "average_parallelism": 1.0,
+            "average_parallelism": "<parallelism>",
             "cpu_count": "<cpus>",
             "idle_ms": "<ms>",
             "kind": "build",
-            "peak_parallelism": 1,
+            "peak_parallelism": "<parallelism>",
             "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
             "tail_ms": "<ms>"
           }

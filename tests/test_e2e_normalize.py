@@ -59,6 +59,7 @@ def test_run_specific_values_are_masked_by_key_and_nulls_stay() -> None:
         "size_bytes": 1,
         "total_bytes": 2,
         "cpu_count": 16,
+        "utilization": {"peak_parallelism": 2, "average_parallelism": 1.0004},
         "metrics": {"max_rss_kib": 5},
         "other": {"metrics": None},
         "tree": {"cmake_version": "4.4.5", "generator": "Ninja"},
@@ -75,6 +76,10 @@ def test_run_specific_values_are_masked_by_key_and_nulls_stay() -> None:
         "size_bytes": "<bytes>",
         "total_bytes": "<bytes>",
         "cpu_count": "<cpus>",
+        "utilization": {
+            "peak_parallelism": "<parallelism>",
+            "average_parallelism": "<parallelism>",
+        },
         "metrics": "<metrics>",
         "other": {"metrics": "<metrics>"},
         "tree": {"cmake_version": "<version>", "generator": "Ninja"},

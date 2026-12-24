@@ -36,6 +36,11 @@ everything else stays, including the order of lists. The rules:
   runs and ``b`` then ``a`` in a few. The reason text still names the edge.
 - ``recommendation``: its numbers come from the core count and the times,
   so every number in it becomes ``<n>``.
+- ``peak_parallelism`` and ``average_parallelism`` become ``<parallelism>``.
+  Every e2e build runs on one job, yet CMake's records sometimes show two
+  steps overlapping by a few milliseconds, which made the peak 2 and the
+  average 1.0004 in one run of four. The unit tests of ``core.utilization``
+  pin how they are computed.
 - Plugin versions. The ``version`` of each entry in ``plugins`` is the
   version of longpole that ships the plugin, so it becomes ``<version>``
   like ``tool_version``. Other ``version`` keys are format versions and stay.
@@ -67,6 +72,8 @@ MASKED = {
     "cmake_version": "<version>",
     "tool_version": "<version>",
     "longpole": "<version>",
+    "peak_parallelism": "<parallelism>",
+    "average_parallelism": "<parallelism>",
 }
 MASKED_SUFFIXES = {"_ms": "<ms>", "_us": "<us>", "_kib": "<kib>"}
 MASKED_WITH_NULL = {"metrics": "<metrics>"}
