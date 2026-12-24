@@ -61,13 +61,12 @@ class EnrichContext:
     returns without an error, so a failed plugin leaves nothing behind. A
     refused write raises :class:`~longpole.errors.PluginError` and changes
     nothing; a read of something missing may raise ``KeyError`` (see
-    :meth:`command` and :meth:`ext`). Nodes and edges are frozen, and what :meth:`ext` returns is a
-    copy. The run is not copied (see :attr:`run`).
+    :meth:`command` and :meth:`ext`). Nodes and edges are frozen, and what
+    :meth:`ext` returns is a copy. The run is not copied (see :attr:`run`).
     """
 
-    # Not a dataclass, so dataclasses.replace() cannot make a context that
-    # writes as another plugin or as the core.
-    __slots__ = ("_graph", "_plugin_id")
+    # Not a dataclass, and plugin_id has no setter: neither dataclasses.replace()
+    # nor the public attribute makes a context that writes as another plugin.
 
     def __init__(self, plugin_id: str, graph: ExecutionGraph) -> None:
         """Make the context of one plugin over the graph it fills."""

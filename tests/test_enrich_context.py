@@ -794,7 +794,15 @@ def test_refused_calls_change_nothing() -> None:
         lambda ctx: ctx.add_node(_custom(outputs=["x.o"])),
         lambda ctx: ctx.add_node(_custom(outputs=("x.o",))),
         lambda ctx: ctx.add_node(_custom(source="a.c")),
+        lambda ctx: ctx.add_node(_custom(source=RootedPath(root=5, path="a.c"))),  # type: ignore[arg-type]
+        lambda ctx: ctx.add_node(_custom(outputs=(RootedPath(root="build", path=None),))),  # type: ignore[arg-type]
+        lambda ctx: ctx.add_node(_custom(language=5)),
+        lambda ctx: ctx.add_node(_custom(test=["t"])),
+        lambda ctx: ctx.add_node(_custom(config=1)),
+        lambda ctx: ctx.add_node(_custom(passed="yes")),
         lambda ctx: ctx.file("a.c"),  # type: ignore[arg-type]
+        lambda ctx: ctx.file(RootedPath(root=5, path="a.c")),  # type: ignore[arg-type]
+        lambda ctx: ctx.file(RootedPath(root="build", path=None)),  # type: ignore[arg-type]
         lambda ctx: ctx.target([]),  # type: ignore[arg-type]
         lambda ctx: ctx.nodes([]),  # type: ignore[arg-type]
         lambda ctx: ctx.edges(["reads"]),  # type: ignore[arg-type]
@@ -844,7 +852,7 @@ def test_refused_calls_change_nothing() -> None:
 
 
 def test_a_plugin_cannot_write_as_another() -> None:
-    """The context is not a dataclass and its plugin id cannot be set, so it cannot be forged."""
+    """Neither dataclasses.replace() nor setting plugin_id makes the context write as another."""
 
     def body(ctx: EnrichContext) -> None:
         with pytest.raises(TypeError):

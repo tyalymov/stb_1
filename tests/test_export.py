@@ -101,7 +101,7 @@ def test_the_exporters_need_no_plugins_and_a_core_mask_is_refused(
     for masks in ("core.*,clang", "-core.perfetto"):
         assert main(["export", "--store", str(store), f"--plugins={masks}"]) == 1
         err = capsys.readouterr().err
-        assert "names the core, which is always on; --plugins chooses only plugins" in err
+        assert "matches only built-in ids (core, core.*), which are always on" in err
 
 
 def test_a_missing_timeline_fails_perfetto_and_writes_nothing(

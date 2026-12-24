@@ -72,7 +72,9 @@ def test_a_selected_plugin_loads_in_id_order(
 )
 def test_a_mask_that_names_the_core_is_a_usage_error(masks: str) -> None:
     """The built-ins are always on; a core mask or glob would look as if it changed something."""
-    with pytest.raises(UsageError, match=r"names the core, which is always on"):
+    with pytest.raises(
+        UsageError, match=r"matches only built-in ids \(core, core\.\*\), which are always on"
+    ):
         _ids(masks)
 
 

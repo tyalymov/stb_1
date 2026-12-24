@@ -49,8 +49,8 @@ def select(masks: str) -> tuple[Plugin, ...]:
         names_core = select_ids([pattern], ["core", *core]) and not select_ids([pattern], optional)
         if registry.is_core(pattern) or names_core:
             raise UsageError(
-                f"--plugins {masks!r}: mask {mask!r} names the core, which is always on; "
-                f"--plugins chooses only plugins outside it"
+                f"--plugins {masks!r}: mask {mask!r} matches only built-in ids (core, core.*), "
+                "which are always on; --plugins chooses only plugins outside the core"
             )
     for mask in parsed:
         if not mask.startswith("-") and not select_ids([mask], optional):

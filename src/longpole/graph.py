@@ -60,7 +60,7 @@ from longpole.graphtypes import (
     file_node_id,
     target_node_id,
 )
-from longpole.paths import RootedPath
+from longpole.paths import Root, RootedPath
 from longpole.run import Command, Run, SessionKind
 
 CORE = "core"
@@ -79,7 +79,7 @@ class ExecutionGraph:
     def __init__(self, run: Run) -> None:
         """Index the run: what a fact may point at, and what is known about files."""
         # copy() shares every attribute with the copy but the networkx graph, so
-        # nothing here may change after this method returns.
+        # no attribute here may be mutable.
         self._run = run
         self._graph: nx.MultiDiGraph[str] = nx.MultiDiGraph()
         self._added = 0
@@ -155,9 +155,10 @@ class ExecutionGraph:
         """The id of the file's node, creating it from what the run knows of the file.
 
         Raises:
-            PluginError: The path is not a :class:`~longpole.paths.RootedPath`.
+            PluginError: The path is not a :class:`~longpole.paths.RootedPath` with
+                a known root and text as its path.
         """
-        if not isinstance(cast("object", path), RootedPath):
+        if not _is_path(path):
             raise PluginError(f"{by} asked for the file {path!r}; a file is a RootedPath")
         node_id = file_node_id(path)
         if not self._graph.has_node(node_id):
@@ -329,10 +330,12 @@ class ExecutionGraph:
 
         Raises:
             PluginError: The node or edge does not exist, or ``data`` is not a
-                dict with text keys that JSON can hold (no NaN or infinity).
+                dict with text top-level keys that JSON can hold (no NaN or
+                infinity).
         """
         stored = self._written(element, by)
         # A plugin's call is not type-checked, and JSON would turn a key 1 into "1".
+        # Only top-level keys are checked: one inside a nested dict is converted.
         entry = cast("object", data)
         keys = cast("dict[object, object]", entry) if isinstance(entry, dict) else None
         if keys is None or not all(isinstance(key, str) for key in keys):
@@ -491,6 +494,18 @@ def _is_tuple_of(value: object, item: type) -> bool:
     return items is not None and all(isinstance(each, item) for each in items)
 
 
+def _is_path(value: object) -> bool:
+    """Whether a value is a :class:`~longpole.paths.RootedPath` with a known root and a text path.
+
+    Steps after the graph read both fields, so a RootedPath of junk would crash them.
+    """
+    return (
+        isinstance(value, RootedPath)
+        and value.root in get_args(Root)
+        and isinstance(cast("object", value.path), str)
+    )
+
+
 def _is_reason(reason: object) -> bool:
     """Whether a value is a :class:`~longpole.graphtypes.Reason` of text and facts as text."""
     return (
@@ -539,14 +554,24 @@ def _check_action(action: ActionNode, by: str) -> None:
             f"{by} gave action {action.id!r} commands {action.commands!r}; "
             "they are a tuple of command ids"
         )
-    if not _is_tuple_of(action.outputs, RootedPath):
+    if not _is_tuple_of(action.outputs, RootedPath) or not all(map(_is_path, action.outputs)):
         raise PluginError(
             f"{by} gave action {action.id!r} outputs {action.outputs!r}; "
             "they are a tuple of RootedPath"
         )
-    if action.source is not None and not isinstance(cast("object", action.source), RootedPath):
+    if action.source is not None and not _is_path(action.source):
         raise PluginError(
             f"{by} gave action {action.id!r} source {action.source!r}; it is a RootedPath or None"
+        )
+    for name in ("language", "test", "config"):
+        value = cast("object", getattr(action, name))
+        if value is not None and not isinstance(value, str):
+            raise PluginError(
+                f"{by} gave action {action.id!r} {name} {value!r}; it is text or None"
+            )
+    if action.passed is not None and not isinstance(cast("object", action.passed), bool):
+        raise PluginError(
+            f"{by} gave action {action.id!r} passed {action.passed!r}; it is a bool or None"
         )
     if action.outcome not in get_args(Outcome):
         raise PluginError(
