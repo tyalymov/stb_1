@@ -1,0 +1,688 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Ninja"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "compile:common::@<hash>:source:util.c",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "util.c",
+                "path": {
+                  "path": "util.c",
+                  "root": "source"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "common",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:tool2::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "tool2",
+                "path": {
+                  "path": "tool2",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "tool2",
+                "waited": {
+                  "at": [
+                    {
+                      "command": "target_link_libraries",
+                      "file": {
+                        "path": "CMakeLists.txt",
+                        "root": "source"
+                      },
+                      "line": 14
+                    }
+                  ],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "tool2 links common (CMakeLists.txt:14 target_link_libraries)"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 2,
+            "kind": "executable",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 4,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 2,
+            "target": "common",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "tool1",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "tool2",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "executable",
+            "path": {
+              "path": "tool1",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "tool1"
+          },
+          {
+            "kind": "executable",
+            "path": {
+              "path": "tool2",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "tool2"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/common.dir/log.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "common"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/common.dir/util.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "common"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/tool1.dir/tool1.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "tool1"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/tool2.dir/tool2.c.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "tool2"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 4,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "role": "link",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 7,
+            "failed_count": 0,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [],
+        "slowest_sources": [
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "util.c",
+            "path": {
+              "path": "util.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "log.c",
+            "path": {
+              "path": "log.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "tool2.c",
+            "path": {
+              "path": "tool2.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C",
+            "name": "tool1.c",
+            "path": {
+              "path": "tool1.c",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 2,
+            "detail": "2 compile",
+            "name": "common",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "1 compile, 1 link",
+            "name": "tool2",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "1 compile, 1 link",
+            "name": "tool1",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 0,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1"
+                ],
+                "id": "compile:common::@<hash>:source:util.c",
+                "kind": "compile",
+                "name": "util.c",
+                "target": "common"
+              },
+              {
+                "commands": [
+                  "build:2"
+                ],
+                "id": "compile:common::@<hash>:source:log.c",
+                "kind": "compile",
+                "name": "log.c",
+                "target": "common"
+              },
+              {
+                "commands": [
+                  "build:3"
+                ],
+                "id": "compile:tool1::@<hash>:source:tool1.c",
+                "kind": "compile",
+                "name": "tool1.c",
+                "target": "tool1"
+              },
+              {
+                "commands": [
+                  "build:4"
+                ],
+                "id": "compile:tool2::@<hash>:source:tool2.c",
+                "kind": "compile",
+                "name": "tool2.c",
+                "target": "tool2"
+              },
+              {
+                "commands": [
+                  "build:5"
+                ],
+                "id": "link:tool1::@<hash>",
+                "kind": "link",
+                "name": "tool1",
+                "target": "tool1"
+              },
+              {
+                "commands": [
+                  "build:6"
+                ],
+                "id": "link:tool2::@<hash>",
+                "kind": "link",
+                "name": "tool2",
+                "target": "tool2"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/common.dir/util.c.o",
+                  "-MF",
+                  "CMakeFiles/common.dir/util.c.o.d",
+                  "-o",
+                  "CMakeFiles/common.dir/util.c.o",
+                  "-c",
+                  "<src>/util.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/common.dir/util.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/common.dir/log.c.o",
+                  "-MF",
+                  "CMakeFiles/common.dir/log.c.o.d",
+                  "-o",
+                  "CMakeFiles/common.dir/log.c.o",
+                  "-c",
+                  "<src>/log.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/common.dir/log.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/tool1.dir/tool1.c.o",
+                  "-MF",
+                  "CMakeFiles/tool1.dir/tool1.c.o.d",
+                  "-o",
+                  "CMakeFiles/tool1.dir/tool1.c.o",
+                  "-c",
+                  "<src>/tool1.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:3",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/tool1.dir/tool1.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/tool2.dir/tool2.c.o",
+                  "-MF",
+                  "CMakeFiles/tool2.dir/tool2.c.o.d",
+                  "-o",
+                  "CMakeFiles/tool2.dir/tool2.c.o",
+                  "-c",
+                  "<src>/tool2.c"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:4",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/tool2.dir/tool2.c.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-Wl,--dependency-file=CMakeFiles/tool1.dir/link.d",
+                  "CMakeFiles/common.dir/util.c.o",
+                  "CMakeFiles/common.dir/log.c.o",
+                  "CMakeFiles/tool1.dir/tool1.c.o",
+                  "-o",
+                  "tool1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:5",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "tool1",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cc>",
+                  "-Wl,--dependency-file=CMakeFiles/tool2.dir/link.d",
+                  "CMakeFiles/common.dir/util.c.o",
+                  "CMakeFiles/common.dir/log.c.o",
+                  "CMakeFiles/tool2.dir/tool2.c.o",
+                  "-o",
+                  "tool2"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:6",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "tool2",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "tool1 links common (CMakeLists.txt:11 target_link_libraries)",
+                "waited": "compile:common::@<hash>:source:log.c",
+                "waiter": "link:tool1::@<hash>"
+              },
+              {
+                "reason": "tool1 links common (CMakeLists.txt:11 target_link_libraries)",
+                "waited": "compile:common::@<hash>:source:util.c",
+                "waiter": "link:tool1::@<hash>"
+              },
+              {
+                "reason": "link tool1 reads CMakeFiles/tool1.dir/tool1.c.o, written by compile tool1.c",
+                "waited": "compile:tool1::@<hash>:source:tool1.c",
+                "waiter": "link:tool1::@<hash>"
+              },
+              {
+                "reason": "tool2 links common (CMakeLists.txt:14 target_link_libraries)",
+                "waited": "compile:common::@<hash>:source:log.c",
+                "waiter": "link:tool2::@<hash>"
+              },
+              {
+                "reason": "tool2 links common (CMakeLists.txt:14 target_link_libraries)",
+                "waited": "compile:common::@<hash>:source:util.c",
+                "waiter": "link:tool2::@<hash>"
+              },
+              {
+                "reason": "link tool2 reads CMakeFiles/tool2.dir/tool2.c.o, written by compile tool2.c",
+                "waited": "compile:tool2::@<hash>:source:tool2.c",
+                "waiter": "link:tool2::@<hash>"
+              }
+            ]
+          }
+        ],
+        "targets": [
+          "common",
+          "tool1",
+          "tool2"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": "<parallelism>",
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": "<parallelism>",
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}

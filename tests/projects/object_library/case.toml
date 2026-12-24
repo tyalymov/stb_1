@@ -1,0 +1,21 @@
+# The OBJECT library common compiles util.c for 1500 ms and log.c for
+# 900 ms. tool1.c and tool2.c compile for 300 and 600 ms, and tool1 and tool2
+# link for 300 and 600 ms. The critical path is util.c, then the link of
+# tool2. The targets sort as common (2400 ms), tool2, tool1. Each link waits
+# for the objects of common with target_link_libraries as the reason:
+# longpole looks for a link's objects only among its own target's compiles.
+steps = ["configure", "build"]
+
+[sleep]
+"util.c.o" = 1500
+"log.c.o" = 900
+"tool1.c.o" = 300
+"tool2.c.o" = 600
+"tool1" = 300
+"tool2" = 600
+
+[[run]]
+cmake = ["4.3.6", "4.4.5", "4.5.1"]
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}.json"
