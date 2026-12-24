@@ -15,13 +15,13 @@ matter here:
         enable_testing()
         add_test(NAME app_runs COMMAND app)        # line 11
 
-    ctest --test-dir build
+    cd /tmp/lp-demo2/build && ctest
 
 Before this step, the graph has the test action and its edges.
 ``@6890...`` is the File API id of the ``src`` directory, shortened:
 
     test:app_runs  passed
-    `-- test:1  /tmp/lp-demo2/build/app  256 ms, exit 0
+    `-- test:1  /tmp/lp-demo2/build/app  229 ms, exit 0
 
     test:app_runs  --defined_in-->  file:source:CMakeLists.txt
         measured: "the test listing puts add_test at CMakeLists.txt:11"
@@ -31,20 +31,20 @@ Before this step, the graph has the test action and its edges.
 After it, the ``core.tests`` section, as ``report.json`` holds it:
 
     "core.tests": {"version": 1, "data": {
-        "count": 1, "failed": 0, "total_ms": 256,
+        "count": 1, "failed": 0, "total_ms": 229,
         "slowest": [{"name": "app_runs", "target": "app",
                      "defined_at": {"file": {"root": "source", "path": "CMakeLists.txt"},
                                     "line": 11, "command": "add_test"},
-                     "runs": 1, "total_ms": 256, "passed": true, "result": 0}],
+                     "runs": 1, "total_ms": 229, "passed": true, "result": 0}],
         "failures": [], "not_run": []}}
 
 which ``longpole export`` draws as (table rules left out):
 
-    tests: 1 ran, 256 ms in total
+    tests: 1 ran, 229 ms in total
 
     slowest tests
     name        time  runs  result  target  defined at
-    app_runs  256 ms     1  passed  app     /private/tmp/lp-demo2/src/CMakeLists.txt:11
+    app_runs  229 ms     1  passed  app     /private/tmp/lp-demo2/src/CMakeLists.txt:11
 
 A test that ran with ``--repeat`` adds up its runs and passes or fails by the
 last one. ``not_run`` is empty when the run has no test session, since then

@@ -17,43 +17,46 @@ step reads the build actions, each with its span in ms after
 API id of the ``src`` directory, shortened:
 
     action                                start   end  waited_for
-    compile:util::@6890...:source:util.c     23    49  -
-    link:util::@6890...                      67   167  compile util.c
-    custom:build:version.h                  182   191  link util
-    compile:app::@6890...:source:main.c     205   234  custom version.h
-    link:app::@6890...                      249   286  compile main.c, link util
+    compile:util::@6890...:source:util.c     18    38  -
+    link:util::@6890...                      51   835  compile util.c
+    custom:build:version.h                  847   854  link util
+    compile:app::@6890...:source:main.c     864   899  custom version.h
+    link:app::@6890...                      913   945  compile main.c, link util
 
-The test session has ``test:app_runs`` (426 to 682), and its edge to the link
-of app crosses into the build session, so it is left out. The install session
-has ``install`` (798 to 802). A link of a chain weighs its action's span. Of
-the two waits of the app link, compile main.c finishes later on the chain
-(26 + 100 + 9 + 29 = 164 ms against 126 ms), so the chain goes through it.
+The test session has ``test:app_runs`` (1074 to 1303), and its edge to the
+link of app crosses into the build session, so it is left out. The install
+session has ``install`` (1433 to 1437). A link of a chain weighs its action's
+span. Of the two waits of the app link, compile main.c finishes later on the
+chain (20 + 784 + 7 + 35 = 846 ms against 804 ms), so the chain goes through
+it.
 
 The section it writes has one chain per session. ``share`` is a property of a
 chain, computed from the fields, and is not in the JSON. The link of util weighs
-100 ms, while its four commands (``rm``, ``ar``, ``ranlib``, ``touch``) add up
-to 67 ms: 11 ms passed between each two of them:
+784 ms, while its four commands (``rm``, ``ar``, ``ranlib``, ``touch``) add up
+to 756 ms: 9 or 10 ms passed between each two of them:
 
-    build: lower_bound_ms 201, span_ms 292, sum_ms 168 (share 0.69)
-    |-- compile util.c      util  model_start_ms   0  weight_ms  26  sum_ms 26
-    |-- link libutil.a      util  model_start_ms  26  weight_ms 100  sum_ms 67
+    build: lower_bound_ms 878, span_ms 950, sum_ms 850 (share 0.92)
+    |-- compile util.c      util  model_start_ms   0  weight_ms  20  sum_ms  20
+    |-- link libutil.a      util  model_start_ms  20  weight_ms 784  sum_ms 756
     |     link libutil.a reads CMakeFiles/util.dir/util.c.o, written by compile util.c
-    |-- custom version.h    app   model_start_ms 126  weight_ms   9  sum_ms  9
+    |-- custom version.h    app   model_start_ms 804  weight_ms   7  sum_ms   7
     |     app links util (CMakeLists.txt:9 target_link_libraries);
     |     custom command version.h is a command of app
-    |-- compile main.c      app   model_start_ms 135  weight_ms  29  sum_ms 29
+    |-- compile main.c      app   model_start_ms 811  weight_ms  35  sum_ms  35
     |     compile main.c waits for custom command version.h, a command of its own target
-    `-- link app            app   model_start_ms 164  weight_ms  37  sum_ms 37
+    `-- link app            app   model_start_ms 846  weight_ms  32  sum_ms  32
           link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c
-    test: lower_bound_ms 256, span_ms 270, sum_ms 256 (share 0.95)
-    `-- test app_runs       app   model_start_ms   0  weight_ms 256  sum_ms 256
+    test: lower_bound_ms 229, span_ms 250, sum_ms 229 (share 0.92)
+    `-- test app_runs       app   model_start_ms   0  weight_ms 229  sum_ms 229
     install: lower_bound_ms 4, span_ms 4, sum_ms 4 (share 1.0)
-    `-- install             -     model_start_ms   0  weight_ms   4  sum_ms  4
+    `-- install             -     model_start_ms   0  weight_ms   4  sum_ms   4
     unattributed: none (the graph gives version.h to app); unavailable: null
 
-The build could not end before 201 ms with any number of cores; it took
-292 ms. The other 91 ms are the gaps between the actions of the chain and the
+The build could not end before 878 ms with any number of cores; it took
+950 ms. The other 72 ms are the gaps between the actions of the chain and the
 time ``cmake --build`` spent before the first compile and after the last link.
+Most of the bound is the link of util: ``ar`` and ``ranlib`` took 377 and
+365 ms of it.
 
 The rules behind it:
 

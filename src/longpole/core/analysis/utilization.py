@@ -12,35 +12,36 @@ only its section.
 
 Example: the project of :mod:`longpole.core.graph`, built with clang
 on a machine with 16 logical cores. The build session ran eight leaf
-commands. Times are milliseconds after the session start; ``build:0`` is the
-``cmakeBuild`` wrapper and is left out:
+commands. Times are milliseconds after the session start, and the bars are
+drawn at 20 ms a character; ``build:0`` is the ``cmakeBuild`` wrapper and is
+left out:
 
-    id       role     start  end  0    50   100  150  200  250  300
-    build:1  compile     23   49    ===
-    build:2  link        67   76        ==
-    build:3  link        87  119          ====
-    build:4  link       130  146               ==
-    build:5  link       157  167                 ==
-    build:6  custom     182  191                    ==
-    build:7  compile    205  234                      ====
-    build:8  link       249  286                          =====
+    id       role     start  end  0    100  200  300  400  500  600  700  800  900
+    build:1  compile     18   38  ==
+    build:2  link        51   58    =
+    build:3  link        67  444     ====================
+    build:4  link       453  818                        ===================
+    build:5  link       828  835                                           =
+    build:6  custom     847  854                                            =
+    build:7  compile    864  899                                             ==
+    build:8  link       913  945                                               ===
 
 No two commands overlapped. The custom command waited for the link of
 ``util``, and ``main.c`` waited for ``version.h``, so Ninja had nothing to run
 in parallel. After this step, the ``core.utilization`` section holds:
 
     kind   cpu_count  peak  average  active_ms  idle_ms  tail_ms
-    build         16     1      1.0        168       95      168
-    test          16     1      1.0        256        0      256
+    build         16     1      1.0        850       77      850
+    test          16     1      1.0        229        0      229
 
 with this ``recommendation`` for both: "At most 1 of 16 cores were busy at once
 (1.0 on average): either the job count was below the core count, or there was
 no more independent work. 100% of the active time ran a single command."
 
-``active_ms`` is the 168 ms during which a command ran. ``idle_ms`` is the 95 ms
-between the first leaf command's start (23) and the last one's end (286) when
+``active_ms`` is the 850 ms during which a command ran. ``idle_ms`` is the 77 ms
+between the first leaf command's start (18) and the last one's end (945) when
 nothing ran. All of the active time had exactly one command, so ``tail_ms`` is
-168 too. The test session ran one test, ``test:1``, for 256 ms. The configure
+850 too. The test session ran one test, ``test:1``, for 229 ms. The configure
 session has no entry, and neither has the install session: ``cmake --install``
 recorded only its ``cmakeInstall`` wrapper.
 

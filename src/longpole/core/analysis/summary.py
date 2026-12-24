@@ -16,19 +16,19 @@ Example: the project of :mod:`longpole.core.graph`, built with clang.
 The run has four sessions. The wrappers are marked ``*``:
 
     id           session    role             ms
-    configure:0  configure  configure       465  cmake -S src -B build -G Ninja ...
-    configure:1  configure  generate         18  cmake -S src -B build -G Ninja ...
-    build:0      build      cmakeBuild *    292  cmake --build build
-    build:1      build      compile          26  clang ... -c src/util.c
-    build:2      build      link              9  cmake -E rm -f libutil.a
-    build:3      build      link             32  ar qc libutil.a util.c.o
-    build:4      build      link             16  ranlib libutil.a
-    build:5      build      link             10  cmake -E touch libutil.a
-    build:6      build      custom            9  cmake -E copy .../version.h.in version.h
-    build:7      build      compile          29  clang ... -c src/main.c
-    build:8      build      link             37  clang ... -o app libutil.a
-    test:0       test       ctest *         270  ctest --test-dir build
-    test:1       test       test            256  build/app  (test app_runs)
+    configure:0  configure  configure      1613  cmake -S src -B build -G Ninja ...
+    configure:1  configure  generate        387  cmake -S src -B build -G Ninja ...
+    build:0      build      cmakeBuild *    950  cmake --build build
+    build:1      build      compile          20  clang ... -c src/util.c
+    build:2      build      link              7  cmake -E rm -f libutil.a
+    build:3      build      link            377  ar qc libutil.a util.c.o
+    build:4      build      link            365  ranlib libutil.a
+    build:5      build      link              7  cmake -E touch libutil.a
+    build:6      build      custom            7  cmake -E copy .../version.h.in version.h
+    build:7      build      compile          35  clang ... -c src/main.c
+    build:8      build      link             32  clang ... -o app libutil.a
+    test:0       test       ctest *         250  ctest
+    test:1       test       test            229  build/app  (test app_runs)
     install:0    install    cmakeInstall *    4  cmake --install build --prefix inst
 
 The graph groups the build commands into actions, and each action has a
@@ -51,29 +51,29 @@ is the session's wall-clock time, wrappers included; ``busy`` adds up its leaf
 commands only:
 
     sessions          kind       span  busy  commands  failed
-                      configure   488   483         2       0
-                      build       292   168         9       0
-                      test        270   256         2       0
+                      configure  2006  2000         2       0
+                      build       950   850         9       0
+                      test        250   229         2       0
                       install       4     0         1       0
 
     phases            role       count  total_ms
-                      configure      1       465
-                      generate       1        18
-                      custom         1         9
+                      configure      1      1613
+                      generate       1       387
+                      custom         1         7
                       compile        2        55
-                      link           5       104
-                      test           1       256
+                      link           5       788
+                      test           1       229
 
     slowest_targets   name  total_ms  count  detail
-                      util        93      5  1 compile, 4 link
-                      app         75      3  1 custom, 1 compile, 1 link
+                      util       776      5  1 compile, 4 link
+                      app         74      3  1 custom, 1 compile, 1 link
 
     slowest_sources   name    total_ms  count  detail
-                      main.c        29      1  C
-                      util.c        26      1  C
+                      main.c        35      1  C
+                      util.c        20      1  C
 
     slowest_custom    name       total_ms  count  detail
-                      version.h         9      1  passed
+                      version.h         7      1  passed
 
     hints             (none)
 

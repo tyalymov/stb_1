@@ -10,16 +10,16 @@ Example: the project of :mod:`longpole.core.graph`, built with clang and
 ``-ftime-trace``, then analyzed and printed with:
 
     longpole analyze --store store --plugins clang
-    longpole export --store store --plugins clang
+    longpole export --store store
 
 The report holds a section per core step. The one of ``core.critical_path`` has a
 chain per session; the build chain starts like this (some fields left out):
 
-    "chains": [{"session": "build", "lower_bound_ms": 201, "span_ms": 292, "links": [
-        {"kind": "compile", "target": "util", "weight_ms": 26,
+    "chains": [{"session": "build", "lower_bound_ms": 878, "span_ms": 950, "links": [
+        {"kind": "compile", "target": "util", "weight_ms": 20,
          "name": "util.c", "path": {"root": "source", "path": "util.c"},
          "waited": null},
-        {"kind": "link", "target": "util", "weight_ms": 100,
+        {"kind": "link", "target": "util", "weight_ms": 784,
          "name": "libutil.a", "path": {"root": "build", "path": "libutil.a"},
          "waited": {"text": "link libutil.a reads CMakeFiles/util.dir/util.c.o,
                              written by compile util.c", ...}},
@@ -28,29 +28,29 @@ chain per session; the build chain starts like this (some fields left out):
 The plugin prints it as a table. Here is an excerpt of the output, with ASCII
 lines in place of the box characters and the long reasons cut at ``...``:
 
-    build 2026-12-23_01-04-19.860
-    key: 2026-12-23_01-04-19.0711_5ec3bc
+    build 2026-12-23_22-16-30.845
+    key: 2026-12-23_22-16-30.0707_5ec3bc
     build dir: /private/tmp/lp-demo2/build
     source dir: /private/tmp/lp-demo2/src
 
     sessions
     session   |   span |   busy | commands | failed
     ----------+--------+--------+----------+-------
-    configure | 488 ms | 483 ms |        2 |      0
-    build     | 292 ms | 168 ms |        9 |      0
-    test      | 270 ms | 256 ms |        2 |      0
+    configure |  2.0 s |  2.0 s |        2 |      0
+    build     | 950 ms | 850 ms |        9 |      0
+    test      | 250 ms | 229 ms |        2 |      0
     install   |   4 ms |   0 ms |        1 |      0
     ...
-    critical path, build: 201 ms lower bound, 69% of the 292 ms span (under /private/tmp/lp-demo2)
+    critical path, build: 878 ms lower bound, 92% of the 950 ms span (under /private/tmp/lp-demo2)
     target | kind    |   time | what            | waited because
     -------+---------+--------+-----------------+--------------------------------------------
-    util   | compile |  26 ms | src/util.c      |
-    util   | link    | 100 ms | build/libutil.a | link libutil.a reads CMakeFiles/util.dir/...
-    app    | custom  |   9 ms | build/version.h | app links util (CMakeLists.txt:9 ...
-    app    | compile |  29 ms | src/main.c      | compile main.c waits for custom command ...
-    app    | link    |  37 ms | build/app       | link app reads CMakeFiles/app.dir/main.c.o...
+    util   | compile |  20 ms | src/util.c      |
+    util   | link    | 784 ms | build/libutil.a | link libutil.a reads CMakeFiles/util.dir/...
+    app    | custom  |   7 ms | build/version.h | app links util (CMakeLists.txt:9 ...
+    app    | compile |  35 ms | src/main.c      | compile main.c waits for custom command ...
+    app    | link    |  32 ms | build/app       | link app reads CMakeFiles/app.dir/main.c.o...
     ...
-    tests: 1 ran, 256 ms in total
+    tests: 1 ran, 229 ms in total
     ...
     timeline: 14 commands, 7 actions, 6 waits; `longpole export --perfetto PATH` shows them
 

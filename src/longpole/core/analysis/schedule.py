@@ -10,8 +10,9 @@ run. It reads the actions and targets, the ``belongs_to``, ``reads`` and
 graph of the File API in ``graph.run``. :mod:`longpole.core.analysis.critical_path`
 finds the longest chain over the edges it writes.
 
-Example: the project of :mod:`longpole.core.graph`, built with clang.
-The parts that matter here:
+Example: the project of :mod:`longpole.core.graph`, built with clang
+and analyzed with ``longpole analyze --store store --plugins clang``. The
+parts that matter here:
 
     src/CMakeLists.txt
         add_custom_command(OUTPUT version.h
@@ -31,13 +32,13 @@ command to the end of its last, in ms after ``cmake --build`` started.
 ``@6890...`` is the File API id of the ``src`` directory, shortened:
 
     action                                start   end
-    compile:util::@6890...:source:util.c     23    49
-    link:util::@6890...                      67   167
-    custom:build:version.h                  182   191
-    compile:app::@6890...:source:main.c     205   234
-    link:app::@6890...                      249   286
-    test:app_runs                           426   682
-    install                                 798   802
+    compile:util::@6890...:source:util.c     18    38
+    link:util::@6890...                      51   835
+    custom:build:version.h                  847   854
+    compile:app::@6890...:source:main.c     864   899
+    link:app::@6890...                      913   945
+    test:app_runs                          1074  1303
+    install                                1433  1437
 
 and the edges that the graph has:
 
@@ -54,9 +55,11 @@ and the edges that the graph has:
 The target graph of ``graph.run`` has three edges, all from line 9:
 ``target_edge:0`` app links util, ``target_edge:1`` app compiles with util and
 ``target_edge:2`` app depends on util. Nothing in the core records that main.c
-includes version.h as a ``reads`` edge. With the ``clang`` plugin and a trace
-that keeps every include, a ``discovered`` read does, and compile main.c then
-waits for the custom command by the file rule, cause ``data``.
+includes version.h as a ``reads`` edge. The ``clang`` plugin can add it as a
+``discovered`` read, but only from a trace that keeps every include, and the
+default ``-ftime-trace`` granularity of this build drops version.h. With
+``-ftime-trace-granularity=0`` the read is there, and compile main.c waits for
+the custom command by the file rule, cause ``data``.
 
 The step adds six ``waited_for`` edges. Under each is the rule that gave it,
 the reason text and the facts of the reason:

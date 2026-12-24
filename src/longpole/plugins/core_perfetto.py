@@ -17,8 +17,8 @@ made of them and the waits between actions. A part of the build session
 (``@6890...`` is the File API id of the ``src`` directory, shortened):
 
     "targets": ["app", "util"]
-    command  build:6  custom   9 ms  cmake -E copy .../version.h.in version.h
-    command  build:7  compile 29 ms  clang ... -c /tmp/lp-demo2/src/main.c
+    command  build:6  custom   7 ms  cmake -E copy .../version.h.in version.h
+    command  build:7  compile 35 ms  clang ... -c /tmp/lp-demo2/src/main.c
     action   custom:build:version.h                  target app, commands build:6
     action   compile:app::@6890...:source:main.c     target app, commands build:7
     wait     compile:app::@6890...:source:main.c  --waits for-->  custom:build:version.h
@@ -28,45 +28,45 @@ The plugin writes a trace of 63 events. Drawn as Perfetto shows it, with each
 slice as its start and length in ms from the first command:
 
     cmake (pid 0)
-    |-- configure     configure 0+465
-    |-- generate      generate 470+18
-    |-- cmakeBuild    cmakeBuild 637+292
-    |-- cmakeInstall  cmakeInstall 1435+4
-    `-- ctest         ctest 1054+270
+    |-- configure     configure 0+1613
+    |-- generate      generate 1619+387
+    |-- cmakeBuild    cmakeBuild 2144+950
+    |-- cmakeInstall  cmakeInstall 3577+4
+    `-- ctest         ctest 3210+250
     critical path (pid 1)
-    |-- util compile     660+26
-    |-- util link        704+100
-    |-- app custom       819+9
-    |-- app compile      842+29
-    |-- app link         886+37
-    |-- app test         1063+256
-    `-- install install  1435+4
+    |-- util compile     2162+20
+    |-- util link        2195+784
+    |-- app custom       2991+7
+    |-- app compile      3008+35
+    |-- app link         3057+32
+    |-- app test         3218+229
+    `-- install install  3577+4
     tests (pid 2)                            (empty: the one test belongs to app)
     custom commands outside targets (pid 3)  (empty)
     app (pid 10)
-    |-- custom   version.h 819+9
-    |-- compile  main.c 842+29
-    |-- link     app 886+37
-    `-- test     app_runs 1063+256
+    |-- custom   version.h 2991+7
+    |-- compile  main.c 3008+35
+    |-- link     app 3057+32
+    `-- test     app_runs 3218+229
     util (pid 11)
-    |-- compile  util.c 660+26
-    `-- link     libutil.a 704+9, 724+32, 767+16, 794+10
+    |-- compile  util.c 2162+20
+    `-- link     libutil.a 2195+7, 2211+377, 2597+365, 2972+7
 
 and six flow arrows, one per wait, each named after its reason. The wait above
 becomes an arrow from the end of ``version.h`` to the start of ``main.c``:
 
     start   {"name": "compile main.c waits for custom command version.h, a command of its
-            own target", "cat": "dependency", "id": 1, "ph": "s", "ts": 827999, "pid": 10,
+            own target", "cat": "dependency", "id": 1, "ph": "s", "ts": 2997999, "pid": 10,
             "tid": 1}
     finish  {"name": <the same>, "cat": "dependency", "id": 1, "ph": "f", "bp": "e",
-            "ts": 842000, "pid": 10, "tid": 2}
+            "ts": 3008000, "pid": 10, "tid": 2}
 
 The slice of ``main.c`` carries the command in ``args``:
 
-    slice   {"name": "main.c", "cat": "compile", "ph": "X", "ts": 842000, "dur": 29000,
+    slice   {"name": "main.c", "cat": "compile", "ph": "X", "ts": 3008000, "dur": 35000,
             "pid": 10, "tid": 2, "args": {"role": "compile", "result": 0,
             "argv": ["/usr/bin/clang", ...], "outputs": [".../CMakeFiles/app.dir/main.c.o"],
-            "output_sizes": [576], "action": "compile:app::@6890...:source:main.c",
+            "output_sizes": [856], "action": "compile:app::@6890...:source:main.c",
             "target": "app"}}
 
 The rules behind it:

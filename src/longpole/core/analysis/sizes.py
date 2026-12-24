@@ -19,9 +19,9 @@ The link of ``util`` is four commands, and each one recorded ``libutil.a``
 with its size at the end:
 
     build:2  cmake -E rm -f libutil.a      0 bytes
-    build:3  ar qc libutil.a util.c.o    696 bytes
-    build:4  ranlib libutil.a            696 bytes
-    build:5  cmake -E touch libutil.a    696 bytes
+    build:3  ar qc libutil.a util.c.o    712 bytes
+    build:4  ranlib libutil.a            712 bytes
+    build:5  cmake -E touch libutil.a    712 bytes
 
 Before this step, the graph holds a file node for each output, with the size
 in bytes the last command left it at, and a ``writes`` edge from its action.
@@ -31,41 +31,41 @@ of ``app``. ``@6890...`` is the File API id of the ``src`` directory,
 shortened:
 
     target:app::@6890...    (File API type EXECUTABLE)
-    |-- compile:app::@6890...:source:main.c  --writes-->  CMakeFiles/app.dir/main.c.o    576
-    |-- link:app::@6890...                   --writes-->  app                          16880
-    `-- custom:build:version.h               --writes-->  version.h                       18
+    |-- compile:app::@6890...:source:main.c  --writes-->  CMakeFiles/app.dir/main.c.o    856
+    |-- link:app::@6890...                   --writes-->  app                          33472
+    `-- custom:build:version.h               --writes-->  version.h                       27
 
     target:util::@6890...   (File API type STATIC_LIBRARY)
-    |-- compile:util::@6890...:source:util.c --writes-->  CMakeFiles/util.dir/util.c.o   512
-    `-- link:util::@6890...                  --writes-->  libutil.a                      696
+    |-- compile:util::@6890...:source:util.c --writes-->  CMakeFiles/util.dir/util.c.o   520
+    `-- link:util::@6890...                  --writes-->  libutil.a                      712
 
 The source files ``main.c``, ``util.c`` and ``CMakeLists.txt`` are file nodes
 too, but no action wrote them and they have no size, so they are not
 artifacts. After it, the ``core.sizes`` section holds:
 
-    total_bytes  18682
+    total_bytes  35587
 
     by_kind      kind        count  total_bytes
-                 executable      1        16880
-                 library         1          696
-                 object          2         1088
-                 generated       1           18
+                 executable      1        33472
+                 library         1          712
+                 object          2         1376
+                 generated       1           27
 
     by_target    target  count  total_bytes
-                 app         3        17474
-                 util        2         1208
+                 app         3        34355
+                 util        2         1232
 
     largest      path                                size  kind        target
-                 build/app                          16880  executable  app
-                 build/libutil.a                      696  library     util
-                 build/CMakeFiles/app.dir/main.c.o    576  object      app
-                 build/CMakeFiles/util.dir/util.c.o   512  object      util
-                 build/version.h                       18  generated   app
+                 build/app                          33472  executable  app
+                 build/CMakeFiles/app.dir/main.c.o    856  object      app
+                 build/libutil.a                      712  library     util
+                 build/CMakeFiles/util.dir/util.c.o   520  object      util
+                 build/version.h                       27  generated   app
 
 The rules behind it:
 
 * A file counts once, at the size the last command left it at, so a static
-  library that ``ar`` creates and ``ranlib`` rewrites is one artifact of 696
+  library that ``ar`` creates and ``ranlib`` rewrites is one artifact of 712
   bytes.
 * Only a file that has a size and a writer is an artifact. A file with several
   writers goes to the one that wrote it last in graph order.

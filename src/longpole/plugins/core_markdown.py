@@ -13,36 +13,36 @@ Example: the project of :mod:`longpole.core.graph`, built with clang and
 ``-ftime-trace``, then analyzed and written with:
 
     longpole analyze --store store --plugins clang
-    longpole export --store store --plugins clang --markdown summary.md
+    longpole export --store store --markdown summary.md
 
 The report holds a section per core step; the build chain of
-``core.critical_path`` has five links, from ``util.c`` (26 ms) to ``app``
-(37 ms). The plugin writes this, shortened at ``...`` and with one long line
+``core.critical_path`` has five links, from ``util.c`` (20 ms) to ``app``
+(32 ms). The plugin writes this, shortened at ``...`` and with one long line
 wrapped:
 
-    ## longpole: build `2026-12-23_01-04-19.860`
+    ## longpole: build `2026-12-23_22-16-30.845`
 
     `/private/tmp/lp-demo2/build`
 
-    **1.1 s** in sessions / 907 ms busy / 14 commands / critical path 256 ms (95% of the test span)
+    **3.2 s** in sessions / 3.1 s busy / 14 commands / critical path 878 ms (92% of the build span)
 
     | session | span | busy | commands | failed |
     |---|---|---|---|---|
-    | configure | 488 ms | 483 ms | 2 | 0 |
-    | build | 292 ms | 168 ms | 9 | 0 |
+    | configure | 2.0 s | 2.0 s | 2 | 0 |
+    | build | 950 ms | 850 ms | 9 | 0 |
     ...
     <details><summary>Slowest targets</summary>
 
     | name | time | commands | detail |
     |---|---|---|---|
-    | `util` | 93 ms | 5 | 1 compile, 4 link |
-    | `app` | 75 ms | 3 | 1 custom, 1 compile, 1 link |
+    | `util` | 776 ms | 5 | 1 compile, 4 link |
+    | `app` | 74 ms | 3 | 1 custom, 1 compile, 1 link |
 
     </details>
     ...
     ### Critical path
 
-    **build**: 201 ms lower bound, 69% of the 292 ms span. The session cannot finish
+    **build**: 878 ms lower bound, 92% of the 950 ms span. The session cannot finish
     faster than this chain without changing what depends on what.
 
     ```mermaid
@@ -50,17 +50,17 @@ wrapped:
         dateFormat x
         axisFormat %M:%S
         section build
-        util compile (26 ms) :t0, 0, 26
-        util link (100 ms) :t1, 26, 126
-        app custom (9 ms) :t2, 126, 135
-        app compile (29 ms) :t3, 135, 164
-        app link (37 ms) :t4, 164, 201
+        util compile (20 ms) :t0, 0, 20
+        util link (784 ms) :t1, 20, 804
+        app custom (7 ms) :t2, 804, 811
+        app compile (35 ms) :t3, 811, 846
+        app link (32 ms) :t4, 846, 878
     ```
 
     | target | kind | time | what | waited because |
     |---|---|---|---|---|
-    | `util` | compile | 26 ms | `/private/tmp/lp-demo2/src/util.c` |  |
-    | `util` | link | 100 ms | `/private/tmp/lp-demo2/build/libutil.a` | link libutil.a reads ... |
+    | `util` | compile | 20 ms | `/private/tmp/lp-demo2/src/util.c` |  |
+    | `util` | link | 784 ms | `/private/tmp/lp-demo2/build/libutil.a` | link libutil.a reads ... |
     ...
     _Timeline: 14 commands, 7 actions, 6 waits; `longpole export --perfetto PATH` shows them._
 
@@ -69,7 +69,7 @@ The headline separates its parts with a middle dot (U+00B7), written as ``/`` ab
 The rules behind it:
 
 * The headline adds up the sessions and names the longest critical path of any
-  session. Here that is the test chain, 256 ms, longer than the build chain.
+  session. Here that is the build chain, 878 ms; the test chain is 229 ms.
 * Each chain is a Gantt chart of its links end to end at their model times, then a
   table. Mermaid reads ``dateFormat x`` as milliseconds, so the bars start at 0. A
   colon, comma, semicolon or ``#`` in a bar's label becomes a space, since Mermaid

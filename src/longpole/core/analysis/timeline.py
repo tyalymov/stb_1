@@ -46,17 +46,17 @@ After it, the ``core.timeline`` section has ``targets`` (``app``,
 here as milliseconds after the session start (the section holds epoch
 milliseconds, and the full ``argv``, ``outputs`` and ``metrics`` of each command):
 
-    build  start_ms 1797987859860
+    build  start_ms 1798064190845
     |-- commands   id       role         start  duration  outputs
-    |              build:0  cmakeBuild       0       292
-    |              build:1  compile         23        26  CMakeFiles/util.dir/util.c.o 512
-    |              build:2  link            67         9  libutil.a 0
-    |              build:3  link            87        32  libutil.a 696
-    |              build:4  link           130        16  libutil.a 696
-    |              build:5  link           157        10  libutil.a 696
-    |              build:6  custom         182         9  version.h 18
-    |              build:7  compile        205        29  CMakeFiles/app.dir/main.c.o 576
-    |              build:8  link           249        37  app 16880
+    |              build:0  cmakeBuild       0       950
+    |              build:1  compile         18        20  CMakeFiles/util.dir/util.c.o 520
+    |              build:2  link            51         7  libutil.a 0
+    |              build:3  link            67       377  libutil.a 712
+    |              build:4  link           453       365  libutil.a 712
+    |              build:5  link           828         7  libutil.a 712
+    |              build:6  custom         847         7  version.h 27
+    |              build:7  compile        864        35  CMakeFiles/app.dir/main.c.o 856
+    |              build:8  link           913        32  app 33472
     |-- actions    kind     target  name       commands
     |              compile  util    util.c     build:1
     |              link     util    libutil.a  build:2 build:3 build:4 build:5
