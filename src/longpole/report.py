@@ -5,8 +5,6 @@ wrote, and one status per selected plugin. Export reads this file and nothing
 else, so a section must carry everything a renderer needs.
 ``docs/report-format.md`` describes the file; :func:`write_report` and
 :func:`read_report` are the only code that touches it.
-
-This module has no graph library in it, so plugins can import it cheaply.
 """
 
 from __future__ import annotations

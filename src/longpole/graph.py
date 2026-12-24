@@ -25,9 +25,7 @@ each with its author and the ``ext`` of every plugin. It enforces the rules of
 
 The core steps get the graph itself. Each plugin gets an
 :class:`~longpole.plugins.api.EnrichContext` over a :meth:`~ExecutionGraph.copy`
-of it, kept only if the plugin ends without an error. Only ``longpole.analyze``
-imports this module at run time, so ``networkx`` stays out of every build's
-import path.
+of it, kept only if the plugin ends without an error.
 """
 
 from __future__ import annotations

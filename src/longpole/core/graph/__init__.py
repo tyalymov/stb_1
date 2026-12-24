@@ -175,16 +175,12 @@ of its own has to add their files and edges itself.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from longpole.core.graph.actions import add_actions
 from longpole.core.graph.custom import add_custom_targets
 from longpole.core.graph.files import add_files
 from longpole.core.graph.link_inputs import add_link_inputs
 from longpole.core.graph.tests import add_test_edges
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
+from longpole.graph import ExecutionGraph
 
 
 def build(graph: ExecutionGraph) -> tuple[str, ...]:

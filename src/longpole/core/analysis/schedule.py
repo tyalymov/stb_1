@@ -122,15 +122,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from itertools import pairwise
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from longpole.core.analysis.critical_path import describe
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import ActionNode, FileNode, Reason, TargetNode, WaitCause, action_span
 from longpole.run import Backtrace, TargetEdge
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
-
 
 _SLACK_MS = 2
 """How far a wait may overlap in the measured times before it is dropped.

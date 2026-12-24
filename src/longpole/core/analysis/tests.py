@@ -54,14 +54,11 @@ no test was meant to run.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from longpole.core.analysis.critical_path import target_names
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import ActionNode
 from longpole.run import Frame
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 ID = "core.tests"
 

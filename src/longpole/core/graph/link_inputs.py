@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
 
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import ActionNode, Reason
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 
 def add_link_inputs(

@@ -4,8 +4,6 @@ The graph has actions, files, targets and resources as nodes, and edges that say
 how one led to another. Every edge records where its fact came from (measured,
 matched or modeled) and why it exists. ``docs/graph.md`` describes it; the graph itself
 lives in :mod:`longpole.graph`.
-
-This module has no graph library in it, so plugins can import it cheaply.
 """
 
 from __future__ import annotations

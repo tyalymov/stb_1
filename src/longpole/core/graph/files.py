@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
 
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import ActionNode, Reason
 from longpole.paths import RootedPath
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 
 def add_files(graph: ExecutionGraph, actions: Sequence[ActionNode], warnings: list[str]) -> None:

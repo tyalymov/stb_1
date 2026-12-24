@@ -309,25 +309,13 @@ These errors stop the whole command before any plugin runs:
 - a class where an object belongs;
 - an `id` that is not the entry point name.
 
-## Keep imports cheap
+## Imports
 
-longpole imports every selected plugin, even in a stage where it has no
-hook. At module level import only the standard library,
-`longpole.plugins.api` and the model modules. Import `rich`, `networkx` and
-your own heavy dependencies inside the hook. A plugin must not import another
-plugin.
+A plugin must not import another plugin.
 
 The helper modules the built-in exporters share, `longpole.tables`,
 `longpole.markdown` and `longpole.jsonfields.load_dataclass`, are not part of
 the promised API and may change before 1.0.
-
-A test can check the import in a fresh interpreter, as
-`tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` does for
-`clang`:
-
-```console
-$ python -I -c "import sys, acme_longpole; sys.exit(1 if {'networkx', 'rich'} & set(sys.modules) else 0)"
-```
 
 ## A complete example
 

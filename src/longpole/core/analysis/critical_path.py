@@ -76,14 +76,11 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING
 
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import ActionNode, Reason, TargetNode, action_span
 from longpole.paths import RootedPath
 from longpole.run import SessionKind
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 ID = "core.critical_path"
 

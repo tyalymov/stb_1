@@ -1,10 +1,4 @@
-"""What a plugin is, and what each stage gives it.
-
-A plugin module is imported by every command that selects the plugin, so
-keep the import cheap: no ``networkx`` or other heavy imports at module
-level. The enrich context reaches the graph, which uses ``networkx``,
-only through its type, imported for the type checker alone.
-"""
+"""What a plugin is, and what each stage gives it."""
 
 from __future__ import annotations
 
@@ -14,6 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 from longpole.errors import PluginError
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import (
     EDGE_ENDS,
     NODE_TYPES,
@@ -33,8 +28,8 @@ from longpole.report import Report, Section
 from longpole.run import Command, Run
 
 if TYPE_CHECKING:
+    # longpole.export imports this module, so importing it back at run time is a cycle.
     from longpole.export import ExportDraft
-    from longpole.graph import ExecutionGraph
 
 PLUGIN_API_VERSION = 1
 """The plugin API this longpole provides; a plugin must declare exactly this."""

@@ -64,12 +64,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
+from longpole.graph import ExecutionGraph
 from longpole.run import WRAPPER_ROLES, Command, Session, SessionKind
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 ID = "core.utilization"
 

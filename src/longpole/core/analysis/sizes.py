@@ -84,13 +84,11 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import ActionNode, FileNode, TargetNode
 from longpole.paths import RootedPath
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 ID = "core.sizes"
 

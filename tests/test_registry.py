@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import subprocess
 import sys
 from pathlib import Path
 
@@ -187,29 +186,6 @@ def test_a_plugin_module_that_exits_on_import_is_refused(
     _install(tmp_path, monkeypatch, "acme.probe", "raise SystemExit(2)\n")
     with pytest.raises(PluginError, match=r"acme\.probe.*cannot be imported.*SystemExit"):
         _ids("acme.probe")
-
-
-def test_choosing_the_built_ins_imports_no_heavy_module() -> None:
-    """Every command loads plugins; the registry and core.* must not pull in the big libraries."""
-    code = (
-        "import sys\n"
-        "import longpole.plugins.registry\n"
-        "from longpole.plugins import engine\n"
-        "engine.select('')\n"
-        "import longpole.core.analysis.summary\n"
-        "import longpole.core.analysis.critical_path\n"
-        "import longpole.core.analysis.timeline\n"
-        "import longpole.core.analysis.utilization\n"
-        "import longpole.core.analysis.sizes\n"
-        "import longpole.plugins.core_markdown\n"
-        "import longpole.plugins.core_perfetto\n"
-        "import longpole.plugins.core_terminal\n"
-        "import longpole.graphtypes\n"
-        "import longpole.cli\n"
-        "assert 'networkx' not in sys.modules\n"
-    )
-    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
-    assert done.returncode == 0, done.stderr
 
 
 def test_the_same_entry_point_seen_twice_is_one_entry(monkeypatch: pytest.MonkeyPatch) -> None:

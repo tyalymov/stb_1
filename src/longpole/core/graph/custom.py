@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
 
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import ActionNode, Reason
 from longpole.paths import RootedPath
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 _RULE = ".rule"
 """Suffix of the file CMake lists as a source for the output of a custom command."""

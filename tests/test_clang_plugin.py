@@ -229,15 +229,6 @@ def test_clang_is_installed_but_not_built_in() -> None:
     assert "clang" not in {ep.name for ep in registry.BUILTIN}
 
 
-def test_importing_the_plugin_stays_cheap() -> None:
-    """A fresh interpreter loads it without networkx or rich, as docs/plugins.md shows."""
-    code = (
-        "import sys, longpole.plugins.clang; "
-        "sys.exit(1 if {'networkx', 'rich'} & set(sys.modules) else 0)"
-    )
-    assert subprocess.run([sys.executable, "-I", "-c", code], check=False).returncode == 0
-
-
 def test_core_selection_does_not_import_the_plugin() -> None:
     """Loading every built-in plugin leaves ``longpole.plugins.clang`` out of ``sys.modules``."""
     code = (

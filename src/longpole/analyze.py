@@ -5,9 +5,7 @@ run; then each selected plugin with the enrich hook, in id order, gets an
 :class:`~longpole.plugins.api.EnrichContext` over a copy of that graph and
 fills it, and the copy replaces the graph if the plugin ends without an
 error; then :func:`longpole.core.analysis.run` adds the waits and writes the
-sections. Nothing is written to disk in between. Only this module imports the
-graph, and only the ``analyze`` command imports this module, so only
-``analyze`` pays for ``networkx``.
+sections. Nothing is written to disk in between.
 """
 
 from __future__ import annotations

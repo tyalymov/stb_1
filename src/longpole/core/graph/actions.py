@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import (
     INSTALL_ID,
     ActionKind,
@@ -19,9 +19,6 @@ from longpole.graphtypes import (
 )
 from longpole.paths import RootedPath
 from longpole.run import Command
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 _WRAPPERS = frozenset({"configure", "generate", "build", "cmakeBuild", "ctest"})
 """Roles of commands that enclose other commands; they make no action."""

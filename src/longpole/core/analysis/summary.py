@@ -104,14 +104,11 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
 
+from longpole.graph import ExecutionGraph
 from longpole.graphtypes import ActionNode, TargetNode
 from longpole.paths import RootedPath
 from longpole.run import WRAPPER_ROLES, Command, Session, SessionKind
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 ID = "core.summary"
 

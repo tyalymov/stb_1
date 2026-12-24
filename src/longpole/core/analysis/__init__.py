@@ -9,8 +9,6 @@ the module's ``ID`` with its ``SECTION_VERSION``. A section with a "slowest
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from longpole.core.analysis import (
     critical_path,
     schedule,
@@ -20,10 +18,8 @@ from longpole.core.analysis import (
     timeline,
     utilization,
 )
+from longpole.graph import ExecutionGraph
 from longpole.report import Section, section_json
-
-if TYPE_CHECKING:
-    from longpole.graph import ExecutionGraph
 
 
 def run(graph: ExecutionGraph, *, top: int) -> tuple[dict[str, Section], tuple[str, ...]]:
