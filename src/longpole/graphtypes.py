@@ -10,7 +10,7 @@ This module has no graph library in it, so plugins can import it cheaply.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import ClassVar, Final, Literal
 
@@ -273,15 +273,14 @@ def ctest_id(name: str) -> str:
     return f"test:{name}"
 
 
-def action_span(action: ActionNode, commands: Mapping[str, Command]) -> tuple[int, int]:
+def action_span(action: ActionNode, command: Callable[[str], Command]) -> tuple[int, int]:
     """Start and end of an action in milliseconds: from its earliest start to its latest end.
 
-    The graph takes no action without commands, so there is always one to measure.
-
-    Raises:
-        KeyError: One of its commands is not in ``commands``.
+    ``command`` looks a command up by id: ``ExecutionGraph.command`` or a
+    plugin context's ``command``. The graph takes no action without commands,
+    so there is always one to measure.
     """
-    found = [commands[command_id] for command_id in action.commands]
+    found = [command(command_id) for command_id in action.commands]
     return (
         min(command.start_ms for command in found),
         max(command.start_ms + command.duration_ms for command in found),

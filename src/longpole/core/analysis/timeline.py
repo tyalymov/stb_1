@@ -92,8 +92,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from longpole.core.analysis.critical_path import describe
-from longpole.graphtypes import ActionNode, TargetNode
+from longpole.core.analysis.critical_path import describe, target_names
+from longpole.graphtypes import ActionNode
 from longpole.model import ProcessMetrics
 from longpole.run import Command, Output, Session, SessionKind
 
@@ -200,16 +200,10 @@ class TimelineData:
 def section(graph: ExecutionGraph) -> TimelineData:
     """Project the commands, actions and waits of every session."""
     run = graph.run
-    commands = {c.id: c for c in run.commands}
-    names = {t.id: t.name for t in run.targets.nodes}
-    targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
-    owners: dict[str, str] = {}
-    for edge in graph.edges("belongs_to"):
-        target = targets[edge.target]
-        owners.setdefault(edge.source, names.get(target.target, target.target))
+    owners = target_names(graph)
     actions = [a for a in graph.nodes("action") if isinstance(a, ActionNode)]
     kinds = {a.id: a.session for a in actions}
-    timed = {a.id: _action(a, commands, owners.get(a.id)) for a in actions}
+    timed = {a.id: _action(a, graph, owners.get(a.id)) for a in actions}
     waits = [
         Wait(waiter=e.source, waited=e.target, reason=e.reason.text)
         for e in graph.edges("waited_for")
@@ -229,13 +223,13 @@ def section(graph: ExecutionGraph) -> TimelineData:
     )
 
 
-def _action(action: ActionNode, commands: dict[str, Command], target: str | None) -> TimedAction:
+def _action(action: ActionNode, graph: ExecutionGraph, target: str | None) -> TimedAction:
     """An action with its target's name and a name a person looks for."""
     return TimedAction(
         id=action.id,
         kind=action.kind,
         target=target,
-        name=describe(action, commands)[0],
+        name=describe(action, graph)[0],
         commands=action.commands,
     )
 

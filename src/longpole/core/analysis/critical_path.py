@@ -80,7 +80,7 @@ from typing import TYPE_CHECKING
 
 from longpole.graphtypes import ActionNode, Reason, TargetNode, action_span
 from longpole.paths import RootedPath
-from longpole.run import Command, SessionKind
+from longpole.run import SessionKind
 
 if TYPE_CHECKING:
     from longpole.graph import ExecutionGraph
@@ -200,9 +200,8 @@ def section(graph: ExecutionGraph, *, top: int) -> CriticalPathData:
         graphlib.CycleError: The ``waited_for`` edges of a session form a cycle.
     """
     run = graph.run
-    commands = {c.id: c for c in run.commands}
     actions = [a for a in graph.nodes("action") if isinstance(a, ActionNode)]
-    targets = _target_names(graph)
+    targets = target_names(graph)
     chains: list[Chain] = []
     no_graph = False
     for session in run.sessions:
@@ -218,14 +217,14 @@ def section(graph: ExecutionGraph, *, top: int) -> CriticalPathData:
             for e in graph.edges("waited_for")
             if e.source in own and e.target in own
         }
-        weights = {a.id: _span(a, commands) for a in own.values()}
+        weights = {a.id: _span(a, graph) for a in own.values()}
         waits: dict[str, list[str]] = {}
         for waiter, waited in reasons:
             waits.setdefault(waiter, []).append(waited)
         finish, ids = longest_chain(weights, waits)
         if finish == 0:
             continue
-        links = _links(ids, own, commands, targets, reasons)
+        links = _links(ids, own, graph, targets, reasons)
         chains.append(
             Chain(
                 session=session.kind,
@@ -238,7 +237,7 @@ def section(graph: ExecutionGraph, *, top: int) -> CriticalPathData:
     return CriticalPathData(
         chains=tuple(chains),
         unavailable=_unavailable(chains, has_actions=bool(actions), no_graph=no_graph),
-        unattributed=_unattributed(actions, commands, targets, top),
+        unattributed=_unattributed(actions, graph, targets, top),
     )
 
 
@@ -275,16 +274,16 @@ def longest_chain(
     return finish[last], tuple(chain)
 
 
-def _span(action: ActionNode, commands: Mapping[str, Command]) -> int:
+def _span(action: ActionNode, graph: ExecutionGraph) -> int:
     """Length of an action from its first start to its last end."""
-    start, end = action_span(action, commands)
+    start, end = action_span(action, graph.command)
     return end - start
 
 
 def _links(
     ids: Sequence[str],
     actions: Mapping[str, ActionNode],
-    commands: Mapping[str, Command],
+    graph: ExecutionGraph,
     targets: Mapping[str, str],
     reasons: Mapping[tuple[str, str], Reason],
 ) -> tuple[Link, ...]:
@@ -293,8 +292,8 @@ def _links(
     clock = 0
     for index, action_id in enumerate(ids):
         action = actions[action_id]
-        start, end = action_span(action, commands)
-        name, path = describe(action, commands)
+        start, end = action_span(action, graph.command)
+        name, path = describe(action, graph)
         links.append(
             Link(
                 action=action_id,
@@ -303,7 +302,7 @@ def _links(
                 name=name,
                 path=path,
                 weight_ms=end - start,
-                sum_ms=sum(commands[c].duration_ms for c in action.commands),
+                sum_ms=sum(graph.command(c).duration_ms for c in action.commands),
                 model_start_ms=clock,
                 start_ms=start,
                 end_ms=end,
@@ -314,7 +313,7 @@ def _links(
     return tuple(links)
 
 
-def describe(action: ActionNode, commands: Mapping[str, Command]) -> tuple[str, RootedPath | None]:
+def describe(action: ActionNode, graph: ExecutionGraph) -> tuple[str, RootedPath | None]:
     """What an action is called, and the file it is about (``core.timeline`` names too)."""
     if action.kind == "compile" and action.source is not None:
         return action.source.path, action.source
@@ -323,12 +322,15 @@ def describe(action: ActionNode, commands: Mapping[str, Command]) -> tuple[str, 
     if action.outputs:
         return ", ".join(o.path for o in action.outputs), action.outputs[0]
     if action.kind == "custom":
-        return commands[action.commands[0]].command_line or "(custom command)", None
+        return graph.command(action.commands[0]).command_line or "(custom command)", None
     return action.kind, None
 
 
-def _target_names(graph: ExecutionGraph) -> dict[str, str]:
-    """The target name of each action that belongs to one."""
+def target_names(graph: ExecutionGraph) -> dict[str, str]:
+    """The target name of each action that belongs to one (other sections use it too).
+
+    An action of several targets gets the target of its first ``belongs_to`` edge.
+    """
     names = {t.id: t.name for t in graph.run.targets.nodes}
     targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
     found: dict[str, str] = {}
@@ -340,7 +342,7 @@ def _target_names(graph: ExecutionGraph) -> dict[str, str]:
 
 def _unattributed(
     actions: Sequence[ActionNode],
-    commands: Mapping[str, Command],
+    graph: ExecutionGraph,
     targets: Mapping[str, str],
     top: int,
 ) -> tuple[Unattributed, ...]:
@@ -348,8 +350,8 @@ def _unattributed(
     found = [
         Unattributed(
             action=a.id,
-            name=describe(a, commands)[0],
-            duration_ms=sum(commands[c].duration_ms for c in a.commands),
+            name=describe(a, graph)[0],
+            duration_ms=sum(graph.command(c).duration_ms for c in a.commands),
         )
         for a in actions
         if a.kind == "custom" and a.id not in targets

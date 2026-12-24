@@ -7,7 +7,7 @@ from pathlib import Path
 
 from longpole.graphtypes import Edge
 from longpole.run import Command, Run
-from tests.support.clang import pair, trace, with_clang
+from tests.support.clang import discovered, pair, trace, with_clang
 from tests.support.runs import (
     Analysed,
     analysed,
@@ -368,3 +368,19 @@ def test_a_compile_waits_for_the_writer_of_a_header_its_trace_names(tmp_path: Pa
     edge = _waits(with_clang(run))[pair_]
     assert edge.cause == "data"
     assert edge.reason.text == "compile a.c reads gen.h, written by custom command gen.h"
+
+
+def test_a_compile_that_reads_a_file_it_writes_does_not_wait_for_itself(tmp_path: Path) -> None:
+    """Clang names a header the compile itself wrote; the file rule skips the pair."""
+    trace_file = tmp_path / "trace.json"
+    trace_file.write_text(trace(*pair("/b/gen.h", 0, 10)), encoding="utf-8")
+    run = run_of(
+        command(
+            "build:1", "compile", target="a", source="a.c", outputs=("gen.h",), trace=trace_file
+        ),
+        targets=[target("a::@1", "a")],
+    )
+    result = with_clang(run)
+    assert ("file:build:gen.h", "compile:a::@1:source:a.c") in discovered(result)
+    assert _waits(result) == {}
+    assert _warnings(result) == ()

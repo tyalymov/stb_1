@@ -234,24 +234,23 @@ class SummaryData:
 def section(graph: ExecutionGraph, *, top: int) -> SummaryData:
     """Add up the run's sessions, commands and actions."""
     run = graph.run
-    commands = {command.id: command for command in run.commands}
     actions = [a for a in graph.nodes("action") if isinstance(a, ActionNode)]
     return SummaryData(
         sessions=tuple(_totals(s, run.commands) for s in run.sessions),
         phases=_phases(c for c in run.commands if c.role not in WRAPPER_ROLES),
         slowest_sources=_slowest(
             (a for a in actions if a.kind == "compile" and a.source is not None),
-            commands,
+            graph,
             key=lambda a: a.source.path if a.source else "",
             path=lambda a: a.source,
             detail=_language_detail,
             top=top,
         ),
-        slowest_targets=_slowest_targets(graph, actions, commands, top),
+        slowest_targets=_slowest_targets(graph, actions, top),
         slowest_custom=_slowest(
             (a for a in actions if a.kind == "custom"),
-            commands,
-            key=lambda a: _custom_name(a, commands),
+            graph,
+            key=lambda a: _custom_name(a, graph),
             detail=_result_detail,
             top=top,
         ),
@@ -294,7 +293,7 @@ def _by_phase(roles: Iterable[str]) -> list[str]:
 
 
 def _slowest_targets(
-    graph: ExecutionGraph, actions: list[ActionNode], commands: dict[str, Command], top: int
+    graph: ExecutionGraph, actions: list[ActionNode], top: int
 ) -> tuple[Entry, ...]:
     """Targets ranked by the commands of the build actions that belong to them."""
     names = {t.id: t.name for t in graph.run.targets.nodes}
@@ -305,14 +304,14 @@ def _slowest_targets(
         action, target = by_id.get(edge.source), targets[edge.target]
         if action is not None:
             owned.setdefault(names.get(target.target, target.target), []).extend(
-                commands[command_id] for command_id in action.commands
+                graph.command(command_id) for command_id in action.commands
             )
     return _rank(owned, lambda _: None, _role_mix_detail, top)
 
 
 def _slowest(
     actions: Iterable[ActionNode],
-    commands: dict[str, Command],
+    graph: ExecutionGraph,
     *,
     key: Callable[[ActionNode], str],
     detail: Callable[[list[Command]], str],
@@ -324,7 +323,7 @@ def _slowest(
     paths: dict[str, RootedPath | None] = {}
     for action in actions:
         name = key(action)
-        groups.setdefault(name, []).extend(commands[c] for c in action.commands)
+        groups.setdefault(name, []).extend(graph.command(c) for c in action.commands)
         paths.setdefault(name, path(action))
     return _rank(groups, paths.get, detail, top)
 
@@ -367,11 +366,11 @@ def _result_detail(commands: list[Command]) -> str:
     return f"failed (exit {failures[0]})" if failures else "passed"
 
 
-def _custom_name(action: ActionNode, commands: dict[str, Command]) -> str:
+def _custom_name(action: ActionNode, graph: ExecutionGraph) -> str:
     """Name a custom action by what it produces, else by its command line."""
     if action.outputs:
         return ", ".join(output.path for output in action.outputs)
-    return commands[action.commands[0]].command_line or "(custom command)"
+    return graph.command(action.commands[0]).command_line or "(custom command)"
 
 
 def _hints(sessions: tuple[Session, ...]) -> tuple[str, ...]:

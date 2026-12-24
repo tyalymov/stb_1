@@ -127,7 +127,7 @@ from typing import TYPE_CHECKING, Literal
 
 from longpole.core.analysis.critical_path import describe
 from longpole.graphtypes import ActionNode, FileNode, Reason, TargetNode, WaitCause, action_span
-from longpole.run import Backtrace, Command, TargetEdge
+from longpole.run import Backtrace, TargetEdge
 
 if TYPE_CHECKING:
     from longpole.graph import ExecutionGraph
@@ -206,9 +206,8 @@ class _Members:
 def add_waits(graph: ExecutionGraph) -> tuple[str, ...]:
     """Add one ``waited_for`` edge per pair of actions that the rules and the times agree on."""
     actions = {a.id: a for a in graph.nodes("action") if isinstance(a, ActionNode)}
-    commands = {c.id: c for c in graph.run.commands}
-    spans = {a.id: action_span(a, commands) for a in actions.values()}
-    labels = {a.id: _label(a, commands) for a in actions.values()}
+    spans = {a.id: action_span(a, graph.command) for a in actions.values()}
+    labels = {a.id: _label(a, graph) for a in actions.values()}
     found: dict[tuple[str, str], _Wait] = {}
     for wait in [
         *_file_waits(graph, labels),
@@ -245,9 +244,9 @@ def add_waits(graph: ExecutionGraph) -> tuple[str, ...]:
     return tuple(warnings)
 
 
-def _label(action: ActionNode, commands: dict[str, Command]) -> str:
+def _label(action: ActionNode, graph: ExecutionGraph) -> str:
     """What an action is called in a reason: its kind and what ``describe`` names it by."""
-    name = describe(action, commands)[0]
+    name = describe(action, graph)[0]
     if action.kind in ("compile", "link", "custom", "test"):
         return f"{'custom command' if action.kind == 'custom' else action.kind} {name}"
     return name

@@ -56,7 +56,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from longpole.graphtypes import ActionNode, TargetNode
+from longpole.core.analysis.critical_path import target_names
+from longpole.graphtypes import ActionNode
 from longpole.run import Frame
 
 if TYPE_CHECKING:
@@ -121,18 +122,12 @@ class TestsData:
 def section(graph: ExecutionGraph, *, top: int) -> TestsData:
     """Add up the test actions and list the tests the listing has but no session ran."""
     run = graph.run
-    commands = {c.id: c for c in run.commands}
-    names = {t.id: t.name for t in run.targets.nodes}
-    targets = {t.id: t for t in graph.nodes("target") if isinstance(t, TargetNode)}
-    owners: dict[str, str] = {}
-    for edge in graph.edges("belongs_to"):
-        target = targets[edge.target]
-        owners.setdefault(edge.source, names.get(target.target, target.target))
+    owners = target_names(graph)
     results: list[TestResult] = []
     for action in graph.nodes("action"):
         if not isinstance(action, ActionNode) or action.kind != "test" or action.test is None:
             continue
-        last = commands[action.commands[-1]]
+        last = graph.command(action.commands[-1])
         edges = graph.edges("defined_in", source=action.id)
         defined = next((e.reason.at[0] for e in edges if e.reason.at), None)
         results.append(
@@ -141,7 +136,7 @@ def section(graph: ExecutionGraph, *, top: int) -> TestsData:
                 target=owners.get(action.id),
                 defined_at=defined,
                 runs=len(action.commands),
-                total_ms=sum(commands[c].duration_ms for c in action.commands),
+                total_ms=sum(graph.command(c).duration_ms for c in action.commands),
                 passed=action.passed,
                 result=last.result,
             )
