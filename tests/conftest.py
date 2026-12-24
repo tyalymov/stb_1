@@ -17,9 +17,27 @@ from tests.support.cmake import (
     InstrumentationQuery,
     instrumentation_options,
 )
+from tests.support.isolation import isolated_environment
 
 PROJECTS = Path(__file__).parent / "projects"
 MINIMUM_VERSION = (4, 3)
+
+
+@pytest.fixture(autouse=True)
+def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every test its own home, CMake config and ccache directories, and drop build settings.
+
+    Tests call longpole in-process and CMake through subprocesses that inherit
+    ``os.environ``, so the change goes there. Session fixtures run before it:
+    ``cmake_binary`` and ``cmake_version`` only ask ``cmake --version``, which
+    reads no user state; ``built_chain`` is function-scoped and builds under
+    the first test that asks for it.
+    """
+    environment = isolated_environment(tmp_path / "isolated", os.environ)
+    for name in os.environ.keys() - environment.keys():
+        monkeypatch.delenv(name)
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
 
 
 def _cmake_from_environment() -> Path | None:
