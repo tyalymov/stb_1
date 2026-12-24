@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -82,9 +83,11 @@ def _build(
         )
     store = tmp_path / "store"
     assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
-    configured = project.configure()
-    if "Clang" not in configured.stdout:  # matches AppleClang too
-        pytest.skip("-ftime-trace is a Clang flag")
+    # The project adds -ftime-trace only for Clang, and the default C++ compiler on Linux is GCC.
+    clang_cxx = shutil.which("clang++")
+    if clang_cxx is None:
+        pytest.skip("-ftime-trace is a Clang flag and clang++ is not on PATH")
+    project.configure(f"-DCMAKE_CXX_COMPILER={clang_cxx}")
     project.build()
     capsys.readouterr()
     assert main(["analyze", "--store", str(store), PLUGINS, "--output-format", "json"]) == 0
