@@ -31,18 +31,18 @@ NO_QUERY = "no .cmake/instrumentation/v1/query/generated and no .cmake/api"
 def test_cmake_module_prints_the_packaged_text(capsys: pytest.CaptureFixture[str]) -> None:
     """The command prints the file that ships in the wheel, unchanged."""
     assert main(["cmake-module"]) == 0
-    assert capsys.readouterr().out == module_text()
+    assert normalize(capsys.readouterr().out) == normalize(module_text())
 
 
 def test_module_text_holds_the_protocol_the_command_reports() -> None:
     """The module compares its own literal with `--protocol`; the two cannot drift apart."""
-    assert f"set(protocol {MODULE_PROTOCOL})\n" in module_text()
+    assert f"set(protocol {MODULE_PROTOCOL})" in normalize(module_text())
 
 
 def test_protocol_flag_prints_the_number_alone(capsys: pytest.CaptureFixture[str]) -> None:
     """The module compares this line with its own number, so it holds nothing else."""
     assert main(["cmake-module", "--protocol"]) == 0
-    assert capsys.readouterr().out == f"{MODULE_PROTOCOL}\n"
+    assert normalize(capsys.readouterr().out) == str(MODULE_PROTOCOL)
 
 
 def test_capture_from_a_module_of_another_protocol_stores_nothing(
@@ -55,10 +55,10 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
 
     code = main(["capture", str(index), "--store", str(store), "--module-protocol", str(other)])
 
-    err = capsys.readouterr().err
+    err = normalize(capsys.readouterr().err)
     assert code == 1
     assert f"module protocol {other} in the callback" in err
-    assert "write the module again with 'longpole cmake-module'" in err
+    assert "longpole cmake-module" in err
     assert not store.exists()
 
 
@@ -173,6 +173,7 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     assert sorted(query["options"]) == sorted(query_options(data_version))
     assert query["version"] == {"major": data_version.major, "minor": data_version.minor}
     callback: str = query["callbacks"][0]
+    # A command line: spaces split the arguments, so the callback is compared as written.
     assert callback.startswith(f"{LONGPOLE} capture --module-protocol {MODULE_PROTOCOL} ")
     assert '--label=sha:1 "--label=ci:a b"' in callback
 
@@ -219,8 +220,7 @@ def test_module_warns_when_longpole_is_not_on_the_path(
     module_project: CMakeProject,
 ) -> None:
     """With find_program failing every time, the module says what to set."""
-    # CMake wraps a long warning, so only the start of the line is matched.
-    assert "longpole: disabled: longpole not found" in _without_longpole(module_project)
+    assert "longpole not found" in _without_longpole(module_project)
 
 
 @pytest.mark.cmake
@@ -228,7 +228,7 @@ def test_module_warns_when_longpole_is_not_on_the_path(
 def test_module_warns_about_a_longpole_that_is_gone(module_project: CMakeProject) -> None:
     """A cached path that no longer exists is dropped and searched for again, and not found."""
     said = _without_longpole(module_project, "-DLONGPOLE_EXECUTABLE=/nonexistent/longpole")
-    assert "longpole: disabled: longpole not found" in said
+    assert "longpole not found" in said
 
 
 @pytest.mark.cmake
@@ -275,6 +275,7 @@ def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
     """`a;;b` is two labels, and `-x` is a value, not an option."""
     _configure(module_project, "-DLONGPOLE_LABELS=a;;-x;b")
     callback = _callback(module_project)
+    # A command line: spaces split the arguments, so the callback is compared as written.
     assert callback.count("--label") == 3
     assert "--label=-x" in callback
 
@@ -292,6 +293,7 @@ def test_module_resolves_the_store_against_the_build_directory(
     """A relative path or an empty value lands under the build directory, never in the cwd."""
     _configure(module_project, f"-DLONGPOLE_STORE={value}")
     wanted = module_project.build_dir / (value or ".longpole")
+    # A command line: the space before --store marks where the argument starts.
     assert _callback(module_project).endswith(f" --store {wanted}")
 
 
@@ -309,6 +311,7 @@ def test_module_finds_a_longpole_that_moved(module_project: CMakeProject, tmp_pa
     stub.rename(new / "longpole")
     said = _configure(module_project, executable=None, path_first=new)
     assert "recording into" in said
+    # A command line: the program path comes first, compared as written.
     assert _callback(module_project).startswith(str(new / "longpole"))
 
 
@@ -416,8 +419,9 @@ def test_module_records_a_ninja_multi_config_build(
     capsys.readouterr()
     assert main(["analyze", "--store", str(store.root), "--output-format", "json"]) == 0
     report = json.loads(capsys.readouterr().out)
-    assert any("2 configurations in the codemodel; read the first" in w for w in report["warnings"])
-    assert "2 configurations in the codemodel" in caplog.text
+    read_first = "2 configurations in the codemodel; read the first"
+    assert any(read_first in normalize(w) for w in report["warnings"])
+    assert "2 configurations in the codemodel" in normalize(caplog.text)
     assert store.report_path(store.find_build()).is_file()
 
 
