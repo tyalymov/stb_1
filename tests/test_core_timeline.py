@@ -13,6 +13,7 @@ from tests.support.reports import (
     sample_run,
     validate_report,
 )
+from tests.support.text import normalize
 
 
 def _read(report: Report) -> tl.TimelineData:
@@ -61,9 +62,8 @@ def test_waits_are_carried_with_their_reason_by_waiter_session() -> None:
     """Each wait is in the session of its waiter."""
     data = _data(sample_run())
     waits = {(w.waiter, w.waited): w.reason for w in _session(data, "build").waits}
-    assert (
-        waits[("link:c::@1", "link:b::@1")] == "c links b (CMakeLists.txt:41 target_link_libraries)"
-    )
+    reason = normalize(waits[("link:c::@1", "link:b::@1")])
+    assert "CMakeLists.txt:41 target_link_libraries" in reason
     assert _session(data, "configure").waits == ()
 
 

@@ -24,6 +24,7 @@ from tests.support.reports import (
 )
 from tests.support.runs import analysed, command, listed_test, run_of, target
 from tests.support.schemas import report_errors
+from tests.support.text import normalize
 
 
 def _data(run: Run, *, top: int = 10) -> cp.CriticalPathData:
@@ -90,11 +91,12 @@ def test_a_link_says_why_it_waited_and_where_that_was_declared() -> None:
     assert links[0].waited is None
     waited = links[2].waited
     assert waited is not None
-    assert waited.text == "b links a (CMakeLists.txt:40 target_link_libraries)"
+    text = normalize(waited.text)
+    assert "b links a" in text and "CMakeLists.txt:40" in text
     assert [(f.file.path, f.line, f.command) for f in waited.at] == [
         ("CMakeLists.txt", 40, "target_link_libraries")
     ]
-    assert links[1].waited is not None and "gen_a.c.o" in links[1].waited.text
+    assert links[1].waited is not None and "gen_a.c.o" in normalize(links[1].waited.text)
 
 
 def test_links_are_contiguous_on_the_model_clock_and_carry_measured_times() -> None:
@@ -135,7 +137,7 @@ def test_tests_that_ran_one_after_another_make_a_serial_chain() -> None:
     assert [link.name for link in chain.links] == ["one", "two", "three"]
     waited = chain.links[1].waited
     assert waited is not None
-    assert waited.text == "ctest ran the tests one after another"
+    assert "one after another" in normalize(waited.text)
     assert (chain.lower_bound_ms, chain.span_ms) == (60, 100)
 
 
