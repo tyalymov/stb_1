@@ -60,18 +60,22 @@ _written: dict[Path, tuple[str, str]] = {}
 
 @dataclass(frozen=True, kw_only=True)
 class Tools:
-    """The programs one combination runs, as found on ``PATH``.
+    """The programs one combination runs, as found on ``PATH``, and what Clang prints of itself.
 
     Attributes:
         cmake: The ``cmake`` of the combination's version, symlinks followed, so
             ``ctest`` next to it is the same release.
         cc: The C compiler; ``None`` for a project that compiles nothing.
         cxx: The C++ compiler of the same family and version.
+        clang_resource_dir: What ``clang++ -print-resource-dir`` prints; ``None``
+            for GCC and for no compiler. Module scans pass it, and it names the
+            Clang version, so placing it lets one expected file serve every Clang.
     """
 
     cmake: Path
     cc: Path | None
     cxx: Path | None
+    clang_resource_dir: Path | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -141,11 +145,17 @@ def _tools(combination: Combination) -> Tools:
     if combination.launcher is not None:
         require_tool(combination.launcher)
     if combination.compiler is None:
-        return Tools(cmake=cmake, cc=None, cxx=None)
+        return Tools(cmake=cmake, cc=None, cxx=None, clang_resource_dir=None)
     family, version = combination.compiler.split("-")
     cc = require_tool(combination.compiler)
     cxx = require_tool(f"{CXX_NAMES[family]}-{version}")
-    return Tools(cmake=cmake, cc=cc, cxx=cxx)
+    resource_dir = None
+    if family == "clang":
+        printed = subprocess.run(
+            [cxx, "-print-resource-dir"], check=True, capture_output=True, text=True
+        ).stdout
+        resource_dir = Path(printed.strip())
+    return Tools(cmake=cmake, cc=cc, cxx=cxx, clang_resource_dir=resource_dir)
 
 
 def _build(
@@ -275,7 +285,11 @@ def _placeholders(tools: Tools, layout: Layout) -> dict[Path, str]:
         python.resolve(): "<python>",
         tools.cmake.parent: "<cmake-bin>",
     }
-    found = [(tools.cc, "<cc>"), (tools.cxx, "<cxx>")]
+    found = [
+        (tools.cc, "<cc>"),
+        (tools.cxx, "<cxx>"),
+        (tools.clang_resource_dir, "<clang-resource-dir>"),
+    ]
     found += [(path, CACHED_TOOLS[name]) for name, path in _cached_tools(layout.build).items()]
     for tool, placeholder in found:
         if tool is not None:

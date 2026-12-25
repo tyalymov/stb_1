@@ -12,8 +12,9 @@
 # GCC 15, it adds the target @cmake_cxx_std@synth_0, which scans std.cc and
 # std.compat.cc of libstdc++ 15 and builds nothing, since nothing imports
 # std. Their real scan times, about 37 and 8 ms, order them last among the
-# sources. Every Clang has its own file, because the scans pass its
-# -resource-dir. CMake finds clang-scan-deps-N by itself.
+# sources. The scans pass -resource-dir, which names the Clang version; the
+# runner replaces it with <clang-resource-dir>, so every Clang shares one
+# file. CMake finds clang-scan-deps-N by itself.
 steps = ["configure", "build"]
 
 [sleep]
@@ -25,7 +26,13 @@ steps = ["configure", "build"]
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
-compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21", "gcc-14", "gcc-15"]
+compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
+report = "expected/{generator}-clang.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Ninja"
+compiler = ["gcc-14", "gcc-15"]
 report = "expected/{generator}-{compiler}.json"
 
 [[run]]
