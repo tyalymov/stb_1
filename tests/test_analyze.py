@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 from pathlib import Path
 from typing import Any
 
@@ -398,29 +397,28 @@ def test_an_unknown_build_is_an_error(tmp_path: Path, capsys: pytest.CaptureFixt
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_real_chain_report_names_the_link_lines_in_the_critical_path(
-    tmp_path: Path, chain: CMakeProject, capsys: pytest.CaptureFixture[str]
+def test_a_parallel_build_overlaps_its_generators_and_its_chain_is_short(
+    tmp_path: Path, fanout: CMakeProject, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The chain runs link:a, gen_b.c, ..., link:b, gen_c.c; the two hand-overs name their lines."""
+    """Eight independent sleeps under eight jobs overlap, so the chain is one sleep long.
+
+    The e2e matrix builds on one job; this is the one test of a parallel build.
+    """
     store = tmp_path / "store"
-    assert main(["enable", str(chain.build_dir), "--store", str(store)]) == 0
-    chain.configure()
-    chain.build()
+    assert main(["enable", str(fanout.build_dir), "--store", str(store)]) == 0
+    fanout.configure()
+    fanout.build("--parallel", "8")
     capsys.readouterr()
     code, out, _ = _analyze(capsys, "--store", str(store), "--output-format", "json")
     assert code == 0
     validate_report(_report_path(Store(store)))
-    document = json.loads(out)
-    chains = document["sections"]["core.critical_path"]["data"]["chains"]
-    build = next(c for c in chains if c["session"] == "build")
-    lines = {
-        re.sub(r"::@[0-9a-f]+", "", link["action"]): [
-            frame["line"] for frame in link["waited"]["at"]
-        ]
-        for link in build["links"]
-        if link["waited"]
-    }
-    assert lines["custom:build:gen_b.c"] == [40]
-    assert lines["custom:build:gen_c.c"] == [50]
-    text_code, text, _ = _analyze(capsys, "--store", str(store))
-    assert text_code == 0 and "CMakeLists.txt:40" in text and "CMakeLists.txt:50" in text
+    data = {key: section["data"] for key, section in json.loads(out)["sections"].items()}
+    (build_use,) = [u for u in data["core.utilization"]["sessions"] if u["kind"] == "build"]
+    assert build_use["peak_parallelism"] >= 4
+    assert build_use["average_parallelism"] > 1.5
+    assert build_use["active_ms"] > 0
+    build = next(c for c in data["core.critical_path"]["chains"] if c["session"] == "build")
+    assert [link["kind"] for link in build["links"]] == ["custom", "compile", "link"]
+    busy_ms = next(s for s in data["core.summary"]["sessions"] if s["kind"] == "build")["busy_ms"]
+    assert build["lower_bound_ms"] < busy_ms / 2
+    assert 300 <= build["lower_bound_ms"] <= build["span_ms"] + 2 * len(build["links"])
