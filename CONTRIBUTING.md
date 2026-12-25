@@ -13,11 +13,14 @@ needs only Docker and make.
 ```sh
 make image                     # build the image
 make check                     # fix what ruff can fix, typecheck, run every test
-make test ARGS="-m 'not e2e'"  # the tests without the e2e matrix, a few seconds
-make test ARGS='-k chain'      # any pytest arguments
+make test ARGS="-m 'not e2e'"  # the tests without the e2e matrix, under 10 s
+make test ARGS="-k chain"      # any pytest arguments
 make shell                     # a shell in the container
 make down                      # remove the container
 ```
+
+Put double quotes around `ARGS` and single quotes inside it. The other
+way round breaks, because make passes `ARGS` on in double quotes.
 
 On the host, the check targets run in a long-lived container of the
 checkout. The first of them starts it, and `make up` starts it alone. If
@@ -29,8 +32,9 @@ VS Code and Codespaces open the same image as a dev container, and there
 make runs the checks directly.
 
 pytest runs on all cores and gives each test to the next free worker.
-`make check` takes about a minute on 16 cores. Two checks at the same time
-wait for each other on a lock, because a second one would double the load.
+`make check` takes about a minute on 16 cores. A second `make check` or
+`make ci` in the same checkout waits for the first on a lock, because it
+would double the load.
 `make ci` is what CI runs. It changes no file and fails on anything that
 `make check` would fix. It also runs the unit tests on Python 3.14, and
 the CMake tests outside the e2e matrix on CMake 4.3.6 and 4.4.5. It takes
@@ -48,8 +52,8 @@ directory, or a name on `PATH`. For example, in `make shell`:
 LONGPOLE_CMAKE=cmake-4.3.6 uv run pytest -m cmake
 ```
 
-`pre-commit install` adds ruff and pyright as a git hook. The hook runs on
-the host, so it needs `uv sync` there.
+Optional: `pre-commit install` adds a git hook that runs ruff, pydoclint
+and pyright. The hook runs on the host, so it needs `uv sync` there.
 
 ## Types everywhere
 
@@ -280,8 +284,9 @@ Helpers in `tests/support/`:
 
 Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`):
 
-- `cmake`: the test needs CMake. It is skipped when there is no CMake 4.3 or
-  newer, from `LONGPOLE_CMAKE` or `PATH`.
+- `cmake`: the test needs CMake. When there is no CMake 4.3 or newer, from
+  `LONGPOLE_CMAKE` or `PATH`, the test skips, or fails if
+  `LONGPOLE_REQUIRE_TOOLS` is on.
 - `slow`: the test runs whole builds. Deselect with `-m 'not slow'`.
 - `e2e`: one combination of the e2e matrix. Deselect with `-m 'not e2e'`.
 - A test that needs a newer CMake line skips itself on `cmake_version_of`, as
@@ -334,8 +339,13 @@ is the compiler and linker launcher of every e2e build. It sleeps the
 milliseconds that `[sleep]` gives for the output file of the step, then
 runs the real command. So the order of the steps and the critical path
 do not depend on how fast the machine compiles. If a list in the report
-is sorted by time, its entries need sleeps that differ by at least
-300 ms. Under load a 100 ms gap let two sources swap places.
+sorts compiles and links by time, their `[sleep]` values differ by at
+least 300 ms. Under load a 100 ms gap let two sources swap places. Some
+projects also sleep in their own commands, and some of those sleeps are
+only 100 ms apart. The tests of `with_tests` sleep 0.1, 0.3, 0.5 and
+0.2 s, and some custom commands of `chain` and `fanout` are 0.1 s apart.
+They held in every measured run. If one of them flakes, make the gaps
+wider or mask the value. Never lower the number of workers.
 `tests/e2e/normalize.py` then replaces what changes from run to run with
 placeholders, such as paths, times, sizes and versions. Its
 docstring lists every rule and why it is there.
@@ -344,7 +354,9 @@ docstring lists every rule and why it is there.
 
 On a mismatch the test fails with a unified diff. It also writes the
 actual text next to the expected file as `<stem>.<id>.actual<suffix>`,
-which git ignores. Compare the two with `diff` or `code --diff`:
+which git ignores. A passing run of the combination deletes that file,
+and so does `make update-expected`. Compare the two with `diff` or
+`code --diff`:
 
 ```sh
 code --diff tests/projects/chain/expected/ninja.json \
@@ -353,8 +365,8 @@ code --diff tests/projects/chain/expected/ninja.json \
 
 When the change is right, `make update-expected` rewrites every expected
 file from a new run. It runs the matrix on one worker, so it can see two
-combinations that share a file but disagree. Read the git diff before
-you commit.
+combinations that share a file but disagree. That takes about 9 minutes.
+Read the git diff before you commit.
 
 ## Comments and text
 

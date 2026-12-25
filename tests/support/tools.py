@@ -1,8 +1,9 @@
 """Find the outside tools a test drives, and decide what a missing one means.
 
 On a developer's machine a test whose tool is not installed skips. The dev
-container and CI set ``LONGPOLE_REQUIRE_TOOLS=1``: there every tool must be
-present, and a missing one fails the test, so a broken image cannot pass.
+image sets ``LONGPOLE_REQUIRE_TOOLS=1``, and CI runs in the image: there
+every tool must be present, and a missing one fails the test, so a broken
+image cannot pass.
 Any value other than an empty string or ``0`` turns the switch on, so a
 typo such as ``true`` cannot turn it off.
 """

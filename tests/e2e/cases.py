@@ -17,9 +17,13 @@ The other keys are single values:
     [sleep]                              # top level only: ms per output file name
     "gen_a.c.o" = 300
 
-Sleeps that a list of the report sorts should differ by 300 ms or more:
-under load a 200 ms compile was measured at 402 ms, and a 100 ms gap let
-two sources swap places.
+The ``[sleep]`` values of compiles and links that a list of the report
+sorts by time should differ by 300 ms or more: under load a 200 ms compile
+was measured at 402 ms, and a 100 ms gap let two sources swap places. The
+projects' own sleeps are 100 ms apart in places (the tests of
+``with_tests``, the custom commands of ``chain`` and ``fanout``), and they
+held in every measured run. If one flakes, widen the gaps or mask the
+value; never lower the number of workers.
 
 Expected paths are templates relative to the project. ``{cmake}``,
 ``{generator}``, ``{compiler}`` and ``{label}`` take the id form of the

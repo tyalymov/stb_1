@@ -361,8 +361,11 @@ measured by this project's tests, is in
 ## Development
 
 ```sh
-make image              # the dev image with every CMake and compiler the tests use
-make check              # ruff, types, docstrings, tests, all in the image
+make image   # build the dev image with every CMake and compiler the tests use
+make up      # start a container of this checkout; the targets below start it too
+make check   # ruff, types, docstrings and every test, in the container
+make ci      # what CI runs; it changes no file and runs more tests
+make shell   # a shell in the container
 ```
 
 The tests drive real CMake builds of small test projects and pin what

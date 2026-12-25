@@ -12,7 +12,8 @@ ifeq ($(wildcard /.dockerenv),)
 CONTAINER ?= longpole-dev-$(shell printf '%s' "$(CURDIR)" | shasum | cut -c1-8)
 EXEC = docker exec $(if $(shell test -t 0 && echo tty),-it) -w "$(CURDIR)" $(CONTAINER)
 
-# ARGS goes to pytest in make test, for example ARGS='-k chain'.
+# ARGS goes to pytest in make test, for example ARGS="-m 'not e2e'". It is
+# passed on in double quotes, so quotes inside it must be single.
 check ci fix lint typecheck test update-expected: up
 	$(EXEC) make $@ ARGS="$(ARGS)"
 
@@ -40,10 +41,11 @@ else
 
 # Every test runs isolated in its own temp directory, so pytest takes all
 # cores and hands the next test to whichever worker is free. An e2e build is
-# single-threaded and sleeps most of its time, and its sleeps differ by at
-# least 300 ms, which one worker per core does not disturb (measured on 16
-# cores next to 16 busy loops). Two checks at once would double that load,
-# so check and ci wait for each other on a lock.
+# single-threaded and sleeps most of its time. The sleeps of the steps a
+# report sorts by time differ by at least 300 ms, which one worker per core
+# does not disturb (measured on 16 cores next to 16 busy loops). A second
+# check or ci in the same checkout would double that load, so it waits for
+# the first on a lock.
 PYTEST = uv run pytest -n auto --dist worksteal
 LOCK = flock /tmp/longpole-check.lock
 
