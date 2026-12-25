@@ -22,6 +22,7 @@ import pytest
 
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CAPTURE_STUB, CMakeProject, InstrumentationQuery, Json
+from tests.support.text import normalize
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
 
@@ -47,7 +48,7 @@ def test_late_query_fires_the_hook_but_records_no_build_steps(
     )
 
     result = project.build()
-    assert "Re-running CMake" not in result.stdout
+    assert "Re-running CMake" not in normalize(result.stdout)
     late = project.captured()[-1]
     assert late.roles() == {"cmakeBuild": 1}
     assert "cmakeContent" not in late.snippets[0]
@@ -485,7 +486,7 @@ def test_unknown_option_fails_the_configure(tmp_path: Path, cmake_binary: Path) 
     )
     with pytest.raises(subprocess.CalledProcessError) as raised:
         project.configure()
-    assert "Not a valid option" in raised.value.stderr
+    assert 'Not a valid option: "noSuchOption"' in normalize(raised.value.stderr)
 
 
 def test_query_for_a_newer_minor_is_ignored_whole(tmp_path: Path, cmake_binary: Path) -> None:
