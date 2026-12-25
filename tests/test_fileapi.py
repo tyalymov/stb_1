@@ -23,6 +23,7 @@ from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
 from tests.conftest import BuiltChain, make_project
 from tests.support.cmake import CMakeProject, InstrumentationQuery
+from tests.support.text import normalize
 
 
 def test_write_query_is_idempotent_and_asks_for_codemodel_and_toolchains(tmp_path: Path) -> None:
@@ -153,8 +154,10 @@ def test_broken_reply_file_is_a_file_api_error(tmp_path: Path) -> None:
     (reply / "target-app.json").write_text("{not json", encoding="utf-8")
     loaded = read_reply(reply_dir(tmp_path))
     assert loaded is not None
-    with pytest.raises(FileApiError, match="codemodel"):
+    with pytest.raises(FileApiError) as caught:
         target_graph(loaded, _roots(), source_dir="/src", build_dir="/build", labels={})
+    message = normalize(str(caught.value))
+    assert f"File API codemodel in {loaded.reply_dir}: not JSON" in message
 
 
 def _src(path: str) -> RootedPath:
@@ -240,8 +243,8 @@ def test_a_multi_config_codemodel_reads_the_first_configuration_and_says_so(
     )
     assert [node.name for node in graph.nodes] == ["lib", "app"]
     assert len(warnings) == 1
-    assert "2 configurations" in warnings[0]
-    assert "'Debug'" in warnings[0]
+    warning = normalize(warnings[0])
+    assert "2 configurations" in warning and "'Debug'" in warning
 
 
 def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path: Path) -> None:
@@ -252,7 +255,7 @@ def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path:
     (reply_files / "target-app.json").write_text(json.dumps(app), encoding="utf-8")
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
-    with pytest.raises(FileApiError, match="neither id nor fragment"):
+    with pytest.raises(FileApiError, match="'linkLibraries' in 'app' has neither id nor fragment"):
         target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from longpole.errors import UsageError
@@ -23,7 +25,7 @@ def test_an_empty_value_is_no_masks() -> None:
 @pytest.mark.parametrize("text", [",", "a,,b", "a,", "-", "a,-", 'a"b', "a b"])
 def test_bad_masks_are_usage_errors(text: str) -> None:
     """An empty item, a bare minus, a quote or a space inside a mask is refused."""
-    with pytest.raises(UsageError, match="--plugins"):
+    with pytest.raises(UsageError, match=re.escape(f"--plugins {text!r}")):
         parse_masks(text)
 
 

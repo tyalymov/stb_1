@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -116,5 +117,6 @@ def test_a_type_the_loader_does_not_know_is_a_programming_error() -> None:
     class Odd:
         things: set[int]
 
-    with pytest.raises(TypeError, match="things"):
+    message = "$.things: cannot load a field of type set[int]"
+    with pytest.raises(TypeError, match=re.escape(message)):
         load_dataclass(Odd, {"things": []})

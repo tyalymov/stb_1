@@ -47,7 +47,7 @@ def test_a_relative_path_is_joined_to_its_base() -> None:
 def test_a_relative_path_without_an_absolute_base_is_refused(base: str | None) -> None:
     """Guessing a base would put a path under the wrong root."""
     roots = PathRoots.of(build_dir="/w/build", source_root="/w/src")
-    with pytest.raises(ValueError, match="needs an absolute base"):
+    with pytest.raises(ValueError, match=r"'a\.c' needs an absolute base"):
         roots.rooted("a.c", base=base)
 
 
