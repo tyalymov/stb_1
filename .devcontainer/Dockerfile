@@ -13,7 +13,7 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 # Build tools and the compilers Ubuntu 24.04 ships itself (noble and
 # noble-updates): GCC 12 to 14, Clang 17 to 20. clang-tools-N carries
 # clang-scan-deps-N, which CMake needs for C++20 modules with Clang. Ninja
-# comes with the Python environment below, the same version as on a host.
+# comes with the Python environment below, pinned by uv.lock.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential ccache \

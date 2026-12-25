@@ -29,7 +29,7 @@ concurrency:
 # Only a push to main writes the cache. A pull request's cache is scoped to
 # its ref, so it would fill the 10 GB and evict the layers of main.
 #
-# CI no longer runs on macOS, or on Python 3.12 and 3.13. Every test runs on
+# CI runs neither on macOS nor on Python 3.12 and 3.13. Every test runs on
 # Python 3.11, the oldest supported, and the unit tests also run on 3.14.
 # macOS and Windows cannot run this Linux image. On a host, make sends every
 # check into the container, so such a job installs CMake and the compilers
