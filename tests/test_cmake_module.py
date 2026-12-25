@@ -19,6 +19,7 @@ from longpole.commands.enable import HOOKS, query_options
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
+from tests.support.text import normalize
 from tests.support.tools import missing_tool, require_tool
 
 LONGPOLE = Path(sys.executable).with_name("longpole")
@@ -134,7 +135,7 @@ def _configure(
         check=True,
         env=env,
     )
-    return " ".join((result.stdout + result.stderr).split())
+    return normalize(result.stdout + result.stderr)
 
 
 def _callback(project: CMakeProject) -> str:
