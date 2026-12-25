@@ -61,8 +61,9 @@ Example, a project of four files:
 
 built and measured in ``/tmp/lp-demo2`` with:
 
-    longpole enable /tmp/lp-demo2/build --store /tmp/lp-demo2/store
     cmake -S /tmp/lp-demo2/src -B /tmp/lp-demo2/build -G Ninja \
+        -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=/tmp/lp-demo2/longpole.cmake \
+        -DLONGPOLE_STORE=/tmp/lp-demo2/store \
         -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_C_FLAGS=-ftime-trace
     cmake --build /tmp/lp-demo2/build
     cd /tmp/lp-demo2/build && ctest

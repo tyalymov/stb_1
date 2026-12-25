@@ -128,7 +128,7 @@ ID = "clang"
 
 NO_TRACES_HINT = (
     "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) "
-    "with CMake 4.4 or newer; `longpole enable` already asks for compileTrace"
+    "with CMake 4.4 or newer; the CMake module already asks for compileTrace"
 )
 NO_HEADERS_HINT = (
     "the traces report include time but hold no include events: "

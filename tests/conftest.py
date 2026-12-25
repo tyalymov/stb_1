@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from longpole.cmake import fileapi
 from tests.support.cmake import (
     CapturedIndex,
     CMakeProject,
@@ -71,8 +70,7 @@ def _cmake_from_environment() -> Path:
     ``LONGPOLE_CMAKE`` names the ``cmake`` executable or its directory; a
     value without a slash is a program on ``PATH``, as in a shell, such as
     ``cmake-4.4.5``. The default is ``cmake``. Following the symlinks puts
-    ``ctest`` and the directory :func:`cmake_on_path` adds to ``PATH`` in the
-    same release as the binary.
+    the ``ctest`` next to it in the same release as the binary.
     """
     configured = os.environ.get("LONGPOLE_CMAKE", "cmake")
     if "/" not in configured:
@@ -110,13 +108,6 @@ def cmake_binary() -> Path:
     return cmake
 
 
-@pytest.fixture
-def cmake_on_path(cmake_binary: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Put the session's CMake first on PATH, which `enable` asks while the tree has no cache."""
-    monkeypatch.setenv("PATH", f"{cmake_binary.parent}{os.pathsep}{os.environ.get('PATH', '')}")
-    return cmake_binary
-
-
 @pytest.fixture(scope="session")
 def cmake_version(cmake_binary: Path) -> tuple[int, int, int]:
     """Version of :func:`cmake_binary` as a comparable tuple."""
@@ -150,25 +141,25 @@ def make_project(name: str, tmp_path: Path, cmake: Path, generator: str = "Ninja
 
 
 @pytest.fixture
-def chain(tmp_path: Path, cmake_on_path: Path, generator: str) -> CMakeProject:
+def chain(tmp_path: Path, cmake_binary: Path, generator: str) -> CMakeProject:
     """The ``chain`` test project: three targets in a strict dependency chain."""
-    return make_project("chain", tmp_path, cmake_on_path, generator)
+    return make_project("chain", tmp_path, cmake_binary, generator)
 
 
 @pytest.fixture
-def fanout(tmp_path: Path, cmake_on_path: Path, generator: str) -> CMakeProject:
+def fanout(tmp_path: Path, cmake_binary: Path, generator: str) -> CMakeProject:
     """The ``fanout`` test project: eight independent generated sources, one executable."""
-    return make_project("fanout", tmp_path, cmake_on_path, generator)
+    return make_project("fanout", tmp_path, cmake_binary, generator)
 
 
 @pytest.fixture
-def with_tests(tmp_path: Path, cmake_on_path: Path) -> CMakeProject:
+def with_tests(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
     """The ``with_tests`` test project: four ctest tests, one failing, nothing to compile.
 
     Uses Ninja only; the generator does not matter for a project with no
     languages, and ctest writes test snippets itself.
     """
-    return make_project("with_tests", tmp_path, cmake_on_path)
+    return make_project("with_tests", tmp_path, cmake_binary)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -213,7 +204,7 @@ def built_chain(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) ->
                 options=instrumentation_options(version),
             )
         )
-        fileapi.write_query(project.build_dir)
+        project.write_file_api_query()
         project.configure()
         project.build()
         _BUILT_CHAINS[cmake_binary] = BuiltChain(

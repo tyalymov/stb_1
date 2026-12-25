@@ -53,10 +53,6 @@ function(_longpole_register)
     message(WARNING "longpole: disabled: the ${CMAKE_GENERATOR} generator records no build steps; use Ninja or Makefiles")
     return()
   endif()
-  if(EXISTS "${CMAKE_BINARY_DIR}/.cmake/instrumentation/v1/query/longpole.json")
-    message(STATUS "longpole: 'longpole enable' records this tree already")
-    return()
-  endif()
   # find_program keeps a cached path forever, even after the program moved.
   if(LONGPOLE_EXECUTABLE AND NOT EXISTS "${LONGPOLE_EXECUTABLE}")
     unset(LONGPOLE_EXECUTABLE CACHE)
@@ -99,7 +95,7 @@ function(_longpole_register)
     return()
   endif()
 
-  # The options enable asks for; CMake fails the configure on one it does not know.
+  # Every option this CMake accepts; CMake fails the configure on one it does not know.
   set(data_version 1.0)
   set(options staticSystemInformation dynamicSystemInformation trace)
   if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.4)

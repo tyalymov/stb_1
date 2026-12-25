@@ -64,7 +64,7 @@ def test_index_minor_version_outside_v1_is_rejected() -> None:
 
 
 def test_query_we_write_is_valid() -> None:
-    """The query layout the test support (and later ``enable``) writes passes the query schema."""
+    """The query layout the test support writes passes the query schema."""
     query = InstrumentationQuery(
         hooks=("postCMakeBuild",), callbacks=("longpole capture",), options=("processMetrics",)
     )

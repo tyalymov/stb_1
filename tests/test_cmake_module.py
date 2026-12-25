@@ -13,12 +13,17 @@ import pytest
 
 from longpole.cli import main
 from longpole.cmake import fileapi
-from longpole.cmake.tooling import data_version_for_line
 from longpole.commands.capture import MODULE_PROTOCOL
 from longpole.commands.cmake_module import module_text
 from longpole.store import Store
 from tests.conftest import make_project
-from tests.support.cmake import EVERY_HOOK, LONGPOLE, CMakeProject, instrumentation_options
+from tests.support.cmake import (
+    EVERY_HOOK,
+    LONGPOLE,
+    CMakeProject,
+    data_minor,
+    instrumentation_options,
+)
 from tests.support.text import normalize
 from tests.support.tools import missing_tool, require_tool
 
@@ -171,12 +176,10 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     queries = sorted((module_project.instrumentation_dir / "query" / "generated").glob("*.json"))
     assert len(queries) == 1
     query = json.loads(queries[0].read_text("utf-8"))
-    data_version = data_version_for_line(cmake_version)
-    assert data_version is not None
     # CMake writes the hooks and options back in its own order.
     assert sorted(query["hooks"]) == sorted(EVERY_HOOK)
     assert sorted(query["options"]) == sorted(instrumentation_options(cmake_version))
-    assert query["version"] == {"major": data_version.major, "minor": data_version.minor}
+    assert query["version"] == {"major": 1, "minor": data_minor(cmake_version)}
     callback: str = query["callbacks"][0]
     # A command line: spaces split the arguments, so the callback is compared as written.
     assert callback.startswith(f"{LONGPOLE} capture --module-protocol {MODULE_PROTOCOL} ")
@@ -385,19 +388,6 @@ def test_a_dependency_that_includes_the_module_records_nothing_and_says_nothing(
     assert "longpole" not in said
 
 
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_module_steps_aside_when_enable_records_the_tree(
-    module_project: CMakeProject, cmake_on_path: Path
-) -> None:
-    """Both at once would store every hook twice."""
-    build = module_project.build_dir
-    assert main(["enable", str(build), "--store", str(build / ".longpole")]) == 0
-    said = _configure(module_project)
-    assert "records this tree already" in said
-    assert not (module_project.instrumentation_dir / "query" / "generated").exists()
-
-
 # The module's CMAKE_VERSION < 4.3 branch cannot run here: the suite skips every session
 # below 4.3. It was checked by hand with CMake 3.31.6 and 4.2.3: one warning, nothing registered.
 
@@ -428,18 +418,6 @@ def test_module_records_a_ninja_multi_config_build(
     assert any(read_first in normalize(w) for w in report["warnings"])
     assert "2 configurations in the codemodel" in normalize(caplog.text)
     assert store.report_path(store.find_build()).is_file()
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_enable_and_disable_see_the_tree_the_module_records(
-    module_project: CMakeProject, cmake_on_path: Path
-) -> None:
-    """A module-recorded tree is told apart from the query CMake really wrote."""
-    _configure(module_project)
-    build = str(module_project.build_dir)
-    assert main(["enable", build, "--store", str(module_project.build_dir / "s")]) == 1
-    assert main(["disable", build]) == 1
 
 
 @pytest.mark.cmake

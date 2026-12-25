@@ -344,7 +344,7 @@ def test_an_empty_store_gets_a_report_that_says_so_and_export_reads_it(
     assert "no build recorded" in normalize(out) and f"wrote {path}" in normalize(err)
     assert main(["export", "--store", str(store)]) == 0
     printed = normalize(capsys.readouterr().out)
-    assert "no build recorded" in printed and "run cmake on it once" in printed
+    assert "no build recorded" in printed and "module says there why" in printed
     trace, snapshot = tmp_path / "trace.json", tmp_path / "run.md"
     argv = ["export", "--store", str(store), "--perfetto", str(trace), "--markdown", str(snapshot)]
     assert main(argv) == 0

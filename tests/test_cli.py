@@ -86,7 +86,7 @@ def test_unknown_command_is_a_usage_error(capsys: pytest.CaptureFixture[str]) ->
     assert main(["frobnicate"]) == 1
     err = normalize(capsys.readouterr().err)
     assert 'Unknown command "frobnicate"' in err
-    assert "enable, disable, capture, analyze, export, store" in err
+    assert "capture, analyze, export, store" in err
 
 
 def test_unknown_option_is_a_usage_error(

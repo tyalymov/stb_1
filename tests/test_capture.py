@@ -96,7 +96,7 @@ def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary:
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
     _instrument(project, store_dir, *EVERY_HOOK, label="nightly")
-    fileapi.write_query(project.build_dir)
+    project.write_file_api_query()
     project.configure()
     built = project.build()
     project.run_ctest()
@@ -370,7 +370,7 @@ def test_a_build_tree_with_a_space_in_its_path_is_recorded(
     )
     store_dir = root / "store"
     _instrument(project, store_dir, "postCMakeBuild")
-    fileapi.write_query(project.build_dir)
+    project.write_file_api_query()
     project.configure()
     project.build()
 

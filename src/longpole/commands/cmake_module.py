@@ -1,8 +1,8 @@
 """``longpole cmake-module``: what a CMake module needs to know about this longpole.
 
-A project can record its builds without ``longpole enable`` by including a
-CMake module, ``include(longpole OPTIONAL)``, that registers
-``longpole capture`` as the instrumentation callback. The module is a copy
+A project records its builds by including a CMake module,
+``include(longpole OPTIONAL)``, that registers ``longpole capture`` as the
+instrumentation callback. The module is a copy
 kept in the project, so it can be older or newer than the longpole that
 runs the callback. The two agree on one number, :data:`MODULE_PROTOCOL`:
 the module asks for it at every configure and passes it to ``capture``.
@@ -25,9 +25,9 @@ def cmake_module(*, protocol: bool = False) -> int:
     """Print the CMake module that records a build tree through include(longpole).
 
     Save the output into the project and include it after project(), and every
-    configure, build, install and test run of the tree is recorded with no
-    'longpole enable' step. Keep the copy in the repository and write it again
-    after upgrading longpole; the callback refuses a module of another protocol.
+    configure, build, install and test run of the tree is recorded. Keep the
+    copy in the repository and write it again after upgrading longpole; the
+    callback refuses a module of another protocol.
 
         longpole cmake-module > cmake/longpole.cmake
 

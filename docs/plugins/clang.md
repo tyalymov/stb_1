@@ -9,8 +9,8 @@ select it.
 
 ## Turn it on
 
-1. Use CMake 4.4 or newer. `longpole enable` and the CMake module ask
-   CMake for `compileTrace`, and the callback stores each compile's trace
+1. Use CMake 4.4 or newer. The CMake module asks CMake for
+   `compileTrace`, and the callback stores each compile's trace
    with its build. Older CMake writes no trace file, and the plugin then
    warns.
 2. Pass `-ftime-trace` to Clang yourself, for example
@@ -110,6 +110,6 @@ and to standard error. It fails only on its own bugs. These give a warning:
   The warnings say what to change:
 
   ```text
-  no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; `longpole enable` already asks for compileTrace
+  no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; the CMake module already asks for compileTrace
   the traces report include time but hold no include events: lower -ftime-trace-granularity (the default is 500 us)
   ```

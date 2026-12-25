@@ -78,6 +78,11 @@ def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:
     return options
 
 
+def data_minor(version: tuple[int, int, int]) -> int:
+    """The instrumentation data minor a CMake of ``version`` writes: 4.3 writes 1.0, 4.4 1.1."""
+    return {(4, 3): 0, (4, 4): 1}.get(version[:2], 2)
+
+
 Json = dict[str, Any]  # a parsed JSON object; the shape is CMake's, not ours
 
 
@@ -197,6 +202,18 @@ class CMakeProject:
         path = query_dir / f"{name}.json"
         path.write_text(json.dumps(query.to_json(), indent=2), encoding="utf-8")
         return path
+
+    def write_file_api_query(self) -> None:
+        """Ask the next configure for the File API objects the CMake module asks for.
+
+        The empty files of a shared query stand in for the module's
+        ``cmake_file_api(QUERY ...)``, and CMake answers both the same way, so a
+        test that records through a callback stub still gets the codemodel.
+        """
+        query_dir = self.build_dir / ".cmake" / "api" / "v1" / "query"
+        query_dir.mkdir(parents=True, exist_ok=True)
+        for name in ("codemodel-v2", "toolchains-v1"):
+            (query_dir / name).touch()
 
     def snippet_files(self) -> list[Path]:
         """List snippet files currently sitting in the data directory."""

@@ -231,7 +231,7 @@ def _snippet(step: StepSpec, version: DataVersion) -> Json:
 
 
 def _write_reply(reply_dir: Path, spec: IndexSpec, build_dir: str) -> None:
-    """A File API reply directory answering our client with the given graph."""
+    """A File API reply directory answering the shared query with the given graph."""
     reply_dir.mkdir(parents=True, exist_ok=True)
     entries: list[Json] = []
     for position, target in enumerate(spec.targets or ()):
@@ -275,14 +275,8 @@ def _write_reply(reply_dir: Path, spec: IndexSpec, build_dir: str) -> None:
         )
     index: Json = {
         "reply": {
-            fileapi.CLIENT: {
-                "query.json": {
-                    "responses": [
-                        {"kind": "codemodel", "jsonFile": "codemodel-v2.json"},
-                        {"kind": "toolchains", "jsonFile": "toolchains-v1.json"},
-                    ]
-                }
-            }
+            "codemodel-v2": {"kind": "codemodel", "jsonFile": "codemodel-v2.json"},
+            "toolchains-v1": {"kind": "toolchains", "jsonFile": "toolchains-v1.json"},
         }
     }
     for name, document in [

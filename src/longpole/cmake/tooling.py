@@ -1,10 +1,7 @@
-"""Ask the ``cmake`` executable and a build tree's cache about themselves.
+"""Ask a build tree's cache and its ``ctest`` about the tree.
 
-Two facts drive everything else: which data version a given CMake writes
-(to request the right query minor), and what a build tree's cache says.
-The cache names the ``cmake`` that ``enable`` asks for that data version,
-the generator and CMake version recorded with each operation, and the
-``ctest`` that lists the tests.
+The cache names the generator and CMake version recorded with each
+operation, and the ``ctest`` that lists the tests.
 """
 
 from __future__ import annotations
@@ -20,42 +17,6 @@ from pathlib import Path
 from typing import cast
 
 from longpole.errors import CMakeToolError
-from longpole.model import DataVersion
-
-MINIMUM_VERSION = (4, 3)
-"""First CMake with the stable instrumentation API."""
-
-_DATA_VERSION_BY_LINE: dict[tuple[int, int], DataVersion] = {
-    (4, 3): DataVersion(major=1, minor=0),
-    (4, 4): DataVersion(major=1, minor=1),
-}
-"""Data versions of the release lines that predate the ``instrumentation`` capability key."""
-
-_LATEST_KNOWN_DATA_VERSION = DataVersion(major=1, minor=2)
-"""What 4.5 writes; assumed for newer releases that do not say otherwise."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class CMakeInfo:
-    """What ``cmake -E capabilities`` says about one executable.
-
-    Attributes:
-        executable: The binary that was queried.
-        version: Full version string, e.g. ``4.5.0-rc2``.
-        version_tuple: ``(major, minor, patch)`` without any suffix.
-        data_version: Instrumentation data version this CMake writes, or
-            ``None`` for a release older than 4.3.
-    """
-
-    executable: Path
-    version: str
-    version_tuple: tuple[int, int, int]
-    data_version: DataVersion | None
-
-    @property
-    def supports_instrumentation(self) -> bool:
-        """Whether this CMake has the stable instrumentation API at all."""
-        return self.data_version is not None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -64,7 +25,6 @@ class CacheInfo:
 
     Attributes:
         generator: ``CMAKE_GENERATOR``, e.g. ``Ninja`` or ``Unix Makefiles``.
-        cmake_command: The ``cmake`` that configured the tree.
         ctest_command: ``CMAKE_CTEST_COMMAND``, the ``ctest`` that belongs to it.
         source_dir: ``CMAKE_HOME_DIRECTORY``, the top-level source directory.
         cmake_version: Version of the CMake that wrote the cache, from the
@@ -72,50 +32,13 @@ class CacheInfo:
     """
 
     generator: str | None
-    cmake_command: Path | None
     ctest_command: Path | None
     source_dir: Path | None
     cmake_version: str | None
 
 
-def describe(cmake: Path, *, timeout: float = 30.0) -> CMakeInfo:
-    """Capture ``cmake -E capabilities`` and read the version and instrumentation support.
-
-    CMake 4.5 reports the data version it writes under an ``instrumentation``
-    key. Older releases do not have the key, so their data version is taken
-    from the release line: 4.3 writes 1.0, 4.4 writes 1.1. Anything before
-    4.3 has no instrumentation API.
-
-    Raises:
-        CMakeToolError: The binary cannot run, exits non-zero, times out or
-            prints something other than the capabilities JSON.
-    """
-    output = _run(cmake, "-E", "capabilities", timeout=timeout)
-    try:
-        capabilities: object = json.loads(output)
-    except json.JSONDecodeError as exc:
-        raise CMakeToolError(f"{cmake} -E capabilities did not print JSON: {exc}") from exc
-    document = _as_json(capabilities)
-    if not document:
-        raise CMakeToolError(f"{cmake} -E capabilities printed something other than an object")
-
-    version = _as_json(document.get("version"))
-    string = version.get("string")
-    major, minor, patch = version.get("major"), version.get("minor"), version.get("patch")
-    if not isinstance(string, str) or not all(isinstance(n, int) for n in (major, minor, patch)):
-        raise CMakeToolError(f"{cmake} -E capabilities has no usable version object")
-    version_tuple = (int(str(major)), int(str(minor)), int(str(patch)))
-
-    return CMakeInfo(
-        executable=cmake,
-        version=string,
-        version_tuple=version_tuple,
-        data_version=_data_version(document.get("instrumentation"), version_tuple),
-    )
-
-
 def read_cache(build_dir: Path) -> CacheInfo:
-    """Read generator, configuring ``cmake`` and source directory from ``CMakeCache.txt``.
+    """Read generator, ``ctest``, source directory and CMake version from ``CMakeCache.txt``.
 
     Only the ``INTERNAL`` entries CMake itself writes are consulted; a tree
     without a cache yields a :class:`CacheInfo` of ``None`` values rather
@@ -126,20 +49,17 @@ def read_cache(build_dir: Path) -> CacheInfo:
     if not cache.is_file():
         return CacheInfo(
             generator=None,
-            cmake_command=None,
             ctest_command=None,
             source_dir=None,
             cmake_version=None,
         )
     entries = _internal_entries(cache.read_text(encoding="utf-8", errors="replace"))
-    command = entries.get("CMAKE_COMMAND")
     ctest = entries.get("CMAKE_CTEST_COMMAND")
     source = entries.get("CMAKE_HOME_DIRECTORY")
     parts = [entries.get(f"CMAKE_CACHE_{part}_VERSION") for part in ("MAJOR", "MINOR", "PATCH")]
     version = ".".join(part for part in parts if part) if all(parts) else None
     return CacheInfo(
         generator=entries.get("CMAKE_GENERATOR"),
-        cmake_command=Path(command) if command else None,
         ctest_command=Path(ctest) if ctest else None,
         source_dir=Path(source) if source else None,
         cmake_version=version,
@@ -216,23 +136,6 @@ def ctest_show_only(ctest: Path, build_dir: Path, *, timeout: float = 30.0) -> s
     return json.dumps(_replace_in_strings(document, spellings, str(build_dir)), indent=2) + "\n"
 
 
-def data_version_for_line(version_tuple: tuple[int, int, int]) -> DataVersion | None:
-    """Instrumentation data version a CMake release line writes, by convention."""
-    line = version_tuple[:2]
-    if line < MINIMUM_VERSION:
-        return None
-    return _DATA_VERSION_BY_LINE.get(line, _LATEST_KNOWN_DATA_VERSION)
-
-
-def _data_version(reported: object, version_tuple: tuple[int, int, int]) -> DataVersion | None:
-    """Prefer the data version CMake reports; fall back to the release line."""
-    data_version = _as_json(_as_json(reported).get("dataVersion"))
-    major, minor = data_version.get("major"), data_version.get("minor")
-    if isinstance(major, int) and isinstance(minor, int):
-        return DataVersion(major=major, minor=minor)
-    return data_version_for_line(version_tuple)
-
-
 def _internal_entries(cache_text: str) -> dict[str, str]:
     """Collect ``NAME:INTERNAL=value`` lines of a cache file."""
     pattern = re.compile(r"^([A-Za-z0-9_-]+):INTERNAL=(.*)$")
@@ -263,11 +166,3 @@ def _run(cmake: Path, *arguments: str, timeout: float) -> str:
         detail = completed.stderr.strip() or f"exit code {completed.returncode}"
         raise CMakeToolError(f"{' '.join(command)} failed: {detail}")
     return completed.stdout
-
-
-def _as_json(value: object) -> dict[str, object]:
-    """Treat a parsed JSON value as an object, or as empty when it is not one."""
-    if isinstance(value, dict):
-        # JSON object keys are always strings; the cast only tells the type checker so.
-        return cast(dict[str, object], value)
-    return {}

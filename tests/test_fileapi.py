@@ -8,14 +8,11 @@ from pathlib import Path
 import pytest
 
 from longpole.cmake.fileapi import (
-    CLIENT,
     backtrace,
     codemodel_paths,
-    query_path,
     read_reply,
     reply_dir,
     target_graph,
-    write_query,
 )
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json
@@ -24,15 +21,6 @@ from longpole.run import Frame
 from tests.conftest import BuiltChain, make_project
 from tests.support.cmake import CMakeProject, InstrumentationQuery
 from tests.support.text import normalize
-
-
-def test_write_query_is_idempotent_and_asks_for_codemodel_and_toolchains(tmp_path: Path) -> None:
-    """The query file lands under our client directory and rewriting it changes nothing."""
-    first = write_query(tmp_path / "build")
-    second = write_query(tmp_path / "build")
-    assert first == second == query_path(tmp_path / "build")
-    requests = json.loads(first.read_text(encoding="utf-8"))["requests"]
-    assert {(r["kind"], r["version"]) for r in requests} == {("codemodel", 2), ("toolchains", 1)}
 
 
 def test_no_reply_directory_means_no_reply(tmp_path: Path) -> None:
@@ -56,7 +44,7 @@ BACKTRACE_GRAPH: Json = {
 
 
 def _write_reply(
-    build_dir: Path, *, with_client: bool = True, configurations: tuple[str, ...] = ("",)
+    build_dir: Path, *, answered: bool = True, configurations: tuple[str, ...] = ("",)
 ) -> Path:
     """Write a hand-made File API reply with two targets, ``app`` depending on ``lib``.
 
@@ -118,14 +106,10 @@ def _write_reply(
         ],
     }
     answers: Json = {
-        "query.json": {
-            "responses": [
-                {"kind": "codemodel", "jsonFile": "codemodel-v2.json"},
-                {"kind": "toolchains", "jsonFile": "toolchains-v1.json"},
-            ]
-        }
+        "codemodel-v2": {"kind": "codemodel", "jsonFile": "codemodel-v2.json"},
+        "toolchains-v1": {"kind": "toolchains", "jsonFile": "toolchains-v1.json"},
     }
-    index: Json = {"reply": {CLIENT: answers} if with_client else {}}
+    index: Json = {"reply": answers if answered else {}}
     for name, document in [
         ("target-lib.json", lib),
         ("target-app.json", app),
@@ -142,9 +126,9 @@ def _roots() -> PathRoots:
     return PathRoots.of(build_dir="/build", source_root="/src")
 
 
-def test_reply_for_another_client_only_is_no_reply(tmp_path: Path) -> None:
-    """An index that does not mention our client means CMake never saw our query."""
-    _write_reply(tmp_path, with_client=False)
+def test_an_index_without_the_codemodel_is_no_reply(tmp_path: Path) -> None:
+    """An index that lists no codemodel means CMake never saw the query."""
+    _write_reply(tmp_path, answered=False)
     assert read_reply(reply_dir(tmp_path)) is None
 
 
@@ -329,7 +313,7 @@ def test_query_written_after_generate_is_answered_by_the_next_configure(
     chain.configure()
     assert read_reply(reply_dir(chain.build_dir)) is None
 
-    write_query(chain.build_dir)
+    chain.write_file_api_query()
     assert read_reply(reply_dir(chain.build_dir)) is None
 
     chain.configure()
@@ -413,7 +397,7 @@ def test_real_interface_library_is_a_node_and_the_generator_looks_through_it(
 ) -> None:
     """Every edge ends at a node, and an app that links an interface library depends on its deep."""
     project = make_project("interface", tmp_path, cmake_binary)
-    write_query(project.build_dir)
+    project.write_file_api_query()
     project.configure()
     reply = read_reply(reply_dir(project.build_dir))
     assert reply is not None

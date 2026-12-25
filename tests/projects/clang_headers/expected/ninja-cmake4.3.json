@@ -21,7 +21,7 @@
       "status": "ok",
       "version": "<version>",
       "warnings": [
-        "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; `longpole enable` already asks for compileTrace"
+        "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; the CMake module already asks for compileTrace"
       ]
     }
   ],

@@ -8,8 +8,6 @@ hook delivers, and shows what actually gated it.
 │ analyze       Analyze a build: totals, critical path, parallelism, sizes, tests.                 │
 │ capture       Store what an instrumentation index delivers; CMake runs this at each hook.        │
 │ cmake-module  Print the CMake module that records a build tree through include(longpole).        │
-│ disable       Switch CMake instrumentation off for a build tree.                                 │
-│ enable        Switch CMake instrumentation on for a build tree.                                  │
 │ export        Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.  │
 │ store         List the store; 'store show' prints an operation, 'store prune' deletes.           │
 │ --help (-h)   Display this message and exit.                                                     │
@@ -35,8 +33,6 @@ from longpole.commands import (
     analyze,
     capture,
     cmake_module,
-    disable,
-    enable,
     export,
     store,
 )
@@ -61,8 +57,6 @@ app = App(
     default_parameter=Parameter(negative="", show_default=False, show_choices=False),
 )
 """The commands. Nothing here exits the process or prints errors; :func:`main` does both."""
-app.command(enable.enable)
-app.command(disable.disable)
 app.command(capture.capture)
 app.command(analyze.analyze)
 app.command(export.export)

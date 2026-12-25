@@ -146,7 +146,7 @@ def test_an_empty_run_gives_zeros_and_the_no_build_hint() -> None:
     assert (data.sessions, data.phases, data.slowest_targets) == ((), (), ())
     assert data.hints == (core_summary.NO_BUILD_HINT,)
     hint = normalize(core_summary.NO_BUILD_HINT)
-    for cause in ("PATH", "configured before `longpole enable`", "--store"):
+    for cause in ("a line that starts with 'longpole:'", "--store"):
         assert cause in hint
 
 

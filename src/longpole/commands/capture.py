@@ -49,14 +49,14 @@ def capture(
     test runs and installs, and copy each into the store under the configure that
     generated the build system, with the files the snippets point at, the File API
     reply after a configure and the tests ctest lists after a configure and a
-    build. Registered as the callback by 'longpole enable' or by the CMake module
-    'longpole cmake-module' prints; either puts the store and the labels on its
-    command line. Rarely capture by hand. One line per stored operation goes to
-    standard error. What could not be stored, such as a missing trace file or a
-    build of a tree configured before recording started, is a warning. A snippet
-    that is already gone ends the capture with exit code 1 before anything is
-    stored. A snippet that vanishes while it is copied also ends it with exit
-    code 1, and the operations stored before it stay.
+    build. Registered as the callback by the CMake module 'longpole cmake-module'
+    prints, which puts the store and the labels on its command line. Rarely
+    capture by hand. One line per stored operation goes to standard error. What
+    could not be stored, such as a missing trace file or a build of a tree
+    configured before recording started, is a warning. A snippet that is already
+    gone ends the capture with exit code 1 before anything is stored. A snippet
+    that vanishes while it is copied also ends it with exit code 1, and the
+    operations stored before it stay.
 
     Args:
         store: Store to write to.

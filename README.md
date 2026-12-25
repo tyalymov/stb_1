@@ -32,65 +32,15 @@ pip install git+https://github.com/tyalymov/longpole
 ```
 
 You need Python 3.11 or newer and CMake 4.3 or newer on the machine that
-builds; `longpole enable` warns when the tree's CMake is older (the one on
-PATH, for a tree not configured yet).
+builds; the CMake module warns when the tree's CMake is older.
 
 Plugins from other packages go into the same environment. For example:
 `uv tool install git+https://github.com/tyalymov/longpole --with acme-longpole`.
 
 ## Record a build
 
-There are two ways to record. Use one for each build tree. `longpole enable`
-refuses a tree that the module records. The module stays off on a tree that
-`longpole enable` records, and says so in a status line.
-
-### With `longpole enable`
-
-Nothing in the project changes. Run it once, before you configure the tree:
-
-```sh
-longpole enable build        # build is the build directory; it may not exist yet
-
-cmake -S . -B build -G Ninja
-cmake --build build
-```
-
-```
-enabled: build/.cmake/instrumentation/v1/query/longpole.json
-```
-
-`longpole disable build` undoes it.
-
-- The callback stores what CMake records in the store given with
-  `--store`. It defaults to `.longpole` in the current directory, so run the
-  later commands from the same place and add `.longpole/` to your
-  `.gitignore`.
-- A tree that was configured before `enable` records nothing until you run
-  `cmake` on it again. The callback says so after each build.
-- A plain `ninja` or `make` in the build tree is recorded, but it reaches the
-  store only when the next `cmake` or `ctest` command fires a hook. Until
-  then `analyze` does not see it.
-- The query is written for the CMake that configured the tree. If you
-  configure the tree later with another CMake, run `longpole enable` again.
-- The callback is a bare `longpole capture`, found on the `PATH` of whatever
-  runs `cmake`. An IDE or a runner with its own environment may not have it.
-  CMake then prints only `no such file or directory` and records nothing.
-
-A CI job states once where the store is and which labels to add:
-
-```sh
-longpole enable build --store "$RUNNER_TEMP/longpole" \
-  --label "sha:$GITHUB_SHA" --label "ci:$GITHUB_RUN_ID"
-```
-
-The store, made absolute, and the labels are written into the callback, so
-it never has to work out where to write.
-
-### With the CMake module
-
 The project carries a copy of a CMake module, and every configure of the
-tree is recorded with no `enable` step. Write the module once and keep it in
-the repository:
+tree is recorded. Write the module once and keep it in the repository:
 
 ```sh
 mkdir -p cmake
@@ -147,16 +97,18 @@ The module never breaks the build. When it cannot record, it gives one
 warning and registers nothing:
 
 ```
-CMake Warning at cmake/longpole.cmake:66 (message):
+CMake Warning at cmake/longpole.cmake:62 (message):
   longpole: disabled: longpole not found; install it or set
   LONGPOLE_EXECUTABLE
 ```
 
 The other reasons are CMake older than 4.3, the Visual Studio or Xcode
 generators, and a module that speaks another protocol than the installed
-longpole. Write the module again after you upgrade longpole. Because the
-module uses the path of the program it found, the `PATH` caveat of `enable`
-does not apply.
+longpole. Write the module again after you upgrade longpole.
+
+A plain `ninja` or `make` in the build tree is recorded, but it reaches the
+store only when the next `cmake` or `ctest` command fires a hook. Until then
+`analyze` does not see it.
 
 ## From the store to a report
 
@@ -170,8 +122,8 @@ The store keeps one folder per configure of the tree, named by the configure's
 time, and under it the configure, each build, each test run and each install,
 named by the time they started.
 
-The pipeline is `enable → capture → analyze → export`. You run `enable`
-once, CMake runs `capture` at every hook, and you run the other two:
+The pipeline is `capture → analyze → export`. CMake runs `capture` at every
+hook, and you run the other two:
 
 ```sh
 longpole analyze    # the newest build -> <key>/reports/<build>/report.json, and prints it
@@ -304,7 +256,6 @@ longpole analyze --build latest~1      # the report of the build before the last
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
 longpole export --markdown report.md   # a snapshot for a CI job summary
 longpole analyze --output-format json  # the report as JSON
-longpole disable build                 # stop recording a tree set up with enable
 longpole cmake-module --protocol       # the module protocol this longpole speaks
 ```
 
@@ -343,8 +294,6 @@ a build, and the graph the core and the plugins build, stay in memory;
   off.
 - With a multi-config generator, longpole reads the first configuration and
   warns about it.
-- A tree configured before you ran `enable` records nothing until you run
-  `cmake` on it again.
 - The critical path is a lower bound. Waits are modeled on Ninja. These are
   not modeled: the `DEPENDS` of a custom command, objects that come from an
   `OBJECT` library, and the `DEPENDS` and `FIXTURES` of a test. Makefiles

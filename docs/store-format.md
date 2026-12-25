@@ -125,7 +125,7 @@ One per operation, written last.
 | `format_version` | integer | `1` for this layout. A reader refuses any other number. |
 | `tool_version` | string | longpole version that stored the operation. |
 | `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`, ...). A plain `ninja` build arrives with the next hook. |
-| `labels` | array of strings | What `enable --label` or `LONGPOLE_LABELS` gave the callback. |
+| `labels` | array of strings | What `LONGPOLE_LABELS` gave the callback. |
 | `host` | object or null | The index's `staticSystemInformation` as CMake wrote it: OS, host name, processor, `numberOfLogicalCPU`, memory. |
 | `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. In `other/`, also the roles this longpole does not know. In a build of a plain `ninja` or `make` run without a `compile`, `link` or `custom` snippet, a note that either nothing was out of date or the steps reached an earlier hook before the run's `build` snippet and were dropped there (`docs/cmake-behaviors.md`, row 22). `analyze` copies the warnings of the operations it reads into the report. |
 
@@ -157,11 +157,10 @@ longpole's reading of the format against CMake's own description of it.
 ### configure/fileapi/
 
 A copy of `<build>/.cmake/api/v1/reply/`, taken with the newest configure of an
-index, right after CMake rewrote it. It answers the query that `enable` planted,
-or the module's `cmake_file_api(QUERY ...)`: codemodel version 2 (targets,
-dependencies, sources, artifacts) and toolchains version 1. The module's answer
-is a shared query: `codemodel-v2` is listed at the top of the reply index, not
-under `client-longpole`. `analyze` reads both forms
+index, right after CMake rewrote it. It answers the module's
+`cmake_file_api(QUERY ...)`: codemodel version 2 (targets, dependencies,
+sources, artifacts) and toolchains version 1. The query is a shared one, so
+`codemodel-v2` is listed at the top of the reply index, under no client
 (`docs/cmake-behaviors.md`, row 17). Builds carry no reply of their own: the
 graph a build ran on is the one of its key's configure. The toolchains object
 is kept for a person to read; no stage reads it.

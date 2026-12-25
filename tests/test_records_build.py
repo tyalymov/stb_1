@@ -24,11 +24,11 @@ def _records(store: Path, repo_root: Path | None = None) -> Run:
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_on_path: Path) -> None:
+def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_binary: Path) -> None:
     """With -ftime-trace each compile command points at its trace file in its operation."""
-    if cmake_version_of(cmake_on_path)[:2] < (4, 4):
+    if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
-    project = make_project("chain", tmp_path, cmake_on_path)
+    project = make_project("chain", tmp_path, cmake_binary)
     store = tmp_path / "store"
     project.configure(*recording_options(store), *clang_with_traces())
     project.build()
@@ -46,9 +46,9 @@ def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_on_path: Path)
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_on_path: Path) -> None:
+def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_binary: Path) -> None:
     """``ctest -N`` after the real run is flagged by CMake's showOnly and left out."""
-    project = make_project("workflow", tmp_path, cmake_on_path)
+    project = make_project("workflow", tmp_path, cmake_binary)
     store = tmp_path / "store"
     project.configure(*recording_options(store))
     project.build()
@@ -79,12 +79,12 @@ def _classified(run: Run) -> tuple[RootedPath, RootedPath, RootedPath]:
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
-    tmp_path: Path, cmake_on_path: Path
+    tmp_path: Path, cmake_binary: Path
 ) -> None:
     """-S and -B spelled through a symlink classify like the real directories."""
     real = tmp_path / "real"
     real.mkdir()
-    project = make_project("workflow", real, cmake_on_path)
+    project = make_project("workflow", real, cmake_binary)
     (tmp_path / "link").symlink_to(real)
     linked = replace(
         project, source_dir=tmp_path / "link" / "source", build_dir=tmp_path / "link" / "build"
@@ -103,10 +103,10 @@ def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_build_directory_inside_the_source_tree_is_build(
-    tmp_path: Path, cmake_on_path: Path
+    tmp_path: Path, cmake_binary: Path
 ) -> None:
     """The longest root wins: files of ``<source>/build`` are build, the rest source."""
-    project = make_project("workflow", tmp_path, cmake_on_path)
+    project = make_project("workflow", tmp_path, cmake_binary)
     inside = replace(project, build_dir=project.source_dir / "build")
     run = _built(inside, tmp_path / "store")
     assert _classified(run) == (
@@ -118,9 +118,9 @@ def test_a_build_directory_inside_the_source_tree_is_build(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_repo_root_moves_source_paths_of_a_real_build(tmp_path: Path, cmake_on_path: Path) -> None:
+def test_repo_root_moves_source_paths_of_a_real_build(tmp_path: Path, cmake_binary: Path) -> None:
     """With a repo root above the project, source paths gain the project's directory name."""
-    project = make_project("workflow", tmp_path, cmake_on_path)
+    project = make_project("workflow", tmp_path, cmake_binary)
     run = _built(project, tmp_path / "store", tmp_path)
     assert run.header.source_root == str(tmp_path.resolve())
     assert _classified(run) == (
