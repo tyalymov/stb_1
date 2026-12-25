@@ -1,4 +1,8 @@
-"""The clang_headers fixture, built by Clang, goes through every stage with the clang plugin."""
+"""The clang_headers test project, built by Clang, goes through every stage with the clang plugin.
+
+The e2e reports show only the plugin's status. These tests check what the
+plugin adds to the graph: discovered reads of headers and ``ext.clang``.
+"""
 
 from __future__ import annotations
 
@@ -32,7 +36,7 @@ def _is_compile(node: object) -> bool:
 
 @dataclass(frozen=True, kw_only=True)
 class Built:
-    """One build of the fixture, analyzed with ``clang``.
+    """One build of the test project, analyzed with ``clang``.
 
     Attributes:
         store: The store the build was recorded in.
@@ -100,7 +104,7 @@ def _build(
 
 @pytest.fixture
 def built(tmp_path: Path, cmake_on_path: Path, capsys: pytest.CaptureFixture[str]) -> Built:
-    """The fixture at granularity 0, as the project sets it."""
+    """The test project at granularity 0, as it sets itself."""
     return _build(tmp_path, cmake_on_path, capsys)
 
 

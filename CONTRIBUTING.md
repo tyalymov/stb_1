@@ -219,8 +219,11 @@ Where tests go (a convention):
   exporter, such as `test_core_terminal.py`. They are driven through
   `tests/support/reports.py` and `tests/support/runs.py`.
 - `tests/test_clang_*.py` for the `clang` plugin.
-- `tests/test_fixture_<name>.py` for end-to-end tests on
-  `tests/projects/<name>`.
+- `tests/e2e/` for the end-to-end matrix: one test builds each
+  combination of `tests/projects/<name>/case.toml` and compares its outputs
+  with the expected files.
+- `tests/test_<module>_build.py`, such as `test_records_build.py`, for checks
+  on real builds that the expected reports cannot show.
 - `tests/test_cmake_behaviors.py` for observed CMake facts. A new fact gets a
   dated row in `docs/cmake-behaviors.md` and a test there.
 
@@ -252,7 +255,7 @@ Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`
   newer, from `LONGPOLE_CMAKE` or `PATH`.
 - `slow`: the test runs whole builds. Deselect with `-m 'not slow'`.
 - A test that needs a newer CMake line skips itself on `cmake_version_of`, as
-  `tests/test_fixture_clang.py` does for CMake 4.4.
+  `tests/test_clang_build.py` does for CMake 4.4.
 
 ## Comments and text
 
