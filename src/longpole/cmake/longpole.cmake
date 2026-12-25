@@ -64,15 +64,25 @@ function(_longpole_register)
     message(WARNING "longpole: disabled: longpole not found; install it or set LONGPOLE_EXECUTABLE")
     return()
   endif()
-  file(TO_CMAKE_PATH "${LONGPOLE_EXECUTABLE}" executable)
+  # cmake_path(SET), since file(TO_CMAKE_PATH) reads a colon as a list separator.
+  cmake_path(SET executable "${LONGPOLE_EXECUTABLE}")
 
   if(LONGPOLE_STORE STREQUAL "")
     set(store .longpole)
   else()
     set(store "${LONGPOLE_STORE}")
   endif()
-  file(TO_CMAKE_PATH "${store}" store)
+  cmake_path(SET store "${store}")
   cmake_path(ABSOLUTE_PATH store BASE_DIRECTORY "${CMAKE_BINARY_DIR}" NORMALIZE)
+
+  # The callback is a list, so a semicolon would split the program or the store in two.
+  # Labels are a list themselves and cannot hold one.
+  foreach(value IN ITEMS "${executable}" "${store}")
+    if(value MATCHES ";")
+      message(WARNING "longpole: disabled: ${value} has a semicolon in it, which cannot go into the callback")
+      return()
+    endif()
+  endforeach()
 
   # CMake quotes an argument with a space in it; a quote inside one would end that early,
   # a backslash is dropped, and a tab or newline splits the argument.

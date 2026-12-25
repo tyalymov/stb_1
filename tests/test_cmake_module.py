@@ -178,6 +178,10 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     assert [store.manifest(op).hook for op in operations] == ["postGenerate", "postCMakeBuild"]
     assert {store.manifest(op).labels for op in operations} == {("sha:1", "ci:a b")}
     assert fileapi.read_reply(operations[0].path / "fileapi") is not None
+    # The module asks for the toolchains too; the stored reply index names their file.
+    (reply_index,) = (operations[0].path / "fileapi").glob("index-*.json")
+    toolchains = json.loads(reply_index.read_text("utf-8"))["reply"]["toolchains-v1"]
+    assert toolchains["jsonFile"].startswith("toolchains-v1-")
 
 
 def _disabled(project: CMakeProject, *args: str, executable: Path | None = LONGPOLE) -> str:
@@ -264,6 +268,37 @@ def test_module_refuses_a_label_it_cannot_pass_to_the_callback(
 
 @pytest.mark.cmake
 @pytest.mark.slow
+@pytest.mark.parametrize(
+    ("bad", "refusal"),
+    [
+        ('a"b', "a quote, a backslash or a whitespace"),
+        ("a\\b", "a quote, a backslash or a whitespace"),
+        ("a;b", "a semicolon"),
+    ],
+    ids=["quote", "backslash", "semicolon"],
+)
+def test_module_refuses_a_store_it_cannot_pass_to_the_callback(
+    module_project: CMakeProject, bad: str, refusal: str
+) -> None:
+    """The store goes into the callback like a label, and a semicolon would split it in two."""
+    said = _disabled(module_project, f"-DLONGPOLE_STORE={bad}")
+    assert f"has {refusal}" in said
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_module_refuses_an_executable_with_a_semicolon(
+    module_project: CMakeProject, tmp_path: Path
+) -> None:
+    """CMake would split the program path of the callback at the semicolon."""
+    home = tmp_path / "a;b"
+    home.mkdir()
+    said = _disabled(module_project, executable=_stub(home, "exit 0"))
+    assert "has a semicolon in it" in said
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
 def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
     module_project: CMakeProject,
 ) -> None:
@@ -319,7 +354,8 @@ def test_module_records_with_spaces_in_the_executable_and_the_store(
     home = tmp_path / "a b"
     home.mkdir()
     wrapper = _stub(home, f'exec "{LONGPOLE}" "$@"')
-    store = tmp_path / "s t" / "store"
+    # The colon too: file(TO_CMAKE_PATH) would read it as a list separator.
+    store = tmp_path / "s t:u" / "store"
 
     _configure(module_project, f"-DLONGPOLE_STORE={store}", executable=wrapper)
     module_project.build()
