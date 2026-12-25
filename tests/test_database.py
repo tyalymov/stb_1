@@ -174,6 +174,20 @@ def test_a_read_only_report_refuses_any_write(report: Path) -> None:
     assert conn.execute("SELECT build FROM meta").fetchone() == (None,)
 
 
+@pytest.mark.parametrize("sql", ["VACUUM INTO 'copy.db'", "ATTACH 'copy.db' AS copy"])
+def test_a_read_only_report_creates_no_other_file(
+    report: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sql: str
+) -> None:
+    """Both need a second database on the connection, and a read-only one may attach none."""
+    monkeypatch.chdir(tmp_path)
+    conn = database.open_read_only(report)
+    with pytest.raises(Exception, match="too many attached databases"):
+        conn.execute(sql)
+    with pytest.raises(QueryError, match="a query may only read"):
+        database.read(conn, sql)
+    assert not (tmp_path / "copy.db").exists()
+
+
 def test_a_missing_report_is_refused(tmp_path: Path) -> None:
     """Opening read-only creates nothing."""
     with pytest.raises(ReportFormatError, match=r"nothing\.db does not exist"):

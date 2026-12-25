@@ -1,16 +1,19 @@
 """The report database: the one module that knows the engine is SQLite.
 
 A report is one SQLite file whose tables are described in ``schema.sql``, next
-to this module. Everything else in longpole writes and reads it through
-plain DB-API calls with portable SQL, and gets what is particular to SQLite
-from here:
+to this module. Everything else in longpole writes it with ``execute`` and
+``executemany`` on the connection and SQL that avoids what only SQLite has,
+and gets what is particular to SQLite from here:
 
 - foreign keys, which SQLite enforces only when each connection asks;
 - transactions and savepoints, opened explicitly, since the connection runs
   with ``isolation_level=None`` and Python starts none by itself;
-- a read-only open for the ``query`` command, which runs any SQL a user gives;
-- :func:`read`, which lets a statement read and nothing else, for plugins
-  that must not change the facts or end the transaction around them.
+- :func:`read`, which lets a statement read and nothing else. Plugins read
+  through it, so they cannot change the facts or end the transaction around
+  them, and so does the ``query`` command, which runs any SQL a user gives;
+- a read-only open for ``query``, the second line behind :func:`read`: SQLite
+  refuses to write the report, and the connection may attach no database,
+  so neither ``ATTACH`` nor ``VACUUM INTO`` can create another file.
 
 Example, with the values a first report gets:
 
@@ -42,10 +45,10 @@ SCHEMA_VERSION: Final = 1
 
 _SCHEMA: Final = Path(__file__).with_name("schema.sql")
 
-Connection = sqlite3.Connection
-"""An open report; callers write through its DB-API ``execute`` and ``executemany``."""
+Connection: TypeAlias = sqlite3.Connection
+"""An open report; callers write through its ``execute`` and ``executemany``."""
 
-IntegrityError = sqlite3.IntegrityError
+IntegrityError: TypeAlias = sqlite3.IntegrityError
 """What a write that breaks a constraint of the schema raises."""
 
 Value: TypeAlias = int | float | str | bytes | None
@@ -106,7 +109,10 @@ def create(path: Path) -> Connection:
 
 
 def open_read_only(path: Path) -> Connection:
-    """Open an existing report so that no statement can change the file.
+    """Open an existing report so that no statement can change it or create another file.
+
+    SQLite refuses every write to the file, and the connection may attach no
+    database, which ``ATTACH`` and ``VACUUM INTO`` need.
 
     Raises:
         ReportFormatError: ``path`` does not exist, is not a SQLite file, has no
@@ -115,6 +121,7 @@ def open_read_only(path: Path) -> Connection:
     if not path.is_file():
         raise ReportFormatError(f"{path} does not exist")
     conn = _connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    conn.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
     try:
         row = conn.execute("SELECT schema_version FROM meta").fetchone()
     except sqlite3.Error as exc:
@@ -170,15 +177,16 @@ def read(conn: Connection, sql: str, params: Sequence[Value] = ()) -> Result:
         QueryError: The statement is refused, is not valid SQL, names what the
             schema does not have, or is more than one statement.
     """
-    refused: list[int] = []
+    refused = False
 
     def authorize(action: int, arg1: str | None, *_: str | None) -> int:
+        nonlocal refused
         allowed = action in _READ_ACTIONS or (
             action == sqlite3.SQLITE_PRAGMA and arg1 in _SCHEMA_PRAGMAS
         )
         if allowed:
             return sqlite3.SQLITE_OK
-        refused.append(action)
+        refused = True
         return sqlite3.SQLITE_DENY
 
     conn.set_authorizer(authorize)
