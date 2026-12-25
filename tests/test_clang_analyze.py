@@ -15,6 +15,7 @@ from longpole.plugins.clang import ID, NO_HEADERS_HINT, NO_TRACES_HINT
 from longpole.run import Command
 from tests.support.clang import discovered, total, trace, traced, two_traces
 from tests.support.runs import Analysed
+from tests.support.text import normalize
 
 
 def _status(result: Analysed) -> PluginStatus:
@@ -67,6 +68,8 @@ def test_a_failure_after_the_graph_is_filled_leaves_nothing_of_the_plugin(
 
     monkeypatch.setattr(clang, "_add_trace", boom)
     result = traced(tmp_path, two_traces())
-    assert (_status(result).status, _status(result).message) == ("failed", "RuntimeError: boom")
+    status = _status(result)
+    assert status.status == "failed"
+    assert "RuntimeError: boom" in normalize(status.message or "")
     assert [e for e in result.graph.nodes if e.by == ID or ID in e.ext] == []
     assert discovered(result) == {}

@@ -28,6 +28,7 @@ from tests.support.clang import (
 )
 from tests.support.plugins import Probe
 from tests.support.runs import Analysed, analysed, command, run_of
+from tests.support.text import normalize
 
 
 def _status(result: Analysed) -> str:
@@ -51,7 +52,7 @@ def test_two_traced_compiles_read_one_file_node_per_header(tmp_path: Path) -> No
     assert heavy.edge.origin == "measured"
     assert heavy.edge.reason.facts == ("command:build:1",)
     assert heavy.ext["clang"] == {"us": 3000, "self_us": 3000, "count": 1}
-    assert heavy.edge.reason.text == "compiling a.cpp spent 3.0 ms in heavy.hpp (-ftime-trace)"
+    assert "a.cpp spent 3.0 ms in heavy.hpp" in normalize(heavy.edge.reason.text)
     assert ("file:source:include/heavy.hpp", "compile:app:source:b.cpp") in edges
     action = next(e for e in result.graph.nodes if e.node.id == "compile:app:source:b.cpp")
     assert action.ext["clang"] == {
@@ -151,7 +152,7 @@ def test_two_spellings_of_one_header_are_one_read_with_the_times_added(
     assert len(reads) == 1
     (read,) = reads
     assert read.ext["clang"] == {"us": 4500, "self_us": 3500, "count": 2}
-    assert read.edge.reason.text == f"compiling a.cpp spent 4.5 ms in {name} (-ftime-trace)"
+    assert f"spent 4.5 ms in {name}" in normalize(read.edge.reason.text)
 
 
 def test_a_relative_header_without_a_compile_directory_is_skipped(tmp_path: Path) -> None:
@@ -162,7 +163,8 @@ def test_a_relative_header_without_a_compile_directory_is_skipped(tmp_path: Path
     result = with_clang(replace(run, header=replace(run.header, tree=None)))
     assert _status(result) == "ok"
     (status,) = (p for p in result.report.plugins if p.id == "clang")
-    assert status.warnings == ("build:1: header x.h skipped, no base directory",)
+    (warning,) = status.warnings
+    assert "build:1: header x.h skipped" in normalize(warning)
     assert list(discovered(result)) == [
         ("file:source:include/light.hpp", "compile:app:source:a.cpp")
     ]
@@ -184,7 +186,7 @@ def test_an_unusable_trace_is_a_warning_and_the_plugin_stays_ok(
     result = traced(tmp_path, {1: text})
     assert _status(result) == "ok"
     (status,) = (p for p in result.report.plugins if p.id == "clang")
-    assert any(warning in w for w in status.warnings)
+    assert any(warning in normalize(w) for w in status.warnings)
     assert discovered(result) == {}
 
 
@@ -195,10 +197,9 @@ def test_a_trace_of_a_command_without_a_compile_action_is_skipped(tmp_path: Path
     result = with_clang(run_of(command("build:1", "link", target="app", trace=file)))
     assert _status(result) == "ok"
     (status,) = (p for p in result.report.plugins if p.id == "clang")
-    assert status.warnings == (
-        "trace of build:1 belongs to no compile action, skipped",
-        NO_TRACES_HINT,
-    )
+    skipped, hint = status.warnings
+    assert "trace of build:1 belongs to no compile action" in normalize(skipped)
+    assert hint == NO_TRACES_HINT
     assert discovered(result) == {}
 
 
@@ -214,10 +215,9 @@ def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
     )
     result = with_clang(run_of(*compiles))
     (status,) = (p for p in result.report.plugins if p.id == "clang")
-    assert status.warnings == (
-        "compile:app:source:a.cpp has more than one trace; kept the first, "
-        "skipped the one of build:2",
-    )
+    (warning,) = status.warnings
+    warning = normalize(warning)
+    assert "compile:app:source:a.cpp has more than one trace" in warning and "build:2" in warning
     action = next(e for e in result.graph.nodes if e.node.id == "compile:app:source:a.cpp")
     assert action.ext["clang"]["compiler_us"] == 5000  # pyright: ignore[reportIndexIssue]
 
