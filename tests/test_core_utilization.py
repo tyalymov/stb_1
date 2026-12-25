@@ -15,6 +15,7 @@ from longpole.run import Run, SessionKind
 from tests.support.reports import EPOCH_MS, report_of, sample_run, session, validate_report
 from tests.support.runs import command, run_of
 from tests.support.schemas import report_errors
+from tests.support.text import normalize
 
 
 def _read(report: Report) -> cu.UtilizationData:
@@ -79,8 +80,9 @@ def test_the_sample_build_is_serial_on_eight_cores() -> None:
     assert build.peak_parallelism == 1
     assert build.average_parallelism == 1.0
     assert build.tail_share == 1.0
-    assert "At most 1 of 8 cores" in build.recommendation
-    assert "100% of the active time ran a single command" in build.recommendation
+    recommendation = normalize(build.recommendation)
+    assert "At most 1 of 8 cores" in recommendation
+    assert "100% of the active time ran a single command" in recommendation
 
 
 def test_each_session_that_ran_work_has_an_entry_but_configure_has_none() -> None:
@@ -97,14 +99,14 @@ def test_the_core_count_is_the_one_cmake_reported_for_the_host() -> None:
     assert _only(replace(run, sessions=(twelve,))).cpu_count == 12
     without = _only(replace(run, sessions=(replace(recorded, host=None),)))
     assert without.cpu_count is None
-    assert without.recommendation.startswith("Peak 1 concurrent commands")
+    assert "Peak 1 concurrent commands" in normalize(without.recommendation)
 
 
 def test_a_peak_at_the_core_count_says_more_jobs_would_not_help() -> None:
     """Eight commands at once on eight cores means hardware is the limit."""
     result = _only(_build(*[(0, 10)] * 8))
     assert result.peak_parallelism == 8
-    assert "more jobs would not help" in result.recommendation
+    assert "more jobs would not help" in normalize(result.recommendation)
 
 
 def test_a_session_of_wrappers_or_instant_commands_has_no_entry() -> None:

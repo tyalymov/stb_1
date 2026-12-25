@@ -14,6 +14,7 @@ from longpole.run import Run
 from tests.support.reports import failing, report_of, sample_run, validate_report, without_session
 from tests.support.runs import listed_test
 from tests.support.schemas import report_errors
+from tests.support.text import normalize
 
 
 def _data(run: Run, *, top: int = 10) -> core_summary.SummaryData:
@@ -144,8 +145,9 @@ def test_an_empty_run_gives_zeros_and_the_no_build_hint() -> None:
     )
     assert (data.sessions, data.phases, data.slowest_targets) == ((), (), ())
     assert data.hints == (core_summary.NO_BUILD_HINT,)
+    hint = normalize(core_summary.NO_BUILD_HINT)
     for cause in ("PATH", "configured before `longpole enable`", "--store"):
-        assert cause in core_summary.NO_BUILD_HINT
+        assert cause in hint
 
 
 def test_a_build_without_configure_gets_the_configure_hint() -> None:
