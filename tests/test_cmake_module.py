@@ -1,9 +1,10 @@
-"""`longpole cmake-module` and the protocol check `capture` makes for a CMake module."""
+"""The CMake module that records a build tree, and the protocol check `capture` makes for it."""
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -14,12 +15,12 @@ import pytest
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.commands.capture import MODULE_PROTOCOL
-from longpole.commands.cmake_module import module_text
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import (
     EVERY_HOOK,
     LONGPOLE,
+    MODULE,
     CMakeProject,
     data_minor,
     instrumentation_options,
@@ -30,29 +31,15 @@ from tests.support.tools import missing_tool, require_tool
 NO_QUERY = "no .cmake/instrumentation/v1/query/generated and no .cmake/api"
 
 
-def test_cmake_module_prints_the_packaged_text(capsys: pytest.CaptureFixture[str]) -> None:
-    """The command prints the file that ships in the wheel, unchanged."""
-    assert main(["cmake-module"]) == 0
-    # Compared as written: the output is saved as a file CMake reads, where a
-    # line break ends a comment and so changes what the module does.
-    assert capsys.readouterr().out == module_text()
-
-
-def test_module_text_holds_the_protocol_the_command_reports() -> None:
-    """The module compares its own literal with `--protocol`; the two cannot drift apart."""
-    assert f"set(protocol {MODULE_PROTOCOL})" in normalize(module_text())
-
-
-def test_protocol_flag_prints_the_number_alone(capsys: pytest.CaptureFixture[str]) -> None:
-    """The module compares this line with its own number, so it holds nothing else."""
-    assert main(["cmake-module", "--protocol"]) == 0
-    assert normalize(capsys.readouterr().out) == str(MODULE_PROTOCOL)
+def test_module_text_holds_the_protocol_capture_speaks() -> None:
+    """The module passes its own literal to capture; the two cannot drift apart."""
+    assert f"set(protocol {MODULE_PROTOCOL})" in normalize(MODULE.read_text("utf-8"))
 
 
 def test_capture_from_a_module_of_another_protocol_stores_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The refusal comes before the index is read, and names the command that writes the module."""
+    """The refusal comes before the index is read, and names the module file to copy."""
     store = tmp_path / "store"
     index = tmp_path / "missing-index.json"
     other = MODULE_PROTOCOL + 1
@@ -62,7 +49,7 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
     err = normalize(capsys.readouterr().err)
     assert code == 1
     assert f"module protocol {other} in the callback" in err
-    assert "longpole cmake-module" in err
+    assert f"copy {MODULE} into the project" in err
     assert not store.exists()
 
 
@@ -103,11 +90,11 @@ def test_capture_from_a_module_of_this_protocol_stores_the_build(
 
 @pytest.fixture
 def module_project(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
-    """The ``module`` test project with the module written into it the way a user does."""
+    """The ``module`` test project with the module copied into it the way a user does."""
     project = make_project("module", tmp_path, cmake_binary)
     cmake_dir = project.source_dir / "cmake"
     cmake_dir.mkdir()
-    (cmake_dir / "longpole.cmake").write_text(module_text(), encoding="utf-8")
+    shutil.copy(MODULE, cmake_dir / "longpole.cmake")
     return project
 
 
@@ -157,7 +144,7 @@ def _callback(project: CMakeProject) -> str:
 
 
 def _stub(directory: Path, body: str) -> Path:
-    """A program that stands in for longpole and answers the protocol query with ``body``."""
+    """A program named longpole that runs the shell commands ``body``."""
     path = directory / "longpole"
     path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
@@ -241,25 +228,25 @@ def test_module_warns_about_a_longpole_that_is_gone(module_project: CMakeProject
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_module_warns_about_a_longpole_of_another_protocol(
-    module_project: CMakeProject, tmp_path: Path
+def test_a_module_of_another_protocol_fails_at_the_first_hook(
+    module_project: CMakeProject,
 ) -> None:
-    """A longpole that speaks another protocol is named, with the command that fixes the module."""
-    stub = _stub(tmp_path, "echo 999")
-    said = _disabled(module_project, f"-DLONGPOLE_EXECUTABLE={stub}")
-    assert "speaks module protocol 999" in said
-    assert "longpole cmake-module >" in said
+    """The module registers the callback, and capture refuses it at each hook and stores nothing.
 
+    Configure and build still succeed: CMake prints what a failed callback said and goes on.
+    """
+    module = module_project.source_dir / "cmake" / "longpole.cmake"
+    text = module.read_text("utf-8")
+    module.write_text(
+        text.replace(f"set(protocol {MODULE_PROTOCOL})", "set(protocol 999)"), encoding="utf-8"
+    )
 
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_module_warns_about_a_longpole_without_the_protocol_query(
-    module_project: CMakeProject, tmp_path: Path
-) -> None:
-    """A longpole that fails the protocol query is named with its exit status and its complaint."""
-    stub = _stub(tmp_path, "echo 'no such command' >&2; exit 2")
-    said = _disabled(module_project, f"-DLONGPOLE_EXECUTABLE={stub}")
-    assert "failed (2): no such command" in said
+    said = _configure(module_project)
+    assert "recording into" in said
+    assert "module protocol 999 in the callback" in said
+    built = module_project.build()
+    assert "module protocol 999 in the callback" in normalize(built.stdout + built.stderr)
+    assert not (module_project.build_dir / ".longpole").exists()
 
 
 @pytest.mark.cmake
@@ -313,7 +300,7 @@ def test_module_finds_a_longpole_that_moved(module_project: CMakeProject, tmp_pa
     new = tmp_path / "new"
     old.mkdir()
     new.mkdir()
-    stub = _stub(old, "echo 1")
+    stub = _stub(old, "exit 0")
     assert "recording into" in _configure(module_project, executable=stub)
 
     stub.rename(new / "longpole")
@@ -340,9 +327,9 @@ def test_module_records_with_spaces_in_the_executable_and_the_store(
 
 
 def _write_copy(source: Path) -> None:
-    """Write the module into ``source``/cmake and include it, as a project does."""
+    """Copy the module into ``source``/cmake and include it, as a project does."""
     (source / "cmake").mkdir(exist_ok=True)
-    (source / "cmake" / "longpole.cmake").write_text(module_text(), encoding="utf-8")
+    shutil.copy(MODULE, source / "cmake" / "longpole.cmake")
     with (source / "CMakeLists.txt").open("a", encoding="utf-8") as lists:
         lists.write(
             'list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")\n'
@@ -405,7 +392,7 @@ def test_module_records_a_ninja_multi_config_build(
     project = make_project("module", tmp_path, cmake_binary, "Ninja Multi-Config")
     cmake_dir = project.source_dir / "cmake"
     cmake_dir.mkdir()
-    (cmake_dir / "longpole.cmake").write_text(module_text(), encoding="utf-8")
+    shutil.copy(MODULE, cmake_dir / "longpole.cmake")
 
     _configure(project, "-DCMAKE_CONFIGURATION_TYPES=Debug;Release")
     project.build("--config", "Debug")
@@ -434,5 +421,5 @@ def test_module_says_so_when_the_generator_records_no_steps(
     project = make_project("module", tmp_path, cmake_binary, "Xcode")
     cmake_dir = project.source_dir / "cmake"
     cmake_dir.mkdir()
-    (cmake_dir / "longpole.cmake").write_text(module_text(), encoding="utf-8")
+    shutil.copy(MODULE, cmake_dir / "longpole.cmake")
     assert "records no build steps" in _disabled(project)

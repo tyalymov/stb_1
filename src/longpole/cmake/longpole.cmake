@@ -1,9 +1,11 @@
 # longpole.cmake: record the configure, build, install and test runs of this
 # build tree with longpole, which finds the long pole of a CMake build.
 #
-# Written by `longpole cmake-module > cmake/longpole.cmake`. Keep the copy in
-# the repository and write it again the same way after upgrading longpole.
-# In the top-level CMakeLists.txt, after project():
+# Copy this file into the project as cmake/longpole.cmake and keep the copy in
+# the repository. Its protocol must match the one of the installed longpole:
+# after an upgrade that changes it, `longpole capture` refuses the callback at
+# the first hook and records nothing, so copy the file of the installed
+# longpole again. In the top-level CMakeLists.txt, after project():
 #
 #   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 #   include(longpole OPTIONAL)
@@ -31,7 +33,7 @@ set(LONGPOLE_STORE "" CACHE STRING "Store longpole writes to; relative to the bu
 set(LONGPOLE_LABELS "" CACHE STRING "Labels for everything recorded, a list")
 
 function(_longpole_register)
-  # The same number as MODULE_PROTOCOL in longpole; `longpole cmake-module --protocol` prints it.
+  # The same number as MODULE_PROTOCOL in longpole; capture refuses a callback of another one.
   set(protocol 1)
 
   # A dependency's copy stays out of the way; PROJECT_IS_TOP_LEVEL is the including project's.
@@ -80,20 +82,6 @@ function(_longpole_register)
       return()
     endif()
   endforeach()
-
-  execute_process(
-    COMMAND "${executable}" cmake-module --protocol
-    RESULT_VARIABLE result OUTPUT_VARIABLE answer ERROR_VARIABLE complaint
-    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_STRIP_TRAILING_WHITESPACE TIMEOUT 30)
-  if(NOT result EQUAL 0 OR NOT answer MATCHES "^[0-9]+$")
-    string(REGEX REPLACE "\n.*" "" complaint "${complaint}")
-    message(WARNING "longpole: disabled: `${executable} cmake-module --protocol` failed (${result}): ${complaint}; a longpole older than this module needs an upgrade")
-    return()
-  endif()
-  if(NOT answer EQUAL protocol)
-    message(WARNING "longpole: disabled: ${executable} speaks module protocol ${answer}, this module ${protocol}; run `longpole cmake-module > ${CMAKE_CURRENT_FUNCTION_LIST_FILE}`")
-    return()
-  endif()
 
   # Every option this CMake accepts; CMake fails the configure on one it does not know.
   set(data_version 1.0)

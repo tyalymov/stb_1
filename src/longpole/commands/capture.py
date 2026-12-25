@@ -34,6 +34,9 @@ log = logging.getLogger(__name__)
 MODULE_PROTOCOL = 1
 """Version of the callback line the module writes; raise it when that line changes incompatibly."""
 
+MODULE = Path(__file__).parents[1] / "cmake" / "longpole.cmake"
+"""The CMake module of this longpole, the file a project copies."""
+
 
 def capture(
     store: Path,
@@ -49,8 +52,8 @@ def capture(
     test runs and installs, and copy each into the store under the configure that
     generated the build system, with the files the snippets point at, the File API
     reply after a configure and the tests ctest lists after a configure and a
-    build. Registered as the callback by the CMake module 'longpole cmake-module'
-    prints, which puts the store and the labels on its command line. Rarely
+    build. Registered as the callback by the CMake module longpole.cmake, which
+    puts the store and the labels on its command line. Rarely
     capture by hand. One line per stored operation goes to standard error. What
     could not be stored, such as a missing trace file or a build of a tree
     configured before recording started, is a warning. A snippet that is already
@@ -77,8 +80,8 @@ def capture(
     if module_protocol != MODULE_PROTOCOL:
         raise UsageError(
             f"module protocol {module_protocol} in the callback, this longpole speaks "
-            f"{MODULE_PROTOCOL}; nothing recorded: write the module again with "
-            "'longpole cmake-module' and configure again"
+            f"{MODULE_PROTOCOL}; nothing recorded: copy {MODULE} into the project "
+            "again and configure again"
         )
     recording = record(index, Store(store), labels=label)
     hook = recording.hook

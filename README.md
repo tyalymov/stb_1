@@ -40,11 +40,13 @@ Plugins from other packages go into the same environment. For example:
 ## Record a build
 
 The project carries a copy of a CMake module, and every configure of the
-tree is recorded. Write the module once and keep it in the repository:
+tree is recorded. Copy the module once and keep it in the repository. It is
+`src/longpole/cmake/longpole.cmake` in the longpole sources, and it ships in
+the installed package too:
 
 ```sh
 mkdir -p cmake
-longpole cmake-module > cmake/longpole.cmake
+cp path/to/longpole/src/longpole/cmake/longpole.cmake cmake/
 ```
 
 Then add two lines to the top-level `CMakeLists.txt`, after `project()`:
@@ -97,14 +99,16 @@ The module never breaks the build. When it cannot record, it gives one
 warning and registers nothing:
 
 ```
-CMake Warning at cmake/longpole.cmake:62 (message):
+CMake Warning at cmake/longpole.cmake:64 (message):
   longpole: disabled: longpole not found; install it or set
   LONGPOLE_EXECUTABLE
 ```
 
-The other reasons are CMake older than 4.3, the Visual Studio or Xcode
-generators, and a module that speaks another protocol than the installed
-longpole. Write the module again after you upgrade longpole.
+The other reasons are CMake older than 4.3 and the Visual Studio or Xcode
+generators. A module that speaks another protocol than the installed
+longpole is refused later, by `longpole capture` at each hook, which stores
+nothing and names the module file to copy again. Copy the module again
+after you upgrade longpole.
 
 A plain `ninja` or `make` in the build tree is recorded, but it reaches the
 store only when the next `cmake` or `ctest` command fires a hook. Until then
@@ -256,7 +260,6 @@ longpole analyze --build latest~1      # the report of the build before the last
 longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
 longpole export --markdown report.md   # a snapshot for a CI job summary
 longpole analyze --output-format json  # the report as JSON
-longpole cmake-module --protocol       # the module protocol this longpole speaks
 ```
 
 An operation is named by `latest`, `latest~N`, `label:<name>`, its id as

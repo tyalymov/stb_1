@@ -5,13 +5,12 @@ later can write for every configure, compile, link, custom command and test step
 hook delivers, and shows what actually gated it.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ analyze       Analyze a build: totals, critical path, parallelism, sizes, tests.                 │
-│ capture       Store what an instrumentation index delivers; CMake runs this at each hook.        │
-│ cmake-module  Print the CMake module that records a build tree through include(longpole).        │
-│ export        Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.  │
-│ store         List the store; 'store show' prints an operation, 'store prune' deletes.           │
-│ --help (-h)   Display this message and exit.                                                     │
-│ --version     Display application version.                                                       │
+│ analyze      Analyze a build: totals, critical path, parallelism, sizes, tests.                  │
+│ capture      Store what an instrumentation index delivers; CMake runs this at each hook.         │
+│ export       Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.   │
+│ store        List the store; 'store show' prints an operation, 'store prune' deletes.            │
+│ --help (-h)  Display this message and exit.                                                      │
+│ --version    Display application version.                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────────────────────────╮
 │ --log-level CHOICE  How much to say on stderr: debug, info, warning (the default) or error.      │
@@ -32,7 +31,6 @@ from longpole import __version__
 from longpole.commands import (
     analyze,
     capture,
-    cmake_module,
     export,
     store,
 )
@@ -61,8 +59,6 @@ app.command(capture.capture)
 app.command(analyze.analyze)
 app.command(export.export)
 app.command(store.app)
-# Its help shows CMake code, whose line breaks must stay as they are.
-app.command(cmake_module.cmake_module, help_format="plaintext")
 
 
 @app.meta.default
