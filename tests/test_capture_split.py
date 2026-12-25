@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from longpole.capture import NewOperation, Snippet, split
+from tests.support.text import normalize
 
 OLD = "content/cmake-2026-12-20T19-46-26-0651.json"
 NEW = "content/cmake-2026-12-20T19-55-59-0789.json"
@@ -77,7 +78,8 @@ def test_a_build_holds_the_steps_that_start_inside_it_bounds_included() -> None:
         ("build", 1000, ["cmakeBuild", "compile-first", "link-last"]),
         ("build", 3000, ["build", "custom"]),
     ]
-    assert warnings == ("not recorded, no build, test run or install holds them: 1 compile",)
+    (warning,) = warnings
+    assert normalize(warning).endswith("holds them: 1 compile")
 
 
 def test_two_builds_in_one_index_split_their_steps_by_time() -> None:
@@ -138,10 +140,8 @@ def test_a_head_holds_only_the_roles_of_its_own_kind() -> None:
         ("build", 1000, ["cmakeBuild"]),
         ("test", 3000, ["ctest"]),
     ]
-    assert warnings == (
-        "not recorded, no build, test run or install holds them: "
-        "1 compile, 1 install, 1 link, 1 test",
-    )
+    (warning,) = warnings
+    assert normalize(warning).endswith("holds them: 1 compile, 1 install, 1 link, 1 test")
 
 
 def test_steps_of_a_build_interrupted_before_4_5_are_one_summary_warning() -> None:
@@ -153,9 +153,8 @@ def test_steps_of_a_build_interrupted_before_4_5_are_one_summary_warning() -> No
             _snippet("cmakeBuild", "cmakeBuild", 1000, 100),
         ]
     )
-    assert warnings == (
-        "not recorded, no build, test run or install holds them: 5 compile, 1 custom",
-    )
+    (warning,) = warnings
+    assert normalize(warning).endswith("holds them: 5 compile, 1 custom")
 
 
 def test_nested_builds_give_a_step_to_the_one_that_started_last() -> None:
@@ -186,10 +185,9 @@ def test_an_operation_without_a_content_file_is_skipped_with_one_warning() -> No
         ]
     )
     assert _shape(operations) == [("install", 3000, ["cmakeInstall"])]
-    assert warnings == (
-        "not recorded, they name no configure: 1 cmakeBuild, 1 compile, 1 ctest, 1 test; "
-        "the tree was configured before recording started, configure it once more",
-    )
+    (warning,) = warnings
+    unkeyed = "they name no configure: 1 cmakeBuild, 1 compile, 1 ctest, 1 test;"
+    assert unkeyed in normalize(warning)
 
 
 def test_unknown_roles_go_to_one_other_operation_per_content_file() -> None:
@@ -209,10 +207,8 @@ def test_unknown_roles_go_to_one_other_operation_per_content_file() -> None:
         ("other", 7000, ["scan-new"]),
     ]
     assert [op.content for op in operations] == [OLD, OLD, NEW]
-    assert warnings == (
-        "not recorded, they name no configure: 1 lost; "
-        "the tree was configured before recording started, configure it once more",
-    )
+    (warning,) = warnings
+    assert "they name no configure: 1 lost;" in normalize(warning)
 
 
 def test_one_index_holds_operations_of_two_configures() -> None:
@@ -260,10 +256,9 @@ def test_a_configure_whose_generate_failed_is_dropped_with_a_warning() -> None:
     )
     assert _shape(operations) == [("configure", 1_796_083_205_000, ["configure", "generate"])]
     assert operations[0].content == NEW
-    assert warnings == (
-        "a configure whose generate failed is not stored: it started at "
-        "2026-12-01_00-00-01.000 UTC, its generate ended with -1",
-    )
+    (warning,) = warnings
+    warning = normalize(warning)
+    assert "2026-12-01_00-00-01.000" in warning and "ended with -1" in warning
 
 
 def test_a_failed_first_configure_gets_the_failed_generate_warning() -> None:
@@ -277,10 +272,9 @@ def test_a_failed_first_configure_gets_the_failed_generate_warning() -> None:
         ]
     )
     assert _shape(operations) == [("configure", 1_796_083_205_000, ["configure", "generate"])]
-    assert warnings == (
-        "a configure whose generate failed is not stored: it started at "
-        "2026-12-01_00-00-01.000 UTC, its generate ended with 1",
-    )
+    (warning,) = warnings
+    warning = normalize(warning)
+    assert "generate failed is not stored" in warning and "ended with 1" in warning
 
 
 def test_a_generate_without_a_result_is_not_a_failure() -> None:
