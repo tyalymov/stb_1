@@ -4,8 +4,8 @@ IMAGE ?= longpole-dev
 # One e2e combination builds on one job and spends most of its time asleep,
 # so one worker per core leaves every build a core of its own. The cap of
 # eight leaves half of a 16-core machine for other work. The slowest
-# combinations take about 19 s each, and the 113 combinations take about
-# 85 s on eight workers and 52 s on sixteen.
+# combinations take about 18 s each, and the 113 combinations take about
+# 73 s on eight workers and 52 s on sixteen, on an idle machine.
 # Measured on 16 cores: eight workers next to eight busy loops stayed
 # stable, and so did sixteen workers next to sixteen. Eight workers next to
 # sixteen busy loops swapped a sorted list once in three full runs, where
