@@ -1,8 +1,11 @@
 # Eight static libraries in a line, then app. The sources compile for times
 # that do not follow the line, so the slowest-source list has to sort them:
 # l1.c 1800, l2.c 2700, l3.c 900, l4.c 2400, l5.c 600, l6.c 2100, l7.c 1500,
-# l8.c 1200 and main.c 300 ms. ar, ranlib and the link of app have no sleep
-# and take tens of ms each.
+# l8.c 1200 ms. main.c has no sleep and compiles in tens of ms, and app
+# links for 300 ms, so app is the shortest target. ar and ranlib have no
+# sleep and take tens of ms each. The link sleeps because it ends the
+# build: it must start well before the recorded end of the build, or
+# longpole drops it.
 #
 # The critical path lets each compile start at once and chains only the
 # archives, so it is l2.c, then the archives of l2 to l8, then app. Every
@@ -20,7 +23,7 @@ steps = ["configure", "build"]
 "l6.c.o" = 2100
 "l7.c.o" = 1500
 "l8.c.o" = 1200
-"main.c.o" = 300
+"app" = 300
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]

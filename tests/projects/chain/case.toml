@@ -1,6 +1,8 @@
 # Three targets in a strict chain. The custom commands sleep 0.6, 0.3 and
-# 0.2 s themselves; the launcher adds 900, 600 and 300 ms to the compiles, so
-# the slowest-source and slowest-target lists have one order.
+# 0.2 s themselves; the launcher adds 1200, 900 and 300 ms to the compiles
+# and 300 ms to the link of c, so the slowest-source and slowest-target
+# lists have one order. The link of c sleeps because it ends the build: it
+# must start well before the recorded end of the build, or longpole drops it.
 #
 # The runs are grouped by what their outputs share. The reports mask process
 # metrics, which CMake 4.5 records and older versions write as null. The
@@ -10,9 +12,10 @@
 steps = ["configure", "build"]
 
 [sleep]
-"gen_a.c.o" = 900
-"gen_b.c.o" = 600
+"gen_a.c.o" = 1200
+"gen_b.c.o" = 900
 "gen_c.c.o" = 300
+"c" = 300
 
 [[run]]
 cmake = ["4.3.6", "4.4.5"]

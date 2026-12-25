@@ -1,8 +1,10 @@
 # Eight static libraries feed app. Their sources compile for times out of
 # line with their names: w1.c 1500, w2.c 600, w3.c 2700, w4.c 1200,
-# w5.c 2100, w6.c 900, w7.c 2400 and w8.c 1800 ms. main.c compiles for
-# 300 ms. ar, ranlib and the link of app have no sleep and take tens of ms
-# each.
+# w5.c 2100, w6.c 900, w7.c 2400 and w8.c 1800 ms. main.c has no sleep and
+# compiles in tens of ms, and app links for 300 ms, so app is the shortest
+# target. ar and ranlib have no sleep and take tens of ms each. The link
+# sleeps because it ends the build: it must start well before the recorded
+# end of the build, or longpole drops it.
 #
 # Every library is one compile and one archive, so the critical path is the
 # slowest compile, w3.c, then its archive, then the link of app. main.c is
@@ -18,7 +20,7 @@ steps = ["configure", "build"]
 "w6.c.o" = 900
 "w7.c.o" = 2400
 "w8.c.o" = 1800
-"main.c.o" = 300
+"app" = 300
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
