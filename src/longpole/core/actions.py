@@ -1,0 +1,268 @@
+"""The first step of the core: group the commands into actions, and give every target a node.
+
+:func:`add_actions` reads the commands that :func:`longpole.facts.write_facts`
+wrote and groups them into action nodes. Commands of one session with the same
+key make one action:
+
+    kind     key                                    commands with that key
+    compile  compile:<target>:<root>:<source path>  the compiles of one source of a target
+    link     link:<target>                          rm, ar, ranlib, touch and the link itself
+    custom   custom:<root>:<output>,...             the commands with these outputs, in any order
+    custom   custom:#<command key>                  one command that wrote nothing
+    test     test:<name>                            every run of the test, as ctest --repeat makes
+    install  install                                the install scripts of a session
+
+``<target>`` is the File API id of the target the snippet names, or the name
+itself when the run knows no single target of that name. Keys come from these
+facts, never from order, so two reports of a build can be compared by them.
+The same key in a later session is another action, with ``@<session kind>``
+after the key.
+
+Wrappers (``configure``, ``generate``, ``build``, ``cmakeBuild``, ``ctest``)
+make no action, since a wrapper spans its children and would outweigh them on
+a longest path; their ``commands.action_id`` stays NULL. The exception is
+``cmakeInstall``: when no session recorded per-script ``install`` commands, it
+is the install action.
+
+An action ``failed`` when its last command exited non-zero and was
+``executed`` otherwise. A test action points at the first test of its name in
+the listing, and ``passed`` tells whether its last run exited with 0.
+
+:func:`add_targets` gives each row of ``target_facts`` a node, ``target:<File
+API id>``, so that later steps and plugins can join to any target.
+
+Commands that cannot be grouped, target names that are unknown or shared, and
+keys that repeat in another session leave a warning with source ``graph``.
+
+Example, a run whose File API lists target ``a`` with id ``a::@1``, and whose
+build session compiled ``a.c`` for it (``build:1``) and linked it with ``ar``
+and ``ranlib`` (``build:2`` and ``build:3``):
+
+    core.build(conn)
+    database.read(conn, "SELECT n.key, a.kind, group_concat(c.key) FROM actions a"
+                        " JOIN nodes n ON n.id = a.node_id"
+                        " JOIN commands c ON c.action_id = a.node_id GROUP BY n.key")
+    # rows=[("compile:a::@1:source:a.c", "compile", "build:1"),
+    #       ("link:a::@1", "link", "build:2,build:3")]
+    database.read(conn, "SELECT key FROM nodes WHERE type = 'target'")
+    # rows=[("target:a::@1",)]
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Final
+
+from longpole.database import Connection
+
+_WRAPPERS: Final = frozenset({"configure", "generate", "build", "cmakeBuild", "ctest"})
+"""Roles of commands that enclose other commands; they make no action."""
+
+_INSTALL_KEY: Final = "install"
+"""Key of the install action; a session has at most one."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Command:
+    """The facts of a command that decide its action."""
+
+    id: int
+    key: str
+    session_id: int
+    session: str
+    start_ms: int
+    role: str
+    result: int | None
+    target_name: str | None
+    source: str | None
+    test_name: str | None
+    outputs: tuple[str, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Label:
+    """What a command is an action of: the key and kind its facts give."""
+
+    key: str
+    kind: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Group:
+    """The commands of one action in start order, under the key its label gives."""
+
+    label: _Label
+    commands: tuple[_Command, ...]
+
+
+def add_actions(conn: Connection) -> None:
+    """Write an action node for each group of commands, and point the commands at it.
+
+    It runs first among the steps that write nodes, inside the caller's transaction.
+    """
+    warnings: list[str] = []
+    ids = _ids_of_targets(conn, warnings)
+    taken: dict[str, str] = {}
+    actions: list[tuple[str, _Group]] = []
+    for group in _groups(_commands(conn), ids, warnings):
+        key, session = group.label.key, group.commands[0].session
+        if key in taken:
+            # The same key in a later session is not the same action; rare, so only say so.
+            warnings.append(f"{key} is in sessions {taken[key]} and {session}")
+            key = f"{key}@{session}"
+        else:
+            taken[key] = session
+        actions.append((key, group))
+    _write(conn, actions)
+    conn.executemany(
+        "INSERT INTO warnings (source, text) VALUES ('graph', ?)", [(w,) for w in warnings]
+    )
+
+
+def add_targets(conn: Connection) -> None:
+    """Write a target node for every target fact, imported ones too."""
+    conn.execute(
+        "INSERT INTO nodes (type, key)"
+        " SELECT 'target', 'target:' || fileapi_id FROM target_facts ORDER BY id"
+    )
+    conn.execute(
+        "INSERT INTO targets (node_id, target_fact_id)"
+        " SELECT n.id, t.id FROM target_facts t JOIN nodes n ON n.key = 'target:' || t.fileapi_id"
+    )
+
+
+def _commands(conn: Connection) -> list[_Command]:
+    """Every command in start order, ties broken by key, with its outputs as ``root:path``."""
+    outputs: dict[int, list[str]] = {}
+    for command_id, output in conn.execute(
+        "SELECT o.command_id, p.root || ':' || p.path FROM command_outputs o"
+        " JOIN paths p ON p.id = o.path_id ORDER BY o.command_id, o.position"
+    ):
+        outputs.setdefault(command_id, []).append(output)
+    rows = conn.execute(
+        "SELECT c.id, c.key, c.session_id, s.kind, c.start_ms, c.role, c.result, c.target_name,"
+        " p.root || ':' || p.path, c.test_name"
+        " FROM commands c JOIN sessions s ON s.id = c.session_id"
+        " LEFT JOIN paths p ON p.id = c.source_path_id ORDER BY c.start_ms, c.key"
+    )
+    return [
+        _Command(
+            id=command_id,
+            key=key,
+            session_id=session_id,
+            session=session,
+            start_ms=start_ms,
+            role=role,
+            result=result,
+            target_name=target_name,
+            source=source,
+            test_name=test_name,
+            outputs=tuple(outputs.get(command_id, ())),
+        )
+        for (
+            command_id,
+            key,
+            session_id,
+            session,
+            start_ms,
+            role,
+            result,
+            target_name,
+            source,
+            test_name,
+        ) in rows
+    ]
+
+
+def _ids_of_targets(conn: Connection, warnings: list[str]) -> dict[str, str]:
+    """File API ids by target name, for the names that one non-imported target has."""
+    found: dict[str, list[str]] = {}
+    for name, fileapi_id in conn.execute(
+        "SELECT name, fileapi_id FROM target_facts WHERE imported = 0 ORDER BY id"
+    ):
+        found.setdefault(name, []).append(fileapi_id)
+    for name, ids in found.items():
+        if len(ids) > 1:
+            warnings.append(f"target name {name} belongs to several targets; commands not tied")
+    return {name: ids[0] for name, ids in found.items() if len(ids) == 1}
+
+
+def _groups(commands: Iterable[_Command], ids: dict[str, str], warnings: list[str]) -> list[_Group]:
+    """Group the commands, each of a session and a key, in order of their first command.
+
+    A ``cmakeInstall`` command joins a group only when no session has an
+    ``install`` command, so the per-script commands win over their wrapper.
+    """
+    groups: dict[tuple[int, str], tuple[_Label, list[_Command]]] = {}
+    stand_ins: dict[tuple[int, str], tuple[_Label, list[_Command]]] = {}
+    for command in commands:
+        label = _label(command, ids, warnings)
+        if label is None:
+            continue
+        where = stand_ins if command.role == "cmakeInstall" else groups
+        where.setdefault((command.session_id, label.key), (label, []))[1].append(command)
+    if not any(label.kind == "install" for label, _ in groups.values()):
+        groups.update(stand_ins)
+    found = [_Group(label=label, commands=tuple(group)) for label, group in groups.values()]
+    return sorted(found, key=lambda g: (g.commands[0].start_ms, g.commands[0].key))
+
+
+def _label(command: _Command, ids: dict[str, str], warnings: list[str]) -> _Label | None:
+    """The action a command belongs to, or ``None`` when it makes none."""
+    role = command.role
+    if role in ("compile", "link"):
+        name = command.target_name
+        if name is None or (role == "compile" and command.source is None):
+            warnings.append(f"{command.key}: a {role} without a target or source; no action")
+            return None
+        fileapi_id = ids.get(name)
+        message = f"target {name} is not in the run's target graph; ids use its name"
+        if fileapi_id is None and message not in warnings:
+            warnings.append(message)
+        target = fileapi_id or name
+        if role == "compile":
+            return _Label(key=f"compile:{target}:{command.source}", kind="compile")
+        return _Label(key=f"link:{target}", kind="link")
+    if role == "custom":
+        if not command.outputs:
+            return _Label(key=f"custom:#{command.key}", kind="custom")
+        return _Label(key="custom:" + ",".join(sorted(set(command.outputs))), kind="custom")
+    if role == "test":
+        if command.test_name is None:
+            warnings.append(f"{command.key}: a test command without a test name; no action")
+            return None
+        return _Label(key=f"test:{command.test_name}", kind="test")
+    if role in ("install", "cmakeInstall"):
+        return _Label(key=_INSTALL_KEY, kind="install")
+    if role not in _WRAPPERS:
+        message = f"commands with role {role!r} make no action"
+        if message not in warnings:
+            warnings.append(message)
+    return None
+
+
+def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
+    """Write the nodes and actions, and set ``action_id`` on each of their commands."""
+    conn.executemany(
+        "INSERT INTO nodes (type, key) VALUES ('action', ?)", [(key,) for key, _ in actions]
+    )
+    conn.executemany(
+        "INSERT INTO actions (node_id, kind, session_id, outcome, test_id, passed)"
+        " SELECT id, ?, ?, ?, (SELECT MIN(id) FROM tests WHERE name = ?), ?"
+        " FROM nodes WHERE key = ?",
+        [_action_row(key, group) for key, group in actions],
+    )
+    conn.executemany(
+        "UPDATE commands SET action_id = (SELECT id FROM nodes WHERE key = ?) WHERE id = ?",
+        [(key, command.id) for key, group in actions for command in group.commands],
+    )
+
+
+def _action_row(key: str, group: _Group) -> tuple[str, int, str, str | None, int | None, str]:
+    """The columns of an action: kind, session, outcome, test name, passed, and its key."""
+    kind, first, last = group.label.kind, group.commands[0], group.commands[-1]
+    is_test = kind == "test"
+    passed = None if not is_test or last.result is None else int(last.result == 0)
+    outcome = "failed" if last.result not in (0, None) else "executed"
+    return (kind, first.session_id, outcome, first.test_name if is_test else None, passed, key)
