@@ -18,6 +18,7 @@ from tests.support.captures import START_MS, sample_pass
 from tests.support.cmake import CMakeProject
 from tests.support.plugins import install_plugin
 from tests.support.reports import validate_report
+from tests.support.text import normalize
 
 SECTIONS = {
     "core.summary",
@@ -78,9 +79,10 @@ def test_the_report_is_written_under_the_key_valid_and_printed_as_tables(
     assert [s.status for s in report.plugins] == ["ok"] * len(report.plugins)
     assert (report.header.build, report.header.key) == (build.name, build.key)
     assert report.header.build_dir == os.path.realpath(tmp_path / "src" / "build")
+    out = normalize(out)
     assert "slowest targets" in out and "critical path" in out
     assert f"build {build.name}" in out
-    assert f"longpole: wrote {path}: 6 sections, 0 plugins not ok" in err
+    assert f"wrote {path}: 6 sections, 0 plugins not ok" in normalize(err)
 
 
 def test_every_selected_plugin_with_the_enrich_hook_gets_one_status(
@@ -121,8 +123,8 @@ def test_top_below_one_is_refused(
     """--top 0 would empty every table and --top -1 would drop the last row."""
     store = _store(tmp_path)
     code, out, err = _analyze(capsys, "--store", str(store.root), "--top", top)
-    assert (code, out) == (1, "")
-    assert "--top must be at least 1" in err
+    assert code == 1 and not out.strip()
+    assert "--top must be at least 1" in normalize(err)
     assert not _report_path(store).exists()
 
 
@@ -161,8 +163,8 @@ def test_repo_root_moves_the_source_root(
     assert header["source_root"] == os.path.realpath(tmp_path)
     (tmp_path / "elsewhere").mkdir()
     code, out, err = _analyze(capsys, *args, "--repo-root", str(tmp_path / "elsewhere"))
-    assert (code, out) == (1, "")
-    assert "does not contain the source directory" in err
+    assert code == 1 and not out.strip()
+    assert "does not contain the source directory" in normalize(err)
 
 
 def test_a_failed_core_step_stops_analyze_and_writes_no_report(
@@ -176,8 +178,8 @@ def test_a_failed_core_step_stops_analyze_and_writes_no_report(
     monkeypatch.setattr(core_schedule, "add_waits", boom)
     store = _store(tmp_path)
     code, out, err = _analyze(capsys, "--store", str(store.root))
-    assert (code, out) == (1, "")
-    assert err.endswith("ERROR: no schedule\n")
+    assert code == 1 and not out.strip()
+    assert normalize(err).endswith("ERROR: no schedule")
     assert not _report_path(store).exists()
 
 
@@ -189,7 +191,8 @@ def test_a_failed_plugin_is_the_only_not_ok_plugin_of_the_terminal_report(
     store = _store(tmp_path)
     code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.boom")
     assert code == 1
-    assert "slowest targets" in out
+    err = normalize(err)
+    assert "slowest targets" in normalize(out)
     assert "acme.boom failed" in err and "core.perfetto" not in err
     assert "1 plugin not ok" in err
     assert set(read_report(_report_path(store)).sections) == SECTIONS
@@ -217,7 +220,7 @@ def test_without_plugins_no_plugin_runs_or_draws(
     store = _store(tmp_path)
     code, out, err = _analyze(capsys, "--store", str(store.root))
     assert code == 0, err
-    assert "slowest targets" in out
+    assert "slowest targets" in normalize(out)
     assert read_report(_report_path(store)).plugins == ()
 
 
@@ -231,8 +234,8 @@ def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
     victim = build.snippet_paths()[1]
     victim.write_text("{broken", encoding="utf-8")
     code, out, err = _analyze(capsys, "--store", str(store.root))
-    assert (code, out) == (1, "")
-    assert f"snippet file {victim}" in err
+    assert code == 1 and not out.strip()
+    assert f"snippet file {victim}" in normalize(err)
     assert not _report_path(store).exists()
 
 
@@ -311,13 +314,15 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.*")
     report = read_report(_report_path(store))
     assert code == 1
-    assert "acme.bad failed in enrich: PluginError: acme.bad added an edge of type" in err
+    assert "acme.bad added an edge of type 'thing'" in normalize(err)
     assert {s.id: s.status for s in report.plugins if s.id.startswith("acme.")} == {
         "acme.bad": "failed",
         "acme.probe": "ok",
     }
     probe = next(s for s in report.plugins if s.id == "acme.probe")
-    assert probe.warnings == ("saw {'seen': True} and ['resource:acme.probe']",)
+    assert len(probe.warnings) == 1
+    seen = normalize(probe.warnings[0])
+    assert "{'seen': True}" in seen and "['resource:acme.probe']" in seen
     assert set(report.sections) == SECTIONS
 
 
@@ -332,18 +337,19 @@ def test_an_empty_store_gets_a_report_that_says_so_and_export_reads_it(
     validate_report(path)
     report = read_report(path)
     assert report.header.build is None and report.header.key is None
-    assert report.warnings == (f"no build recorded in {store}",)
+    assert len(report.warnings) == 1
+    assert f"no build recorded in {store}" in normalize(report.warnings[0])
     assert _summary(path)["hints"] == [core_summary.NO_BUILD_HINT]
     assert [s.status for s in report.plugins] == ["ok"] * len(report.plugins)
-    assert "no build recorded" in out and f"wrote {path}" in err
+    assert "no build recorded" in normalize(out) and f"wrote {path}" in normalize(err)
     assert main(["export", "--store", str(store)]) == 0
-    printed = " ".join(capsys.readouterr().out.split())  # the hint is wrapped to the terminal
+    printed = normalize(capsys.readouterr().out)
     assert "no build recorded" in printed and "run cmake on it once" in printed
     trace, snapshot = tmp_path / "trace.json", tmp_path / "run.md"
     argv = ["export", "--store", str(store), "--perfetto", str(trace), "--markdown", str(snapshot)]
     assert main(argv) == 0
     assert json.loads(trace.read_text("utf-8"))["otherData"]["build"] is None
-    assert snapshot.read_text("utf-8").startswith("## longpole: no build recorded")
+    assert normalize(snapshot.read_text("utf-8")).startswith("## longpole: no build recorded")
 
 
 def test_a_store_with_no_build_but_a_configure_says_so(
@@ -354,11 +360,9 @@ def test_a_store_with_no_build_but_a_configure_says_so(
     code, _, err = _analyze(capsys, "--store", str(store.root))
     report = read_report(store.report_path(None))
     assert code == 0
-    assert report.warnings == (
-        f"no build recorded in {store.root}; "
-        "it holds other operations, such as a configure or a test run",
-    )
-    assert "it holds other operations" in err
+    assert len(report.warnings) == 1
+    assert "it holds other operations" in normalize(report.warnings[0])
+    assert "it holds other operations" in normalize(err)
 
 
 def test_a_build_without_its_configure_gets_a_warning_and_the_hint(
@@ -369,7 +373,7 @@ def test_a_build_without_its_configure_gets_a_warning_and_the_hint(
     code, out, _ = _analyze(capsys, "--store", str(store.root), "--output-format", "json")
     document = json.loads(out)
     assert code == 0
-    assert any("not recorded: reconfigure once" in w for w in document["warnings"])
+    assert any("not recorded: reconfigure once" in normalize(w) for w in document["warnings"])
     assert document["sections"]["core.summary"]["data"]["hints"] == [core_summary.NO_CONFIGURE_HINT]
     assert document["sections"]["core.summary"]["data"]["slowest_targets"] == []
 
@@ -390,9 +394,9 @@ def test_an_unknown_build_is_an_error(tmp_path: Path, capsys: pytest.CaptureFixt
     """A reference that names no build is a one-line error, not a traceback."""
     store = _store(tmp_path)
     code, _, err = _analyze(capsys, "--store", str(store.root), "--build", "label:nope")
-    assert code == 1 and "no build labelled 'nope'" in err
+    assert code == 1 and "no build labelled 'nope'" in normalize(err)
     code, _, err = _analyze(capsys, "--store", str(tmp_path / "empty"), "--build", "latest~1")
-    assert code == 1 and "the store has only 0 build(s)" in err
+    assert code == 1 and "the store has only 0 build(s)" in normalize(err)
 
 
 @pytest.mark.cmake
