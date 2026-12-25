@@ -54,9 +54,6 @@ def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
     for heading in ("### Critical path", "### Parallelism", "### Artifacts", "### Tests"):
         assert heading in flat
     assert "gen_a.c custom (24 ms)" not in flat, "a custom command is labelled with its target"
-    assert "a compile (24 ms) :t" in flat
-    assert "c link (36 ms) :t" in flat
-    assert "t1 test (50 ms) :t0" in flat, "a test is labelled with its name, not its program"
     assert "| target | kind | time | what | waited because |" in flat
     assert "CMakeLists.txt:40 target_link_libraries" in flat
     assert "<details><summary>Slowest targets</summary>" in flat
@@ -64,6 +61,9 @@ def test_snapshot_has_headline_sections_and_the_gantt_chart() -> None:
     # Line structure is the contract here: Mermaid reads the chart line by line,
     # and the snapshot is appended to a job summary, so it ends in one newline.
     assert "```mermaid\ngantt\n    dateFormat x\n" in text
+    assert "\n    a compile (24 ms) :t" in text
+    assert "\n    c link (36 ms) :t" in text
+    assert "\n    t1 test (50 ms) :t0" in text, "a test is labelled with its name, not its program"
     assert text.endswith("\n") and not text.endswith("\n\n")
 
 
