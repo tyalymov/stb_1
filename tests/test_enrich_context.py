@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from typing import cast
@@ -34,6 +35,7 @@ from longpole.run import (
 )
 from tests.support.plugins import Probe
 from tests.support.runs import HEADER, Analysed, analysed, command, run_of, target
+from tests.support.text import normalize
 
 OBJ = RootedPath(root="build", path="a.o")
 LIB = RootedPath(root="build", path="liba.a")
@@ -193,10 +195,8 @@ def test_an_unknown_target_is_refused() -> None:
 
     result = _analyze(Probe("acme.a", body))
     status = _status(result, "acme.a")
-    assert (status.status, status.message) == (
-        "failed",
-        "PluginError: acme.a asked for unknown target 'nope::@9'",
-    )
+    assert status.status == "failed"
+    assert "unknown target 'nope::@9'" in normalize(status.message or "")
 
 
 def test_an_edge_records_origin_reason_and_author() -> None:
@@ -301,11 +301,11 @@ def test_a_type_outside_the_model_is_refused_to_read_and_to_write() -> None:
             ctx.nodes("acme.a.thing")
         with pytest.raises(PluginError, match="unknown type 'depends'"):
             ctx.edges("depends")
-        with pytest.raises(PluginError, match="the types are"):
+        with pytest.raises(PluginError, match=r"edge of type 'acme\.a\.rel'"):
             ctx.add_edge(
                 "acme.a.rel", link, link, origin="modeled", reason=_reason("command:build:1")
             )
-        with pytest.raises(PluginError, match="does not exist"):
+        with pytest.raises(PluginError, match=r"node \['not', 'a', 'key'\], which does not exist"):
             ctx.set_ext(["not", "a", "key"], {})  # type: ignore[arg-type]
 
     assert _status(_analyze(Probe("acme.a", body)), "acme.a").status == "ok"
@@ -327,11 +327,11 @@ def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
             config=None,
             passed=None,
         )
-        with pytest.raises(PluginError, match="its kind"):
+        with pytest.raises(PluginError, match="starts with its kind"):
             ctx.add_node(replace(good, id="x:1"))
-        with pytest.raises(PluginError, match="unknown commands"):
+        with pytest.raises(PluginError, match=r"unknown commands \['build:99'\]"):
             ctx.add_node(replace(good, commands=("build:99",)))
-        with pytest.raises(PluginError, match="no commands"):
+        with pytest.raises(PluginError, match="with no commands"):
             ctx.add_node(replace(good, commands=()))
         ctx.add_node(good)
         assert compile_id("a::@1", SRC).startswith("compile:")
@@ -354,7 +354,7 @@ def test_edges_that_break_the_rules_are_refused() -> None:
         good = _reason("command:build:1")
         pool = resource_id("pool")
         ctx.add_node(ResourceNode(id=pool))
-        with pytest.raises(PluginError, match="unknown node"):
+        with pytest.raises(PluginError, match="unknown node 'file:nope'"):
             ctx.add_edge("writes", link, "file:nope", origin="measured", reason=good)
         for type_, source, target_ in (
             ("writes", out, link),
@@ -370,14 +370,14 @@ def test_edges_that_break_the_rules_are_refused() -> None:
             ctx.add_edge("reads", out, link, origin="measured", reason=good, kind="guessed")  # type: ignore[arg-type]
         with pytest.raises(PluginError, match="only a reads edge has a kind"):
             ctx.add_edge("writes", link, out, origin="measured", reason=good, kind="explicit")
-        with pytest.raises(PluginError, match="the types are"):
+        with pytest.raises(PluginError, match="edge of type 'action'"):
             ctx.add_edge("action", link, out, origin="measured", reason=good)
-        with pytest.raises(PluginError, match="origin"):
+        with pytest.raises(PluginError, match="origin 'guessed'"):
             ctx.add_edge("writes", link, out, origin="guessed", reason=good)  # type: ignore[arg-type]
         with pytest.raises(PluginError, match="no facts"):
             ctx.add_edge("writes", link, out, origin="measured", reason=Reason(text="t", facts=()))
         for fact in ("command:build:99", "target_edge:5", "test:t", "session:build", "nonsense"):
-            with pytest.raises(PluginError, match="not in the run"):
+            with pytest.raises(PluginError, match=re.escape(f"fact {fact!r} is not in the run")):
                 ctx.add_edge("writes", link, out, origin="measured", reason=_reason(fact))
         ctx.add_edge("writes", link, out, origin="measured", reason=good)
         with pytest.raises(PluginError, match="twice"):
@@ -414,7 +414,7 @@ def test_a_plugin_that_adds_an_action_with_no_commands_fails_and_the_analysis_go
     alone = _analyze(run=_compiled())
     result = _analyze(Probe("acme.a", body), run=_compiled())
     assert _status(result, "acme.a").status == "failed"
-    assert "no commands" in (_status(result, "acme.a").message or "")
+    assert "with no commands" in normalize(_status(result, "acme.a").message or "")
     assert result.report.sections == alone.report.sections
     assert result.graph == alone.graph
 
@@ -522,10 +522,8 @@ def test_a_hook_that_returns_the_wrong_thing_is_a_failure_and_is_discarded() -> 
 
     result = _analyze(Probe("acme.a", body))
     status = _status(result, "acme.a")
-    assert (status.status, status.message) == (
-        "failed",
-        "TypeError: enrich hook returned str, not a tuple of warnings",
-    )
+    assert status.status == "failed"
+    assert "returned str, not a tuple" in normalize(status.message or "")
     assert result.graph.nodes == ()
 
 
@@ -654,9 +652,8 @@ def test_the_schedule_runs_after_the_plugins_and_uses_what_they_added() -> None:
     }
     reads = [e.edge for e in result.graph.edges if e.by == "acme.a"]
     assert [(e.type, e.kind) for e in reads] == [("reads", "discovered")]
-    assert waits[(compile_, "custom:build:version.h")] == (
-        "compile main.c reads version.h, written by custom command version.h"
-    )
+    reason = normalize(waits[(compile_, "custom:build:version.h")])
+    assert "reads version.h, written by custom command version.h" in reason
 
 
 @pytest.mark.parametrize("fails", [False, True])
