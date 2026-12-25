@@ -1,7 +1,8 @@
 """``longpole capture``: the callback CMake runs at each hook.
 
-CMake calls it with the path of an index file and deletes that index and
-every snippet it lists as soon as all callbacks have returned. So this command
+CMake calls it with the store, which the callback line names, and the path of
+an index file, which CMake appends. CMake deletes that index and every snippet
+it lists as soon as all callbacks have returned. So this command
 stores (:func:`longpole.capture.record`): it splits the snippets into
 operations and copies each one, unchanged, under its configure key, with the
 files they point at, the File API reply and the test listing ``ctest`` gives.
@@ -25,26 +26,22 @@ from cyclopts import Parameter
 
 from longpole import output
 from longpole.capture import record
-from longpole.commands.cmake_module import MODULE_PROTOCOL
 from longpole.errors import UsageError
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
 
+MODULE_PROTOCOL = 1
+"""Version of the callback line the module writes; raise it when that line changes incompatibly."""
+
 
 def capture(
+    store: Path,
     index: Path,
     /,
     *,
-    store: Annotated[Path, Parameter(name="--store", help="store to write to")],
     label: tuple[str, ...] = (),
-    module_protocol: Annotated[
-        int | None,
-        Parameter(
-            name="--module-protocol",
-            help="protocol of the CMake module that registered the callback; the module writes it",
-        ),
-    ] = None,
+    module_protocol: Annotated[int, Parameter(name="--module-protocol")] = MODULE_PROTOCOL,
 ) -> int:
     """Store what an instrumentation index delivers; CMake runs this at each hook.
 
@@ -62,10 +59,10 @@ def capture(
     code 1, and the operations stored before it stay.
 
     Args:
-        index: Index file; CMake appends it to the callback.
         store: Store to write to.
+        index: Index file; CMake appends it to the callback.
         label: Label every operation; may be repeated.
-        module_protocol: Protocol of the CMake module that wrote the callback; absent for 'enable'.
+        module_protocol: Protocol of the CMake module that wrote the callback.
 
     Raises:
         UsageError: The callback comes from a CMake module of another protocol, which is
@@ -77,7 +74,7 @@ def capture(
         ValueError: A snippet name points outside CMake's data directory; nothing is stored.
         OSError: The store cannot be written.
     """
-    if module_protocol is not None and module_protocol != MODULE_PROTOCOL:
+    if module_protocol != MODULE_PROTOCOL:
         raise UsageError(
             f"module protocol {module_protocol} in the callback, this longpole speaks "
             f"{MODULE_PROTOCOL}; nothing recorded: write the module again with "

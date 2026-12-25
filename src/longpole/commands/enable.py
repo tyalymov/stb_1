@@ -228,7 +228,8 @@ def callback_command(*, store: Path, labels: tuple[str, ...] = ()) -> str:
             raise UsageError(
                 f"{value!r}: a quote or a backslash cannot go into the callback command line"
             )
-    command = f'longpole capture --store "{store.resolve()}"'
+    command = "longpole capture"
     for label in labels:
         command += f' --label "{label}"'
-    return command
+    # The store comes last: CMake appends the index after it.
+    return command + f' "{store.resolve()}"'

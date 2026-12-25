@@ -14,7 +14,8 @@ import pytest
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.cmake.tooling import data_version_for_line
-from longpole.commands.cmake_module import MODULE_PROTOCOL, module_text
+from longpole.commands.capture import MODULE_PROTOCOL
+from longpole.commands.cmake_module import module_text
 from longpole.commands.enable import HOOKS, query_options
 from longpole.store import Store
 from tests.conftest import make_project
@@ -55,7 +56,7 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
     index = tmp_path / "missing-index.json"
     other = MODULE_PROTOCOL + 1
 
-    code = main(["capture", str(index), "--store", str(store), "--module-protocol", str(other)])
+    code = main(["capture", str(store), str(index), "--module-protocol", str(other)])
 
     err = normalize(capsys.readouterr().err)
     assert code == 1
@@ -64,8 +65,15 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
     assert not store.exists()
 
 
-def test_capture_from_a_module_of_this_protocol_stores_the_build(tmp_path: Path) -> None:
-    """The check passes the matching protocol on to the usual capture."""
+@pytest.mark.parametrize(
+    "protocol",
+    [[], ["--module-protocol", str(MODULE_PROTOCOL)]],
+    ids=["default", "given"],
+)
+def test_capture_from_a_module_of_this_protocol_stores_the_build(
+    tmp_path: Path, protocol: list[str]
+) -> None:
+    """The matching protocol, also the default one, passes on to the usual capture."""
     build = tmp_path / "build"
     data = build / ".cmake" / "instrumentation" / "v1" / "data"
     (data / "content").mkdir(parents=True)
@@ -88,8 +96,7 @@ def test_capture_from_a_module_of_this_protocol_stores_the_build(tmp_path: Path)
     )
     store = tmp_path / "store"
 
-    args = ["capture", str(index), "--store", str(store), "--module-protocol", str(MODULE_PROTOCOL)]
-    assert main(args) == 0
+    assert main(["capture", str(store), str(index), *protocol]) == 0
     assert [op.kind for op in Store(store).operations()] == ["build"]
 
 
@@ -295,8 +302,8 @@ def test_module_resolves_the_store_against_the_build_directory(
     """A relative path or an empty value lands under the build directory, never in the cwd."""
     _configure(module_project, f"-DLONGPOLE_STORE={value}")
     wanted = module_project.build_dir / (value or ".longpole")
-    # A command line: the space before --store marks where the argument starts.
-    assert _callback(module_project).endswith(f" --store {wanted}")
+    # A command line: the store is its last argument, since CMake appends the index after it.
+    assert _callback(module_project).endswith(f" {wanted}")
 
 
 @pytest.mark.cmake

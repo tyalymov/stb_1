@@ -52,9 +52,10 @@ EVERY_HOOK = (
 
 def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | None = None) -> None:
     """Point a test project at the real callback and at a store of the test's own."""
-    callback = f'{sys.executable} -m longpole capture --store "{store}"'
+    callback = f"{sys.executable} -m longpole capture"
     if label is not None:
         callback += f" --label {label}"
+    callback += f' "{store}"'
     project.write_query(
         InstrumentationQuery(
             hooks=hooks,
@@ -701,7 +702,7 @@ def test_a_snippet_that_is_not_utf8_is_left_out_with_a_warning(
     index = _index(tmp_path / "build", ("configure-1.json", configure), ("odd-1.json", {}))
     (index.parent / "odd-1.json").write_bytes(b'{"role": "\xff"}')
     store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir)]) == 0
+    assert main(["capture", str(store_dir), str(index)]) == 0
     err = normalize(capsys.readouterr().err)
     assert "WARNING: postGenerate: odd-1.json: not recorded, it cannot be read" in err
     (stored,) = Store(store_dir).operations()
@@ -723,7 +724,7 @@ def test_an_empty_index_records_nothing(tmp_path: Path, capsys: pytest.CaptureFi
         ),
         encoding="utf-8",
     )
-    assert main(["capture", str(index), "--store", str(tmp_path / "store")]) == 0
+    assert main(["capture", str(tmp_path / "store"), str(index)]) == 0
     assert not (tmp_path / "store").exists()
     said = normalize(capsys.readouterr().err)
     assert said == "longpole: postCMakeWorkflow: empty index, nothing recorded"
@@ -771,7 +772,7 @@ def test_a_newer_data_version_is_stored_unchanged(
     }
     index = _index(build, ("configure-1.json", snippet), minor=3)
     store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir)]) == 0
+    assert main(["capture", str(store_dir), str(index)]) == 0
     assert "postGenerate: recorded" in normalize(capsys.readouterr().err)
 
     (configure,) = Store(store_dir).operations()
@@ -790,7 +791,7 @@ def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     index = _index(build, ("configure-1.json", configure))
     (build / "CMakeCache.txt").write_text(f"CMAKE_CTEST_COMMAND:INTERNAL={failing}\n")
     store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir)]) == 0
+    assert main(["capture", str(store_dir), str(index)]) == 0
     err = normalize(capsys.readouterr().err)
     assert "WARNING: postGenerate: tests not listed: ctest --show-only failed" in err
 
@@ -811,7 +812,7 @@ def test_a_missing_snippet_stores_nothing_and_fails(
     document["snippets"].append("ghost-1.json")
     index.write_text(json.dumps(document))
     store_dir = tmp_path / "store"
-    assert main(["capture", str(index), "--store", str(store_dir)]) == 1
+    assert main(["capture", str(store_dir), str(index)]) == 1
     assert "ghost-1.json" in normalize(capsys.readouterr().err)
     assert not store_dir.exists()
 
@@ -823,7 +824,7 @@ def test_a_content_file_that_is_gone_is_a_warning(
     gone = "content/cmake-2026-11-30T00-00-00-0000.json"
     build = {"role": "cmakeBuild", "timeStart": START_MS, "duration": 1, "cmakeContent": gone}
     index = _index(tmp_path / "build", ("cmakeBuild-1.json", build))
-    assert main(["capture", str(index), "--store", str(tmp_path / "store")]) == 0
+    assert main(["capture", str(tmp_path / "store"), str(index)]) == 0
     assert f"WARNING: postGenerate: {gone}: referenced but missing" in normalize(
         capsys.readouterr().err
     )
@@ -842,5 +843,5 @@ def test_a_snippet_name_outside_the_data_directory_is_refused(tmp_path: Path) ->
         document = json.loads(index.read_text())
         document["snippets"] = [name]
         index.write_text(json.dumps(document))
-        assert main(["capture", str(index), "--store", str(tmp_path / "store")]) == 1
+        assert main(["capture", str(tmp_path / "store"), str(index)]) == 1
     assert not (tmp_path / "store").exists()

@@ -13,9 +13,7 @@ from __future__ import annotations
 from importlib import resources
 
 from longpole import output
-
-MODULE_PROTOCOL = 1
-"""Version of the callback line the module writes; raise it when that line changes incompatibly."""
+from longpole.commands.capture import MODULE_PROTOCOL
 
 
 def module_text() -> str:

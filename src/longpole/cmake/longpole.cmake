@@ -111,13 +111,15 @@ function(_longpole_register)
     list(APPEND options processMetrics)
   endif()
 
-  # --label=VALUE, so a value that starts with a dash is still a value.
-  set(callback "${executable}" capture --module-protocol ${protocol} --store "${store}")
+  # --label=VALUE, so a value that starts with a dash is still a value. The store comes last:
+  # CMake appends the index after it.
+  set(callback "${executable}" capture --module-protocol ${protocol})
   foreach(label IN LISTS LONGPOLE_LABELS)
     if(NOT label STREQUAL "")
       list(APPEND callback "--label=${label}")
     endif()
   endforeach()
+  list(APPEND callback "${store}")
 
   set_property(GLOBAL PROPERTY LONGPOLE_REGISTERED TRUE)
 

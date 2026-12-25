@@ -68,9 +68,7 @@ def test_labels_and_store_go_into_the_callback() -> None:
     """The callback gets nothing from the enabling shell, so labels and the store ride along."""
     command = enable.callback_command(store=Path("/opt/runs/my store"), labels=("nightly", "ci:42"))
     # A command line: spaces split the arguments, so they are compared exactly.
-    assert command == (
-        'longpole capture --store "/opt/runs/my store" --label "nightly" --label "ci:42"'
-    )
+    assert command == ('longpole capture --label "nightly" --label "ci:42" "/opt/runs/my store"')
 
 
 @pytest.mark.parametrize("bad", ['"', "\\"], ids=["quote", "backslash"])
@@ -147,7 +145,7 @@ def _module_query(build: Path) -> None:
     """A generated query as the CMake module leaves it."""
     generated = build / ".cmake" / "instrumentation" / "v1" / "query" / "generated"
     generated.mkdir(parents=True)
-    callback = "/x/longpole capture --module-protocol 1 --store /s"
+    callback = "/x/longpole capture --module-protocol 1 /s"
     (generated / "abc.json").write_text(json.dumps({"callbacks": [callback]}), encoding="utf-8")
 
 
