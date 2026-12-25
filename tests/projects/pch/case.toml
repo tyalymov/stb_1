@@ -1,0 +1,35 @@
+# app precompiles pch.hpp for 1500 ms (cmake_pch.hxx.gch with GCC,
+# cmake_pch.hxx.pch with Clang), and tool reuses it. a.cpp, main.cpp and
+# tool.cpp compile for 900, 300 and 600 ms; app and tool link for 600 and
+# 300 ms. The real build runs the header, a.cpp, then the link of app.
+#
+# The reports pin what longpole sees today, which is not that. No compile
+# waits for the precompiled header, although each one passes -include
+# cmake_pch.hxx. The link of app is said to read the precompiled header,
+# which its command does not name. So the critical path is the header,
+# the link of app, then the link of tool, which is ordered after app.
+#
+# GCC and Clang name the precompiled header differently, so each compiler
+# has its own file.
+steps = ["configure", "build"]
+
+[sleep]
+"cmake_pch.hxx.gch" = 1500
+"cmake_pch.hxx.pch" = 1500
+"a.cpp.o" = 900
+"main.cpp.o" = 300
+"tool.cpp.o" = 600
+"app" = 600
+"tool" = 300
+
+[[run]]
+cmake = "4.5.1"
+generator = ["Ninja", "Unix Makefiles"]
+compiler = ["gcc-14", "clang-19"]
+report = "expected/{generator}-{compiler}.json"
+
+[[run]]
+cmake = "4.3.6"
+generator = "Ninja"
+compiler = "gcc-14"
+report = "expected/{generator}-{compiler}.json"

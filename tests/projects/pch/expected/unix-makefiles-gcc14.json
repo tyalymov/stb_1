@@ -1,0 +1,695 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Unix Makefiles"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+                "path": {
+                  "path": "CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "app",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:app::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "app",
+                "path": {
+                  "path": "app",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "app",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:1",
+                    "command:build:4"
+                  ],
+                  "text": "link app reads CMakeFiles/app.dir/cmake_pch.hxx.gch, written by compile CMakeFiles/app.dir/cmake_pch.hxx.cxx"
+                },
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:tool::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "tool",
+                "path": {
+                  "path": "tool",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "tool",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "target_edge:<n>",
+                    "target_edge:<n>"
+                  ],
+                  "text": "tool is ordered after app"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 2,
+            "kind": "executable",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 4,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 2,
+            "target": "tool",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 4,
+            "target": "app",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "executable",
+            "path": {
+              "path": "app",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "executable",
+            "path": {
+              "path": "tool",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "tool"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/app.dir/a.cpp.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/app.dir/cmake_pch.hxx.gch",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/app.dir/main.cpp.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/tool.dir/tool.cpp.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "tool"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 4,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "role": "link",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 7,
+            "failed_count": 0,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [],
+        "slowest_sources": [
+          {
+            "count": 1,
+            "detail": "C++",
+            "name": "CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+            "path": {
+              "path": "CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+              "root": "build"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C++",
+            "name": "a.cpp",
+            "path": {
+              "path": "a.cpp",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C++",
+            "name": "tool.cpp",
+            "path": {
+              "path": "tool.cpp",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C++",
+            "name": "main.cpp",
+            "path": {
+              "path": "main.cpp",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 4,
+            "detail": "3 compile, 1 link",
+            "name": "app",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "1 compile, 1 link",
+            "name": "tool",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 0,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Unix Makefiles",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Unix Makefiles",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1"
+                ],
+                "id": "compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+                "kind": "compile",
+                "name": "CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+                "target": "app"
+              },
+              {
+                "commands": [
+                  "build:2"
+                ],
+                "id": "compile:app::@<hash>:source:main.cpp",
+                "kind": "compile",
+                "name": "main.cpp",
+                "target": "app"
+              },
+              {
+                "commands": [
+                  "build:3"
+                ],
+                "id": "compile:app::@<hash>:source:a.cpp",
+                "kind": "compile",
+                "name": "a.cpp",
+                "target": "app"
+              },
+              {
+                "commands": [
+                  "build:4"
+                ],
+                "id": "link:app::@<hash>",
+                "kind": "link",
+                "name": "app",
+                "target": "app"
+              },
+              {
+                "commands": [
+                  "build:5"
+                ],
+                "id": "compile:tool::@<hash>:source:tool.cpp",
+                "kind": "compile",
+                "name": "tool.cpp",
+                "target": "tool"
+              },
+              {
+                "commands": [
+                  "build:6"
+                ],
+                "id": "link:tool::@<hash>",
+                "kind": "link",
+                "name": "tool",
+                "target": "tool"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-Winvalid-pch",
+                  "-x",
+                  "c++-header",
+                  "-include",
+                  "<build>/CMakeFiles/app.dir/cmake_pch.hxx",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/app.dir/cmake_pch.hxx.gch",
+                  "-MF",
+                  "CMakeFiles/app.dir/cmake_pch.hxx.gch.d",
+                  "-o",
+                  "CMakeFiles/app.dir/cmake_pch.hxx.gch",
+                  "-c",
+                  "<build>/CMakeFiles/app.dir/cmake_pch.hxx.cxx"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/cmake_pch.hxx.gch",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-Winvalid-pch",
+                  "-include",
+                  "<build>/CMakeFiles/app.dir/cmake_pch.hxx",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/app.dir/main.cpp.o",
+                  "-MF",
+                  "CMakeFiles/app.dir/main.cpp.o.d",
+                  "-o",
+                  "CMakeFiles/app.dir/main.cpp.o",
+                  "-c",
+                  "<src>/main.cpp"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/main.cpp.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-Winvalid-pch",
+                  "-include",
+                  "<build>/CMakeFiles/app.dir/cmake_pch.hxx",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/app.dir/a.cpp.o",
+                  "-MF",
+                  "CMakeFiles/app.dir/a.cpp.o.d",
+                  "-o",
+                  "CMakeFiles/app.dir/a.cpp.o",
+                  "-c",
+                  "<src>/a.cpp"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:3",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/a.cpp.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-Wl,--dependency-file=CMakeFiles/app.dir/link.d",
+                  "CMakeFiles/app.dir/main.cpp.o",
+                  "CMakeFiles/app.dir/a.cpp.o",
+                  "-o",
+                  "app"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:4",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "app",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-Winvalid-pch",
+                  "-include",
+                  "<build>/CMakeFiles/app.dir/cmake_pch.hxx",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/tool.dir/tool.cpp.o",
+                  "-MF",
+                  "CMakeFiles/tool.dir/tool.cpp.o.d",
+                  "-o",
+                  "CMakeFiles/tool.dir/tool.cpp.o",
+                  "-c",
+                  "<src>/tool.cpp"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:5",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/tool.dir/tool.cpp.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-Wl,--dependency-file=CMakeFiles/tool.dir/link.d",
+                  "CMakeFiles/tool.dir/tool.cpp.o",
+                  "-o",
+                  "tool"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:6",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "tool",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "link app reads CMakeFiles/app.dir/cmake_pch.hxx.gch, written by compile CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+                "waited": "compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "link app reads CMakeFiles/app.dir/a.cpp.o, written by compile a.cpp",
+                "waited": "compile:app::@<hash>:source:a.cpp",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "link app reads CMakeFiles/app.dir/main.cpp.o, written by compile main.cpp",
+                "waited": "compile:app::@<hash>:source:main.cpp",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "link tool reads CMakeFiles/tool.dir/tool.cpp.o, written by compile tool.cpp",
+                "waited": "compile:tool::@<hash>:source:tool.cpp",
+                "waiter": "link:tool::@<hash>"
+              },
+              {
+                "reason": "tool is ordered after app",
+                "waited": "link:app::@<hash>",
+                "waiter": "link:tool::@<hash>"
+              }
+            ]
+          }
+        ],
+        "targets": [
+          "app",
+          "tool"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": "<parallelism>",
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": "<parallelism>",
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}
