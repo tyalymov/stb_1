@@ -361,15 +361,15 @@ measured by this project's tests, is in
 ## Development
 
 ```sh
-uv sync                 # environment with the pinned dependencies
-make check              # lint, types, docstrings, tests
+make image              # the dev image with every CMake and compiler the tests use
+make check              # ruff, types, docstrings, tests, all in the image
 ```
 
 The tests drive real CMake builds of small test projects and pin what
-each CMake release does, so they need CMake 4.3 or newer and a C and C++
-toolchain; the dev container in `.devcontainer/` has both. `LONGPOLE_CMAKE`
-selects a `cmake` that is not first on `PATH`, and CI runs the tests on
-every release line. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules for
+each CMake release does. They run in the dev image, `.devcontainer/`, which
+holds CMake 4.3 to 4.5, GCC and Clang. The host needs only Docker and make.
+CI runs `make ci` in the same image on x86_64 and arm64.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the make targets and the rules for
 code, docstrings, plugins and tests, and [docs/plugins.md](docs/plugins.md)
 explains how to write a plugin. [docs/demo.md](docs/demo.md) explains how the demo
 recording is made.

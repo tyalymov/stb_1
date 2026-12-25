@@ -44,9 +44,13 @@ held on every version listed unless a row says otherwise:
 To rerun the observations:
 
 ```sh
-uv run pytest tests/test_cmake_behaviors.py
+make test ARGS=tests/test_cmake_behaviors.py
 ```
 
-They run against the `cmake` on `PATH`, or the one `LONGPOLE_CMAKE` points
-to. CI runs them on every release line in its matrix
-(`.github/workflows/ci.yml`), which is where a new release shows up first.
+They run against the `cmake` on `PATH`, which in the dev image is the
+newest release, or the one `LONGPOLE_CMAKE` points to. CI runs them on the
+newest release only. To run them on another release, use `make shell`:
+
+```sh
+LONGPOLE_CMAKE=cmake-4.3.6 uv run pytest tests/test_cmake_behaviors.py
+```

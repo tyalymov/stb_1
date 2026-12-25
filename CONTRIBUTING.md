@@ -3,24 +3,51 @@
 Thanks for considering a contribution. This page explains how the code is
 written so that a change fits in without a round of style comments.
 
-## Setup
+## Setup and checks
+
+Every check runs in the dev image, `.devcontainer/Dockerfile`. It holds
+every tool the tests use: CMake 4.3.6, 4.4.5 and 4.5.1, GCC 12 to 15,
+Clang 17 to 21, Ninja, make, ccache, and Python 3.11 and 3.14. The host
+needs only Docker and make.
 
 ```sh
-uv sync          # creates .venv with Python 3.11 and installs everything
-make check       # lint, typecheck, test; what CI runs
+make image                     # build the image
+make check                     # fix what ruff can fix, typecheck, run every test
+make test ARGS="-m 'not e2e'"  # the tests without the e2e matrix, a few seconds
+make test ARGS='-k chain'      # any pytest arguments
+make shell                     # a shell in the container
+make down                      # remove the container
 ```
 
-The tests build small CMake projects, so they also need CMake 4.3 or newer
-and a C and C++ toolchain. Either install those, or open the repository in
-its dev container (`.devcontainer/`), which has them and runs `uv sync` on
-creation; Codespaces uses the same definition. `LONGPOLE_CMAKE` points the
-tests at a `cmake` that is not first on `PATH`: the executable, its
-directory, or a name on `PATH` such as `cmake-4.4.5`. A test whose tool is
-not on `PATH`, or whose CMake is older than 4.3, skips; with `LONGPOLE_REQUIRE_TOOLS=1`, which the dev container
-sets, it fails instead. Any value other than empty or `0` counts as on.
+On the host, the check targets run in a long-lived container of the
+checkout. The first of them starts it, and `make up` starts it alone. If
+you rebuild the image, the next target starts a new container from it.
+Run `make image` again after a change to the Dockerfile or `uv.lock`. The
+container mounts the checkout at the same path, so paths in errors and
+diffs are the host's paths. Each worktree gets a container of its own.
+VS Code and Codespaces open the same image as a dev container, and there
+make runs the checks directly.
 
-`make format` applies ruff's formatter and auto-fixes. `pre-commit install`
-runs the same checks before every commit.
+pytest runs on all cores and gives each test to the next free worker.
+`make check` takes about a minute on 16 cores. Two checks at the same time
+wait for each other on a lock, because a second one would double the load.
+`make ci` is what CI runs. It changes no file and fails on anything that
+`make check` would fix. It also runs the unit tests on Python 3.14.
+
+Tests find their tools by name on `PATH`. A test whose tool is missing
+skips, and so does a test whose CMake is older than 4.3. The image sets
+`LONGPOLE_REQUIRE_TOOLS=1`, which turns such a skip into a failure, so a
+broken image cannot pass. Any value other than empty or `0` counts as on.
+Tests outside the e2e matrix use the `cmake` on `PATH`, which in the image
+is 4.5.1. `LONGPOLE_CMAKE` selects another one: the executable, its
+directory, or a name on `PATH`. For example, in `make shell`:
+
+```sh
+LONGPOLE_CMAKE=cmake-4.3.6 uv run pytest -m cmake
+```
+
+`pre-commit install` adds ruff and pyright as a git hook. The hook runs on
+the host, so it needs `uv sync` there.
 
 ## Types everywhere
 
@@ -221,7 +248,7 @@ Where tests go (a convention):
 - `tests/test_clang_*.py` for the `clang` plugin.
 - `tests/e2e/` for the end-to-end matrix: one test builds each
   combination of `tests/projects/<name>/case.toml` and compares its outputs
-  with the expected files.
+  with the expected files (see "The e2e matrix" below).
 - `tests/test_<module>_build.py`, such as `test_records_build.py`, for checks
   on real builds that the expected reports cannot show.
 - `tests/test_cmake_behaviors.py` for observed CMake facts. A new fact gets a
@@ -254,8 +281,78 @@ Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`
 - `cmake`: the test needs CMake. It is skipped when there is no CMake 4.3 or
   newer, from `LONGPOLE_CMAKE` or `PATH`.
 - `slow`: the test runs whole builds. Deselect with `-m 'not slow'`.
+- `e2e`: one combination of the e2e matrix. Deselect with `-m 'not e2e'`.
 - A test that needs a newer CMake line skips itself on `cmake_version_of`, as
   `tests/test_clang_build.py` does for CMake 4.4.
+
+## The e2e matrix
+
+`tests/e2e/test_e2e.py` is one test, parametrized over every combination
+of every test project. A combination is a project with one CMake version,
+generator and compiler, and its id says so, as in
+`chain-cmake4.3.6-ninja-gcc14`. The test copies the project to its own
+temp directory and builds it under `longpole enable`. Then it runs
+`analyze` and the exports, normalizes the outputs and compares each with
+its expected file.
+
+### Adding a project
+
+A project is a folder under `tests/projects/` with a plain
+`CMakeLists.txt` that a person could build by hand, a `case.toml`, and
+the expected files. No Python changes. This is the `case.toml` of
+`workflow`:
+
+```toml
+steps = ["configure", "build", "test", "install"]
+configure = ["-DINSTALL_SLEEP=0.3"]
+
+[sleep]
+"hello.c.o" = 600
+"hello" = 300
+
+[[run]]
+cmake = ["4.3.6", "4.4.5", "4.5.1"]
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}.json"
+```
+
+Keys at the top level are defaults for every `[[run]]`. In a run,
+`cmake`, `generator` and `compiler` are axes. An axis with a list expands
+to one combination per value. `report` names the expected report of each
+combination, as a template relative to the project. Several combinations
+may share one file. The docstring of `tests/e2e/cases.py` lists every key.
+Write the `case.toml`, then run `make update-expected` and read every
+new expected file before you commit it.
+
+### Why the reports are stable
+
+Every build runs on one job, and so does CTest. `tests/e2e/launcher.py`
+is the compiler and linker launcher of every e2e build. It sleeps the
+milliseconds that `[sleep]` gives for the output file of the step, then
+runs the real command. So the order of the steps and the critical path
+do not depend on how fast the machine compiles. If a list in the report
+is sorted by time, its entries need sleeps that differ by at least
+300 ms. Under load a 100 ms gap let two sources swap places.
+`tests/e2e/normalize.py` then replaces what changes from run to run with
+placeholders, such as paths, times, sizes and versions. Its
+docstring lists every rule and why it is there.
+
+### Updating expected files
+
+On a mismatch the test fails with a unified diff. It also writes the
+actual text next to the expected file as `<stem>.<id>.actual<suffix>`,
+which git ignores. Compare the two with `diff` or `code --diff`:
+
+```sh
+code --diff tests/projects/chain/expected/ninja.json \
+  tests/projects/chain/expected/ninja.chain-cmake4.3.6-ninja-gcc14.actual.json
+```
+
+When the change is right, `make update-expected` rewrites every expected
+file from a new run. It runs the matrix on one worker, so it can see two
+combinations that share a file but disagree. Read the git diff before
+you commit.
 
 ## Comments and text
 
