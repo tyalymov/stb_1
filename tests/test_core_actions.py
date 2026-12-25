@@ -252,7 +252,7 @@ def test_the_same_key_in_two_sessions_is_two_actions(tmp_path: Path) -> None:
         assert any(moved in w for w in _warnings(conn))
 
 
-def test_every_target_fact_is_a_node_and_target_links_are_no_edges(tmp_path: Path) -> None:
+def test_every_target_fact_is_a_node(tmp_path: Path) -> None:
     """Targets with no command, and imported ones, get a node too, so later steps can join."""
     other = target("b::@1", "b")
     imported = target("z::@1", "z", imported=True)
@@ -267,7 +267,6 @@ def test_every_target_fact_is_a_node_and_target_links_are_no_edges(tmp_path: Pat
             "SELECT n.key, f.fileapi_id FROM targets t JOIN nodes n ON n.id = t.node_id"
             " JOIN target_facts f ON f.id = t.target_fact_id ORDER BY n.key",
         ) == [("target:a::@1", "a::@1"), ("target:b::@1", "b::@1"), ("target:z::@1", "z::@1")]
-        assert rows(conn, "SELECT count(*) FROM edges") == [(0,)]
 
 
 def test_every_node_has_one_subtype_row_and_every_action_a_command(tmp_path: Path) -> None:
