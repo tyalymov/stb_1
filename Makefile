@@ -3,8 +3,8 @@
 IMAGE ?= longpole-dev
 # One e2e combination builds on one job and spends most of its time asleep,
 # so one worker per core leaves every build a core of its own. Eight is the
-# cap because more workers save little: the six fanout combinations take
-# 18 s each, so the 61 combinations take 36 s on eight workers and 29 s on
+# cap because more workers save little: the slowest combinations take about
+# 18 s each, so the 113 combinations take 73 s on eight workers and 50 s on
 # sixteen. Eight workers leave half of a 16-core machine for other work.
 # Measured on 16 cores: eight workers next to eight busy loops passed, and
 # so did sixteen workers next to sixteen busy loops. CMake's records
