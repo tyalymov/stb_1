@@ -1,0 +1,25 @@
+# ccache runs every compile after the sleeping launcher. The case builds,
+# cleans and builds again: the first build fills the empty cache of the
+# combination, and the second takes every object from it (ccache counts
+# three misses, then three hits). a.c, b.c and main.c take 900, 600 and
+# 300 ms in both builds, because the launcher sleeps before ccache runs,
+# and app links for 300 ms.
+#
+# The store keeps all three builds, and `analyze` reports the newest, so
+# the report shows the warm build alone, with ccache in each compile
+# command. It cannot show a cache hit: durations are masked, and longpole
+# does not know whether ccache took an object from the cache or compiled it.
+steps = ["configure", "build", "clean", "build"]
+launcher = "ccache"
+
+[sleep]
+"a.c.o" = 900
+"b.c.o" = 600
+"main.c.o" = 300
+"app" = 300
+
+[[run]]
+cmake = ["4.3.6", "4.5.1"]
+generator = ["Ninja", "Unix Makefiles"]
+compiler = "gcc-14"
+report = "expected/{generator}.json"
