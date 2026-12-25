@@ -12,8 +12,9 @@ ifeq ($(wildcard /.dockerenv),)
 CONTAINER ?= longpole-dev-$(shell printf '%s' "$(CURDIR)" | shasum | cut -c1-8)
 EXEC = docker exec $(if $(shell test -t 0 && echo tty),-it) -w "$(CURDIR)" $(CONTAINER)
 
+# ARGS goes to pytest in make test, for example ARGS='-k chain'.
 check ci fix lint typecheck test update-expected: up
-	$(EXEC) make $@
+	$(EXEC) make $@ ARGS="$(ARGS)"
 
 shell: up
 	$(EXEC) bash
@@ -67,7 +68,7 @@ typecheck:
 	uv run pyright
 
 test:
-	$(PYTEST)
+	$(PYTEST) $(ARGS)
 
 test-newest:
 	UV_PROJECT_ENVIRONMENT=/opt/venv-3.14 uv run --python 3.14 pytest -n auto -m "not e2e"
