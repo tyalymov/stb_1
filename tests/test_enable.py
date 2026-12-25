@@ -15,6 +15,7 @@ from longpole.model import DataVersion
 from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.cmake import CMakeProject
+from tests.support.text import normalize
 
 CAPTURE_HOOKS = [
     "postGenerate",
@@ -66,6 +67,7 @@ def test_query_document_carries_version_hooks_callback_and_options() -> None:
 def test_labels_and_store_go_into_the_callback() -> None:
     """The callback gets nothing from the enabling shell, so labels and the store ride along."""
     command = enable.callback_command(store=Path("/opt/runs/my store"), labels=("nightly", "ci:42"))
+    # A command line: spaces split the arguments, so they are compared exactly.
     assert command == (
         'longpole capture --store "/opt/runs/my store" --label "nightly" --label "ci:42"'
     )
@@ -83,7 +85,8 @@ def test_a_quote_or_backslash_in_a_label_or_the_store_is_refused(
         ["--store", store, "--label", f"a{bad}b"] if where == "--label" else ["--store", f"x{bad}y"]
     )
     assert main(["enable", str(build), *arguments]) == 1
-    assert "quote or a backslash" in capsys.readouterr().err
+    err = normalize(capsys.readouterr().err)
+    assert "a quote or a backslash cannot go into the callback" in err
     assert not build.exists()
 
 
@@ -103,7 +106,7 @@ def test_enable_writes_the_query_and_the_file_api_request(
     assert document["callbacks"] == [enable.callback_command(store=tmp_path / "store")]
     assert fileapi.query_path(build).is_file()
 
-    assert capsys.readouterr().out.startswith(f"enabled: {enable.query_location(build)}")
+    assert f"enabled: {enable.query_location(build)}" in normalize(capsys.readouterr().out)
 
 
 @pytest.mark.cmake
@@ -134,10 +137,10 @@ def test_disable_deletes_the_queries_but_keeps_the_store(
     query = enable.query_location(build)
     assert not query.exists()
     assert not fileapi.query_path(build).exists()
-    assert capsys.readouterr().out.splitlines()[-1] == f"removed {query}"
+    assert f"removed {query}" in normalize(capsys.readouterr().out)
 
     assert main(["disable", str(build)]) == 0
-    assert capsys.readouterr().out.startswith("nothing to remove")
+    assert f"nothing to remove: {query}" in normalize(capsys.readouterr().out)
 
 
 def _module_query(build: Path) -> None:
@@ -155,7 +158,7 @@ def test_enable_refuses_a_tree_the_module_records(
     build = tmp_path / "build"
     _module_query(build)
     assert main(["enable", str(build), "--store", str(tmp_path / "s")]) == 1
-    assert "CMake module records" in capsys.readouterr().err
+    assert f"CMake module records {build}" in normalize(capsys.readouterr().err)
     assert not enable.query_location(build).exists()
 
 
@@ -167,8 +170,8 @@ def test_disable_says_the_module_records_the_tree(
     _module_query(build)
     assert main(["disable", str(build)]) == 1
     captured = capsys.readouterr()
-    assert "-DLONGPOLE=OFF" in captured.err
-    assert "removed" not in captured.out
+    assert "-DLONGPOLE=OFF" in normalize(captured.err)
+    assert not captured.out.strip()
 
 
 def test_other_generated_queries_are_not_the_module(tmp_path: Path) -> None:
@@ -209,8 +212,8 @@ def test_missing_cmake_is_a_warning_not_a_refusal(
     build = tmp_path / "build"
     assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
     captured = capsys.readouterr()
-    assert "WARNING: cannot run cmake" in captured.err
-    assert captured.out.startswith("enabled: ")
+    assert "WARNING: cannot run cmake" in normalize(captured.err)
+    assert "enabled:" in normalize(captured.out)
     document = _query(build)
     assert document["version"] == {"major": 1, "minor": 0}
     assert document["options"] == BASE_OPTIONS
@@ -267,8 +270,9 @@ def test_old_cmake_is_a_warning_not_a_refusal(
     build = tmp_path / "build"
     assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
     captured = capsys.readouterr()
-    assert "WARNING: cmake is 3.31.9, older than 4.3" in captured.err
-    assert captured.out.startswith("enabled: ")
+    err = normalize(captured.err)
+    assert "WARNING:" in err and "3.31.9, older than 4.3" in err
+    assert "enabled:" in normalize(captured.out)
     assert _query(build)["version"] == {"major": 1, "minor": 0}
 
 
@@ -317,7 +321,7 @@ def test_a_cache_naming_a_cmake_that_is_gone_is_a_warning(
     gone = tmp_path / "gone" / "cmake"
     _cache_naming(build, gone)
     assert main(["enable", str(build), "--store", str(tmp_path / "store")]) == 0
-    assert f"WARNING: cannot run {gone}" in capsys.readouterr().err
+    assert f"WARNING: cannot run {gone}" in normalize(capsys.readouterr().err)
     document = _query(build)
     assert document["version"] == {"major": 1, "minor": 0}
     assert document["options"] == BASE_OPTIONS
