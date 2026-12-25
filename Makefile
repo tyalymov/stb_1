@@ -14,7 +14,7 @@ EXEC = docker exec $(if $(shell test -t 0 && echo tty),-it) -w "$(CURDIR)" $(CON
 
 # ARGS goes to pytest in make test, for example ARGS="-m 'not e2e'". It is
 # passed on in double quotes, so quotes inside it must be single.
-check ci fix lint typecheck test update-expected: up
+check ci fix lint typecheck test test-newest test-cmake-releases update-expected: up
 	$(EXEC) make $@ ARGS="$(ARGS)"
 
 shell: up
@@ -41,9 +41,10 @@ else
 
 # Every test runs isolated in its own temp directory, so pytest takes all
 # cores and hands the next test to whichever worker is free. An e2e build is
-# single-threaded and sleeps most of its time. The sleeps of the steps a
-# report sorts by time differ by at least 300 ms, which one worker per core
-# does not disturb (measured on 16 cores next to 16 busy loops). A second
+# single-threaded and sleeps most of its time. The launcher sleeps of the
+# compiles and links a report sorts by time differ by at least 300 ms, and
+# the projects' own sleeps by at least 100 ms. One worker per core does not
+# disturb either (measured on 16 cores next to 16 busy loops). A second
 # check or ci in the same checkout would double that load, so it waits for
 # the first on a lock.
 PYTEST = uv run pytest -n auto --dist worksteal
@@ -85,6 +86,6 @@ test-cmake-releases:
 # Rewrites the e2e expected files. Serial on purpose: combinations that share
 # an expected file must agree, which parallel workers could not see.
 update-expected:
-	uv run pytest -m e2e --update-expected
+	$(LOCK) uv run pytest -m e2e --update-expected
 
 endif
