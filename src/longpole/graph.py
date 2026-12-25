@@ -23,8 +23,8 @@ each with its author and the ``ext`` of every plugin. It enforces the rules of
   goes only on an element that exists, and ``ext`` is a dict with text keys
   that JSON holds as it is.
 
-The core steps get the graph itself. Each plugin gets an
-:class:`~longpole.plugins.api.EnrichContext` over a :meth:`~ExecutionGraph.copy`
+The core steps get the graph itself. Each plugin gets a
+:class:`GraphContext` over a :meth:`~ExecutionGraph.copy`
 of it, kept only if the plugin ends without an error.
 """
 
@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, cast, get_args
 
@@ -40,6 +41,7 @@ import networkx as nx
 from longpole.errors import PluginError
 from longpole.graphtypes import (
     EDGE_ENDS,
+    NODE_TYPES,
     ActionKind,
     ActionNode,
     ActionPhase,
@@ -464,6 +466,184 @@ class ExecutionGraph:
         if kind == "session":
             return value in self._sessions
         return False
+
+
+class GraphContext:
+    """What an enrich plugin gets: the run, and the graph to read and fill.
+
+    The core builds the graph first; then the selected plugins run one after
+    another in id order, and each reads what the core and the plugins before
+    it added. The core's analysis runs after all of them, so a plugin sees no
+    waits. A plugin adds nodes and edges of the model, sets an action's
+    outcome, placement and phases, and writes notes and its own ``ext``
+    entry, all as :attr:`plugin_id`. It cannot remove anything, change what
+    the core recorded, or write a report section.
+
+    A plugin works on a copy of the graph that analyze keeps only if the hook
+    returns without an error, so a failed plugin leaves nothing behind. A
+    refused write raises :class:`~longpole.errors.PluginError` and changes
+    nothing; a read of something missing may raise ``KeyError`` (see
+    :meth:`command` and :meth:`ext`). Nodes and edges are frozen, and what
+    :meth:`ext` returns is a copy. The run is not copied (see :attr:`run`).
+    """
+
+    # Not a dataclass, and plugin_id has no setter: neither dataclasses.replace()
+    # nor the public attribute makes a context that writes as another plugin.
+
+    def __init__(self, plugin_id: str, graph: ExecutionGraph) -> None:
+        """Make the context of one plugin over the graph it fills."""
+        self._plugin_id = plugin_id
+        self._graph = graph
+
+    @property
+    def plugin_id(self) -> str:
+        """The plugin this context was made for; everything it writes is by this plugin."""
+        return self._plugin_id
+
+    @property
+    def run(self) -> Run:
+        """The run: header, path roots, sessions, targets, commands and tests.
+
+        Its ``roots`` classify a path without asking the file system. Every
+        plugin gets the same run, and a change to it is not rolled back, so a
+        plugin must not change it, the dicts in it included.
+        """
+        return self._graph.run
+
+    def command(self, id: str) -> Command:
+        """The command with this id.
+
+        Raises:
+            KeyError: The run has no such command.
+        """
+        return self._graph.command(id)
+
+    def node(self, id: str) -> Node | None:
+        """The node with this id, or ``None``."""
+        return self._graph.node(id)
+
+    def nodes(self, type: str) -> tuple[Node, ...]:
+        """The nodes of one type, in the order they were added.
+
+        Raises:
+            PluginError: The type is not a node type of the model.
+        """
+        if not isinstance(cast("object", type), str) or type not in NODE_TYPES:
+            raise PluginError(f"plugin {self.plugin_id} asked for nodes of unknown type {type!r}")
+        return self._graph.nodes(type)
+
+    def edges(
+        self, type: str, *, source: str | None = None, target: str | None = None
+    ) -> tuple[Edge, ...]:
+        """The edges of one type, with this source or target if given, in the order added.
+
+        Raises:
+            PluginError: The type is not an edge type of the model.
+        """
+        if not isinstance(cast("object", type), str) or type not in EDGE_ENDS:
+            raise PluginError(f"plugin {self.plugin_id} asked for edges of unknown type {type!r}")
+        return self._graph.edges(type, source=source, target=target)
+
+    def ext(self, element: str | Edge, plugin_id: str) -> Mapping[str, object] | None:
+        """A copy of one plugin's entry in the ``ext`` of a node (by id) or an edge, or ``None``.
+
+        Raises:
+            KeyError: The node or edge does not exist.
+        """
+        entry = self._graph.ext(element).get(plugin_id)
+        return cast("Mapping[str, object] | None", copy.deepcopy(entry))
+
+    def add_node(self, node: ActionNode | ResourceNode) -> None:
+        """Add an action or a resource; a resource has an id ``resource:<name>``.
+
+        Targets and files are made through :meth:`target` and :meth:`file`.
+
+        Raises:
+            PluginError: The node is of another type, the id is taken, or the
+                id, a command id or an attribute is wrong.
+        """
+        self._graph.add_node(node, by=self.plugin_id)
+
+    def file(self, path: RootedPath) -> str:
+        """The id of the node of a file; made, with size and ``generated`` from the run, if new."""
+        return self._graph.file(path, by=self.plugin_id)
+
+    def target(self, fileapi_id: str) -> str:
+        """The id of the node of a target, made if new.
+
+        Raises:
+            PluginError: The run has no target with that File API id.
+        """
+        return self._graph.target(fileapi_id, by=self.plugin_id)
+
+    def add_edge(
+        self,
+        type: str,
+        source: str,
+        target: str,
+        *,
+        origin: Origin,
+        reason: Reason,
+        kind: ReadKind | None = None,
+    ) -> Edge:
+        """Add an edge of a type of the model.
+
+        A ``reads`` edge says how the action read the file in ``kind``; no
+        other edge has one.
+
+        ``waited_for`` is not open to plugins: the schedule derives the waits
+        after every plugin has run.
+
+        Raises:
+            PluginError: The type is ``waited_for``, an end is not a node, the type,
+                its ends, the kind or the origin is not allowed, the reason has no
+                facts or a fact does not resolve in the run, or the edge (same
+                type, source and target) already exists.
+        """
+        if type == "waited_for":
+            raise PluginError(
+                f"plugin {self.plugin_id} added a waited_for edge; "
+                "the schedule derives the waits after the plugins"
+            )
+        return self._graph.add_edge(
+            type, source, target, origin=origin, reason=reason, kind=kind, by=self.plugin_id
+        )
+
+    def set_action(
+        self,
+        id: str,
+        *,
+        outcome: Outcome | None = None,
+        placement: Placement | None = None,
+        phases: tuple[ActionPhase, ...] | None = None,
+    ) -> None:
+        """Set what is given of an action's outcome, placement and phases; the rest stays.
+
+        Raises:
+            PluginError: No action has the id, or a value is not one the model allows.
+        """
+        self._graph.set_action(
+            id, outcome=outcome, placement=placement, phases=phases, by=self.plugin_id
+        )
+
+    def set_note(self, element: str | Edge, note: str | None) -> None:
+        """Replace the note of a node (by id) or an edge; ``None`` clears it.
+
+        Raises:
+            PluginError: The node or edge does not exist, or the note is not text or ``None``.
+        """
+        self._graph.set_note(element, note, by=self.plugin_id)
+
+    def set_ext(self, element: str | Edge, data: dict[str, object]) -> None:
+        """Replace this plugin's entry in the ``ext`` of a node (by id) or an edge.
+
+        The graph keeps a copy, so changing ``data`` later changes nothing.
+
+        Raises:
+            PluginError: The node or edge does not exist, or ``data`` cannot be
+                written as JSON.
+        """
+        self._graph.set_ext(element, data, by=self.plugin_id)
 
 
 def _matches(edge: Edge, type_: str | None, source: str | None, target: str | None) -> bool:

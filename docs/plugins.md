@@ -111,7 +111,7 @@ plugin API.
 ### Enrich
 
 The core builds the graph from the run first. Then each selected plugin with
-the `enrich` hook is called once, in id order, with an `EnrichContext`. It
+the `enrich` hook is called once, in id order, with a `GraphContext`. It
 reads what the core and the plugins before it added, and adds its own part.
 The core's analysis runs after the last plugin. So a plugin sees no
 `waited_for` edges, and the schedule takes the edges of every plugin into
@@ -329,7 +329,7 @@ makes before any plugin runs.
 from __future__ import annotations
 
 from longpole.graphtypes import ActionNode
-from longpole.plugins.api import EnrichContext
+from longpole.graph import GraphContext
 
 ID = "acme.slow"
 LIMIT_MS = 20
@@ -340,7 +340,7 @@ class Slow:
     version = "0.1"
     api_version = 1
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def enrich(self, ctx: GraphContext) -> tuple[str, ...]:
         duration = {command.id: command.duration_ms for command in ctx.run.commands}
         warnings: list[str] = []
         for node in ctx.nodes("action"):

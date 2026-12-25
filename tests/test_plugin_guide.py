@@ -16,9 +16,10 @@ import pytest
 
 from longpole.cli import main
 from longpole.errors import PluginError
+from longpole.graph import GraphContext
 from longpole.graphtypes import Reason
 from longpole.plugins import engine
-from longpole.plugins.api import EnrichContext, EnrichHook
+from longpole.plugins.api import EnrichHook
 from longpole.report import read_report
 from longpole.store import Store
 from tests.support.captures import sample_pass
@@ -136,7 +137,7 @@ def test_a_wait_from_a_plugin_is_refused_with_the_guides_message() -> None:
     """The schedule derives the waits, so the context refuses a waited_for edge."""
     refused: list[str] = []
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         [link] = [n.id for n in ctx.nodes("action") if n.id.startswith("link:")]
         reason = Reason(text="guessed", facts=("command:build:1",))
         try:

@@ -10,6 +10,7 @@ from typing import cast
 import pytest
 
 from longpole.errors import PluginError
+from longpole.graph import GraphContext
 from longpole.graphtypes import (
     ActionNode,
     ActionPhase,
@@ -23,7 +24,7 @@ from longpole.graphtypes import (
 )
 from longpole.model import PluginStatus
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins.api import EnrichContext, EnrichHook
+from longpole.plugins.api import EnrichHook
 from longpole.run import (
     Command,
     Output,
@@ -122,7 +123,7 @@ def _reason(*facts: str) -> Reason:
     return Reason(text="because", facts=facts or ("command:build:0",))
 
 
-def _link(ctx: EnrichContext) -> str:
+def _link(ctx: GraphContext) -> str:
     action = ActionNode(
         id=link_id("a::@1"),
         kind="link",
@@ -150,7 +151,7 @@ def test_a_plugin_reads_the_run_it_is_given_with_roots_that_never_resolve() -> N
     """
     seen: list[Run] = []
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         seen.append(ctx.run)
 
     result = _analyze(Probe("acme.a", body))
@@ -163,14 +164,14 @@ def test_file_and_target_nodes_are_derived_from_the_run_and_the_same_for_everyon
     """Size is the last writer's; a written file and a generated source count as generated."""
     seen: dict[str, object] = {}
 
-    def first(ctx: EnrichContext) -> None:
+    def first(ctx: GraphContext) -> None:
         seen["lib"] = ctx.file(LIB)
         seen["again"] = ctx.file(LIB)
         seen["target"] = ctx.target("a::@1")
         seen["src"] = ctx.file(SRC)
         seen["gen"] = ctx.file(GEN)
 
-    def second(ctx: EnrichContext) -> None:
+    def second(ctx: GraphContext) -> None:
         seen["other"] = ctx.file(LIB)
 
     result = _analyze(
@@ -190,7 +191,7 @@ def test_file_and_target_nodes_are_derived_from_the_run_and_the_same_for_everyon
 def test_an_unknown_target_is_refused() -> None:
     """The File API id must be one of the run's."""
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         ctx.target("nope::@9")
 
     result = _analyze(Probe("acme.a", body))
@@ -202,7 +203,7 @@ def test_an_unknown_target_is_refused() -> None:
 def test_an_edge_records_origin_reason_and_author() -> None:
     """Facts of every kind resolve; the edge keeps its reason as given."""
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         link = _link(ctx)
         out = ctx.file(LIB)
         ctx.add_edge("writes", link, out, origin="measured", reason=_reason("command:build:1"))
@@ -225,7 +226,7 @@ def test_an_edge_records_origin_reason_and_author() -> None:
 def test_set_ext_touches_only_the_plugins_own_key() -> None:
     """Two plugins write on one node and one edge; each entry stays its own."""
 
-    def first(ctx: EnrichContext) -> None:
+    def first(ctx: GraphContext) -> None:
         link = _link(ctx)
         edge = ctx.add_edge(
             "writes", link, ctx.file(LIB), origin="measured", reason=_reason("command:build:1")
@@ -233,7 +234,7 @@ def test_set_ext_touches_only_the_plugins_own_key() -> None:
         ctx.set_ext(link, {"n": 1})
         ctx.set_ext(edge, {"m": 1})
 
-    def second(ctx: EnrichContext) -> None:
+    def second(ctx: GraphContext) -> None:
         link = link_id("a::@1")
         edge = ctx.edges("writes")[0]
         ctx.set_ext(link, {"n": 2})
@@ -256,7 +257,7 @@ def test_set_ext_touches_only_the_plugins_own_key() -> None:
 def test_ext_that_json_cannot_hold_and_unknown_elements_are_refused() -> None:
     """The failure belongs to the plugin that wrote it."""
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         link = _link(ctx)
         with pytest.raises(PluginError, match="not JSON"):
             ctx.set_ext(link, {"x": object()})
@@ -267,24 +268,24 @@ def test_ext_that_json_cannot_hold_and_unknown_elements_are_refused() -> None:
     assert _status(_analyze(probe), "acme.a").status == "ok"
 
 
-def _file(ctx: EnrichContext) -> None:
+def _file(ctx: GraphContext) -> None:
     ctx.add_node(FileNode(id=file_node_id(OBJ), path=OBJ, size=None, generated=False))  # type: ignore[arg-type]
 
 
-def _bad_id(ctx: EnrichContext) -> None:
+def _bad_id(ctx: GraphContext) -> None:
     ctx.add_node(ResourceNode(id=5))  # type: ignore[arg-type]
 
 
-def _twice(ctx: EnrichContext) -> None:
+def _twice(ctx: GraphContext) -> None:
     _link(ctx)
     _link(ctx)
 
 
 @pytest.mark.parametrize("add", [_file, _bad_id, _twice])
-def test_nodes_with_the_wrong_type_or_id_are_refused(add: Callable[[EnrichContext], None]) -> None:
+def test_nodes_with_the_wrong_type_or_id_are_refused(add: Callable[[GraphContext], None]) -> None:
     """A plugin adds actions and resources only, with ids that are text and unique."""
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         with pytest.raises(PluginError):
             add(ctx)
 
@@ -295,7 +296,7 @@ def test_nodes_with_the_wrong_type_or_id_are_refused(add: Callable[[EnrichContex
 def test_a_type_outside_the_model_is_refused_to_read_and_to_write() -> None:
     """A plugin has no node or edge types of its own, prefixed with its id or not."""
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         link = _link(ctx)
         with pytest.raises(PluginError, match=r"unknown type 'acme\.a\.thing'"):
             ctx.nodes("acme.a.thing")
@@ -314,7 +315,7 @@ def test_a_type_outside_the_model_is_refused_to_read_and_to_write() -> None:
 def test_an_action_must_say_its_kind_and_name_real_commands() -> None:
     """The id starts with the kind; it has commands, and they are ids of the run."""
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         good = ActionNode(
             id="compile:x",
             kind="compile",
@@ -348,7 +349,7 @@ def test_edges_that_break_the_rules_are_refused() -> None:
     of ``EDGE_ENDS``; a resource fits no end of a ``reads`` edge.
     """
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         link = _link(ctx)
         out = ctx.file(LIB)
         good = _reason("command:build:1")
@@ -395,7 +396,7 @@ def test_a_plugin_that_adds_an_action_with_no_commands_fails_and_the_analysis_go
     without the plugin.
     """
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         ctx.add_node(
             ActionNode(
                 id="custom:#none",
@@ -423,13 +424,13 @@ def test_queries_see_what_earlier_plugins_added() -> None:
     """``node``, ``nodes`` and ``edges`` take a type and filter by source and target."""
     seen: dict[str, int] = {}
 
-    def first(ctx: EnrichContext) -> None:
+    def first(ctx: GraphContext) -> None:
         link = _link(ctx)
         ctx.add_edge(
             "writes", link, ctx.file(LIB), origin="measured", reason=_reason("command:build:1")
         )
 
-    def second(ctx: EnrichContext) -> None:
+    def second(ctx: GraphContext) -> None:
         seen["actions"] = len(ctx.nodes("action"))
         seen["files"] = len(ctx.nodes("file"))
         seen["writes"] = len(ctx.edges("writes", source=link_id("a::@1")))
@@ -459,11 +460,11 @@ def test_queries_see_what_earlier_plugins_added() -> None:
 def test_a_failing_plugin_leaves_nothing_and_the_others_stay() -> None:
     """Its nodes, edges, ext, notes and action attributes go, on elements of others too."""
 
-    def good(ctx: EnrichContext) -> None:
+    def good(ctx: GraphContext) -> None:
         _link(ctx)
         ctx.set_ext(link_id("a::@1"), {"keep": 1})
 
-    def bad(ctx: EnrichContext) -> None:
+    def bad(ctx: GraphContext) -> None:
         link = link_id("a::@1")
         out = ctx.file(LIB)
         ctx.add_node(ResourceNode(id=resource_id("lost")))
@@ -498,11 +499,11 @@ def test_a_failing_plugin_leaves_nothing_and_the_others_stay() -> None:
 def test_a_node_a_failed_plugin_made_is_made_again_by_the_next_plugin_that_asks() -> None:
     """The failed plugin's file node is gone, so a later plugin makes it anew and is its author."""
 
-    def fails(ctx: EnrichContext) -> None:
+    def fails(ctx: GraphContext) -> None:
         ctx.file(LIB)
         raise RuntimeError("boom")
 
-    def makes(ctx: EnrichContext) -> None:
+    def makes(ctx: GraphContext) -> None:
         ctx.file(LIB)
 
     result = _analyze(
@@ -516,7 +517,7 @@ def test_a_node_a_failed_plugin_made_is_made_again_by_the_next_plugin_that_asks(
 def test_a_hook_that_returns_the_wrong_thing_is_a_failure_and_is_discarded() -> None:
     """The engine finds it only after the hook ran; its copy of the graph is dropped anyway."""
 
-    def body(ctx: EnrichContext) -> object:
+    def body(ctx: GraphContext) -> object:
         _link(ctx)
         return "not a tuple"
 
@@ -531,7 +532,7 @@ def test_one_hook_adds_to_the_graph_and_reads_it_back_with_the_run() -> None:
     """Nodes, edges, ext and commands of the graph, its own additions included."""
     seen: dict[str, object] = {}
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         actions = ctx.nodes("action")
         seen["kinds"] = sorted(cast(ActionNode, a).kind for a in actions)
         link = next(a for a in actions if cast(ActionNode, a).kind == "link")
@@ -566,7 +567,7 @@ def test_plugins_run_in_id_order_and_a_later_one_sees_every_write_of_an_earlier_
     seen: dict[str, object] = {}
     pool = resource_id("pool")
 
-    def writes(ctx: EnrichContext) -> None:
+    def writes(ctx: GraphContext) -> None:
         link = _link(ctx)
         ctx.add_node(ResourceNode(id=pool, capacity=2))
         edge = ctx.add_edge("uses", link, pool, origin="modeled", reason=_reason())
@@ -574,7 +575,7 @@ def test_plugins_run_in_id_order_and_a_later_one_sees_every_write_of_an_earlier_
         ctx.set_note(edge, "one slot")
         ctx.set_action(link, phases=(ActionPhase(name="running", duration_ms=4),))
 
-    def reads(ctx: EnrichContext) -> None:
+    def reads(ctx: GraphContext) -> None:
         link = link_id("a::@1")
         seen["ext"] = ctx.ext(link, "acme.a")
         seen["phases"] = cast(ActionNode, ctx.node(link)).phases
@@ -602,7 +603,7 @@ def test_node_of_a_missing_id_is_none() -> None:
 def test_a_plugin_may_not_add_a_wait() -> None:
     """The schedule derives the waits after the plugins; the refused call adds nothing."""
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         link = _link(ctx)
         with pytest.raises(PluginError, match="the schedule derives"):
             ctx.add_edge("waited_for", link, link, origin="modeled", reason=_reason())
@@ -624,7 +625,7 @@ def test_the_schedule_runs_after_the_plugins_and_uses_what_they_added() -> None:
     compile_ = compile_id("app::@1", RootedPath(root="source", path="main.c"))
     seen: list[int] = []
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         seen.append(len(ctx.edges("waited_for")))
         header = ctx.file(RootedPath(root="build", path="version.h"))
         ctx.add_edge(
@@ -665,13 +666,13 @@ def test_a_reader_that_changes_what_it_read_changes_nothing_stored(fails: bool) 
     """
     pool = resource_id("pool")
 
-    def write(ctx: EnrichContext) -> None:
+    def write(ctx: GraphContext) -> None:
         ctx.add_node(ResourceNode(id=pool))
         data: dict[str, object] = {"k": [1]}
         ctx.set_ext(pool, data)
         data["late"] = True
 
-    def tamper(ctx: EnrichContext) -> None:
+    def tamper(ctx: GraphContext) -> None:
         ext = cast("dict[str, list[int]]", ctx.ext(pool, "acme.a"))
         ext["k"].append(2)
         if fails:
@@ -694,7 +695,7 @@ def test_a_plugin_sets_the_outcome_placement_and_phases_of_any_action() -> None:
         ActionPhase(name="queued", duration_ms=3),
     )
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         ctx.set_action(compile_, outcome="cache_hit")
         ctx.set_action(compile_, placement="remote", phases=phases)
 
@@ -709,7 +710,7 @@ def test_a_plugin_notes_any_node_or_edge() -> None:
     """A core node and a core edge; ``None`` clears a note."""
     compile_ = compile_id("a::@1", SRC)
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         [edge] = ctx.edges("belongs_to", source=compile_)
         ctx.set_note(compile_, "slow")
         ctx.set_note(edge, "by its target")
@@ -728,7 +729,7 @@ def test_a_plugin_adds_a_resource_and_an_action_that_uses_it() -> None:
     compile_ = compile_id("a::@1", SRC)
     pool = resource_id("cache")
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         ctx.add_node(ResourceNode(id=pool))
         ctx.add_edge("uses", compile_, pool, origin="measured", reason=_reason("command:build:1"))
         with pytest.raises(PluginError, match="a uses edge goes from"):
@@ -761,7 +762,7 @@ def _custom(**changes: object) -> ActionNode:
     return replace(action, **changes)  # type: ignore[arg-type]
 
 
-def _read_src(ctx: EnrichContext, reason: object) -> object:
+def _read_src(ctx: GraphContext, reason: object) -> object:
     """Add the core's read of the source again, with this reason; refused before the duplicate."""
     compile_ = compile_id("a::@1", SRC)
     return ctx.add_edge(
@@ -781,7 +782,7 @@ def test_refused_calls_change_nothing() -> None:
     plugin's own mistake is a refusal like any other and not a crash.
     """
     compile_ = compile_id("a::@1", SRC)
-    calls: list[Callable[[EnrichContext], object]] = [
+    calls: list[Callable[[GraphContext], object]] = [
         lambda ctx: ctx.add_node(_custom(id="banana:x", kind="banana")),
         lambda ctx: ctx.add_node(_custom(session="bogus")),
         lambda ctx: ctx.add_node(_custom(session=None)),
@@ -837,7 +838,7 @@ def test_refused_calls_change_nothing() -> None:
         ),
     ]
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         for call in calls:
             with pytest.raises(PluginError):
                 call(ctx)
@@ -851,7 +852,7 @@ def test_refused_calls_change_nothing() -> None:
 def test_a_plugin_cannot_write_as_another() -> None:
     """Neither dataclasses.replace() nor setting plugin_id makes the context write as another."""
 
-    def body(ctx: EnrichContext) -> None:
+    def body(ctx: GraphContext) -> None:
         with pytest.raises(TypeError):
             replace(ctx, plugin_id="core")  # type: ignore[type-var]
         with pytest.raises(AttributeError):

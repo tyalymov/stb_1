@@ -2,7 +2,7 @@
 
 The order is fixed. :func:`longpole.core.graph.build` makes the graph of the
 run; then each selected plugin with the enrich hook, in id order, gets an
-:class:`~longpole.plugins.api.EnrichContext` over a copy of that graph and
+:class:`~longpole.graph.GraphContext` over a copy of that graph and
 fills it, and the copy replaces the graph if the plugin ends without an
 error; then :func:`longpole.core.analysis.run` adds the waits and writes the
 sections. Nothing is written to disk in between.
@@ -17,10 +17,10 @@ from functools import partial
 
 from longpole.core import analysis
 from longpole.core import graph as core_graph
-from longpole.graph import ExecutionGraph
+from longpole.graph import ExecutionGraph, GraphContext
 from longpole.model import PluginStatus
 from longpole.plugins import engine
-from longpole.plugins.api import EnrichContext, EnrichHook
+from longpole.plugins.api import EnrichHook
 from longpole.report import Report
 from longpole.run import Run, capture_warnings
 
@@ -59,7 +59,7 @@ def analyze_run(run: Run, plugins: Sequence[EnrichHook], *, top: int) -> Analysi
     statuses: list[PluginStatus] = []
     for plugin in sorted(plugins, key=lambda p: p.id):
         staged = graph.copy()
-        context = EnrichContext(plugin.id, staged)
+        context = GraphContext(plugin.id, staged)
         status = engine.run("enrich", plugin, partial(plugin.enrich, context))
         if status.status == "ok":
             graph = staged

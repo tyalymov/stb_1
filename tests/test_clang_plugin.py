@@ -10,11 +10,10 @@ from typing import Any
 
 import pytest
 
-from longpole.graph import CORE
+from longpole.graph import CORE, GraphContext
 from longpole.graphtypes import Reason
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins import registry
-from longpole.plugins.api import EnrichContext
 from longpole.plugins.clang import NO_TRACES_HINT, PLUGIN
 from tests.support.clang import (
     LIGHT,
@@ -87,7 +86,7 @@ def test_a_header_read_another_plugin_added_keeps_that_edge(tmp_path: Path) -> N
     file.write_text(trace(*pair(LIGHT, 0, 10)), encoding="utf-8")
     compile_ = "compile:app:source:a.cpp"
 
-    def add_read(ctx: EnrichContext) -> None:
+    def add_read(ctx: GraphContext) -> None:
         ctx.add_edge(
             "reads",
             ctx.file(RootedPath(root="source", path="include/light.hpp")),

@@ -118,9 +118,10 @@ from functools import cache
 from pathlib import Path, PurePosixPath
 
 from longpole import __version__
+from longpole.graph import GraphContext
 from longpole.graphtypes import ActionNode, Reason
 from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext
+from longpole.plugins.api import PLUGIN_API_VERSION
 from longpole.plugins.clang.trace import TraceSummary, summarize
 from longpole.run import Command
 
@@ -152,7 +153,7 @@ class Clang:
     version = __version__
     api_version = PLUGIN_API_VERSION
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+    def enrich(self, ctx: GraphContext) -> tuple[str, ...]:
         """Add what the traces of the compiles measured to the graph."""
         compiles = [
             node
@@ -199,7 +200,7 @@ class Clang:
 
 
 def _read_trace(
-    ctx: EnrichContext,
+    ctx: GraphContext,
     trace: Path,
     command: Command,
     action: ActionNode,
@@ -235,7 +236,7 @@ def _read_trace(
 
 
 def _add_trace(
-    ctx: EnrichContext,
+    ctx: GraphContext,
     action: ActionNode,
     command: Command,
     summary: TraceSummary,
