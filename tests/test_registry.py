@@ -14,6 +14,7 @@ from longpole.plugins import engine, registry
 from longpole.store import Store
 from tests.support.captures import sample_pass
 from tests.support.plugins import install_plugin, plugin_source
+from tests.support.text import normalize
 
 
 def _install(
@@ -105,8 +106,9 @@ def test_core_names_and_invalid_names_are_ignored_with_a_warning(
     assert "core.terminal" in known
     assert "core.evil" not in known
     assert "Not-Valid" not in known
-    assert "core.evil" in caplog.text
-    assert "Not-Valid" in caplog.text
+    logged = [normalize(message) for message in caplog.messages]
+    assert any("'core.evil'" in line and "core.* ids are reserved" in line for line in logged)
+    assert any("'Not-Valid'" in line and "not a valid plugin id" in line for line in logged)
 
 
 def test_a_duplicate_id_is_refused_only_when_it_is_selected(
@@ -166,7 +168,7 @@ def test_export_draws_with_the_built_ins_whatever_the_plugins_select(
     assert main(["analyze", "--store", str(store.root)]) == 0
     capsys.readouterr()
     assert main(["export", "--store", str(store.root), "--plugins=acme.later"]) == 0
-    assert "critical path" in capsys.readouterr().out
+    assert "critical path" in normalize(capsys.readouterr().out)
 
 
 def test_a_class_instead_of_a_plugin_object_is_refused(
@@ -206,22 +208,22 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
     """Not an error, since the masks are shared by stages and longpole versions; but visible."""
     with caplog.at_level(logging.DEBUG, logger="longpole"):
         assert _ids("acme.later") == EXPORTERS
-    assert "--plugins acme.later matches no known plugin" in caplog.text
+    assert "--plugins acme.later matches no known plugin" in normalize(caplog.text)
 
 
 @pytest.mark.parametrize(
-    ("original", "wrong"),
+    ("original", "wrong", "attribute"),
     [
-        ("id = 'acme.probe'", "id = 5"),
-        ('version = "1.0"', "version = 1"),
+        ("id = 'acme.probe'", "id = 5", "id"),
+        ('version = "1.0"', "version = 1", "version"),
     ],
 )
 def test_attributes_of_the_wrong_type_are_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, original: str, wrong: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, original: str, wrong: str, attribute: str
 ) -> None:
     """Id and version must be strings; anything else is refused."""
     source = plugin_source("acme.probe").replace(original, wrong)
     assert source != plugin_source("acme.probe")
     _install(tmp_path, monkeypatch, "acme.probe", source)
-    with pytest.raises(PluginError, match=r"acme\.probe has no"):
+    with pytest.raises(PluginError, match=rf"acme\.probe has no string {attribute}"):
         _ids("acme.probe")
