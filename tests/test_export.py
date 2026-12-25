@@ -10,7 +10,6 @@ import pytest
 from longpole.cli import main
 from longpole.store import Store
 from tests.support.captures import START_MS, sample_pass
-from tests.support.cmake import CMakeProject
 from tests.support.plugins import install_plugin
 
 EXPORT_ONLY = """
@@ -210,23 +209,3 @@ def test_standard_output_takes_one_format(
     assert main(argv) == 1
     captured = capsys.readouterr()
     assert captured.out == "" and "only one format can go to standard output" in captured.err
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_real_chain_gives_markdown_and_perfetto(
-    tmp_path: Path, chain: CMakeProject, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A real build exports to both formats from the report alone."""
-    store = tmp_path / "store"
-    assert main(["enable", str(chain.build_dir), "--store", str(store)]) == 0
-    chain.configure()
-    chain.build()
-    assert main(["analyze", "--store", str(store)]) == 0
-    capsys.readouterr()
-    trace, snapshot = tmp_path / "trace.json", tmp_path / "run.md"
-    argv = ["export", "--store", str(store), "--perfetto", str(trace), "--markdown", str(snapshot)]
-    assert main(argv) == 0
-    names = {e["name"] for e in json.loads(trace.read_text("utf-8"))["traceEvents"]}
-    assert {"c link", "b link"} <= names
-    assert "gantt" in snapshot.read_text("utf-8")

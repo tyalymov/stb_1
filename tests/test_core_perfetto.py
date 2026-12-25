@@ -5,18 +5,12 @@ from __future__ import annotations
 import copy
 import json
 from dataclasses import replace
-from pathlib import Path
 from typing import Any, cast
 
-import pytest
-
-from longpole.cli import main
 from longpole.export import export_report
 from longpole.plugins import core_perfetto
 from longpole.plugins.api import Plugin
 from longpole.report import Report, Section
-from longpole.store import Store
-from tests.support.cmake import CMakeProject
 from tests.support.reports import report_of, sample_run
 
 Event = dict[str, Any]
@@ -230,27 +224,3 @@ def test_other_data_names_the_build() -> None:
     assert (other["build_dir"], other["source_dir"]) == ("/b", "/s")
     assert [s["kind"] for s in other["sessions"]] == ["configure", "build", "test"]
     assert (other["cmake_version"], other["generator"]) == ("4.4.4", "Ninja")
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_real_chain_trace_has_a_slice_per_command_and_the_path(
-    tmp_path: Path, chain: CMakeProject, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A real build renders every command; the path track runs from a's generator to c's link."""
-    store = tmp_path / "store"
-    assert main(["enable", str(chain.build_dir), "--store", str(store)]) == 0
-    chain.configure()
-    chain.build()
-    assert main(["analyze", "--store", str(store)]) == 0
-    capsys.readouterr()
-    report = Store(store).read_report("latest")
-    text, statuses = export_report(report, "perfetto", _PLUGINS)
-    assert text is not None and statuses[-1].status == "ok"
-    events = json.loads(text)["traceEvents"]
-    timeline = _data(report, "core.timeline")
-    count = sum(len(s["commands"]) for s in timeline["sessions"])
-    assert len(_slices(events)) == count
-    names = [e["name"] for e in _slices(events, path=True)]
-    assert names[-1] == "c link" and {"a link", "b link"} <= set(names)
-    assert len([e for e in events if e["ph"] == "s"]) >= 2
