@@ -15,7 +15,7 @@ from longpole.core.analysis import summary as core_summary
 from longpole.report import REPORT_FILE, read_report
 from longpole.store import Store
 from tests.support.captures import START_MS, sample_pass
-from tests.support.cmake import CMakeProject
+from tests.support.cmake import CMakeProject, recording_options
 from tests.support.plugins import install_plugin
 from tests.support.reports import validate_report
 from tests.support.text import normalize
@@ -410,8 +410,7 @@ def test_a_parallel_build_overlaps_its_generators_and_its_chain_is_short(
     reaches core.utilization and the critical path.
     """
     store = tmp_path / "store"
-    assert main(["enable", str(fanout.build_dir), "--store", str(store)]) == 0
-    fanout.configure()
+    fanout.configure(*recording_options(store))
     fanout.build("--parallel", "8")
     capsys.readouterr()
     code, out, _ = _analyze(capsys, "--store", str(store), "--output-format", "json")

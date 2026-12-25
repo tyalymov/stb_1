@@ -16,15 +16,11 @@ from longpole.cmake import fileapi
 from longpole.cmake.tooling import data_version_for_line
 from longpole.commands.capture import MODULE_PROTOCOL
 from longpole.commands.cmake_module import module_text
-from longpole.commands.enable import HOOKS, query_options
 from longpole.store import Store
 from tests.conftest import make_project
-from tests.support.cmake import CMakeProject
+from tests.support.cmake import EVERY_HOOK, LONGPOLE, CMakeProject, instrumentation_options
 from tests.support.text import normalize
 from tests.support.tools import missing_tool, require_tool
-
-LONGPOLE = Path(sys.executable).with_name("longpole")
-"""The script of the environment the tests run in, so no test depends on PATH."""
 
 NO_QUERY = "no .cmake/instrumentation/v1/query/generated and no .cmake/api"
 
@@ -178,8 +174,8 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     data_version = data_version_for_line(cmake_version)
     assert data_version is not None
     # CMake writes the hooks and options back in its own order.
-    assert sorted(query["hooks"]) == sorted(HOOKS)
-    assert sorted(query["options"]) == sorted(query_options(data_version))
+    assert sorted(query["hooks"]) == sorted(EVERY_HOOK)
+    assert sorted(query["options"]) == sorted(instrumentation_options(cmake_version))
     assert query["version"] == {"major": data_version.major, "minor": data_version.minor}
     callback: str = query["callbacks"][0]
     # A command line: spaces split the arguments, so the callback is compared as written.

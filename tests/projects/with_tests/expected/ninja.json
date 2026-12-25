@@ -276,7 +276,10 @@
                   "-B",
                   "<build>",
                   "-G",
-                  "Ninja"
+                  "Ninja",
+                  "-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module>",
+                  "-DLONGPOLE_STORE=<store>",
+                  "-DLONGPOLE_EXECUTABLE=<longpole>"
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:0",
@@ -294,7 +297,10 @@
                   "-B",
                   "<build>",
                   "-G",
-                  "Ninja"
+                  "Ninja",
+                  "-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module>",
+                  "-DLONGPOLE_STORE=<store>",
+                  "-DLONGPOLE_EXECUTABLE=<longpole>"
                 ],
                 "duration_ms": "<ms>",
                 "id": "configure:1",

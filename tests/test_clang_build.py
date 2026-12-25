@@ -20,7 +20,7 @@ from longpole.plugins import clang
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
-from tests.support.cmake import CMakeProject
+from tests.support.cmake import CMakeProject, recording_options
 from tests.support.reports import validate_report
 from tests.support.runs import EdgeEntry, Graph, analysed
 from tests.support.text import normalize
@@ -76,8 +76,7 @@ def _build(
     """Capture a build with ``-ftime-trace``, then analyze it with ``clang``.
 
     The report comes from ``analyze``; the graph, which ``analyze`` keeps to itself,
-    is built again in memory the same way. ``enable`` asks the CMake on ``PATH``
-    which query to write, so that CMake must be the one that builds.
+    is built again in memory the same way.
     """
     if cmake_version_of(cmake_on_path)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
@@ -88,10 +87,9 @@ def _build(
             lists.read_text("utf-8").replace(" -ftime-trace-granularity=0", ""), encoding="utf-8"
         )
     store = tmp_path / "store"
-    assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
     # The project adds -ftime-trace only for Clang, and the default C++ compiler on Linux is GCC.
     clang_cxx = require_tool("clang++")
-    project.configure(f"-DCMAKE_CXX_COMPILER={clang_cxx}")
+    project.configure(*recording_options(store), f"-DCMAKE_CXX_COMPILER={clang_cxx}")
     project.build()
     capsys.readouterr()
     assert main(["analyze", "--store", str(store), PLUGINS, "--output-format", "json"]) == 0

@@ -8,12 +8,11 @@ from pathlib import Path
 import pytest
 
 from longpole import records
-from longpole.cli import main
 from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
-from tests.support.cmake import CMakeProject, clang_with_traces
+from tests.support.cmake import CMakeProject, clang_with_traces, recording_options
 from tests.support.text import normalize
 
 
@@ -31,8 +30,7 @@ def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_on_path: Path)
         pytest.skip("compileTrace needs CMake 4.4")
     project = make_project("chain", tmp_path, cmake_on_path)
     store = tmp_path / "store"
-    assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
-    project.configure(*clang_with_traces())
+    project.configure(*recording_options(store), *clang_with_traces())
     project.build()
 
     run = _records(store)
@@ -52,8 +50,7 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_on_
     """``ctest -N`` after the real run is flagged by CMake's showOnly and left out."""
     project = make_project("workflow", tmp_path, cmake_on_path)
     store = tmp_path / "store"
-    assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
-    project.configure()
+    project.configure(*recording_options(store))
     project.build()
     project.run_ctest()
     project.run_ctest("-N")
@@ -66,9 +63,8 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_on_
 
 
 def _built(project: CMakeProject, store: Path, repo_root: Path | None = None) -> Run:
-    """Enable, configure and build ``project`` and read the run of the build."""
-    assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
-    project.configure()
+    """Configure and build ``project`` into ``store`` and read the run of the build."""
+    project.configure(*recording_options(store))
     project.build()
     return _records(store, repo_root)
 

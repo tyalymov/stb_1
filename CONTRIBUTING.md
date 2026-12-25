@@ -299,9 +299,10 @@ Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`
 of every test project. A combination is a project with one CMake version,
 generator and compiler, and its id says so, as in
 `chain-cmake4.3.6-ninja-gcc14`. The test copies the project to its own
-temp directory and builds it under `longpole enable`. Then it runs
-`analyze` and the exports, normalizes the outputs and compares each with
-its expected file.
+temp directory and builds it with the CMake module, which the configure
+includes through `CMAKE_PROJECT_TOP_LEVEL_INCLUDES`, so the project stays
+as written. Then it runs `analyze` and the exports, normalizes the outputs
+and compares each with its expected file.
 
 ### Adding a project
 

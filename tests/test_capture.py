@@ -31,6 +31,7 @@ from tests.support.captures import (
     sample_steps,
 )
 from tests.support.cmake import (
+    EVERY_HOOK,
     CMakeProject,
     InstrumentationQuery,
     clang_with_traces,
@@ -40,14 +41,6 @@ from tests.support.text import normalize
 
 CHAIN_BUILD_ROLES = {"custom": 3, "compile": 3, "link": 3, "cmakeBuild": 1}
 KEY = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d{4}_([0-9a-f]{6})$")
-EVERY_HOOK = (
-    "postGenerate",
-    "postCMakeBuild",
-    "postCMakeInstall",
-    "postCMakeWorkflow",
-    "postCTest",
-)
-"""Every hook `enable` requests."""
 
 
 def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | None = None) -> None:

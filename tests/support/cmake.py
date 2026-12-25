@@ -4,6 +4,10 @@ The tests configure and build small projects under ``tests/projects`` with the
 instrumentation API switched on, then look at the indexes and snippets CMake
 produced. :class:`CMakeProject` wraps that cycle; :class:`InstrumentationQuery`
 builds the query file; :class:`CapturedIndex` is what the callback stub saved.
+
+A test that records into a store configures with :func:`recording_options`,
+which includes the packaged CMake module the way a user's project does, e.g.
+``project.configure(*recording_options(tmp_path / "store"))``.
 """
 
 from __future__ import annotations
@@ -17,11 +21,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from longpole.cmake.tooling import data_version_for_line
-from longpole.commands.enable import query_options
+import longpole
 from tests.support.tools import require_tool
 
 CAPTURE_STUB = Path(__file__).with_name("capture_stub.py")
+MODULE = Path(longpole.__file__).parent / "cmake" / "longpole.cmake"
+"""The CMake module that ships in the package."""
+LONGPOLE = Path(sys.executable).with_name("longpole")
+"""The script of the environment the tests run in, so no test depends on PATH."""
+EVERY_HOOK = (
+    "postGenerate",
+    "postCMakeBuild",
+    "postCMakeInstall",
+    "postCMakeWorkflow",
+    "postCTest",
+)
+"""Every hook the CMake module registers."""
 
 
 def clang_with_traces(*, every_event: bool = False) -> tuple[str, str]:
@@ -36,11 +51,31 @@ def clang_with_traces(*, every_event: bool = False) -> tuple[str, str]:
     return f"-DCMAKE_C_COMPILER={clang}", f"-DCMAKE_C_FLAGS={flags}"
 
 
+def recording_options(store: Path) -> list[str]:
+    """Configure arguments that record the build into ``store`` through the CMake module.
+
+    ``CMAKE_PROJECT_TOP_LEVEL_INCLUDES`` includes the module in the first
+    ``project()``, where ``PROJECT_IS_TOP_LEVEL`` is already true, so the test
+    projects stay as they are and the line numbers in their reports do not move.
+    """
+    return [
+        f"-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={MODULE}",
+        f"-DLONGPOLE_STORE={store}",
+        f"-DLONGPOLE_EXECUTABLE={LONGPOLE}",
+    ]
+
+
 def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:
-    """Query options a given CMake accepts: the ones ``longpole enable`` asks for."""
-    data_version = data_version_for_line(version)
-    assert data_version is not None, f"CMake {version} has no instrumentation API"
-    return tuple(query_options(data_version))
+    """Every query option a CMake of ``version`` accepts, the list the CMake module asks for.
+
+    CMake fails the configure on an option it does not know.
+    """
+    options = ("staticSystemInformation", "dynamicSystemInformation", "trace")
+    if version[:2] >= (4, 4):
+        options += ("captureOutput", "compileTrace")
+    if version[:2] >= (4, 5):
+        options += ("processMetrics",)
+    return options
 
 
 Json = dict[str, Any]  # a parsed JSON object; the shape is CMake's, not ours

@@ -2,12 +2,12 @@
 
 A combination comes from a project's ``case.toml`` (see ``cases.py``). The
 test copies the project into its own temp directory, builds it with the
-named CMake, generator and compiler under ``longpole enable``, analyzes the
-build, normalizes the report and the exports (see ``normalize.py``) and
-compares each with its expected file. Builds and tests run on one job, and
-the launcher (``launcher.py``) sleeps before the compiles and links the case
-names, so the order of the steps and the critical path are the same on every
-run.
+named CMake, generator and compiler while the CMake module records it (see
+``recording_options``), analyzes the build, normalizes the report and the
+exports (see ``normalize.py``) and compares each with its expected file.
+Builds and tests run on one job, and the launcher (``launcher.py``) sleeps
+before the compiles and links the case names, so the order of the steps and
+the critical path are the same on every run.
 
 On a mismatch the test fails with the expected path, a unified diff, and the
 actual text written next to the expected file as
@@ -40,7 +40,7 @@ from tests.conftest import NOT_PROJECT_FILES, PROJECTS
 from tests.e2e import launcher
 from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, Step, load_cases
 from tests.e2e.normalize import normalize
-from tests.support.cmake import CMakeProject
+from tests.support.cmake import LONGPOLE, MODULE, CMakeProject, recording_options
 from tests.support.tools import require_tool
 
 COMBINATIONS = load_cases(PROJECTS)
@@ -86,7 +86,7 @@ class Layout:
         root: The temp directory.
         source: The copy of the project.
         build: The build tree.
-        store: The longpole store, given to ``enable`` and ``analyze``.
+        store: The longpole store, given to the CMake module and ``analyze``.
         prefix: The install prefix.
         sleep: The launcher's table of sleeps.
     """
@@ -161,20 +161,15 @@ def _tools(combination: Combination) -> Tools:
 def _build(
     combination: Combination, tools: Tools, layout: Layout, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Copy the project, enable longpole and run the case's steps, all on one job."""
+    """Copy the project and run the case's steps, recorded and all on one job."""
     shutil.copytree(
         combination.directory,
         layout.source,
         ignore=NOT_PROJECT_FILES,
     )
     layout.sleep.write_text(json.dumps(dict(combination.sleep)), encoding="utf-8")
-    # The versioned cmake first, so `enable` asks it which query to write; the
-    # venv next, so CMake finds `longpole capture` for the callback.
-    search = [str(tools.cmake.parent), str(Path(sys.executable).parent), os.environ["PATH"]]
-    monkeypatch.setenv("PATH", os.pathsep.join(search))
     monkeypatch.setenv("CMAKE_BUILD_PARALLEL_LEVEL", "1")
     monkeypatch.setenv("CTEST_PARALLEL_LEVEL", "1")
-    assert main(["enable", str(layout.build), "--store", str(layout.store)]) == 0
 
     project = CMakeProject(
         source_dir=layout.source,
@@ -182,7 +177,7 @@ def _build(
         cmake=tools.cmake,
         generator=combination.generator,
         # The runner never installs the callback stub that writes here:
-        # `longpole enable` writes the query, and the store gets the data.
+        # the CMake module registers longpole, and the store gets the data.
         capture_root=layout.root / "capture",
     )
     for step in combination.steps:
@@ -211,7 +206,9 @@ def _run_step(
     match step:
         case "configure":
             project.configure(
-                *_compiler_options(tools, layout, combination.launcher), *combination.configure
+                *recording_options(layout.store),
+                *_compiler_options(tools, layout, combination.launcher),
+                *combination.configure,
             )
         case "build":
             project.build("--parallel", "1", *combination.build)
@@ -288,6 +285,8 @@ def _placeholders(tools: Tools, layout: Layout) -> dict[Path, str]:
         python: "<python>",
         python.resolve(): "<python>",
         tools.cmake.parent: "<cmake-bin>",
+        MODULE: "<module>",
+        LONGPOLE: "<longpole>",
     }
     found = [
         (tools.cc, "<cc>"),

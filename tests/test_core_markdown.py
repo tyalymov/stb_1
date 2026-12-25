@@ -16,7 +16,7 @@ from longpole.model import PluginStatus
 from longpole.plugins import core_markdown
 from longpole.report import Report, Section
 from longpole.store import Store
-from tests.support.cmake import CMakeProject
+from tests.support.cmake import CMakeProject, recording_options
 from tests.support.reports import report_of, sample_run
 from tests.support.text import normalize
 
@@ -189,8 +189,7 @@ def test_real_chain_snapshot_draws_the_chain(
 ) -> None:
     """A real build gets a Gantt chart with the generators, the compiles and the links."""
     store = tmp_path / "store"
-    assert main(["enable", str(chain.build_dir), "--store", str(store)]) == 0
-    chain.configure()
+    chain.configure(*recording_options(store))
     chain.build()
     assert main(["analyze", "--store", str(store)]) == 0
     capsys.readouterr()
