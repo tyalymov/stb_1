@@ -1,0 +1,927 @@
+{
+  "format_version": 1,
+  "header": {
+    "build": "<when>",
+    "key": "<when>",
+    "labels": [],
+    "source_dir": "<src>",
+    "source_root": "<src>",
+    "tool_version": "<version>",
+    "tree": {
+      "build_dir": "<build>",
+      "cmake_version": "<version>",
+      "generator": "Ninja"
+    }
+  },
+  "plugins": [],
+  "sections": {
+    "core.critical_path": {
+      "data": {
+        "chains": [
+          {
+            "links": [
+              {
+                "action": "compile:app::@<hash>:source:main.cpp",
+                "end_ms": "<ms>",
+                "kind": "compile",
+                "model_start_ms": "<ms>",
+                "name": "main.cpp",
+                "path": {
+                  "path": "main.cpp",
+                  "root": "source"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "app",
+                "waited": null,
+                "weight_ms": "<ms>"
+              },
+              {
+                "action": "link:app::@<hash>",
+                "end_ms": "<ms>",
+                "kind": "link",
+                "model_start_ms": "<ms>",
+                "name": "app",
+                "path": {
+                  "path": "app",
+                  "root": "build"
+                },
+                "start_ms": "<ms>",
+                "sum_ms": "<ms>",
+                "target": "app",
+                "waited": {
+                  "at": [],
+                  "facts": [
+                    "command:build:5",
+                    "command:build:12",
+                    "command:build:11"
+                  ],
+                  "text": "link app reads CMakeFiles/app.dir/main.cpp.o, written by compile main.cpp"
+                },
+                "weight_ms": "<ms>"
+              }
+            ],
+            "lower_bound_ms": "<ms>",
+            "session": "build",
+            "span_ms": "<ms>",
+            "sum_ms": "<ms>"
+          }
+        ],
+        "unattributed": [],
+        "unavailable": null
+      },
+      "version": 1
+    },
+    "core.sizes": {
+      "data": {
+        "by_kind": [
+          {
+            "count": 1,
+            "kind": "executable",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 1,
+            "kind": "library",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 5,
+            "kind": "object",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "by_target": [
+          {
+            "count": 2,
+            "target": "@cmake_cxx_std@synth_0",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 2,
+            "target": "app",
+            "total_bytes": "<bytes>"
+          },
+          {
+            "count": 3,
+            "target": "shapes",
+            "total_bytes": "<bytes>"
+          }
+        ],
+        "largest": [
+          {
+            "kind": "executable",
+            "path": {
+              "path": "app",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "library",
+            "path": {
+              "path": "libshapes.a",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "shapes"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/@cmake_cxx_std@synth_0.dir/1f708004f604.bmi",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "@cmake_cxx_std@synth_0"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/@cmake_cxx_std@synth_0.dir/df29794099f5.bmi",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "@cmake_cxx_std@synth_0"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/app.dir/main.cpp.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "app"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/shapes.dir/shapes.cppm.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "shapes"
+          },
+          {
+            "kind": "object",
+            "path": {
+              "path": "CMakeFiles/shapes.dir/units.cppm.o",
+              "root": "build"
+            },
+            "size_bytes": "<bytes>",
+            "target": "shapes"
+          }
+        ],
+        "total_bytes": "<bytes>"
+      },
+      "version": 1
+    },
+    "core.summary": {
+      "data": {
+        "hints": [],
+        "phases": [
+          {
+            "count": 1,
+            "role": "configure",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "role": "generate",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 8,
+            "role": "compile",
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 4,
+            "role": "link",
+            "total_ms": "<ms>"
+          }
+        ],
+        "sessions": [
+          {
+            "busy_ms": "<ms>",
+            "command_count": 2,
+            "failed_count": 0,
+            "kind": "configure",
+            "operation": "<when>/configure",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          },
+          {
+            "busy_ms": "<ms>",
+            "command_count": 13,
+            "failed_count": 0,
+            "kind": "build",
+            "operation": "<when>/build/<when>",
+            "span_ms": "<ms>",
+            "started_at": "<time>"
+          }
+        ],
+        "slowest_custom": [],
+        "slowest_sources": [
+          {
+            "count": 2,
+            "detail": "C++",
+            "name": "units.cppm",
+            "path": {
+              "path": "units.cppm",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "C++",
+            "name": "shapes.cppm",
+            "path": {
+              "path": "shapes.cppm",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "C++",
+            "name": "main.cpp",
+            "path": {
+              "path": "main.cpp",
+              "root": "source"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C++",
+            "name": "/usr/include/c++/15/bits/std.cc",
+            "path": {
+              "path": "/usr/include/c++/15/bits/std.cc",
+              "root": "external"
+            },
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 1,
+            "detail": "C++",
+            "name": "/usr/include/c++/15/bits/std.compat.cc",
+            "path": {
+              "path": "/usr/include/c++/15/bits/std.compat.cc",
+              "root": "external"
+            },
+            "total_ms": "<ms>"
+          }
+        ],
+        "slowest_targets": [
+          {
+            "count": 7,
+            "detail": "4 compile, 3 link",
+            "name": "shapes",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 3,
+            "detail": "2 compile, 1 link",
+            "name": "app",
+            "path": null,
+            "total_ms": "<ms>"
+          },
+          {
+            "count": 2,
+            "detail": "2 compile",
+            "name": "@cmake_cxx_std@synth_0",
+            "path": null,
+            "total_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    },
+    "core.tests": {
+      "data": {
+        "count": 0,
+        "failed": 0,
+        "failures": [],
+        "not_run": [],
+        "slowest": [],
+        "total_ms": "<ms>"
+      },
+      "version": 1
+    },
+    "core.timeline": {
+      "data": {
+        "sessions": [
+          {
+            "actions": [],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "configure",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-S",
+                  "<src>",
+                  "-B",
+                  "<build>",
+                  "-G",
+                  "Ninja",
+                  "-DCMAKE_C_COMPILER=<cc>",
+                  "-DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_COMPILER=<cxx>",
+                  "-DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json",
+                  "-DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+                ],
+                "duration_ms": "<ms>",
+                "id": "configure:1",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "generate",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "configure",
+            "start_ms": "<ms>",
+            "waits": []
+          },
+          {
+            "actions": [
+              {
+                "commands": [
+                  "build:1"
+                ],
+                "id": "compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc",
+                "kind": "compile",
+                "name": "/usr/include/c++/15/bits/std.cc",
+                "target": "@cmake_cxx_std@synth_0"
+              },
+              {
+                "commands": [
+                  "build:2"
+                ],
+                "id": "compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc",
+                "kind": "compile",
+                "name": "/usr/include/c++/15/bits/std.compat.cc",
+                "target": "@cmake_cxx_std@synth_0"
+              },
+              {
+                "commands": [
+                  "build:3",
+                  "build:6"
+                ],
+                "id": "compile:shapes::@<hash>:source:units.cppm",
+                "kind": "compile",
+                "name": "units.cppm",
+                "target": "shapes"
+              },
+              {
+                "commands": [
+                  "build:4",
+                  "build:7"
+                ],
+                "id": "compile:shapes::@<hash>:source:shapes.cppm",
+                "kind": "compile",
+                "name": "shapes.cppm",
+                "target": "shapes"
+              },
+              {
+                "commands": [
+                  "build:5",
+                  "build:11"
+                ],
+                "id": "compile:app::@<hash>:source:main.cpp",
+                "kind": "compile",
+                "name": "main.cpp",
+                "target": "app"
+              },
+              {
+                "commands": [
+                  "build:8",
+                  "build:9",
+                  "build:10"
+                ],
+                "id": "link:shapes::@<hash>",
+                "kind": "link",
+                "name": "libshapes.a",
+                "target": "shapes"
+              },
+              {
+                "commands": [
+                  "build:12"
+                ],
+                "id": "link:app::@<hash>",
+                "kind": "link",
+                "name": "app",
+                "target": "app"
+              }
+            ],
+            "commands": [
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "--build",
+                  "<build>",
+                  "--parallel",
+                  "1"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:0",
+                "metrics": "<metrics>",
+                "outputs": [],
+                "result": 0,
+                "role": "cmakeBuild",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<clang-scan-deps>",
+                  "-format=p1689",
+                  "--",
+                  "<cxx>",
+                  "-std=c++20",
+                  "-Wno-reserved-module-identifier",
+                  "-x",
+                  "c++",
+                  "-c",
+                  "-o",
+                  "CMakeFiles/@cmake_cxx_std@synth_0.dir/1f708004f604.bmi",
+                  "-resource-dir",
+                  "/usr/lib/llvm-19/lib/clang/19",
+                  "-MT",
+                  "CMakeFiles/@cmake_cxx_std@synth_0.dir/1f708004f604.bmi.ddi",
+                  "-MD",
+                  "-MF",
+                  "CMakeFiles/@cmake_cxx_std@synth_0.dir/1f708004f604.bmi.ddi.d",
+                  "/usr/include/c++/15/bits/std.cc"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:1",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/@cmake_cxx_std@synth_0.dir/1f708004f604.bmi",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<clang-scan-deps>",
+                  "-format=p1689",
+                  "--",
+                  "<cxx>",
+                  "-std=c++20",
+                  "-Wno-reserved-module-identifier",
+                  "-x",
+                  "c++",
+                  "-c",
+                  "-o",
+                  "CMakeFiles/@cmake_cxx_std@synth_0.dir/df29794099f5.bmi",
+                  "-resource-dir",
+                  "/usr/lib/llvm-19/lib/clang/19",
+                  "-MT",
+                  "CMakeFiles/@cmake_cxx_std@synth_0.dir/df29794099f5.bmi.ddi",
+                  "-MD",
+                  "-MF",
+                  "CMakeFiles/@cmake_cxx_std@synth_0.dir/df29794099f5.bmi.ddi.d",
+                  "/usr/include/c++/15/bits/std.compat.cc"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:2",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/@cmake_cxx_std@synth_0.dir/df29794099f5.bmi",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<clang-scan-deps>",
+                  "-format=p1689",
+                  "--",
+                  "<cxx>",
+                  "-std=c++20",
+                  "-x",
+                  "c++",
+                  "-c",
+                  "-o",
+                  "CMakeFiles/shapes.dir/units.cppm.o",
+                  "-resource-dir",
+                  "/usr/lib/llvm-19/lib/clang/19",
+                  "-MT",
+                  "CMakeFiles/shapes.dir/units.cppm.o.ddi",
+                  "-MD",
+                  "-MF",
+                  "CMakeFiles/shapes.dir/units.cppm.o.ddi.d",
+                  "<src>/units.cppm"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:3",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/shapes.dir/units.cppm.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<clang-scan-deps>",
+                  "-format=p1689",
+                  "--",
+                  "<cxx>",
+                  "-std=c++20",
+                  "-x",
+                  "c++",
+                  "-c",
+                  "-o",
+                  "CMakeFiles/shapes.dir/shapes.cppm.o",
+                  "-resource-dir",
+                  "/usr/lib/llvm-19/lib/clang/19",
+                  "-MT",
+                  "CMakeFiles/shapes.dir/shapes.cppm.o.ddi",
+                  "-MD",
+                  "-MF",
+                  "CMakeFiles/shapes.dir/shapes.cppm.o.ddi.d",
+                  "<src>/shapes.cppm"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:4",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/shapes.dir/shapes.cppm.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<clang-scan-deps>",
+                  "-format=p1689",
+                  "--",
+                  "<cxx>",
+                  "-std=c++20",
+                  "-x",
+                  "c++",
+                  "-c",
+                  "-o",
+                  "CMakeFiles/app.dir/main.cpp.o",
+                  "-resource-dir",
+                  "/usr/lib/llvm-19/lib/clang/19",
+                  "-MT",
+                  "CMakeFiles/app.dir/main.cpp.o.ddi",
+                  "-MD",
+                  "-MF",
+                  "CMakeFiles/app.dir/main.cpp.o.ddi.d",
+                  "<src>/main.cpp"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:5",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/main.cpp.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-std=c++20",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/shapes.dir/units.cppm.o",
+                  "-MF",
+                  "CMakeFiles/shapes.dir/units.cppm.o.d",
+                  "@CMakeFiles/shapes.dir/units.cppm.o.modmap",
+                  "-o",
+                  "CMakeFiles/shapes.dir/units.cppm.o",
+                  "-c",
+                  "<src>/units.cppm"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:6",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/shapes.dir/units.cppm.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-std=c++20",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/shapes.dir/shapes.cppm.o",
+                  "-MF",
+                  "CMakeFiles/shapes.dir/shapes.cppm.o.d",
+                  "@CMakeFiles/shapes.dir/shapes.cppm.o.modmap",
+                  "-o",
+                  "CMakeFiles/shapes.dir/shapes.cppm.o",
+                  "-c",
+                  "<src>/shapes.cppm"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:7",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/shapes.dir/shapes.cppm.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<cmake-bin>/cmake",
+                  "-E",
+                  "rm",
+                  "-f",
+                  "libshapes.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:8",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libshapes.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ar>",
+                  "qc",
+                  "libshapes.a",
+                  "CMakeFiles/shapes.dir/units.cppm.o",
+                  "CMakeFiles/shapes.dir/shapes.cppm.o"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:9",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libshapes.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<ranlib>",
+                  "libshapes.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:10",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "libshapes.a",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-std=c++20",
+                  "-MD",
+                  "-MT",
+                  "CMakeFiles/app.dir/main.cpp.o",
+                  "-MF",
+                  "CMakeFiles/app.dir/main.cpp.o.d",
+                  "@CMakeFiles/app.dir/main.cpp.o.modmap",
+                  "-o",
+                  "CMakeFiles/app.dir/main.cpp.o",
+                  "-c",
+                  "<src>/main.cpp"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:11",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "CMakeFiles/app.dir/main.cpp.o",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "compile",
+                "start_ms": "<ms>"
+              },
+              {
+                "argv": [
+                  "<python>",
+                  "-S",
+                  "<launcher>",
+                  "<tmp>/sleep.json",
+                  "<cxx>",
+                  "-Xlinker",
+                  "--dependency-file=CMakeFiles/app.dir/link.d",
+                  "CMakeFiles/app.dir/main.cpp.o",
+                  "-o",
+                  "app",
+                  "libshapes.a"
+                ],
+                "duration_ms": "<ms>",
+                "id": "build:12",
+                "metrics": "<metrics>",
+                "outputs": [
+                  {
+                    "path": {
+                      "path": "app",
+                      "root": "build"
+                    },
+                    "size": "<bytes>"
+                  }
+                ],
+                "result": 0,
+                "role": "link",
+                "start_ms": "<ms>"
+              }
+            ],
+            "kind": "build",
+            "start_ms": "<ms>",
+            "waits": [
+              {
+                "reason": "app links @cmake_cxx_std@synth_0",
+                "waited": "compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "app links @cmake_cxx_std@synth_0",
+                "waited": "compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "link app reads CMakeFiles/app.dir/main.cpp.o, written by compile main.cpp",
+                "waited": "compile:app::@<hash>:source:main.cpp",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "app links shapes (CMakeLists.txt:19 target_link_libraries)",
+                "waited": "link:shapes::@<hash>",
+                "waiter": "link:app::@<hash>"
+              },
+              {
+                "reason": "shapes links @cmake_cxx_std@synth_0",
+                "waited": "compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc",
+                "waiter": "link:shapes::@<hash>"
+              },
+              {
+                "reason": "shapes links @cmake_cxx_std@synth_0",
+                "waited": "compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc",
+                "waiter": "link:shapes::@<hash>"
+              },
+              {
+                "reason": "link libshapes.a reads CMakeFiles/shapes.dir/shapes.cppm.o, written by compile shapes.cppm",
+                "waited": "compile:shapes::@<hash>:source:shapes.cppm",
+                "waiter": "link:shapes::@<hash>"
+              },
+              {
+                "reason": "link libshapes.a reads CMakeFiles/shapes.dir/units.cppm.o, written by compile units.cppm",
+                "waited": "compile:shapes::@<hash>:source:units.cppm",
+                "waiter": "link:shapes::@<hash>"
+              }
+            ]
+          }
+        ],
+        "targets": [
+          "@cmake_cxx_std@synth_0",
+          "app",
+          "shapes"
+        ]
+      },
+      "version": 1
+    },
+    "core.utilization": {
+      "data": {
+        "sessions": [
+          {
+            "active_ms": "<ms>",
+            "average_parallelism": "<parallelism>",
+            "cpu_count": "<cpus>",
+            "idle_ms": "<ms>",
+            "kind": "build",
+            "peak_parallelism": "<parallelism>",
+            "recommendation": "At most <n> of <n> cores were busy at once (<n> on average): either the job count was below the core count, or there was no more independent work. <n>% of the active time ran a single command.",
+            "tail_ms": "<ms>"
+          }
+        ]
+      },
+      "version": 1
+    }
+  },
+  "warnings": []
+}

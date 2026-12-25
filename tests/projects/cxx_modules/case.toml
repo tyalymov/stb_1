@@ -1,0 +1,41 @@
+# C++20 named modules. shapes.cppm imports units, and main.cpp imports
+# shapes, so the compiles run units.cppm, then shapes.cppm, then main.cpp.
+# They take 900, 600 and 300 ms; app links for 300 ms. The scans have no
+# launcher and take a few ms.
+#
+# Each compile action holds the scan and the compile of its source, and its
+# weight runs from the scan to the end of the compile. No wait links a module
+# to its importer. So the critical path is main.cpp, whose action spans
+# nearly the whole build, then the link.
+#
+# CMake 4.5 gives every C++20 target import std. With Clang, and with
+# GCC 15, it adds the target @cmake_cxx_std@synth_0, which scans std.cc and
+# std.compat.cc of libstdc++ 15 and builds nothing, since nothing imports
+# std. Their real scan times, about 37 and 8 ms, order them last among the
+# sources. Every Clang has its own file, because the scans pass its
+# -resource-dir. CMake finds clang-scan-deps-N by itself.
+steps = ["configure", "build"]
+
+[sleep]
+"units.cppm.o" = 900
+"shapes.cppm.o" = 600
+"main.cpp.o" = 300
+"app" = 300
+
+[[run]]
+cmake = "4.5.1"
+generator = "Ninja"
+compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21", "gcc-14", "gcc-15"]
+report = "expected/{generator}-{compiler}.json"
+
+[[run]]
+cmake = ["4.3.6", "4.4.5"]
+generator = "Ninja"
+compiler = "clang-19"
+report = "expected/cmake{cmake}-{generator}-{compiler}.json"
+
+[[run]]
+cmake = "4.5.1"
+generator = "Ninja Multi-Config"
+compiler = "clang-19"
+report = "expected/{generator}-{compiler}.json"
