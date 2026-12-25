@@ -109,6 +109,51 @@ def test_post_generate_indexes_configure_and_generate(tmp_path: Path, cmake_bina
     assert captured[0].roles() == {"configure": 1, "generate": 1}
 
 
+def test_without_post_generate_the_build_index_carries_configure_and_generate(
+    chain: CMakeProject,
+) -> None:
+    """Configure and generate snippets wait for the first hook, here the build's."""
+    chain.write_query(InstrumentationQuery(hooks=("postCMakeBuild",), callbacks=(chain.callback,)))
+    chain.configure()
+    chain.build()
+
+    captured = chain.captured()
+    assert [capture.hook for capture in captured] == ["postCMakeBuild"]
+    assert captured[0].roles() == {
+        "configure": 1,
+        "generate": 1,
+        **CHAIN_BUILD_STEPS,
+        "cmakeBuild": 1,
+    }
+
+
+def test_data_is_gone_after_callbacks_ran(chain: CMakeProject) -> None:
+    """CMake deletes the index and snippets once callbacks return; the copy is all we keep."""
+    chain.write_query(InstrumentationQuery(hooks=("postCMakeBuild",), callbacks=(chain.callback,)))
+    chain.configure()
+    chain.build()
+
+    assert chain.snippet_files() == []
+    assert len(chain.captured()[0].snippets) > 0
+
+
+def test_independent_steps_overlap_in_time(fanout: CMakeProject) -> None:
+    """With eight jobs the eight sleeps overlap: the span is far below their sum."""
+    fanout.write_query(
+        InstrumentationQuery(hooks=("postCMakeBuild",), callbacks=(fanout.callback,))
+    )
+    fanout.configure()
+    fanout.build("--parallel", "8")
+
+    customs = fanout.captured()[0].with_role("custom")
+    starts = [snippet["timeStart"] for snippet in customs]
+    ends = [end_of(snippet) for snippet in customs]
+    span = max(ends) - min(starts)
+    total = sum(snippet["duration"] for snippet in customs)
+    assert total >= 3600  # the generators sleep 0.1, 0.2, ... 0.8 s
+    assert span < total / 2
+
+
 def test_the_install_step_comes_from_the_install_target_not_from_cmake_install(
     tmp_path: Path, cmake_binary: Path
 ) -> None:

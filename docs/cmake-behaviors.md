@@ -2,8 +2,8 @@
 
 The `cmake-instrumentation(7)` manual leaves several practical questions
 open. This page records what CMake actually does, as pinned by
-`tests/test_cmake_behaviors.py` and the fixture tests. When a new release
-changes one of these, the test fails and this table gets a new row.
+`tests/test_cmake_behaviors.py`. When a new release changes one of these,
+the test fails and this table gets a new row.
 
 All rows were observed on macOS 26 (arm64) with the Ninja generator, and
 held on every version listed unless a row says otherwise:
