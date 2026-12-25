@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Lets a flaky run be repeated without a commit.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -60,6 +62,19 @@ jobs:
           cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', runner.arch) || '' }}
       # The checkout is mounted at the same path, as make up does on a host.
       # The image holds the locked dependencies; uv sync installs the project.
+      # A failure on a runner is hard to repeat, so the log says as much as
+      # it can: every test by name with its worker, full diffs and long
+      # tracebacks, the slowest tests, and after 300 s in one test the stack
+      # of every thread.
       - run: >-
-          docker run --rm --init -v "$PWD:$PWD" -w "$PWD" longpole-dev
-          sh -c 'uv sync --locked --quiet && make ci'
+          docker run --rm --init -v "$PWD:$PWD" -w "$PWD"
+          -e PYTEST_ADDOPTS='-vv --tb=long --durations=30 -o faulthandler_timeout=300'
+          longpole-dev sh -c 'uv sync --locked --quiet && make ci'
+      # The e2e test writes the actual report next to the expected one when
+      # they differ; keep those to diff them by hand.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-${{ matrix.runner }}
+          path: tests/projects/**/*.actual*
+          if-no-files-found: ignore
