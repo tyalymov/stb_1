@@ -24,6 +24,7 @@ from longpole.store import Store
 from tests.support.captures import sample_pass
 from tests.support.plugins import Probe, install_plugin
 from tests.support.runs import analysed, command, run_of, target
+from tests.support.text import normalize
 
 DOCS = Path(__file__).parent.parent / "docs"
 GUIDE = DOCS / "plugins.md"
@@ -32,8 +33,12 @@ SELECTION = "--plugins=acme.slow"
 
 
 def _quoted(message: str, page: Path = GUIDE) -> str:
-    """The message, after checking that the page, the guide by default, quotes it."""
-    assert message in page.read_text(encoding="utf-8"), f"{page.name} lacks: {message}"
+    """The message normalized, after checking that the page, the guide by default, quotes it.
+
+    The page is wrapped Markdown, so a quote may break over two lines of the file.
+    """
+    message = normalize(message)
+    assert message in normalize(page.read_text(encoding="utf-8")), f"{page.name} lacks: {message}"
     return message
 
 
@@ -67,11 +72,10 @@ def test_the_guides_example_runs_through_analyze(
     report = read_report(store.report_path(store.find_build()))
     [status] = report.plugins
     assert (status.id, status.status) == ("acme.slow", "ok")
-    assert status.warnings == (
-        "compile:a::@1:build:gen_a.c took 24 ms",
-        "compile:b::@1:build:gen_b.c took 24 ms",
-        "compile:c::@1:build:gen_c.c took 24 ms",
-    )
+    a, b, c = (normalize(w) for w in status.warnings)
+    assert a == "compile:a::@1:build:gen_a.c took 24 ms"
+    assert b == "compile:b::@1:build:gen_b.c took 24 ms"
+    assert c == "compile:c::@1:build:gen_c.c took 24 ms"
     assert not [section for section in report.sections if not section.startswith("core.")]
 
 
@@ -112,7 +116,7 @@ def test_a_section_the_report_lacks_fails_the_exporter_with_the_guides_message(
         "core.perfetto failed in export: "
         "PluginError: the report has no core.timeline section in a known version"
     )
-    assert f"ERROR: {_quoted(message)}\n" in capsys.readouterr().err
+    assert f"ERROR: {_quoted(message)}" in normalize(capsys.readouterr().err)
 
 
 def test_a_mask_that_names_the_core_is_refused_with_the_readmes_message(
@@ -125,7 +129,7 @@ def test_a_mask_that_names_the_core_is_refused_with_the_readmes_message(
         "--plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), "
         "which are always on; --plugins chooses only plugins outside the core"
     )
-    assert f"ERROR: {_quoted(message, README)}\n" in capsys.readouterr().err
+    assert f"ERROR: {_quoted(message, README)}" in normalize(capsys.readouterr().err)
 
 
 def test_a_wait_from_a_plugin_is_refused_with_the_guides_message() -> None:
@@ -145,7 +149,7 @@ def test_a_wait_from_a_plugin_is_refused_with_the_guides_message() -> None:
         targets=[target("a::@1", "a")],
     )
     analysed(run, Probe("acme.slow", body))
-    assert refused == [
+    assert [normalize(m) for m in refused] == [
         _quoted(
             "plugin acme.slow added a waited_for edge; "
             "the schedule derives the waits after the plugins"
