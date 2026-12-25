@@ -112,5 +112,5 @@ xfail_strict = true
 markers = [
     "cmake: needs a CMake binary; set LONGPOLE_CMAKE or have cmake on PATH",
     "slow: runs real configure/build/test cycles; deselect with -m 'not slow'",
-    "e2e: one combination of the e2e matrix; `make test-e2e` runs them",
+    "e2e: one combination of the e2e matrix; deselect with -m 'not e2e'",
 ]
