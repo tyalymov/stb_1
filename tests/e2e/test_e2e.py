@@ -36,7 +36,7 @@ import pytest
 
 from longpole.cli import main
 from longpole.store import Store
-from tests.conftest import PROJECTS
+from tests.conftest import NOT_PROJECT_FILES, PROJECTS
 from tests.e2e import launcher
 from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, Step, load_cases
 from tests.e2e.normalize import normalize
@@ -165,7 +165,7 @@ def _build(
     shutil.copytree(
         combination.directory,
         layout.source,
-        ignore=shutil.ignore_patterns("case.toml", "expected"),
+        ignore=NOT_PROJECT_FILES,
     )
     layout.sleep.write_text(json.dumps(dict(combination.sleep)), encoding="utf-8")
     # The versioned cmake first, so `enable` asks it which query to write; the
@@ -188,9 +188,11 @@ def _build(
     for step in combination.steps:
         try:
             _run_step(step, project, combination, tools, layout)
-        except subprocess.CalledProcessError:
+        except subprocess.CalledProcessError as error:
             if step not in combination.fails:
-                raise
+                # The tool's own output says why; a traceback of the runner would not.
+                output = f"{error.stdout or ''}{error.stderr or ''}"
+                pytest.fail(f"{combination.id}: {step} failed\n{output}", pytrace=False)
             continue
         if step in combination.fails:
             pytest.fail(
