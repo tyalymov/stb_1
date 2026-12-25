@@ -12,6 +12,7 @@ import pytest
 
 from tests.e2e import launcher
 from tests.e2e.launcher import sleep_for
+from tests.support.text import normalize
 
 TABLE = {"gen_a.c.o": 100, "app": 250}
 OBJECT = "CMakeFiles/a.dir/gen_a.c.o"
@@ -38,7 +39,7 @@ def test_without_a_command_the_launcher_fails(
 ) -> None:
     """Nothing to run is one line on stderr and exit code 1."""
     assert launcher.main([str(tmp_path / "sleep.json")]) == 1
-    assert capsys.readouterr().err == "launcher.py: no command to run\n"
+    assert normalize(capsys.readouterr().err) == "launcher.py: no command to run"
 
 
 def test_the_launcher_sleeps_then_becomes_the_command(tmp_path: Path) -> None:

@@ -163,6 +163,7 @@ def test_the_text_is_sorted_pretty_json_and_normalizing_it_again_changes_nothing
         "recommendation": "2 of 4",
     }
     text = normalize(document, PATHS)
+    # Byte for byte: the expected files are this text and are reviewed as diffs.
     assert text.startswith('{\n  "a": [\n    "<src>/x.c",')
     assert text.endswith("}\n")
     assert normalize(json.loads(text), PATHS) == text

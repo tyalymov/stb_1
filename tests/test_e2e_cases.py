@@ -8,6 +8,7 @@ import pytest
 
 from tests.conftest import PROJECTS
 from tests.e2e.cases import CaseError, load_case, load_cases
+from tests.support.text import normalize
 
 MINIMAL = """
 steps = ["configure", "build"]
@@ -138,8 +139,8 @@ report = "expected/report.json"
         pytest.param(("report.json", "{label}.json"), r"\{label\} in .*no label", id="no-label"),
         pytest.param(('"4.4.5"', '"4.4"'), r"bad cmake \['4.4'\]", id="version"),
         pytest.param(('"4.4.5"', "[]"), r"cmake must not be an empty list", id="empty-axis"),
-        pytest.param(('"Ninja"', '"Xcode"'), r"bad generator", id="generator"),
-        pytest.param(('"gcc-14"', '"gcc14"'), r"bad compiler", id="compiler"),
+        pytest.param(('"Ninja"', '"Xcode"'), r"bad generator \['Xcode'\]", id="generator"),
+        pytest.param(('"gcc-14"', '"gcc14"'), r"bad compiler \['gcc14'\]", id="compiler"),
         pytest.param(('"build"]', '"bulid"]'), r"unknown steps \['bulid'\]", id="step"),
         pytest.param(('report = "expected/report.json"\n', ""), r"report is required", id="report"),
         pytest.param(("", '[sleep]\n"a.o" = 0.5\n'), r"whole milliseconds", id="sleep"),
@@ -150,7 +151,9 @@ report = "expected/report.json"
         pytest.param(("", 'build = "-v"\n'), r"build must be a list", id="build"),
         pytest.param(("", "launcher = []\n"), r"launcher must be a string", id="launcher"),
         pytest.param(("[[run]]", "[run]"), r"at least one \[\[run\]\]", id="no-run"),
-        pytest.param(("[[run]]", "[[run"), r"Expected", id="toml"),
+        pytest.param(
+            ("[[run]]", "[[run"), r"Expected '\]\]' at the end of an array declaration", id="toml"
+        ),
     ],
 )
 def test_an_invalid_case_is_refused_with_the_file_named(
@@ -162,7 +165,7 @@ def test_an_invalid_case_is_refused_with_the_file_named(
     path = _write(tmp_path, "chain", text)
     with pytest.raises(CaseError, match=message) as raised:
         load_case(path)
-    assert str(raised.value).startswith(f"{path}: ")
+    assert normalize(str(raised.value)).startswith(f"{path}:")
 
 
 def test_two_combinations_with_one_id_are_refused(tmp_path: Path) -> None:
