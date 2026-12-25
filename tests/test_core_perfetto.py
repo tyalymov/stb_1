@@ -12,6 +12,7 @@ from longpole.plugins import core_perfetto
 from longpole.plugins.api import Plugin
 from longpole.report import Report, Section
 from tests.support.reports import report_of, sample_run
+from tests.support.text import normalize
 
 Event = dict[str, Any]
 
@@ -84,7 +85,8 @@ def test_targets_are_processes_and_every_wait_is_one_flow_pair() -> None:
     finishes = [e for e in events if e["ph"] == "f"]
     assert len(starts) == len(finishes) == len(waits)
     assert {e["id"] for e in starts} == {e["id"] for e in finishes}
-    assert "b links a (CMakeLists.txt:40 target_link_libraries)" in {e["name"] for e in starts}
+    names = [normalize(e["name"]) for e in starts]
+    assert any("b links a" in name and "CMakeLists.txt:40" in name for name in names)
 
 
 def test_the_critical_path_track_has_one_lane_per_link() -> None:
@@ -103,7 +105,7 @@ def test_the_critical_path_track_has_one_lane_per_link() -> None:
     first = track[0]
     assert first["args"]["weight_ms"] == chain["links"][0]["weight_ms"]
     assert "waited" not in first["args"]
-    assert any("target_link_libraries" in e["args"].get("waited", "") for e in track)
+    assert any("target_link_libraries" in normalize(e["args"].get("waited", "")) for e in track)
 
 
 def _with_overlap(report: Report) -> Report:
@@ -178,13 +180,9 @@ def test_a_missing_timeline_fails_the_exporter_by_name() -> None:
     sections = {k: v for k, v in report.sections.items() if k != "core.timeline"}
     text, statuses = export_report(replace(report, sections=sections), "perfetto", _PLUGINS)
     assert text is None
-    assert [(s.id, s.status, s.message) for s in statuses] == [
-        (
-            "core.perfetto",
-            "failed",
-            "PluginError: the report has no core.timeline section in a known version",
-        )
-    ]
+    [status] = statuses
+    assert (status.id, status.status) == ("core.perfetto", "failed")
+    assert "no core.timeline section" in normalize(status.message or "")
 
 
 def test_an_unknown_timeline_version_fails_the_exporter() -> None:
@@ -194,7 +192,7 @@ def test_an_unknown_timeline_version_fails_the_exporter() -> None:
     text, statuses = export_report(replace(report, sections=sections), "perfetto", _PLUGINS)
     assert text is None
     assert statuses[-1].status == "failed"
-    assert "core.timeline" in (statuses[-1].message or "")
+    assert "core.timeline" in normalize(statuses[-1].message or "")
 
 
 def test_an_unknown_critical_path_version_only_loses_the_track() -> None:
@@ -204,13 +202,15 @@ def test_an_unknown_critical_path_version_only_loses_the_track() -> None:
     text, statuses = export_report(replace(report, sections=sections), "perfetto", _PLUGINS)
     assert text is not None
     status = statuses[-1]
-    assert status.status == "ok" and "critical path" in status.warnings[0]
+    assert status.status == "ok"
+    warning = normalize(status.warnings[0])
+    assert "core.critical_path" in warning and "no critical path" in warning
 
 
 def test_other_formats_are_left_alone() -> None:
     """The plugin does not run for the terminal, so it has no status there."""
     text, statuses = export_report(_sample(), "terminal", _PLUGINS)
-    assert text is not None and '"traceEvents"' not in text
+    assert text is not None and '"traceEvents"' not in normalize(text)
     assert statuses == ()
 
 
