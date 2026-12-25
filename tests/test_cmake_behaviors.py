@@ -82,10 +82,10 @@ def test_without_hooks_snippets_accumulate_across_builds(
     three custom, three compile, three link, cmakeBuild); a second build keeps
     them all and adds one more cmakeBuild.
 
-    In about one no-op rebuild of thirty it also adds a `build` snippet of
-    zero length that starts 1 ms after that cmakeBuild ends. Its writer is the
-    `ctest --start-instrumentation` helper of the ninja run, which seems to
-    outlive `cmake --build` and then take the run for a plain ninja run.
+    Now and then it also adds a `build` snippet of zero length that starts
+    1 ms after that cmakeBuild ends (row 8). Probably the `ctest
+    --start-instrumentation` helper of the ninja run outlives `cmake --build`
+    and takes the run for a plain ninja run.
     """
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(InstrumentationQuery(options=("dynamicSystemInformation",)))
@@ -140,23 +140,6 @@ def test_data_is_gone_after_callbacks_ran(chain: CMakeProject) -> None:
 
     assert chain.snippet_files() == []
     assert len(chain.captured()[0].snippets) > 0
-
-
-def test_independent_steps_overlap_in_time(fanout: CMakeProject) -> None:
-    """With eight jobs the eight sleeps overlap: the span is far below their sum."""
-    fanout.write_query(
-        InstrumentationQuery(hooks=("postCMakeBuild",), callbacks=(fanout.callback,))
-    )
-    fanout.configure()
-    fanout.build("--parallel", "8")
-
-    customs = fanout.captured()[0].with_role("custom")
-    starts = [snippet["timeStart"] for snippet in customs]
-    ends = [end_of(snippet) for snippet in customs]
-    span = max(ends) - min(starts)
-    total = sum(snippet["duration"] for snippet in customs)
-    assert total >= 3600  # the generators sleep 0.1, 0.2, ... 0.8 s
-    assert span < total / 2
 
 
 def test_the_install_step_comes_from_the_install_target_not_from_cmake_install(
@@ -296,11 +279,9 @@ def test_a_plain_build_tool_run_arrives_with_the_next_hook(
     and `link`. They wait in the data dir and arrive with whatever hook comes
     next, here a ctest run's postCTest. The `build` interval holds the steps.
 
-    Under Ninja the `build` snippet starts 0 to 7 ms before the compile, and
-    under load sometimes 1 ms after it: about once in 100 runs with 32
-    tests at once on 16 cores. That case is an expected failure, because capture
-    then leaves the compile out of the build. Under make the build started
-    at least 3 ms before the compile.
+    Under Ninja and load the `build` snippet sometimes starts a few ms after
+    the compile (row 18). Up to 10 ms that is an expected failure, because
+    capture then leaves the compile out of the build; a larger lag fails.
     """
     project = make_project("workflow", tmp_path, cmake_binary, generator)
     project.write_query(
@@ -324,7 +305,7 @@ def test_a_plain_build_tool_run_arrives_with_the_next_hook(
     starts = [step["timeStart"] for step in swept.with_role("compile") + swept.with_role("link")]
     assert max(starts) <= end_of(build)
     late_ms = build["timeStart"] - min(starts)
-    if generator == "Ninja" and late_ms > 0:
+    if generator == "Ninja" and 0 < late_ms <= 10:
         pytest.xfail(f"the ninja build snippet started {late_ms} ms after its first step")
     assert late_ms <= 0
 

@@ -402,7 +402,8 @@ def test_a_parallel_build_overlaps_its_generators_and_its_chain_is_short(
 ) -> None:
     """Eight independent sleeps under eight jobs overlap, so the chain is one sleep long.
 
-    The e2e matrix builds on one job; this is the one test of a parallel build.
+    The e2e matrix builds on one job, so this is the only check that overlap
+    reaches core.utilization and the critical path.
     """
     store = tmp_path / "store"
     assert main(["enable", str(fanout.build_dir), "--store", str(store)]) == 0
@@ -421,4 +422,5 @@ def test_a_parallel_build_overlaps_its_generators_and_its_chain_is_short(
     assert [link["kind"] for link in build["links"]] == ["custom", "compile", "link"]
     busy_ms = next(s for s in data["core.summary"]["sessions"] if s["kind"] == "build")["busy_ms"]
     assert build["lower_bound_ms"] < busy_ms / 2
-    assert 300 <= build["lower_bound_ms"] <= build["span_ms"] + 2 * len(build["links"])
+    # At least the longest generator's 0.8 s sleep; each link may round up by 2 ms.
+    assert 800 <= build["lower_bound_ms"] <= build["span_ms"] + 2 * len(build["links"])
