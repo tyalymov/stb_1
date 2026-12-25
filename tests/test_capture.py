@@ -702,7 +702,8 @@ def test_a_snippet_that_is_not_utf8_is_left_out_with_a_warning(
     (index.parent / "odd-1.json").write_bytes(b'{"role": "\xff"}')
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
-    assert "odd-1.json: not recorded, it cannot be read" in normalize(capsys.readouterr().err)
+    err = normalize(capsys.readouterr().err)
+    assert "WARNING: postGenerate: odd-1.json: not recorded, it cannot be read" in err
     (stored,) = Store(store_dir).operations()
     assert [path.name for path in stored.snippet_paths()] == ["configure-1.json"]
 
@@ -791,7 +792,7 @@ def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
     err = normalize(capsys.readouterr().err)
-    assert "tests not listed: ctest --show-only failed" in err
+    assert "WARNING: postGenerate: tests not listed: ctest --show-only failed" in err
 
     store = Store(store_dir)
     (stored,) = store.operations()
@@ -823,7 +824,9 @@ def test_a_content_file_that_is_gone_is_a_warning(
     build = {"role": "cmakeBuild", "timeStart": START_MS, "duration": 1, "cmakeContent": gone}
     index = _index(tmp_path / "build", ("cmakeBuild-1.json", build))
     assert main(["capture", str(index), "--store", str(tmp_path / "store")]) == 0
-    assert f"{gone}: referenced but missing" in normalize(capsys.readouterr().err)
+    assert f"WARNING: postGenerate: {gone}: referenced but missing" in normalize(
+        capsys.readouterr().err
+    )
     store = Store(tmp_path / "store")
     (stored,) = store.operations()
     (warning,) = store.manifest(stored).warnings
