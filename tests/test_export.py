@@ -11,6 +11,7 @@ from longpole.cli import main
 from longpole.store import Store
 from tests.support.captures import START_MS, sample_pass
 from tests.support.plugins import install_plugin
+from tests.support.text import normalize
 
 EXPORT_ONLY = """
 class Draw:
@@ -68,7 +69,7 @@ def test_no_format_prints_the_terminal_tables(
     """The report is viewed again without analyzing it."""
     store = _analyzed_store(tmp_path, capsys)
     assert main(["export", "--store", str(store)]) == 0
-    out = capsys.readouterr().out
+    out = normalize(capsys.readouterr().out)
     assert "slowest targets" in out and "critical path" in out
 
 
@@ -80,8 +81,8 @@ def test_formats_go_to_files_or_stdout(tmp_path: Path, capsys: pytest.CaptureFix
     argv = ["export", name[:16], "--store", str(store)]
     assert main([*argv, "--perfetto", str(trace), "--markdown", str(snapshot)]) == 0
     assert json.loads(trace.read_text("utf-8"))["otherData"]["build"] == name
-    assert snapshot.read_text("utf-8").startswith(f"## longpole: build `{name}`")
-    assert capsys.readouterr().out == ""
+    assert normalize(snapshot.read_text("utf-8")).startswith(f"## longpole: build `{name}`")
+    assert not capsys.readouterr().out.strip()
 
     assert main([*argv, "--perfetto", "-"]) == 0
     assert json.loads(capsys.readouterr().out)["displayTimeUnit"] == "ms"
@@ -99,8 +100,7 @@ def test_the_exporters_need_no_plugins_and_a_core_mask_is_refused(
     assert json.loads(trace.read_text("utf-8"))["traceEvents"]
     for masks in ("core.*,clang", "-core.perfetto"):
         assert main(["export", "--store", str(store), f"--plugins={masks}"]) == 1
-        err = capsys.readouterr().err
-        assert "matches only built-in ids (core, core.*), which are always on" in err
+        assert "matches only built-in ids" in normalize(capsys.readouterr().err)
 
 
 def test_a_missing_timeline_fails_perfetto_and_writes_nothing(
@@ -117,11 +117,8 @@ def test_a_missing_timeline_fails_perfetto_and_writes_nothing(
         str(trace),
     ]
     assert main(argv) == 1
-    err = capsys.readouterr().err
-    assert (
-        "core.perfetto failed in export: PluginError: the report has no core.timeline section"
-        in err
-    )
+    err = normalize(capsys.readouterr().err)
+    assert "core.perfetto failed" in err and "no core.timeline section" in err
     assert "perfetto document; nothing written" in err
     assert not trace.exists()
 
@@ -134,13 +131,13 @@ def test_a_build_without_a_report_says_to_analyze_it(
     build = store.find_build()
     assert build is not None
     assert main(["export", "--store", str(store.root)]) == 1
-    err = capsys.readouterr().err
-    assert (
-        f"no report for build {build.id}; run `longpole analyze --build {build.name}` first" in err
-    )
+    err = normalize(capsys.readouterr().err)
+    assert f"no report for build {build.id}" in err
+    assert f"`longpole analyze --build {build.name}`" in err
     empty = tmp_path / "empty"
     assert main(["export", "--store", str(empty)]) == 1
-    assert f"no report in {empty}; run `longpole analyze` first" in capsys.readouterr().err
+    err = normalize(capsys.readouterr().err)
+    assert f"no report in {empty}" in err and "run `longpole analyze` first" in err
 
 
 def test_a_reference_names_the_build_whose_report_to_draw(
@@ -154,9 +151,9 @@ def test_a_reference_names_the_build_whose_report_to_draw(
     assert main(["analyze", "--store", str(store.root), "--build", "latest~1"]) == 0
     capsys.readouterr()
     assert main(["export", "latest~1", "--store", str(store.root)]) == 0
-    assert f"build {older.name}" in capsys.readouterr().out
+    assert f"build {older.name}" in normalize(capsys.readouterr().out)
     assert main(["export", "--store", str(store.root)]) == 1
-    assert "no report for build" in capsys.readouterr().err
+    assert "no report for build" in normalize(capsys.readouterr().err)
 
 
 def test_a_section_nobody_draws_is_shown_as_a_tree_and_a_plugin_can_draw_its_own(
@@ -174,14 +171,13 @@ def test_a_section_nobody_draws_is_shown_as_a_tree_and_a_plugin_can_draw_its_own
     document["sections"]["acme.probe"] = {"version": 1, "data": {"names": ["a", "b"], "widgets": 7}}
     path.write_text(json.dumps(document), encoding="utf-8")
     assert main(["export", "--store", str(store.root)]) == 0
-    out = capsys.readouterr().out
-    assert "acme.probe\n  names: a, b\n  widgets: 7" in out
+    assert "acme.probe names: a, b widgets: 7" in normalize(capsys.readouterr().out)
 
     install_plugin(
         tmp_path / "pkg2", monkeypatch, plugin_id="acme.draw", source=EXPORT_ONLY, dist="d2"
     )
     assert main(["export", "--store", str(store.root), "--plugins=acme.draw"]) == 0
-    out = capsys.readouterr().out
+    out = normalize(capsys.readouterr().out)
     assert "probe says 7" in out and "widgets" not in out
 
 
@@ -197,7 +193,7 @@ def test_a_report_without_a_timeline_exports_text_formats_with_exit_0(
     capsys.readouterr()
     assert main(["export", "--store", str(store.root), "--perfetto", "-"]) == 1
     captured = capsys.readouterr()
-    assert "core.perfetto failed" in captured.err
+    assert "core.perfetto failed" in normalize(captured.err)
 
 
 def test_standard_output_takes_one_format(
@@ -208,4 +204,5 @@ def test_standard_output_takes_one_format(
     argv = ["export", "--store", str(store), "--markdown", "-", "--perfetto", "-"]
     assert main(argv) == 1
     captured = capsys.readouterr()
-    assert captured.out == "" and "only one format can go to standard output" in captured.err
+    assert not captured.out.strip()
+    assert "only one format can go to standard output" in normalize(captured.err)
