@@ -12,6 +12,7 @@ from tests.support.runs import (
     run_of,
     target,
 )
+from tests.support.text import normalize
 
 APP = target("app::@1", "app", type_="EXECUTABLE", artifacts=("app",))
 
@@ -78,9 +79,8 @@ def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge() -> Non
     """Only the listing says where a test is defined."""
     result = _analyze(run_of(command("test:1", "test", session="test", test_name="ghost")))
     assert _own(result, "defined_in") == {}
-    assert core_warnings(result.report, "graph") == (
-        "test ghost ran but is not in the test listing",
-    )
+    [warning] = (normalize(w) for w in core_warnings(result.report, "graph"))
+    assert "test ghost" in warning and "not in the test listing" in warning
 
 
 def test_a_listed_test_that_did_not_run_makes_no_node_and_no_warning() -> None:

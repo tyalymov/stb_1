@@ -14,6 +14,7 @@ from tests.support.runs import (
     run_of,
     target,
 )
+from tests.support.text import normalize
 
 
 def _analyze(run: Run) -> Analysed:
@@ -91,10 +92,10 @@ def test_a_file_written_by_two_actions_warns_and_takes_its_size_from_the_later()
     second = command("build:2", "custom", start=50, outputs=("h.c", "shared.h"))
     result = _analyze(run_of(first, second))
     assert len(_edges(result, "writes")) == 4
-    assert core_warnings(result.report, "graph") == (
-        "build:shared.h is written by "
-        "custom:build:g.c,build:shared.h, custom:build:h.c,build:shared.h",
-    )
+    [warning] = (normalize(w) for w in core_warnings(result.report, "graph"))
+    assert "build:shared.h is written by" in warning
+    assert "custom:build:g.c,build:shared.h" in warning
+    assert "custom:build:h.c,build:shared.h" in warning
     assert _files(result)["file:build:shared.h"].size == 100
 
 

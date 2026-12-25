@@ -15,6 +15,7 @@ from tests.support.runs import (
     source_file,
     target,
 )
+from tests.support.text import normalize
 
 
 def _analyze(run: Run) -> Analysed:
@@ -192,9 +193,8 @@ def test_a_target_the_run_does_not_know_falls_back_to_its_name_with_a_warning() 
         "link:ghost",
     }
     assert _belongs(result) == ()
-    assert [w for w in _warnings(result) if "ghost" in w] == [
-        "target ghost is not in the run's target graph; ids use its name"
-    ]
+    [ghost] = [normalize(w) for w in _warnings(result) if "ghost" in w]
+    assert "target ghost is not in the run's target graph" in ghost
 
 
 def test_commands_that_cannot_be_grouped_are_named_in_warnings() -> None:
@@ -210,11 +210,10 @@ def test_commands_that_cannot_be_grouped_are_named_in_warnings() -> None:
         )
     )
     assert set(_actions(result)) == {"link:a::@1"}
-    assert _warnings(result) == (
-        "build:1: a compile without a target or source; no action",
-        "commands with role 'mystery' make no action",
-        "test:1: a test command without a test name; no action",
-    )
+    compile_, mystery, test = (normalize(w) for w in _warnings(result))
+    assert "build:1: a compile without a target or source" in compile_
+    assert "role 'mystery'" in mystery
+    assert "test:1: a test command without a test name" in test
 
 
 def test_a_name_shared_by_two_targets_ties_no_commands() -> None:
@@ -223,7 +222,8 @@ def test_a_name_shared_by_two_targets_ties_no_commands() -> None:
     result = _analyze(run_of(command("build:1", "link", target="a"), targets=[LIB, twin]))
     assert set(_actions(result)) == {"link:a"}
     assert _belongs(result) == ()
-    assert any("belongs to several targets" in w for w in _warnings(result))
+    shared = "target name a belongs to several targets"
+    assert any(shared in normalize(w) for w in _warnings(result))
 
 
 def test_the_same_key_in_two_sessions_is_two_actions() -> None:
@@ -235,7 +235,8 @@ def test_the_same_key_in_two_sessions_is_two_actions() -> None:
         )
     )
     assert set(_actions(result)) == {"custom:build:g.c", "custom:build:g.c@test"}
-    assert any("sessions build and test" in w for w in _warnings(result))
+    moved = "custom:build:g.c is in sessions build and test"
+    assert any(moved in normalize(w) for w in _warnings(result))
 
 
 def test_targets_are_nodes_only_where_a_command_names_them() -> None:

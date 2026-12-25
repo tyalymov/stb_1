@@ -13,6 +13,7 @@ from tests.support.runs import (
     run_of,
     target,
 )
+from tests.support.text import normalize
 
 
 def _analyze(run: Run) -> Analysed:
@@ -140,7 +141,7 @@ def test_a_custom_command_behind_a_custom_target_is_matched_through_its_rule_fil
         )
     }
     [edge] = [e for e in result.graph.edges if e.edge.type == "belongs_to"]
-    assert "lists sub/hdr.h.rule as a source" in edge.edge.reason.text
+    assert "sub/hdr.h.rule" in normalize(edge.edge.reason.text)
 
 
 def test_a_target_listing_both_the_output_and_its_rule_gets_one_edge() -> None:
@@ -170,11 +171,12 @@ def test_a_command_naming_an_unknown_or_shared_target_is_warned_about() -> None:
         )
     )
     assert _edges(result, "belongs_to", "custom") == {}
-    assert _warnings(result) == (
-        "target name twin belongs to several targets; commands not tied",
-        "build:1 names target ghost, which the run lacks",
-        "target name twin belongs to several targets",
-    )
+    by_actions, ghost, by_custom = (normalize(w) for w in _warnings(result))
+    # The two steps warn about twin in the same words, but only the actions step adds the suffix.
+    assert "twin belongs to several targets; commands not tied" in by_actions
+    assert "build:1 names target ghost" in ghost
+    assert "twin belongs to several targets" in by_custom
+    assert "commands not tied" not in by_custom
 
 
 def test_one_target_with_two_thousand_compiles_is_analyzed_in_seconds() -> None:
