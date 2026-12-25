@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import get_args
 
@@ -184,7 +185,11 @@ def test_set_action_changes_only_what_it_is_given() -> None:
             "each name may appear once",
         ),
         ("custom:#build:1", {"phases": ("queued",)}, "it is an ActionPhase"),
-        ("custom:#build:1", {"phases": [ActionPhase(name="queued", duration_ms=1)]}, "a tuple"),
+        (
+            "custom:#build:1",
+            {"phases": [ActionPhase(name="queued", duration_ms=1)]},
+            r"phases \[.*\]; they are a tuple",
+        ),
     ],
 )
 def test_a_refused_set_action_changes_nothing(
@@ -247,7 +252,7 @@ def test_a_resource_of_unknown_capacity_is_accepted() -> None:
         ({"phases": (ActionPhase(name="queued", duration_ms=-1),)}, "-1 ms"),
         ({"phases": (ActionPhase(name="queued", duration_ms=1),) * 2}, "each name may appear once"),
         ({"phases": ("queued",)}, "it is an ActionPhase"),
-        ({"phases": None}, "a tuple"),
+        ({"phases": None}, "phases None; they are a tuple"),
         ({"note": 3}, "the note 3"),
     ],
 )
@@ -266,7 +271,7 @@ def test_a_resource_needs_a_text_note() -> None:
     """A resource with a note that is not text is refused like an action."""
     graph, _, _ = _graph()
     node = ResourceNode(id=resource_id("pool"), note=1)  # type: ignore[arg-type]
-    with pytest.raises(PluginError, match="a note is text or None"):
+    with pytest.raises(PluginError, match="the note 1; a note is text or None"):
         graph.add_node(node, by="acme")
     assert graph.node(node.id) is None
 
@@ -285,7 +290,7 @@ def test_an_edge_of_a_type_outside_the_model_is_refused() -> None:
     """A plugin has no edge types of its own, prefixed with its id or not."""
     graph, first, second = _graph()
     for type_ in ("acme.depends", "depends", "action"):
-        with pytest.raises(PluginError, match="the types are"):
+        with pytest.raises(PluginError, match=re.escape(f"edge of type {type_!r}")):
             graph.add_edge(type_, first, second, origin="modeled", reason=WHY, by="acme")
     assert graph.edges() == ()
 
@@ -293,9 +298,9 @@ def test_an_edge_of_a_type_outside_the_model_is_refused() -> None:
 def test_a_note_or_ext_on_an_element_that_cannot_be_a_key_is_refused() -> None:
     """A plugin's call is not type-checked; an unhashable element is a refusal, not a TypeError."""
     graph, _, _ = _graph()
-    with pytest.raises(PluginError, match="does not exist"):
+    with pytest.raises(PluginError, match=r"node \['x'\], which does not exist"):
         graph.set_note(["x"], "n", by="acme")  # type: ignore[arg-type]
-    with pytest.raises(PluginError, match="does not exist"):
+    with pytest.raises(PluginError, match=r"node \{'x': 1\}, which does not exist"):
         graph.set_ext({"x": 1}, {}, by="acme")  # type: ignore[arg-type]
 
 
@@ -343,13 +348,14 @@ def test_a_note_or_ext_on_something_missing_is_refused() -> None:
     graph, first, second = _graph()
     stray = graph.add_edge("waited_for", second, first, origin="modeled", reason=WHY, cause="order")
     missing_edge: Edge = replace(stray, source=first, target=second)
+    gone = re.escape(f"edge waited_for {first} -> {second}, which does not exist")
     with pytest.raises(PluginError, match="node 'custom:#nope', which does not exist"):
         graph.set_note("custom:#nope", "x")
-    with pytest.raises(PluginError, match="edge waited_for"):
+    with pytest.raises(PluginError, match=gone):
         graph.set_note(missing_edge, "x")
     with pytest.raises(PluginError, match="node 'custom:#nope', which does not exist"):
         graph.set_ext("custom:#nope", {}, by="acme")
-    with pytest.raises(PluginError, match="edge waited_for"):
+    with pytest.raises(PluginError, match=gone):
         graph.set_ext(missing_edge, {}, by="acme")
 
 
