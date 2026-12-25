@@ -1,8 +1,15 @@
 """``longpole capture``: the callback CMake runs at each hook.
 
 CMake calls it with the store, which the callback line names, and the path of
-an index file, which CMake appends. CMake deletes that index and every snippet
-it lists as soon as all callbacks have returned. So this command
+an index file, which CMake appends. For a tree in ``/src/app/build``, the
+module's defaults and ``-DLONGPOLE_LABELS=sha:3f2a91c``, CMake runs:
+
+    /opt/venv/bin/longpole capture --module-protocol 1 --label=sha:3f2a91c
+        /src/app/build/.longpole
+        /src/app/build/.cmake/instrumentation/v1/data/index/index-2026-12-25T21-00-36-0620.json
+
+That is one command line, wrapped here. CMake deletes that index and every
+snippet it lists as soon as all callbacks have returned. So this command
 stores (:func:`longpole.capture.record`): it splits the snippets into
 operations and copies each one, unchanged, under its configure key, with the
 files they point at, the File API reply and the test listing ``ctest`` gives.

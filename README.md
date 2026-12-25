@@ -40,13 +40,25 @@ Plugins from other packages go into the same environment. For example:
 ## Record a build
 
 The project carries a copy of a CMake module, and every configure of the
-tree is recorded. Copy the module once and keep it in the repository. It is
-`src/longpole/cmake/longpole.cmake` in the longpole sources, and it ships in
-the installed package too:
+tree is recorded. Copy the module once and keep it in the repository. How
+the module is distributed is not decided yet. For now, take the file from
+the longpole repository, where it is `src/longpole/cmake/longpole.cmake`, or
+from an installed longpole, where it is `longpole/cmake/longpole.cmake` in
+the `site-packages` of longpole's environment. The Python of that
+environment prints the path:
+
+```sh
+python -c "import longpole, pathlib; print(pathlib.Path(longpole.__file__).parent / 'cmake' / 'longpole.cmake')"
+```
+
+After `pip install` this is the `python` of the virtual environment. After
+`uv tool install` it is `bin/python` in `$(uv tool dir)/longpole`, and after
+`pipx install` it is `bin/python` in
+`$(pipx environment --value PIPX_LOCAL_VENVS)/longpole`. Then copy the file:
 
 ```sh
 mkdir -p cmake
-cp path/to/longpole/src/longpole/cmake/longpole.cmake cmake/
+cp <the path it printed> cmake/
 ```
 
 Then add two lines to the top-level `CMakeLists.txt`, after `project()`:
@@ -134,7 +146,7 @@ longpole analyze    # the newest build -> <key>/reports/<build>/report.json, and
 longpole export     # report.json     -> terminal, Markdown or Perfetto
 ```
 
-With the CMake module, add `--store build/.longpole` to each of them.
+Add `--store build/.longpole` to each of them.
 
 `analyze` prints the report, and one status line on standard error:
 
