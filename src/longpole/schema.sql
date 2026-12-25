@@ -38,9 +38,33 @@
 --     program_path_id, working_dir_path_id --> paths
 --     defined_at_backtrace_id --> backtraces
 --     test_args, test_properties
+--     commands.action_id --> actions
 --
---   A table indented under another holds one of its lists or optional parts and refers to it
---   by <table>_id. A column named after a lookup (role, kind, type, root) holds a name of it.
+--   The execution graph over the facts. It copies no fact and refers to them instead:
+--
+--   plugins                  one per plugin chosen for the report, with how it ended
+--   nodes                    every node: its type, a stable key, a note and its author
+--     plugin_id --> plugins (NULL: the core)
+--     actions                  an action node    (node_id, node_type) --> nodes (id, type)
+--       session_id --> sessions, test_id --> tests
+--       action_phases            time it spent in each phase
+--     files                    a file node       path_id --> paths
+--     targets                  a target node     target_fact_id --> target_facts
+--     resources                a resource node
+--   edges                    every edge, so one recursive query walks the graph
+--     (source_id, source_type), (target_id, target_type) --> nodes (id, type)
+--     (type, source_type, target_type) --> edge_ends
+--     reason_backtrace_id --> backtraces, plugin_id --> plugins
+--     edge_reads               how the action read the file, for a reads edge
+--     edge_waits               why the action waited, for a waited_for edge
+--     edge_facts               the facts that make the edge true, each pointing at one row
+--                              of commands, target_facts, target_edges, tests or sessions
+--   ext                      data of a plugin on one node or edge, a JSON object
+--   warnings                 what longpole noticed while it wrote the report
+--     session_id --> sessions, plugin_id --> plugins
+--
+--   A table indented under another holds one of its lists, optional parts or subtypes and
+--   refers to it by <table>_id or node_id. A column named after a lookup (role, kind, type, root) holds a name of it.
 --
 --   lookups                  the vocabulary of the model, one table per enumeration:
 --     session_kinds  roles        action_kinds  outcomes     placements  phase_names
@@ -394,7 +418,8 @@ CREATE TABLE commands (
     test_name TEXT, -- the test of a test command
     trace_file TEXT, -- the compile trace, relative to the stored operation, as the snippet names it
     stdout TEXT, -- what the command printed, when CMake kept it
-    stderr TEXT
+    stderr TEXT,
+    action_id INTEGER REFERENCES actions (node_id) -- the action of the graph it belongs to; NULL for a wrapper such as cmakeBuild
 );
 
 CREATE TABLE command_args (
@@ -528,3 +553,173 @@ CREATE TABLE test_properties (
     value_json TEXT NOT NULL, -- the value as JSON; read it with json_extract
     PRIMARY KEY (test_id, name)
 );
+
+-- The execution graph. Nodes and edges are made by the core (plugin_id NULL) or by a plugin.
+
+CREATE TABLE plugins (
+    -- One plugin chosen for the report, and how its run ended.
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE, -- the plugin id, such as clang
+    version TEXT NOT NULL, -- the version that ran
+    status TEXT NOT NULL REFERENCES plugin_statuses (name),
+    elapsed_ms INTEGER NOT NULL CHECK (elapsed_ms >= 0), -- wall time it took
+    message TEXT, -- why it failed; NULL when it finished
+    CHECK ((status = 'ok') = (message IS NULL))
+);
+
+CREATE TABLE nodes (
+    -- Every node of the graph. Its attributes are in the table of its type: actions, files,
+    -- targets or resources, one row there for each node here.
+    id INTEGER PRIMARY KEY,
+    type TEXT NOT NULL REFERENCES node_types (name),
+    key TEXT NOT NULL UNIQUE, -- stable between two reports of one build, such as compile:app::@6890:source:a.c or file:build:app
+    note TEXT, -- free text for a person; longpole never reads it
+    plugin_id INTEGER REFERENCES plugins (id), -- the plugin that made the node; NULL for the core
+    UNIQUE (id, type)
+);
+
+CREATE TABLE actions (
+    -- An action node: something the build did. Its commands are those whose action_id is it,
+    -- and its span runs from the earliest start to the latest end among them.
+    node_id INTEGER PRIMARY KEY,
+    node_type TEXT NOT NULL DEFAULT 'action' CHECK (node_type = 'action'),
+    kind TEXT NOT NULL REFERENCES action_kinds (name),
+    session_id INTEGER NOT NULL REFERENCES sessions (id), -- the session its commands ran in
+    outcome TEXT NOT NULL DEFAULT 'executed' REFERENCES outcomes (name),
+    placement TEXT NOT NULL DEFAULT 'local' REFERENCES placements (name),
+    test_id INTEGER REFERENCES tests (id), -- for a test: its row in the listing; NULL when the listing lacks it
+    passed INTEGER CHECK (passed IN (0, 1)), -- for a test: 1 when its last run exited with 0
+    FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type),
+    CHECK (kind = 'test' OR (test_id IS NULL AND passed IS NULL))
+);
+
+CREATE TABLE action_phases (
+    -- Time an action spent in a phase, as remote execution reports it. No rows when nothing did.
+    action_id INTEGER NOT NULL REFERENCES actions (node_id),
+    phase TEXT NOT NULL REFERENCES phase_names (name),
+    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0),
+    PRIMARY KEY (action_id, phase)
+);
+
+CREATE TABLE files (
+    -- A file node: a file the build read or wrote. Its size is in command_outputs.
+    node_id INTEGER PRIMARY KEY,
+    node_type TEXT NOT NULL DEFAULT 'file' CHECK (node_type = 'file'),
+    path_id INTEGER NOT NULL UNIQUE REFERENCES paths (id),
+    generated INTEGER NOT NULL CHECK (generated IN (0, 1)), -- 1 when the build produces it
+    FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type)
+);
+
+CREATE TABLE targets (
+    -- A target node: a CMake target, with its facts in target_facts.
+    node_id INTEGER PRIMARY KEY,
+    node_type TEXT NOT NULL DEFAULT 'target' CHECK (node_type = 'target'),
+    target_fact_id INTEGER NOT NULL UNIQUE REFERENCES target_facts (id),
+    FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type)
+);
+
+CREATE TABLE resources (
+    -- A resource node: a shared capacity an action holds while it runs, such as a job pool.
+    node_id INTEGER PRIMARY KEY,
+    node_type TEXT NOT NULL DEFAULT 'resource' CHECK (node_type = 'resource'),
+    name TEXT NOT NULL UNIQUE, -- such as a Ninja pool
+    capacity INTEGER CHECK (capacity >= 1), -- how many actions may hold it at once; NULL when unknown
+    FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type)
+);
+
+CREATE TABLE edges (
+    -- Every edge of the graph, at most one per type, source and target. The node types of the
+    -- ends are copied here so that edge_ends can refuse an edge between the wrong types.
+    id INTEGER PRIMARY KEY,
+    type TEXT NOT NULL REFERENCES edge_types (name),
+    source_id INTEGER NOT NULL, -- the node the edge leaves
+    source_type TEXT NOT NULL,
+    target_id INTEGER NOT NULL, -- the node the edge enters
+    target_type TEXT NOT NULL,
+    origin TEXT NOT NULL REFERENCES origins (name),
+    reason_text TEXT NOT NULL CHECK (reason_text <> ''), -- why the edge exists, one sentence for a person
+    reason_backtrace_id INTEGER REFERENCES backtraces (id), -- where its fact was declared, such as the add_test call
+    note TEXT, -- free text for a person; longpole never reads it
+    plugin_id INTEGER REFERENCES plugins (id), -- the plugin that made the edge; NULL for the core
+    UNIQUE (type, source_id, target_id),
+    UNIQUE (id, type),
+    FOREIGN KEY (source_id, source_type) REFERENCES nodes (id, type),
+    FOREIGN KEY (target_id, target_type) REFERENCES nodes (id, type),
+    FOREIGN KEY (type, source_type, target_type)
+        REFERENCES edge_ends (edge_type, source_type, target_type),
+    CHECK (source_id <> target_id),
+    CHECK (type <> 'waited_for' OR (plugin_id IS NULL AND origin = 'modeled'))
+);
+
+CREATE TABLE edge_reads (
+    -- How the action of a reads edge read the file. Every reads edge has one row.
+    edge_id INTEGER PRIMARY KEY,
+    edge_type TEXT NOT NULL DEFAULT 'reads' CHECK (edge_type = 'reads'),
+    kind TEXT NOT NULL REFERENCES read_kinds (name),
+    FOREIGN KEY (edge_id, edge_type) REFERENCES edges (id, type)
+);
+
+CREATE TABLE edge_waits (
+    -- Why the source of a waited_for edge waited. Every waited_for edge has one row.
+    edge_id INTEGER PRIMARY KEY,
+    edge_type TEXT NOT NULL DEFAULT 'waited_for' CHECK (edge_type = 'waited_for'),
+    cause TEXT NOT NULL REFERENCES wait_causes (name),
+    FOREIGN KEY (edge_id, edge_type) REFERENCES edges (id, type)
+);
+
+CREATE TABLE edge_facts (
+    -- The facts that make an edge true, at least one per edge. Each row points at one fact,
+    -- in the column its fact_type names.
+    edge_id INTEGER NOT NULL REFERENCES edges (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    fact_type TEXT NOT NULL REFERENCES fact_types (name),
+    command_id INTEGER REFERENCES commands (id),
+    target_fact_id INTEGER REFERENCES target_facts (id),
+    target_edge_id INTEGER REFERENCES target_edges (id),
+    test_id INTEGER REFERENCES tests (id),
+    session_id INTEGER REFERENCES sessions (id),
+    PRIMARY KEY (edge_id, position),
+    CHECK ((fact_type = 'command') = (command_id IS NOT NULL)),
+    CHECK ((fact_type = 'target') = (target_fact_id IS NOT NULL)),
+    CHECK ((fact_type = 'target_edge') = (target_edge_id IS NOT NULL)),
+    CHECK ((fact_type = 'test') = (test_id IS NOT NULL)),
+    CHECK ((fact_type = 'session') = (session_id IS NOT NULL))
+);
+
+CREATE TABLE ext (
+    -- Data a plugin keeps on one node or one edge, at most one entry per plugin and element.
+    -- Its shape is the plugin's own; read it with json_extract.
+    id INTEGER PRIMARY KEY,
+    node_id INTEGER REFERENCES nodes (id),
+    edge_id INTEGER REFERENCES edges (id),
+    plugin_id INTEGER NOT NULL REFERENCES plugins (id),
+    data TEXT NOT NULL CHECK (data LIKE '{%}'), -- a JSON object
+    CHECK ((node_id IS NULL) <> (edge_id IS NULL)),
+    UNIQUE (node_id, plugin_id),
+    UNIQUE (edge_id, plugin_id)
+);
+
+CREATE TABLE warnings (
+    -- What longpole noticed while it wrote the report: wrong, but not fatal. Ids follow the
+    -- order the warnings were raised in.
+    id INTEGER PRIMARY KEY,
+    source TEXT NOT NULL REFERENCES warning_sources (name),
+    session_id INTEGER REFERENCES sessions (id), -- the session a capture warning was stored with
+    plugin_id INTEGER REFERENCES plugins (id), -- the plugin that raised it
+    text TEXT NOT NULL CHECK (text <> ''),
+    CHECK ((source = 'plugin') = (plugin_id IS NOT NULL)),
+    CHECK (source <> 'capture' OR session_id IS NOT NULL)
+);
+
+-- Indexes for the steps that build the graph and for the usual walks of a client: the
+-- commands of an action, the writers and readers of a file, the edges in and out of a node.
+CREATE INDEX commands_by_action ON commands (action_id);
+CREATE INDEX commands_by_session ON commands (session_id);
+CREATE INDEX commands_by_source ON commands (source_path_id);
+CREATE INDEX command_outputs_by_path ON command_outputs (path_id);
+CREATE INDEX target_sources_by_path ON target_sources (path_id);
+CREATE INDEX target_artifacts_by_path ON target_artifacts (path_id);
+CREATE INDEX target_edges_by_target ON target_edges (target_fact_id);
+CREATE INDEX edges_by_source ON edges (source_id, type);
+CREATE INDEX edges_by_target ON edges (target_id, type);
+CREATE INDEX edge_facts_by_command ON edge_facts (command_id);

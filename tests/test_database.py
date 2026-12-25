@@ -484,3 +484,267 @@ def test_a_duplicate_is_refused(facts: database.Connection, sql: str) -> None:
     """A command key, a session kind, a path, a target id and a test are each there once."""
     with pytest.raises(database.IntegrityError, match="UNIQUE"):
         facts.execute(sql)
+
+
+@pytest.fixture
+def graph(facts: database.Connection) -> database.Connection:
+    """The facts with a small graph over them, made by the core and one plugin.
+
+    Nodes: 1 the compile of a.c, 2 the file a.c, 3 the file a.o, 4 the target app,
+    5 the link of app, 6 a pool. Edges: 1 a.c reads into 1, 2 1 writes a.o, 3 1 belongs to
+    app, 4 the link waited for 1, 5 a.o reads into the link (by the plugin).
+    """
+    facts.executescript(
+        """
+        INSERT INTO plugins (name, version, status, elapsed_ms) VALUES ('probe', '1.0', 'ok', 5);
+        INSERT INTO nodes (type, key, plugin_id) VALUES
+            ('action', 'compile:app::@1:source:a.c', NULL), ('file', 'file:source:a.c', NULL),
+            ('file', 'file:build:a.o', NULL), ('target', 'target:app::@1', NULL),
+            ('action', 'link:app::@1', 1), ('resource', 'resource:pool', 1);
+        INSERT INTO actions (node_id, kind, session_id) VALUES (1, 'compile', 1), (5, 'link', 1);
+        INSERT INTO action_phases VALUES (5, 'queued', 20);
+        INSERT INTO files (node_id, path_id, generated) VALUES (2, 2, 0), (3, 3, 1);
+        INSERT INTO targets (node_id, target_fact_id) VALUES (4, 1);
+        INSERT INTO resources (node_id, name, capacity) VALUES (6, 'pool', 2);
+        UPDATE commands SET action_id = 1;
+        INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,
+                           reason_text, plugin_id) VALUES
+            ('reads', 2, 'file', 1, 'action', 'measured', 'build:0 compiles a.c', NULL),
+            ('writes', 1, 'action', 3, 'file', 'measured', 'build:0 wrote a.o', NULL),
+            ('belongs_to', 1, 'action', 4, 'target', 'measured', 'build:0 names app', NULL),
+            ('waited_for', 5, 'action', 1, 'action', 'modeled', 'link app reads a.o', NULL),
+            ('reads', 3, 'file', 5, 'action', 'matched', 'the link takes a.o', 1);
+        INSERT INTO edge_reads (edge_id, kind) VALUES (1, 'explicit'), (5, 'explicit');
+        INSERT INTO edge_waits (edge_id, cause) VALUES (4, 'data');
+        INSERT INTO edge_facts (edge_id, position, fact_type, command_id, target_fact_id) VALUES
+            (1, 0, 'command', 1, NULL), (2, 0, 'command', 1, NULL),
+            (3, 0, 'command', 1, NULL), (3, 1, 'target', NULL, 1),
+            (4, 0, 'command', 1, NULL), (5, 0, 'target', NULL, 1);
+        INSERT INTO ext (node_id, edge_id, plugin_id, data) VALUES (1, NULL, 1, '{"cached": true}');
+        INSERT INTO warnings (source, session_id, plugin_id, text) VALUES
+            ('capture', 1, NULL, 'trace file a.json is not there'),
+            ('plugin', NULL, 1, 'no trace for build:0');
+        """
+    )
+    return facts
+
+
+def test_a_graph_walks_from_a_file_to_its_readers_and_their_waits(
+    graph: database.Connection,
+) -> None:
+    """Edges join nodes, and the subtype rows and facts join to them."""
+    rows = graph.execute(
+        "SELECT n.key, r.kind, w.cause FROM edges e"
+        " JOIN nodes n ON n.id = e.target_id JOIN edge_reads r ON r.edge_id = e.id"
+        " JOIN edges back ON back.target_id = e.target_id AND back.type = 'waited_for'"
+        " JOIN edge_waits w ON w.edge_id = back.id"
+        " JOIN files f ON f.node_id = e.source_id JOIN paths p ON p.id = f.path_id"
+        " WHERE p.path = 'a.c'"
+    ).fetchall()
+    assert rows == [("compile:app::@1:source:a.c", "explicit", "data")]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO actions (node_id, kind, session_id) VALUES (2, 'compile', 1)",
+        "INSERT INTO files (node_id, path_id, generated) VALUES (1, 4, 0)",
+        "INSERT INTO targets (node_id, target_fact_id) VALUES (6, 2)",
+        "INSERT INTO resources (node_id, name) VALUES (4, 'other')",
+        "UPDATE commands SET action_id = 2",
+    ],
+)
+def test_a_subtype_row_on_a_node_of_another_type_is_refused(
+    graph: database.Connection, sql: str
+) -> None:
+    """The node type sits in each subtype row, so the foreign key to (id, type) checks it."""
+    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
+        graph.execute(sql)
+
+
+def test_a_subtype_row_cannot_claim_another_type(graph: database.Connection) -> None:
+    """The fixed type column of a subtype holds its own type and nothing else."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        graph.execute(
+            "INSERT INTO actions (node_id, node_type, kind, session_id)"
+            " VALUES (2, 'file', 'compile', 1)"
+        )
+
+
+def add_edge(conn: database.Connection, type_: str, source: int, target: int) -> None:
+    """Insert a core edge, with the end types taken from the nodes as a writer does."""
+    conn.execute(
+        "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
+        " reason_text) SELECT ?, s.id, s.type, t.id, t.type, 'matched', 'a reason'"
+        " FROM nodes s, nodes t WHERE s.id = ? AND t.id = ?",
+        (type_, source, target),
+    )
+
+
+@pytest.mark.parametrize(
+    ("type_", "source", "target"),
+    [("reads", 1, 2), ("writes", 3, 1), ("belongs_to", 4, 1), ("uses", 1, 4), ("defined_in", 2, 3)],
+)
+def test_an_edge_between_the_wrong_node_types_is_refused(
+    graph: database.Connection, type_: str, source: int, target: int
+) -> None:
+    """``edge_ends`` lists which node types each edge type joins."""
+    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
+        add_edge(graph, type_, source, target)
+
+
+def test_an_edge_between_the_right_node_types_is_taken(graph: database.Connection) -> None:
+    """``defined_in`` joins both an action and a target to a file, and ``uses`` a resource."""
+    add_edge(graph, "defined_in", 4, 2)
+    add_edge(graph, "defined_in", 1, 2)
+    add_edge(graph, "uses", 5, 6)
+    assert graph.execute("SELECT count(*) FROM edges").fetchone() == (8,)
+
+
+def test_an_edge_cannot_lie_about_the_type_of_its_ends(graph: database.Connection) -> None:
+    """The copied end type must be the type of the node, or the foreign key to nodes fails."""
+    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
+        graph.execute(
+            "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
+            " reason_text) VALUES ('reads', 1, 'file', 5, 'action', 'measured', 'x')"
+        )
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
+        " reason_text) VALUES ('writes', 1, 'action', 3, 'file', 'matched', 'again')",
+        "INSERT INTO nodes (type, key) VALUES ('file', 'file:build:a.o')",
+        "INSERT INTO files (node_id, path_id, generated) VALUES (2, 3, 0)",
+        "INSERT INTO action_phases VALUES (5, 'queued', 30)",
+        "INSERT INTO plugins (name, version, status, elapsed_ms) VALUES ('probe', '2', 'ok', 0)",
+        "INSERT INTO ext (node_id, plugin_id, data) VALUES (1, 1, '{}')",
+    ],
+)
+def test_a_second_copy_of_a_graph_element_is_refused(graph: database.Connection, sql: str) -> None:
+    """One edge per type and ends, one node per key and file, one phase name per action."""
+    with pytest.raises(database.IntegrityError, match="UNIQUE"):
+        graph.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO edge_reads (edge_id, kind) VALUES (2, 'explicit')",
+        "INSERT INTO edge_waits (edge_id, cause) VALUES (1, 'data')",
+    ],
+)
+def test_a_side_table_takes_only_edges_of_its_type(graph: database.Connection, sql: str) -> None:
+    """A read kind goes on a reads edge, a wait cause on a waited_for edge."""
+    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
+        graph.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE edges SET plugin_id = 1 WHERE type = 'waited_for'",
+        "UPDATE edges SET origin = 'measured' WHERE type = 'waited_for'",
+        "UPDATE edges SET source_id = 1 WHERE type = 'waited_for'",
+        "UPDATE edges SET reason_text = '' WHERE id = 1",
+    ],
+)
+def test_waits_come_only_from_the_schedule_and_an_edge_joins_two_nodes(
+    graph: database.Connection, sql: str
+) -> None:
+    """A plugin cannot add a wait, a wait is modeled, and no node waits for itself."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        graph.execute(sql)
+
+
+@pytest.mark.parametrize(
+    ("fact_type", "references"),
+    [
+        ("command", "NULL, 1, NULL, NULL, NULL"),
+        ("command", "1, 1, NULL, NULL, NULL"),
+        ("session", "NULL, NULL, NULL, NULL, NULL"),
+        ("test", "NULL, NULL, 1, NULL, NULL"),
+    ],
+)
+def test_an_edge_fact_points_at_one_fact_of_its_type(
+    graph: database.Connection, fact_type: str, references: str
+) -> None:
+    """Exactly the column the fact type names is set: not another, not two, not none."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        graph.execute(
+            "INSERT INTO edge_facts (edge_id, position, fact_type, command_id, target_fact_id,"
+            f" target_edge_id, test_id, session_id) VALUES (2, 5, ?, {references})",
+            (fact_type,),
+        )
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE resources SET capacity = 0",
+        "UPDATE actions SET passed = 1 WHERE kind = 'compile'",
+        "UPDATE actions SET test_id = 1 WHERE kind = 'link'",
+        "UPDATE action_phases SET duration_ms = -1",
+        "UPDATE files SET generated = 2",
+    ],
+)
+def test_an_action_attribute_out_of_range_is_refused(graph: database.Connection, sql: str) -> None:
+    """A capacity is at least 1, and only a test action has a test and a result."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        graph.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO ext (node_id, edge_id, plugin_id, data) VALUES (2, 1, 1, '{}')",
+        "INSERT INTO ext (node_id, edge_id, plugin_id, data) VALUES (NULL, NULL, 1, '{}')",
+        "INSERT INTO ext (edge_id, plugin_id, data) VALUES (1, 1, '[1, 2]')",
+    ],
+)
+def test_ext_is_one_json_object_on_one_node_or_edge(graph: database.Connection, sql: str) -> None:
+    """An entry belongs to a node or an edge, never both or neither."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        graph.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE plugins SET message = 'it broke'",
+        "UPDATE plugins SET status = 'failed'",
+        "UPDATE plugins SET elapsed_ms = -1",
+        "INSERT INTO warnings (source, text) VALUES ('plugin', 'whose?')",
+        "INSERT INTO warnings (source, plugin_id, text) VALUES ('graph', 1, 'not a plugin')",
+        "INSERT INTO warnings (source, text) VALUES ('capture', 'of which session?')",
+        "INSERT INTO warnings (source, text) VALUES ('store', '')",
+    ],
+)
+def test_plugin_statuses_and_warnings_say_whose_they_are(
+    graph: database.Connection, sql: str
+) -> None:
+    """A failed plugin says why, and a warning names its plugin or session when it has one."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        graph.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE nodes SET type = 'edge' WHERE id = 6",
+        "UPDATE nodes SET plugin_id = 9 WHERE id = 6",
+        "UPDATE edges SET reason_backtrace_id = 9 WHERE id = 1",
+        "UPDATE actions SET outcome = 'skipped'",
+        "UPDATE edge_reads SET kind = 'guessed'",
+        "UPDATE edge_waits SET cause = 'luck'",
+        "UPDATE edge_facts SET command_id = 9 WHERE fact_type = 'command'",
+        "INSERT INTO warnings (source, text) VALUES ('linter', 'x')",
+    ],
+)
+def test_a_graph_value_outside_its_lookup_or_reference_is_refused(
+    graph: database.Connection, sql: str
+) -> None:
+    """Node types, authors, outcomes, read kinds, wait causes and facts all resolve."""
+    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
+        graph.execute(sql)
