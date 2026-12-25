@@ -16,8 +16,9 @@ concurrency:
 # has the toolchains a contributor has. Each job builds the image for its own
 # architecture with the layers cached in the GitHub Actions cache, then runs
 # `make ci` in it. Inside the container the Makefile runs the checks itself:
-# lint, typecheck, every test on the oldest supported Python, and the unit
-# tests again on the newest (test-newest).
+# lint, typecheck, every test on the oldest supported Python, the unit tests
+# again on the newest (test-newest), and the CMake tests outside the e2e
+# matrix on CMake 4.3.6 and 4.4.5 (test-cmake-releases).
 #
 # Why build instead of pulling from a registry: nothing is published, so the
 # workflow needs no write token, and a pull request from a fork runs the same
@@ -38,8 +39,8 @@ jobs:
   checks:
     name: checks / ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
-    # A cold image build takes some minutes, and the checks about 3 minutes
-    # on 4 cores.
+    # A cold image build takes some minutes. The CI step took about 3.5
+    # minutes in a local run limited to 4 cores.
     timeout-minutes: 45
     strategy:
       fail-fast: false

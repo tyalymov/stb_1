@@ -1,4 +1,4 @@
-.PHONY: check ci fix lint typecheck test update-expected image up down shell
+.PHONY: check ci fix lint typecheck test test-newest test-cmake-releases update-expected image up down shell
 
 IMAGE ?= longpole-dev
 
