@@ -669,12 +669,17 @@ def interrupt_build(project: CMakeProject, *, target: str, marker: Path) -> None
 
     SIGINT goes to the whole process group, as a terminal sends it. The short
     wait after the marker lets the step that wrote it finish and record itself.
+
+    The build starts with the default SIGINT action. A shell starts a
+    background job with SIGINT ignored, and every child inherits that. CMake
+    4.3 and 4.4 then survive the interrupt and run the postCMakeBuild hook.
     """
     process = subprocess.Popen(
         [str(project.cmake), "--build", str(project.build_dir), "--target", target],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
+        preexec_fn=_default_sigint,
     )
     deadline = time.monotonic() + 20
     while not marker.exists():
@@ -683,6 +688,11 @@ def interrupt_build(project: CMakeProject, *, target: str, marker: Path) -> None
     time.sleep(0.3)
     os.killpg(process.pid, signal.SIGINT)
     process.wait(timeout=10)
+
+
+def _default_sigint() -> None:
+    """Give SIGINT its default action in a child before it runs its program."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
 def end_of(snippet: Json) -> int:
