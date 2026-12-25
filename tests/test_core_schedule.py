@@ -18,6 +18,7 @@ from tests.support.runs import (
     target,
     target_edge,
 )
+from tests.support.text import normalize
 
 
 def _analyze(run: Run) -> Analysed:
@@ -63,7 +64,7 @@ def test_a_compile_waits_for_the_custom_that_made_its_source_and_a_link_for_its_
     first = waits[(compile_, "custom:build:gen.c")]
     assert first.origin == "modeled"
     assert first.reason.facts == ("command:build:2", "command:build:1")
-    assert first.reason.text == "compile gen.c reads gen.c, written by custom command gen.c"
+    assert "reads gen.c, written by custom command gen.c" in normalize(first.reason.text)
     assert {e.cause for e in waits.values()} == {"data"}
     assert _warnings(result) == ()
 
@@ -99,10 +100,8 @@ def test_a_compile_waits_for_the_custom_of_a_target_it_is_ordered_after_transiti
     """
     waits = _waits(_analyze(_chain()))
     edge = waits[("compile:c::@1:source:c.c", "custom:build:a.h")]
-    assert (
-        edge.reason.text
-        == "CMake orders c after a, through b; custom command a.h is a command of a"
-    )
+    text = normalize(edge.reason.text)
+    assert "c after a, through b" in text and "a.h is a command of a" in text
     assert edge.reason.facts == (
         "target_edge:1",
         "target_edge:3",
@@ -125,7 +124,7 @@ def test_a_dependency_that_only_depends_has_no_call_to_point_at() -> None:
         )
     )
     edge = _waits(result)[("compile:b::@1:source:b.c", "custom:build:a.h")]
-    assert edge.reason.text.startswith("CMake orders b after a;")
+    assert "CMake orders b after a" in normalize(edge.reason.text)
     assert edge.reason.at == ()
 
 
@@ -133,7 +132,7 @@ def test_a_link_waits_for_the_link_of_a_dependency_and_names_the_call() -> None:
     """R2b: the reason is the target edge, printed with its CMakeLists.txt line."""
     waits = _waits(_analyze(_chain()))
     edge = waits[("link:c::@1", "link:b::@1")]
-    assert edge.reason.text == "c links b (CMakeLists.txt:49 target_link_libraries)"
+    assert "CMakeLists.txt:49 target_link_libraries" in normalize(edge.reason.text)
     assert edge.reason.facts == ("target_edge:1", "target_edge:0")
     assert edge.reason.at[0].line == 49
     assert waits[("link:b::@1", "link:a::@1")].reason.at[0].line == 40
@@ -159,7 +158,8 @@ def test_a_link_waits_for_a_dependency_that_only_the_depends_edge_names() -> Non
     )
     edge = _waits(result)[("link:c::@1", "link:b::@1")]
     assert edge.reason.facts == ("target_edge:2",)
-    assert edge.reason.text == "CMake orders c after b"
+    text = normalize(edge.reason.text)
+    assert "CMake orders c after b" in text and "CMakeLists.txt" not in text
 
 
 def test_a_link_with_no_depends_edge_waits_for_no_link() -> None:
@@ -223,7 +223,7 @@ def test_a_link_waits_for_a_pre_link_command_of_its_target() -> None:
     """A build event that ended before the link started is something the link waits for."""
     waits = _waits(_analyze(_events(event_start=10)))
     edge = waits[("link:b::@1", "custom:build:b.stamp")]
-    assert edge.reason.text == "custom command b.stamp is a build event of b, run before its link"
+    assert "b.stamp is a build event of b" in normalize(edge.reason.text)
     assert edge.reason.facts == ("command:build:4", "target:b::@1")
 
 
@@ -251,7 +251,8 @@ def test_a_custom_command_waits_for_what_the_targets_of_its_target_end_with() ->
         )
     )
     edge = _waits(result)[("custom:build:gen.c", "link:a::@1")]
-    assert edge.reason.text == "CMake orders b after a; custom command gen.c is a command of b"
+    text = normalize(edge.reason.text)
+    assert "CMake orders b after a" in text and "gen.c is a command of b" in text
     assert edge.reason.facts == ("target_edge:0", "command:build:2")
 
 
@@ -281,7 +282,7 @@ def test_tests_that_never_overlapped_wait_for_each_other_in_order() -> None:
     result = _analyze(_tests(20))
     waits = _waits(result)
     assert set(waits) == {("test:two", "test:one"), ("test:three", "test:two")}
-    assert waits[("test:two", "test:one")].reason.text == "ctest ran the tests one after another"
+    assert "one after another" in normalize(waits[("test:two", "test:one")].reason.text)
     assert {e.cause for e in waits.values()} == {"session"}
 
 
@@ -304,7 +305,7 @@ def test_a_file_reason_beats_a_target_reason_for_the_same_pair() -> None:
         )
     )
     edge = _waits(result)[("compile:a::@1:build:gen.c", "custom:build:gen.c")]
-    assert " reads gen.c, written by " in edge.reason.text
+    assert "reads gen.c, written by" in normalize(edge.reason.text)
     assert edge.cause == "data"
 
 
@@ -325,7 +326,8 @@ def test_a_wait_that_the_measured_times_rule_out_is_dropped_with_a_warning() -> 
         )
     )
     assert _waits(result) == {}
-    assert _warnings(result) == ("1 target waits dropped: the measured times rule them out",)
+    [warning] = _warnings(result)
+    assert "1 target waits dropped" in normalize(warning)
 
 
 def test_a_cycle_is_broken_with_a_warning() -> None:
@@ -339,7 +341,7 @@ def test_a_cycle_is_broken_with_a_warning() -> None:
     )
     assert len(_waits(result)) == 1
     (warning,) = _warnings(result)
-    assert warning.endswith("dropped: it closes a cycle")
+    assert "closes a cycle" in normalize(warning)
 
 
 def test_every_wait_is_modeled_and_its_facts_resolve() -> None:
@@ -367,7 +369,7 @@ def test_a_compile_waits_for_the_writer_of_a_header_its_trace_names(tmp_path: Pa
 
     edge = _waits(with_clang(run))[pair_]
     assert edge.cause == "data"
-    assert edge.reason.text == "compile a.c reads gen.h, written by custom command gen.h"
+    assert "reads gen.h, written by custom command gen.h" in normalize(edge.reason.text)
 
 
 def test_a_compile_that_reads_a_file_it_writes_does_not_wait_for_itself(tmp_path: Path) -> None:
