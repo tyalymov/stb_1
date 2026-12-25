@@ -52,6 +52,7 @@ dev = [
     "pre-commit>=4.7.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
+    "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.9.0",
     "ruff>=0.17.3",
     "types-networkx>=3.6.1.20261216",
@@ -109,6 +110,9 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true
+# A test that hangs fails with its stack instead of stopping the run. The
+# slowest e2e combination takes about 20 s, also on 2 cores.
+timeout = 300
 markers = [
     "cmake: needs a CMake binary; set LONGPOLE_CMAKE or have cmake on PATH",
     "slow: runs real configure/build/test cycles; deselect with -m 'not slow'",
