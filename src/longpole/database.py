@@ -51,6 +51,9 @@ Connection: TypeAlias = sqlite3.Connection
 IntegrityError: TypeAlias = sqlite3.IntegrityError
 """What a write that breaks a constraint of the schema raises."""
 
+OperationalError: TypeAlias = sqlite3.OperationalError
+"""What a statement that SQLite refuses to run raises, such as a write to a read-only report."""
+
 Value: TypeAlias = int | float | str | bytes | None
 """A value as a column of the database holds it."""
 

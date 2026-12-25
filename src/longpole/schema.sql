@@ -19,7 +19,7 @@
 --     host_id --> hosts
 --     session_labels           the labels the operation was stored with
 --   commands                 one per instrumentation snippet
---     session_id --> sessions
+--     session_id --> sessions, action_id --> actions
 --     working_dir_path_id, source_path_id --> paths
 --     command_args             the command line split into words, for display
 --     command_outputs          the files it wrote, with their sizes (path_id --> paths)
@@ -30,7 +30,8 @@
 --     frames                   its calls, innermost first (path_id --> paths)
 --   target_facts             one per target of the File API reply
 --     defined_at_backtrace_id --> backtraces
---     target_labels, target_sources, target_artifacts (path_id --> paths)
+--     target_labels            its labels
+--     target_sources, target_artifacts   its files (path_id --> paths)
 --   target_edges             a dependency between targets
 --     target_fact_id, dependency_fact_id --> target_facts
 --     backtrace_id --> backtraces
@@ -38,7 +39,6 @@
 --     program_path_id, working_dir_path_id --> paths
 --     defined_at_backtrace_id --> backtraces
 --     test_args, test_properties
---     commands.action_id --> actions
 --
 --   The execution graph over the facts. It copies no fact and refers to them instead:
 --
@@ -60,11 +60,13 @@
 --     edge_facts               the facts that make the edge true, each pointing at one row
 --                              of commands, target_facts, target_edges, tests or sessions
 --   ext                      data of a plugin on one node or edge, a JSON object
+--     node_id --> nodes, edge_id --> edges, plugin_id --> plugins
 --   warnings                 what longpole noticed while it wrote the report
 --     session_id --> sessions, plugin_id --> plugins
 --
 --   A table indented under another holds one of its lists, optional parts or subtypes and
---   refers to it by <table>_id or node_id. A column named after a lookup (role, kind, type, root) holds a name of it.
+--   refers to it by <table>_id or node_id. A TEXT column with REFERENCES <lookup> (name)
+--   holds a name from that lookup.
 --
 --   lookups                  the vocabulary of the model, one table per enumeration:
 --     session_kinds  roles        action_kinds  outcomes     placements  phase_names
@@ -78,17 +80,26 @@
 --
 --   SELECT name, description FROM edge_types;
 --
+-- Every row has an integer surrogate key. Most tables have an id column of their own. A table
+-- that adds one row to a row of another (command_metrics, command_host_load, the node
+-- subtypes, edge_reads and edge_waits) takes the id of that row as its primary key, so the
+-- two rows share one surrogate key.
+--
 -- Times are integer milliseconds since the Unix epoch, and each column with a unit carries it
--- in its name (_ms, _kib, _us, _bytes). A list is a table with a position column that counts
--- from 0. A boolean is an INTEGER that is 0 or 1. The comments inside each CREATE TABLE stay in
--- sqlite_master, so the database describes itself.
+-- in its name (_ms, _us, _kib, _mib, _bytes). An INTEGER column that holds a number has a
+-- CHECK that it is a whole number, because a column refuses no text or fraction by itself.
+-- A list is a table with a position column that counts from 0. A boolean is an INTEGER that
+-- is 0 or 1. The comments inside each CREATE TABLE stay in sqlite_master, so the database
+-- describes itself.
+--
+-- Each table comes after every table it refers to.
 
 CREATE TABLE meta (
     -- The report itself: always exactly one row.
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    schema_version INTEGER NOT NULL CHECK (schema_version = 1), -- version of this schema; a reader refuses another
+    schema_version INTEGER NOT NULL CHECK (schema_version = CAST(schema_version AS INTEGER) AND schema_version >= 1), -- version of this schema; a reader refuses another
     longpole_version TEXT NOT NULL, -- the longpole that wrote the report
-    created_ms INTEGER NOT NULL CHECK (created_ms >= 0), -- when the report was written
+    created_ms INTEGER NOT NULL CHECK (created_ms = CAST(created_ms AS INTEGER) AND created_ms >= 0), -- when the report was written
     build TEXT, -- operation name of the build, such as 2026-12-20_19-46-45.103; NULL when the store had no build
     key TEXT, -- configure key the build lies under; NULL without a build
     cmake_version TEXT, -- version of the CMake that configured the build tree; NULL when unknown
@@ -346,14 +357,15 @@ INSERT INTO edge_ends (edge_type, source_type, target_type) VALUES
     ('waited_for', 'action', 'action'),
     ('uses', 'action', 'resource');
 
--- The facts of the build. They hold what CMake recorded and nothing derived from it.
+-- The facts of the build. They hold what CMake recorded and nothing derived from it. The
+-- commands follow the nodes of the graph below, because each names its action.
 
 CREATE TABLE root_spellings (
     -- Each way the source root and the build directory were written: resolved through symlinks
     -- and as CMake wrote them. A client joins a path to a root with the spelling at position 0.
     id INTEGER PRIMARY KEY,
     root TEXT NOT NULL REFERENCES roots (name) CHECK (root <> 'external'),
-    position INTEGER NOT NULL CHECK (position >= 0), -- 0 is the path with symlinks resolved
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0), -- 0 is the path with symlinks resolved
     spelling TEXT NOT NULL CHECK (spelling LIKE '/%'), -- an absolute path on the machine of the build
     UNIQUE (root, position),
     UNIQUE (root, spelling)
@@ -377,9 +389,9 @@ CREATE TABLE hosts (
     os_version TEXT,
     hostname TEXT,
     processor_name TEXT,
-    logical_cpus INTEGER CHECK (logical_cpus > 0), -- the number of cores the build could use at once
-    physical_cpus INTEGER CHECK (physical_cpus > 0),
-    total_memory_mib INTEGER CHECK (total_memory_mib >= 0)
+    logical_cpus INTEGER CHECK (logical_cpus = CAST(logical_cpus AS INTEGER) AND logical_cpus > 0), -- the number of cores the build could use at once
+    physical_cpus INTEGER CHECK (physical_cpus = CAST(physical_cpus AS INTEGER) AND physical_cpus > 0),
+    total_memory_mib INTEGER CHECK (total_memory_mib = CAST(total_memory_mib AS INTEGER) AND total_memory_mib >= 0)
 );
 
 CREATE TABLE sessions (
@@ -387,82 +399,18 @@ CREATE TABLE sessions (
     id INTEGER PRIMARY KEY,
     kind TEXT NOT NULL UNIQUE REFERENCES session_kinds (name),
     operation TEXT NOT NULL UNIQUE, -- id of the operation in the store: <key>/<kind>/<name>
-    start_ms INTEGER NOT NULL CHECK (start_ms >= 0), -- earliest start among its commands
-    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0), -- from that start to the latest end among its commands
+    start_ms INTEGER NOT NULL CHECK (start_ms = CAST(start_ms AS INTEGER) AND start_ms >= 0), -- earliest start among its commands
+    duration_ms INTEGER NOT NULL CHECK (duration_ms = CAST(duration_ms AS INTEGER) AND duration_ms >= 0), -- from that start to the latest end among its commands
     host_id INTEGER REFERENCES hosts (id) -- NULL when the index did not describe the machine
 );
 
 CREATE TABLE session_labels (
     -- The labels the operation was stored with, such as sha:<commit>.
-    session_id INTEGER NOT NULL REFERENCES sessions (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
-    label TEXT NOT NULL,
-    PRIMARY KEY (session_id, position)
-);
-
-CREATE TABLE commands (
-    -- One command CMake launched and timed: one instrumentation snippet.
     id INTEGER PRIMARY KEY,
-    key TEXT NOT NULL UNIQUE, -- <session kind>:<n>, n counting the commands of the session in start order
     session_id INTEGER NOT NULL REFERENCES sessions (id),
-    role TEXT NOT NULL REFERENCES roles (name),
-    command_line TEXT, -- exactly as CMake wrote it, which is not shell-quoted; NULL for the build role
-    working_dir_path_id INTEGER NOT NULL REFERENCES paths (id),
-    result INTEGER, -- exit code; NULL when CMake could not tell
-    start_ms INTEGER NOT NULL CHECK (start_ms >= 0),
-    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0), -- wall-clock time
-    target_name TEXT, -- the target as the snippet names it; NULL for a command of no target
-    source_path_id INTEGER REFERENCES paths (id), -- the source of a compile
-    language TEXT, -- as the snippet spells it, such as C++
-    config TEXT CHECK (config <> ''), -- build configuration; NULL when empty or not given
-    test_name TEXT, -- the test of a test command
-    trace_file TEXT, -- the compile trace, relative to the stored operation, as the snippet names it
-    stdout TEXT, -- what the command printed, when CMake kept it
-    stderr TEXT,
-    action_id INTEGER REFERENCES actions (node_id) -- the action of the graph it belongs to; NULL for a wrapper such as cmakeBuild
-);
-
-CREATE TABLE command_args (
-    -- The command line split into words. The split is a guess for display: CMake does not
-    -- quote the line, so read command_line for facts. A command without a line has no rows.
-    command_id INTEGER NOT NULL REFERENCES commands (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
-    arg TEXT NOT NULL,
-    PRIMARY KEY (command_id, position)
-);
-
-CREATE TABLE command_outputs (
-    -- The files a command wrote, in the order the snippet lists them.
-    command_id INTEGER NOT NULL REFERENCES commands (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
-    path_id INTEGER NOT NULL REFERENCES paths (id),
-    size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0), -- as measured when the command ended
-    PRIMARY KEY (command_id, position)
-);
-
-CREATE TABLE command_metrics (
-    -- Resource usage of the child processes of a command, as the kernel reported it.
-    command_id INTEGER PRIMARY KEY REFERENCES commands (id),
-    max_rss_kib INTEGER NOT NULL CHECK (max_rss_kib >= 0), -- peak resident set size
-    user_time_us INTEGER NOT NULL CHECK (user_time_us >= 0), -- CPU time in user mode
-    system_time_us INTEGER NOT NULL CHECK (system_time_us >= 0) -- CPU time in the kernel
-);
-
-CREATE TABLE command_host_load (
-    -- Memory and load of the whole machine around a command, not of the command itself.
-    command_id INTEGER PRIMARY KEY REFERENCES commands (id),
-    memory_used_before_kib REAL NOT NULL CHECK (memory_used_before_kib >= 0),
-    memory_used_after_kib REAL NOT NULL CHECK (memory_used_after_kib >= 0),
-    load_average_before REAL CHECK (load_average_before >= 0), -- one-minute load average; NULL when CMake wrote null, as on an idle machine
-    load_average_after REAL CHECK (load_average_after >= 0)
-);
-
-CREATE TABLE command_extra (
-    -- Snippet fields this longpole has no column for, such as those of a newer CMake.
-    command_id INTEGER NOT NULL REFERENCES commands (id),
-    name TEXT NOT NULL, -- the field name in the snippet
-    value_json TEXT NOT NULL, -- the value as JSON; read it with json_extract
-    PRIMARY KEY (command_id, name)
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
+    label TEXT NOT NULL,
+    UNIQUE (session_id, position)
 );
 
 CREATE TABLE backtraces (
@@ -472,12 +420,13 @@ CREATE TABLE backtraces (
 
 CREATE TABLE frames (
     -- One call of a backtrace. Position 0 is the innermost call, such as add_library itself.
+    id INTEGER PRIMARY KEY,
     backtrace_id INTEGER NOT NULL REFERENCES backtraces (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     path_id INTEGER NOT NULL REFERENCES paths (id), -- the CMakeLists.txt or .cmake file
-    line INTEGER CHECK (line >= 1), -- NULL when CMake gave none
+    line INTEGER CHECK (line = CAST(line AS INTEGER) AND line >= 1), -- NULL when CMake gave none
     command TEXT, -- the CMake command called there; NULL when CMake gave none
-    PRIMARY KEY (backtrace_id, position)
+    UNIQUE (backtrace_id, position)
 );
 
 CREATE TABLE target_facts (
@@ -492,28 +441,31 @@ CREATE TABLE target_facts (
 
 CREATE TABLE target_labels (
     -- The LABELS property of a target.
+    id INTEGER PRIMARY KEY,
     target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     label TEXT NOT NULL,
-    PRIMARY KEY (target_fact_id, position)
+    UNIQUE (target_fact_id, position)
 );
 
 CREATE TABLE target_sources (
     -- The source files of a target, in the order of the File API reply.
+    id INTEGER PRIMARY KEY,
     target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     path_id INTEGER NOT NULL REFERENCES paths (id),
     generated INTEGER NOT NULL CHECK (generated IN (0, 1)), -- 1 when the build generates the file
     language TEXT, -- in the File API spelling, such as CXX; NULL for a source that is not compiled
-    PRIMARY KEY (target_fact_id, position)
+    UNIQUE (target_fact_id, position)
 );
 
 CREATE TABLE target_artifacts (
     -- The files a target produces, such as its library or program.
+    id INTEGER PRIMARY KEY,
     target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     path_id INTEGER NOT NULL REFERENCES paths (id),
-    PRIMARY KEY (target_fact_id, position)
+    UNIQUE (target_fact_id, position)
 );
 
 CREATE TABLE target_edges (
@@ -531,27 +483,32 @@ CREATE TABLE tests (
     -- One test of the listing of ctest --show-only=json-v1.
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
-    config TEXT, -- the configuration the test is defined for; NULL when the listing gives none
+    config TEXT CHECK (config <> ''), -- the configuration the test is defined for; NULL when the listing gives none
     program_path_id INTEGER REFERENCES paths (id), -- the first word of the command when it is an absolute path
     working_dir_path_id INTEGER REFERENCES paths (id), -- from the WORKING_DIRECTORY property
-    defined_at_backtrace_id INTEGER REFERENCES backtraces (id), -- the add_test call
-    UNIQUE (name, config)
+    defined_at_backtrace_id INTEGER REFERENCES backtraces (id) -- the add_test call
 );
+
+-- One test per name and configuration. A UNIQUE (name, config) would let two rows with a NULL
+-- config through, since no NULL equals another, so the index compares a NULL config as ''.
+CREATE UNIQUE INDEX tests_by_name ON tests (name, COALESCE(config, ''));
 
 CREATE TABLE test_args (
     -- The command of a test. A test without a command has no rows.
+    id INTEGER PRIMARY KEY,
     test_id INTEGER NOT NULL REFERENCES tests (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     arg TEXT NOT NULL,
-    PRIMARY KEY (test_id, position)
+    UNIQUE (test_id, position)
 );
 
 CREATE TABLE test_properties (
     -- Every property of a test as the listing gives it, such as TIMEOUT or LABELS.
+    id INTEGER PRIMARY KEY,
     test_id INTEGER NOT NULL REFERENCES tests (id),
     name TEXT NOT NULL,
     value_json TEXT NOT NULL, -- the value as JSON; read it with json_extract
-    PRIMARY KEY (test_id, name)
+    UNIQUE (test_id, name)
 );
 
 -- The execution graph. Nodes and edges are made by the core (plugin_id NULL) or by a plugin.
@@ -562,14 +519,14 @@ CREATE TABLE plugins (
     name TEXT NOT NULL UNIQUE, -- the plugin id, such as clang
     version TEXT NOT NULL, -- the version that ran
     status TEXT NOT NULL REFERENCES plugin_statuses (name),
-    elapsed_ms INTEGER NOT NULL CHECK (elapsed_ms >= 0), -- wall time it took
-    message TEXT, -- why it failed; NULL when it finished
+    elapsed_ms INTEGER NOT NULL CHECK (elapsed_ms = CAST(elapsed_ms AS INTEGER) AND elapsed_ms >= 0), -- wall time it took
+    message TEXT CHECK (message <> ''), -- why it failed; NULL when it finished
     CHECK ((status = 'ok') = (message IS NULL))
 );
 
 CREATE TABLE nodes (
     -- Every node of the graph. Its attributes are in the table of its type: actions, files,
-    -- targets or resources, one row there for each node here.
+    -- targets or resources. The report writer writes one row there for each node here.
     id INTEGER PRIMARY KEY,
     type TEXT NOT NULL REFERENCES node_types (name),
     key TEXT NOT NULL UNIQUE, -- stable between two reports of one build, such as compile:app::@6890:source:a.c or file:build:app
@@ -595,10 +552,11 @@ CREATE TABLE actions (
 
 CREATE TABLE action_phases (
     -- Time an action spent in a phase, as remote execution reports it. No rows when nothing did.
+    id INTEGER PRIMARY KEY,
     action_id INTEGER NOT NULL REFERENCES actions (node_id),
     phase TEXT NOT NULL REFERENCES phase_names (name),
-    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0),
-    PRIMARY KEY (action_id, phase)
+    duration_ms INTEGER NOT NULL CHECK (duration_ms = CAST(duration_ms AS INTEGER) AND duration_ms >= 0),
+    UNIQUE (action_id, phase)
 );
 
 CREATE TABLE files (
@@ -623,9 +581,80 @@ CREATE TABLE resources (
     node_id INTEGER PRIMARY KEY,
     node_type TEXT NOT NULL DEFAULT 'resource' CHECK (node_type = 'resource'),
     name TEXT NOT NULL UNIQUE, -- such as a Ninja pool
-    capacity INTEGER CHECK (capacity >= 1), -- how many actions may hold it at once; NULL when unknown
+    capacity INTEGER CHECK (capacity = CAST(capacity AS INTEGER) AND capacity >= 1), -- how many actions may hold it at once; NULL when unknown
     FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type)
 );
+
+-- The commands, facts of the build that come after the nodes because each names its action.
+
+CREATE TABLE commands (
+    -- One command CMake launched and timed: one instrumentation snippet.
+    id INTEGER PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE, -- <session kind>:<n>, n counting the commands of the session in start order
+    session_id INTEGER NOT NULL REFERENCES sessions (id),
+    role TEXT NOT NULL REFERENCES roles (name),
+    command_line TEXT, -- exactly as CMake wrote it, which is not shell-quoted; NULL for the build role
+    working_dir_path_id INTEGER NOT NULL REFERENCES paths (id),
+    result INTEGER CHECK (result = CAST(result AS INTEGER)), -- exit code; NULL when CMake could not tell
+    start_ms INTEGER NOT NULL CHECK (start_ms = CAST(start_ms AS INTEGER) AND start_ms >= 0),
+    duration_ms INTEGER NOT NULL CHECK (duration_ms = CAST(duration_ms AS INTEGER) AND duration_ms >= 0), -- wall-clock time
+    target_name TEXT, -- the target as the snippet names it; NULL for a command of no target
+    source_path_id INTEGER REFERENCES paths (id), -- the source of a compile
+    language TEXT, -- as the snippet spells it, such as C++
+    config TEXT CHECK (config <> ''), -- build configuration; NULL when empty or not given
+    test_name TEXT, -- the test of a test command
+    stdout TEXT, -- what the command printed, when CMake kept it
+    stderr TEXT,
+    action_id INTEGER REFERENCES actions (node_id) -- the action of the graph it belongs to; NULL for a wrapper such as cmakeBuild
+);
+
+CREATE TABLE command_args (
+    -- The command line split into words. The split is a guess for display: CMake does not
+    -- quote the line, so read command_line for facts. A command without a line has no rows.
+    id INTEGER PRIMARY KEY,
+    command_id INTEGER NOT NULL REFERENCES commands (id),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
+    arg TEXT NOT NULL,
+    UNIQUE (command_id, position)
+);
+
+CREATE TABLE command_outputs (
+    -- The files a command wrote, in the order the snippet lists them.
+    id INTEGER PRIMARY KEY,
+    command_id INTEGER NOT NULL REFERENCES commands (id),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
+    path_id INTEGER NOT NULL REFERENCES paths (id),
+    size_bytes INTEGER NOT NULL CHECK (size_bytes = CAST(size_bytes AS INTEGER) AND size_bytes >= 0), -- as measured when the command ended
+    UNIQUE (command_id, position)
+);
+
+CREATE TABLE command_metrics (
+    -- Resource usage of the child processes of a command, as the kernel reported it.
+    command_id INTEGER PRIMARY KEY REFERENCES commands (id),
+    max_rss_kib INTEGER NOT NULL CHECK (max_rss_kib = CAST(max_rss_kib AS INTEGER) AND max_rss_kib >= 0), -- peak resident set size
+    user_time_us INTEGER NOT NULL CHECK (user_time_us = CAST(user_time_us AS INTEGER) AND user_time_us >= 0), -- CPU time in user mode
+    system_time_us INTEGER NOT NULL CHECK (system_time_us = CAST(system_time_us AS INTEGER) AND system_time_us >= 0) -- CPU time in the kernel
+);
+
+CREATE TABLE command_host_load (
+    -- Memory and load of the whole machine around a command, not of the command itself.
+    command_id INTEGER PRIMARY KEY REFERENCES commands (id),
+    memory_used_before_kib REAL NOT NULL CHECK (memory_used_before_kib >= 0),
+    memory_used_after_kib REAL NOT NULL CHECK (memory_used_after_kib >= 0),
+    load_average_before REAL CHECK (load_average_before >= 0), -- one-minute load average; NULL when CMake wrote null, as on an idle machine
+    load_average_after REAL CHECK (load_average_after >= 0)
+);
+
+CREATE TABLE command_extra (
+    -- Snippet fields this longpole has no column for, such as those of a newer CMake.
+    id INTEGER PRIMARY KEY,
+    command_id INTEGER NOT NULL REFERENCES commands (id),
+    name TEXT NOT NULL, -- the field name in the snippet
+    value_json TEXT NOT NULL, -- the value as JSON; read it with json_extract
+    UNIQUE (command_id, name)
+);
+
+-- The edges of the graph, and what longpole and the plugins add to the graph.
 
 CREATE TABLE edges (
     -- Every edge of the graph, at most one per type, source and target. The node types of the
@@ -652,7 +681,8 @@ CREATE TABLE edges (
 );
 
 CREATE TABLE edge_reads (
-    -- How the action of a reads edge read the file. Every reads edge has one row.
+    -- How the action of a reads edge read the file. The report writer gives every reads edge
+    -- one row.
     edge_id INTEGER PRIMARY KEY,
     edge_type TEXT NOT NULL DEFAULT 'reads' CHECK (edge_type = 'reads'),
     kind TEXT NOT NULL REFERENCES read_kinds (name),
@@ -660,7 +690,8 @@ CREATE TABLE edge_reads (
 );
 
 CREATE TABLE edge_waits (
-    -- Why the source of a waited_for edge waited. Every waited_for edge has one row.
+    -- Why the source of a waited_for edge waited. The report writer gives every waited_for edge
+    -- one row.
     edge_id INTEGER PRIMARY KEY,
     edge_type TEXT NOT NULL DEFAULT 'waited_for' CHECK (edge_type = 'waited_for'),
     cause TEXT NOT NULL REFERENCES wait_causes (name),
@@ -668,17 +699,18 @@ CREATE TABLE edge_waits (
 );
 
 CREATE TABLE edge_facts (
-    -- The facts that make an edge true, at least one per edge. Each row points at one fact,
-    -- in the column its fact_type names.
+    -- The facts that make an edge true; the report writer gives each edge at least one. Each
+    -- row points at one fact, in the column its fact_type names.
+    id INTEGER PRIMARY KEY,
     edge_id INTEGER NOT NULL REFERENCES edges (id),
-    position INTEGER NOT NULL CHECK (position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     fact_type TEXT NOT NULL REFERENCES fact_types (name),
     command_id INTEGER REFERENCES commands (id),
     target_fact_id INTEGER REFERENCES target_facts (id),
     target_edge_id INTEGER REFERENCES target_edges (id),
     test_id INTEGER REFERENCES tests (id),
     session_id INTEGER REFERENCES sessions (id),
-    PRIMARY KEY (edge_id, position),
+    UNIQUE (edge_id, position),
     CHECK ((fact_type = 'command') = (command_id IS NOT NULL)),
     CHECK ((fact_type = 'target') = (target_fact_id IS NOT NULL)),
     CHECK ((fact_type = 'target_edge') = (target_edge_id IS NOT NULL)),
@@ -693,7 +725,7 @@ CREATE TABLE ext (
     node_id INTEGER REFERENCES nodes (id),
     edge_id INTEGER REFERENCES edges (id),
     plugin_id INTEGER NOT NULL REFERENCES plugins (id),
-    data TEXT NOT NULL CHECK (data LIKE '{%}'), -- a JSON object
+    data TEXT NOT NULL CHECK (data LIKE '{%}'), -- a JSON object, which the report writer serializes; SQL has no portable check that text is valid JSON
     CHECK ((node_id IS NULL) <> (edge_id IS NULL)),
     UNIQUE (node_id, plugin_id),
     UNIQUE (edge_id, plugin_id)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -86,7 +87,7 @@ def test_every_connection_enforces_foreign_keys(report: Path, tmp_path: Path) ->
     reader = database.open_read_only(report)
     assert writer.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert reader.execute("PRAGMA foreign_keys").fetchone() == (1,)
-    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
+    with pytest.raises(database.IntegrityError, match="FOREIGN KEY constraint failed"):
         writer.execute(
             "INSERT INTO edge_ends (edge_type, source_type, target_type)"
             " VALUES ('calls', 'action', 'action')"
@@ -101,15 +102,6 @@ def test_the_lookups_hold_the_vocabulary_of_the_model(conn: database.Connection)
     ).fetchall()
     assert {row[0] for row in tables} == set(LOOKUPS)
     assert {table: names(conn, table) for table in LOOKUPS} == LOOKUPS
-
-
-def test_every_lookup_row_has_a_description(conn: database.Connection) -> None:
-    """A reader learns the model from the descriptions, so an empty one is refused."""
-    for table in LOOKUPS:
-        empty = conn.execute(f"SELECT name FROM {table} WHERE NOT description > ''").fetchall()
-        assert empty == [], table
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        conn.execute("INSERT INTO origins (name, description) VALUES ('guessed', '')")
 
 
 def test_the_allowed_edge_ends_are_those_of_the_model(conn: database.Connection) -> None:
@@ -127,7 +119,7 @@ def test_the_allowed_edge_ends_are_those_of_the_model(conn: database.Connection)
         ("waited_for", "action", "action"),
         ("uses", "action", "resource"),
     ]
-    with pytest.raises(database.IntegrityError, match="UNIQUE"):
+    with pytest.raises(database.IntegrityError, match="UNIQUE constraint failed: edge_ends"):
         conn.execute(
             "INSERT INTO edge_ends (edge_type, source_type, target_type)"
             " VALUES ('reads', 'file', 'action')"
@@ -135,23 +127,39 @@ def test_the_allowed_edge_ends_are_those_of_the_model(conn: database.Connection)
 
 
 def test_meta_is_one_row_of_schema_version_1(conn: database.Connection) -> None:
-    """A new report names its longpole and no build yet; a second row is refused."""
+    """A new report names its longpole and no build yet."""
     rows = conn.execute(
         "SELECT id, schema_version, longpole_version, created_ms > 0, build, key FROM meta"
     ).fetchall()
     assert rows == [(1, 1, __version__, 1, None, None)]
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        conn.execute(
-            "INSERT INTO meta (id, schema_version, longpole_version, created_ms)"
-            " VALUES (2, 1, 'x', 0)"
-        )
 
 
-def test_meta_has_a_build_and_its_key_or_neither(conn: database.Connection) -> None:
-    """A build always lies under a key, and a report without a build has no key."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        conn.execute("UPDATE meta SET build = '2026-12-20_19-46-45.103'")
+def test_meta_takes_a_build_with_its_key(conn: database.Connection) -> None:
+    """The writer sets both at once."""
     conn.execute("UPDATE meta SET build = '2026-12-20_19-46-45.103', key = 'k1'")
+    assert conn.execute("SELECT build, key FROM meta").fetchone() == (
+        "2026-12-20_19-46-45.103",
+        "k1",
+    )
+
+
+def test_each_table_comes_after_the_tables_it_refers_to(conn: database.Connection) -> None:
+    """A reader of ``schema.sql`` meets every table before a reference to it."""
+    rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY rowid")
+    tables = [row[0] for row in rows]
+    for i, table in enumerate(tables):
+        rows = conn.execute('SELECT "table" FROM pragma_foreign_key_list(?)', (table,))
+        assert {row[0] for row in rows} <= {*tables[:i], table}, table
+
+
+def test_every_row_has_an_integer_surrogate_key(conn: database.Connection) -> None:
+    """Each table has a primary key of one INTEGER column, which SQLite makes the row id."""
+    rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    for (table,) in rows.fetchall():
+        keys = conn.execute(
+            "SELECT type FROM pragma_table_info(?) WHERE pk > 0", (table,)
+        ).fetchall()
+        assert keys == [("INTEGER",)], table
 
 
 def test_the_comments_of_the_schema_stay_in_the_database(conn: database.Connection) -> None:
@@ -169,7 +177,7 @@ def test_create_refuses_an_existing_file(report: Path) -> None:
 def test_a_read_only_report_refuses_any_write(report: Path) -> None:
     """Even a statement that bypasses :func:`database.read` cannot change the file."""
     conn = database.open_read_only(report)
-    with pytest.raises(Exception, match="readonly database"):
+    with pytest.raises(database.OperationalError, match="readonly database"):
         conn.execute("UPDATE meta SET build = 'b', key = 'k'")
     assert conn.execute("SELECT build FROM meta").fetchone() == (None,)
 
@@ -181,7 +189,7 @@ def test_a_read_only_report_creates_no_other_file(
     """Both need a second database on the connection, and a read-only one may attach none."""
     monkeypatch.chdir(tmp_path)
     conn = database.open_read_only(report)
-    with pytest.raises(Exception, match="too many attached databases"):
+    with pytest.raises(database.OperationalError, match="too many attached databases"):
         conn.execute(sql)
     with pytest.raises(QueryError, match="a query may only read"):
         database.read(conn, sql)
@@ -210,7 +218,7 @@ def test_a_file_that_is_no_report_is_refused(tmp_path: Path) -> None:
 
 
 def test_another_schema_version_is_refused(tmp_path: Path) -> None:
-    """A report of a newer schema is refused, not misread."""
+    """A reader refuses a report of a newer schema."""
     path = tmp_path / "newer.db"
     conn = database.create(path)
     conn.execute("DROP TABLE meta")
@@ -263,7 +271,7 @@ def test_read_lets_a_query_read_json_recurse_and_see_the_schema(
 def test_read_refuses_anything_but_reading(
     conn: database.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sql: str
 ) -> None:
-    """A plugin cannot change the facts, end the transaction or reach another file."""
+    """The report and the connection stay as they were, and no other file appears."""
     monkeypatch.chdir(tmp_path)
     conn.execute("BEGIN")
     with pytest.raises(QueryError, match="a query may only read"):
@@ -316,7 +324,8 @@ def test_a_failed_savepoint_undoes_only_its_own_rows(conn: database.Connection) 
     insert = "INSERT INTO origins (name, description) VALUES (?, 'A test value.')"
     with database.transaction(conn):
         conn.execute(insert, ("before",))
-        with pytest.raises(database.IntegrityError), database.savepoint(conn):
+        refused = pytest.raises(database.IntegrityError, match=r"UNIQUE constraint failed: origins")
+        with refused, database.savepoint(conn):
             conn.execute(insert, ("inside",))
             conn.execute(insert, ("before",))
         with database.savepoint(conn):
@@ -326,7 +335,12 @@ def test_a_failed_savepoint_undoes_only_its_own_rows(conn: database.Connection) 
 
 @pytest.fixture
 def facts(conn: database.Connection) -> database.Connection:
-    """A report with one valid row in each fact table, ids starting at 1."""
+    """A report with valid rows in every fact table, ids starting at 1.
+
+    It has one session with one command, the paths ``.``, ``a.c``, ``a.o`` and
+    ``/usr/x.h``, the targets ``app`` and ``m``, two target edges of ``app`` and
+    one test.
+    """
     conn.executescript(
         """
         INSERT INTO root_spellings (root, position, spelling)
@@ -347,22 +361,24 @@ def facts(conn: database.Connection) -> database.Connection:
             VALUES (1, 0, 3, 1024);
         INSERT INTO command_metrics VALUES (1, 2048, 250000, 30000);
         INSERT INTO command_host_load VALUES (1, 100.5, 101.5, NULL, 0.25);
-        INSERT INTO command_extra VALUES (1, 'interruptSignal', '2');
+        INSERT INTO command_extra (command_id, name, value_json)
+            VALUES (1, 'interruptSignal', '2');
         INSERT INTO backtraces DEFAULT VALUES;
         INSERT INTO frames (backtrace_id, position, path_id, line, command)
             VALUES (1, 0, 2, 3, 'add_executable');
         INSERT INTO target_facts (fileapi_id, name, type, imported, defined_at_backtrace_id)
             VALUES ('app::@1', 'app', 'EXECUTABLE', 0, 1),
                    ('m::@1', 'm', 'UNKNOWN_LIBRARY', 1, NULL);
-        INSERT INTO target_labels VALUES (1, 0, 'tool');
-        INSERT INTO target_sources VALUES (1, 0, 2, 0, 'C');
-        INSERT INTO target_artifacts VALUES (1, 0, 3);
+        INSERT INTO target_labels (target_fact_id, position, label) VALUES (1, 0, 'tool');
+        INSERT INTO target_sources (target_fact_id, position, path_id, generated, language)
+            VALUES (1, 0, 2, 0, 'C');
+        INSERT INTO target_artifacts (target_fact_id, position, path_id) VALUES (1, 0, 3);
         INSERT INTO target_edges (kind, target_fact_id, dependency_fact_id, fragment, backtrace_id)
             VALUES ('links', 1, 2, NULL, 1), ('links', 1, NULL, '-lm', NULL);
         INSERT INTO tests (name, config, program_path_id, defined_at_backtrace_id)
             VALUES ('runs', NULL, 3, 1);
-        INSERT INTO test_args VALUES (1, 0, '/w/build/app');
-        INSERT INTO test_properties VALUES (1, 'TIMEOUT', '30');
+        INSERT INTO test_args (test_id, position, arg) VALUES (1, 0, '/w/build/app');
+        INSERT INTO test_properties (test_id, name, value_json) VALUES (1, 'TIMEOUT', '30');
         """
     )
     return conn
@@ -381,125 +397,6 @@ def test_the_facts_of_a_run_fit_the_schema(facts: database.Connection) -> None:
     assert rows == [("build:0", "build", 16, ".", "a.c", 1024, 2048)]
 
 
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "INSERT INTO sessions (kind, operation, start_ms, duration_ms)"
-        " VALUES ('deploy', 'k1/deploy/d1', 0, 0)",
-        "UPDATE commands SET role = 'compiler'",
-        "UPDATE target_facts SET type = 'STATIC'",
-        "UPDATE target_edges SET kind = 'uses'",
-        "INSERT INTO paths (root, path) VALUES ('home', 'a.c')",
-    ],
-)
-def test_a_value_the_lookup_does_not_list_is_refused(facts: database.Connection, sql: str) -> None:
-    """An unknown role, session kind or target type stops the writer instead of passing silently."""
-    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
-        facts.execute(sql)
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "UPDATE commands SET working_dir_path_id = 99",
-        "UPDATE commands SET session_id = 99",
-        "INSERT INTO frames (backtrace_id, position, path_id) VALUES (99, 0, 1)",
-        "UPDATE target_edges SET dependency_fact_id = 99 WHERE fragment IS NULL",
-        "INSERT INTO test_args VALUES (99, 0, 'x')",
-    ],
-)
-def test_a_reference_to_a_missing_row_is_refused(facts: database.Connection, sql: str) -> None:
-    """A fact never points at a path, session, backtrace, target or test that is not there."""
-    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
-        facts.execute(sql)
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "UPDATE sessions SET duration_ms = -1",
-        "UPDATE commands SET duration_ms = -1",
-        "UPDATE commands SET start_ms = -1",
-        "UPDATE command_outputs SET size_bytes = -1",
-        "UPDATE command_metrics SET user_time_us = -1",
-        "UPDATE command_host_load SET load_average_after = -0.5",
-        "UPDATE hosts SET logical_cpus = 0",
-        "UPDATE frames SET line = 0",
-        "UPDATE command_args SET position = -1 WHERE position = 1",
-    ],
-)
-def test_a_negative_amount_is_refused(facts: database.Connection, sql: str) -> None:
-    """Times, sizes, counts and positions cannot go below their least value."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        facts.execute(sql)
-
-
-@pytest.mark.parametrize(
-    ("root", "path"),
-    [("external", "usr/x.h"), ("source", "/w/src/a.c"), ("build", "/w/build/a.o")],
-)
-def test_only_an_external_path_is_absolute(
-    facts: database.Connection, root: str, path: str
-) -> None:
-    """A path in a tree is relative to its root, so the report does not depend on where it was."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        facts.execute("INSERT INTO paths (root, path) VALUES (?, ?)", (root, path))
-
-
-@pytest.mark.parametrize(("root", "spelling"), [("external", "/usr"), ("source", "w/src")])
-def test_a_root_spelling_is_an_absolute_path_of_a_tree(
-    facts: database.Connection, root: str, spelling: str
-) -> None:
-    """External paths have no root to spell."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        facts.execute(
-            "INSERT INTO root_spellings (root, position, spelling) VALUES (?, 5, ?)",
-            (root, spelling),
-        )
-
-
-def test_a_target_edge_needs_a_dependency_or_a_fragment(facts: database.Connection) -> None:
-    """An edge to nothing says nothing."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        facts.execute("INSERT INTO target_edges (kind, target_fact_id) VALUES ('depends', 1)")
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "UPDATE target_facts SET imported = 2",
-        "UPDATE target_sources SET generated = -1",
-        "UPDATE commands SET config = ''",
-    ],
-)
-def test_a_flag_is_0_or_1_and_an_empty_config_is_null(facts: database.Connection, sql: str) -> None:
-    """One spelling per value, so a query compares without guessing."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        facts.execute(sql)
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "INSERT INTO commands (key, session_id, role, working_dir_path_id, start_ms, duration_ms)"
-        " VALUES ('build:0', 1, 'link', 1, 0, 0)",
-        "INSERT INTO sessions (kind, operation, start_ms, duration_ms)"
-        " VALUES ('build', 'k1/build/b2', 0, 0)",
-        "INSERT INTO paths (root, path) VALUES ('source', 'a.c')",
-        "INSERT INTO root_spellings (root, position, spelling) VALUES ('build', 2, '/w/build')",
-        "INSERT INTO target_facts (fileapi_id, name, type, imported)"
-        " VALUES ('app::@1', 'app2', 'EXECUTABLE', 0)",
-        "INSERT INTO tests (name, config) VALUES ('runs', 'Debug'), ('runs', 'Debug')",
-        "INSERT INTO command_outputs VALUES (1, 0, 4, 0)",
-        "INSERT INTO command_extra VALUES (1, 'interruptSignal', '9')",
-    ],
-)
-def test_a_duplicate_is_refused(facts: database.Connection, sql: str) -> None:
-    """A command key, a session kind, a path, a target id and a test are each there once."""
-    with pytest.raises(database.IntegrityError, match="UNIQUE"):
-        facts.execute(sql)
-
-
 @pytest.fixture
 def graph(facts: database.Connection) -> database.Connection:
     """The facts with a small graph over them, made by the core and one plugin.
@@ -516,7 +413,7 @@ def graph(facts: database.Connection) -> database.Connection:
             ('file', 'file:build:a.o', NULL), ('target', 'target:app::@1', NULL),
             ('action', 'link:app::@1', 1), ('resource', 'resource:pool', 1);
         INSERT INTO actions (node_id, kind, session_id) VALUES (1, 'compile', 1), (5, 'link', 1);
-        INSERT INTO action_phases VALUES (5, 'queued', 20);
+        INSERT INTO action_phases (action_id, phase, duration_ms) VALUES (5, 'queued', 20);
         INSERT INTO files (node_id, path_id, generated) VALUES (2, 2, 0), (3, 3, 1);
         INSERT INTO targets (node_id, target_fact_id) VALUES (4, 1);
         INSERT INTO resources (node_id, name, capacity) VALUES (6, 'pool', 2);
@@ -543,6 +440,19 @@ def graph(facts: database.Connection) -> database.Connection:
     return facts
 
 
+NODE_TYPES = {1: "action", 2: "file", 3: "file", 4: "target", 5: "action", 6: "resource"}
+"""The type of each node of the ``graph`` fixture."""
+
+
+def edge(type_: str, source: int, target: int) -> str:
+    """An INSERT of a core edge whose end types are those of the nodes, as a writer copies them."""
+    return (
+        "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
+        f" reason_text) VALUES ('{type_}', {source}, '{NODE_TYPES[source]}', {target},"
+        f" '{NODE_TYPES[target]}', 'matched', 'a reason')"
+    )
+
+
 def test_a_graph_walks_from_a_file_to_its_readers_and_their_waits(
     graph: database.Connection,
 ) -> None:
@@ -558,207 +468,444 @@ def test_a_graph_walks_from_a_file_to_its_readers_and_their_waits(
     assert rows == [("compile:app::@1:source:a.c", "explicit", "data")]
 
 
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "INSERT INTO actions (node_id, kind, session_id) VALUES (2, 'compile', 1)",
-        "INSERT INTO files (node_id, path_id, generated) VALUES (1, 4, 0)",
-        "INSERT INTO targets (node_id, target_fact_id) VALUES (6, 2)",
-        "INSERT INTO resources (node_id, name) VALUES (4, 'other')",
-        "UPDATE commands SET action_id = 2",
-    ],
-)
-def test_a_subtype_row_on_a_node_of_another_type_is_refused(
-    graph: database.Connection, sql: str
-) -> None:
-    """The node type sits in each subtype row, so the foreign key to (id, type) checks it."""
-    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
-        graph.execute(sql)
-
-
-def test_a_subtype_row_cannot_claim_another_type(graph: database.Connection) -> None:
-    """The fixed type column of a subtype holds its own type and nothing else."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        graph.execute(
-            "INSERT INTO actions (node_id, node_type, kind, session_id)"
-            " VALUES (2, 'file', 'compile', 1)"
-        )
-
-
-def add_edge(conn: database.Connection, type_: str, source: int, target: int) -> None:
-    """Insert a core edge, with the end types taken from the nodes as a writer does."""
-    conn.execute(
-        "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
-        " reason_text) SELECT ?, s.id, s.type, t.id, t.type, 'matched', 'a reason'"
-        " FROM nodes s, nodes t WHERE s.id = ? AND t.id = ?",
-        (type_, source, target),
-    )
-
-
-@pytest.mark.parametrize(
-    ("type_", "source", "target"),
-    [("reads", 1, 2), ("writes", 3, 1), ("belongs_to", 4, 1), ("uses", 1, 4), ("defined_in", 2, 3)],
-)
-def test_an_edge_between_the_wrong_node_types_is_refused(
-    graph: database.Connection, type_: str, source: int, target: int
-) -> None:
-    """``edge_ends`` lists which node types each edge type joins."""
-    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
-        add_edge(graph, type_, source, target)
-
-
 def test_an_edge_between_the_right_node_types_is_taken(graph: database.Connection) -> None:
     """``defined_in`` joins both an action and a target to a file, and ``uses`` a resource."""
-    add_edge(graph, "defined_in", 4, 2)
-    add_edge(graph, "defined_in", 1, 2)
-    add_edge(graph, "uses", 5, 6)
+    graph.execute(edge("defined_in", 4, 2))
+    graph.execute(edge("defined_in", 1, 2))
+    graph.execute(edge("uses", 5, 6))
     assert graph.execute("SELECT count(*) FROM edges").fetchone() == (8,)
 
 
-def test_an_edge_cannot_lie_about_the_type_of_its_ends(graph: database.Connection) -> None:
-    """The copied end type must be the type of the node, or the foreign key to nodes fails."""
-    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
-        graph.execute(
-            "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
-            " reason_text) VALUES ('reads', 1, 'file', 5, 'action', 'measured', 'x')"
+def test_a_whole_number_is_taken_in_any_spelling(graph: database.Connection) -> None:
+    """An INTEGER column stores 2.0 and '7' as integers, and an exit code may be negative."""
+    graph.execute("UPDATE commands SET duration_ms = 2.0, start_ms = '7', result = -1")
+    row = graph.execute("SELECT duration_ms, start_ms, result FROM commands").fetchone()
+    assert row == (2, 7, -1)
+
+
+FOREIGN_KEY = "FOREIGN KEY constraint failed"
+
+LOOKUP_VALUES = [
+    pytest.param(
+        "INSERT INTO sessions (kind, operation, start_ms, duration_ms)"
+        " VALUES ('deploy', 'k1/deploy/d1', 0, 0)",
+        FOREIGN_KEY,
+        id="lookup-sessions.kind",
+    ),
+    pytest.param("UPDATE commands SET role = 'compiler'", FOREIGN_KEY, id="lookup-commands.role"),
+    pytest.param("UPDATE target_facts SET type = 'STATIC'", FOREIGN_KEY, id="lookup-target_type"),
+    pytest.param("UPDATE target_edges SET kind = 'uses'", FOREIGN_KEY, id="lookup-target_edge"),
+    pytest.param(
+        "INSERT INTO paths (root, path) VALUES ('home', 'a.c')", FOREIGN_KEY, id="lookup-root"
+    ),
+    pytest.param(
+        "INSERT INTO nodes (type, key) VALUES ('edge', 'edge:1')", FOREIGN_KEY, id="lookup-node"
+    ),
+    pytest.param("UPDATE actions SET outcome = 'skipped'", FOREIGN_KEY, id="lookup-outcome"),
+    pytest.param("UPDATE edge_reads SET kind = 'guessed'", FOREIGN_KEY, id="lookup-read_kind"),
+    pytest.param("UPDATE edge_waits SET cause = 'luck'", FOREIGN_KEY, id="lookup-wait_cause"),
+    pytest.param(
+        "INSERT INTO warnings (source, text) VALUES ('linter', 'x')",
+        FOREIGN_KEY,
+        id="lookup-warning_source",
+    ),
+]
+"""Writes of a value the lookup of the column does not list."""
+
+MISSING_ROWS = [
+    pytest.param(
+        "UPDATE commands SET working_dir_path_id = 99", FOREIGN_KEY, id="missing-working_dir"
+    ),
+    pytest.param("UPDATE commands SET session_id = 99", FOREIGN_KEY, id="missing-session"),
+    pytest.param("UPDATE commands SET action_id = 2", FOREIGN_KEY, id="missing-action"),
+    pytest.param(
+        "INSERT INTO frames (backtrace_id, position, path_id) VALUES (99, 0, 1)",
+        FOREIGN_KEY,
+        id="missing-backtrace",
+    ),
+    pytest.param(
+        "UPDATE target_edges SET dependency_fact_id = 99 WHERE fragment IS NULL",
+        FOREIGN_KEY,
+        id="missing-dependency",
+    ),
+    pytest.param(
+        "INSERT INTO test_args (test_id, position, arg) VALUES (99, 0, 'x')",
+        FOREIGN_KEY,
+        id="missing-test",
+    ),
+    pytest.param("UPDATE nodes SET plugin_id = 9 WHERE id = 6", FOREIGN_KEY, id="missing-plugin"),
+    pytest.param(
+        "UPDATE edges SET reason_backtrace_id = 9 WHERE id = 1",
+        FOREIGN_KEY,
+        id="missing-reason_backtrace",
+    ),
+    pytest.param(
+        "UPDATE edge_facts SET command_id = 9 WHERE fact_type = 'command'",
+        FOREIGN_KEY,
+        id="missing-fact",
+    ),
+]
+"""Writes of a reference to a row that is not there. Node 2 is a file, so no action has id 2."""
+
+NODE_AND_EDGE_TYPES = [
+    pytest.param(
+        "INSERT INTO actions (node_id, kind, session_id) VALUES (2, 'compile', 1)",
+        FOREIGN_KEY,
+        id="subtype-action-on-file",
+    ),
+    pytest.param(
+        "INSERT INTO files (node_id, path_id, generated) VALUES (1, 4, 0)",
+        FOREIGN_KEY,
+        id="subtype-file-on-action",
+    ),
+    pytest.param(
+        "INSERT INTO targets (node_id, target_fact_id) VALUES (6, 2)",
+        FOREIGN_KEY,
+        id="subtype-target-on-resource",
+    ),
+    pytest.param(
+        "INSERT INTO resources (node_id, name) VALUES (4, 'other')",
+        FOREIGN_KEY,
+        id="subtype-resource-on-target",
+    ),
+    pytest.param(
+        "INSERT INTO edge_reads (edge_id, kind) VALUES (2, 'explicit')",
+        FOREIGN_KEY,
+        id="read-kind-on-writes-edge",
+    ),
+    pytest.param(
+        "INSERT INTO edge_waits (edge_id, cause) VALUES (1, 'data')",
+        FOREIGN_KEY,
+        id="wait-cause-on-reads-edge",
+    ),
+    pytest.param(
+        "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
+        " reason_text) VALUES ('reads', 1, 'file', 5, 'action', 'measured', 'x')",
+        FOREIGN_KEY,
+        id="edge-end-of-another-type",
+    ),
+    pytest.param(edge("reads", 1, 2), FOREIGN_KEY, id="edge-reads-action-to-file"),
+    pytest.param(edge("writes", 3, 1), FOREIGN_KEY, id="edge-writes-file-to-action"),
+    pytest.param(edge("belongs_to", 4, 1), FOREIGN_KEY, id="edge-belongs_to-target-to-action"),
+    pytest.param(edge("uses", 1, 4), FOREIGN_KEY, id="edge-uses-action-to-target"),
+    pytest.param(edge("defined_in", 2, 3), FOREIGN_KEY, id="edge-defined_in-file-to-file"),
+]
+"""Writes that join a node or an edge to a row of the wrong type.
+
+The type sits in each subtype row and on both ends of each edge, so the
+foreign keys to ``(id, type)`` and to ``edge_ends`` check it.
+"""
+
+
+def whole_number_cases(table: str, column: str, least: int | None) -> list[object]:
+    """Writes of text, of a fraction and of the number below ``least`` into an INTEGER column."""
+    values = {"text": "'abc'", "fraction": "1.5"}
+    if least is not None:
+        values["below"] = str(least - 1)
+    return [
+        pytest.param(
+            f"UPDATE {table} SET {column} = {value}",
+            f"CHECK constraint failed: {column} = CAST({column} AS INTEGER)",
+            id=f"number-{table}.{column}-{name}",
         )
+        for name, value in values.items()
+    ]
 
 
-@pytest.mark.parametrize(
-    "sql",
-    [
+NUMBERS = [
+    case
+    for table, column, least in [
+        ("meta", "created_ms", 0),
+        ("sessions", "start_ms", 0),
+        ("commands", "duration_ms", 0),
+        ("commands", "result", None),
+        ("command_outputs", "size_bytes", 0),
+        ("command_metrics", "max_rss_kib", 0),
+        ("hosts", "logical_cpus", 1),
+        ("frames", "line", 1),
+        ("command_args", "position", 0),
+        ("plugins", "elapsed_ms", 0),
+        ("resources", "capacity", 1),
+        ("action_phases", "duration_ms", 0),
+    ]
+    for case in whole_number_cases(table, column, least)
+]
+"""Writes of a value that is no whole number in range into a column of a number.
+
+The tables are not STRICT, so without the CHECK an INTEGER column would keep
+text and fractions, and text compares greater than any number.
+"""
+
+RULES = [
+    pytest.param(
+        "INSERT INTO origins (name, description) VALUES ('guessed', '')",
+        "CHECK constraint failed: description <> ''",
+        id="lookup-description-empty",
+    ),
+    pytest.param(
+        "INSERT INTO meta (id, schema_version, longpole_version, created_ms) VALUES (2, 1, 'x', 0)",
+        "CHECK constraint failed: id = 1",
+        id="meta-second-row",
+    ),
+    pytest.param(
+        "UPDATE meta SET build = '2026-12-20_19-46-45.103'",
+        "CHECK constraint failed: (build IS NULL) = (key IS NULL)",
+        id="meta-build-without-key",
+    ),
+    pytest.param(
+        "INSERT INTO paths (root, path) VALUES ('external', 'usr/x.h')",
+        "CHECK constraint failed: (root = 'external') = (path LIKE '/%')",
+        id="path-external-relative",
+    ),
+    pytest.param(
+        "INSERT INTO paths (root, path) VALUES ('source', '/w/src/a.c')",
+        "CHECK constraint failed: (root = 'external') = (path LIKE '/%')",
+        id="path-source-absolute",
+    ),
+    pytest.param(
+        "INSERT INTO root_spellings (root, position, spelling) VALUES ('external', 5, '/usr')",
+        "CHECK constraint failed: root <> 'external'",
+        id="root-spelling-external",
+    ),
+    pytest.param(
+        "INSERT INTO root_spellings (root, position, spelling) VALUES ('source', 5, 'w/src')",
+        "CHECK constraint failed: spelling LIKE '/%'",
+        id="root-spelling-relative",
+    ),
+    pytest.param(
+        "INSERT INTO target_edges (kind, target_fact_id) VALUES ('depends', 1)",
+        "CHECK constraint failed: dependency_fact_id IS NOT NULL OR fragment IS NOT NULL",
+        id="target-edge-to-nothing",
+    ),
+    pytest.param(
+        "UPDATE target_facts SET imported = 2",
+        "CHECK constraint failed: imported IN (0, 1)",
+        id="flag-imported-2",
+    ),
+    pytest.param(
+        "UPDATE target_sources SET generated = 0.5",
+        "CHECK constraint failed: generated IN (0, 1)",
+        id="flag-generated-fraction",
+    ),
+    pytest.param(
+        "UPDATE files SET generated = 2",
+        "CHECK constraint failed: generated IN (0, 1)",
+        id="flag-file-generated-2",
+    ),
+    pytest.param(
+        "UPDATE commands SET config = ''",
+        "CHECK constraint failed: config <> ''",
+        id="command-config-empty",
+    ),
+    pytest.param(
+        "UPDATE tests SET config = ''",
+        "CHECK constraint failed: config <> ''",
+        id="test-config-empty",
+    ),
+    pytest.param(
+        "INSERT INTO actions (node_id, node_type, kind, session_id)"
+        " VALUES (2, 'file', 'compile', 1)",
+        "CHECK constraint failed: node_type = 'action'",
+        id="subtype-claims-another-type",
+    ),
+    pytest.param(
+        "UPDATE actions SET passed = 1 WHERE kind = 'compile'",
+        "CHECK constraint failed: kind = 'test' OR",
+        id="action-passed-not-a-test",
+    ),
+    pytest.param(
+        "UPDATE actions SET test_id = 1 WHERE kind = 'link'",
+        "CHECK constraint failed: kind = 'test' OR",
+        id="action-test-not-a-test",
+    ),
+    pytest.param(
+        "UPDATE edges SET plugin_id = 1 WHERE type = 'waited_for'",
+        "CHECK constraint failed: type <> 'waited_for' OR",
+        id="wait-by-plugin",
+    ),
+    pytest.param(
+        "UPDATE edges SET origin = 'measured' WHERE type = 'waited_for'",
+        "CHECK constraint failed: type <> 'waited_for' OR",
+        id="wait-measured",
+    ),
+    pytest.param(
+        "UPDATE edges SET source_id = 1 WHERE type = 'waited_for'",
+        "CHECK constraint failed: source_id <> target_id",
+        id="edge-loop",
+    ),
+    pytest.param(
+        "UPDATE edges SET reason_text = '' WHERE id = 1",
+        "CHECK constraint failed: reason_text <> ''",
+        id="edge-reason-empty",
+    ),
+    pytest.param(
+        "INSERT INTO edge_facts (edge_id, position, fact_type) VALUES (2, 5, 'command')",
+        "CHECK constraint failed: (fact_type = 'command') = (command_id IS NOT NULL)",
+        id="edge-fact-without-its-fact",
+    ),
+    pytest.param(
+        "INSERT INTO edge_facts (edge_id, position, fact_type, command_id, target_fact_id)"
+        " VALUES (2, 5, 'command', 1, 1)",
+        "CHECK constraint failed: (fact_type = 'target') = (target_fact_id IS NOT NULL)",
+        id="edge-fact-with-a-target-too",
+    ),
+    pytest.param(
+        "INSERT INTO edge_facts (edge_id, position, fact_type, test_id, session_id)"
+        " VALUES (2, 5, 'session', 1, 1)",
+        "CHECK constraint failed: (fact_type = 'test') = (test_id IS NOT NULL)",
+        id="edge-fact-with-a-test-too",
+    ),
+    pytest.param(
+        "INSERT INTO ext (node_id, edge_id, plugin_id, data) VALUES (2, 1, 1, '{}')",
+        "CHECK constraint failed: (node_id IS NULL) <> (edge_id IS NULL)",
+        id="ext-on-node-and-edge",
+    ),
+    pytest.param(
+        "INSERT INTO ext (plugin_id, data) VALUES (1, '{}')",
+        "CHECK constraint failed: (node_id IS NULL) <> (edge_id IS NULL)",
+        id="ext-on-nothing",
+    ),
+    pytest.param(
+        "INSERT INTO ext (edge_id, plugin_id, data) VALUES (1, 1, '[1, 2]')",
+        "CHECK constraint failed: data LIKE '{%}'",
+        id="ext-not-an-object",
+    ),
+    pytest.param(
+        "UPDATE plugins SET message = 'it broke'",
+        "CHECK constraint failed: (status = 'ok') = (message IS NULL)",
+        id="plugin-ok-with-message",
+    ),
+    pytest.param(
+        "UPDATE plugins SET status = 'failed'",
+        "CHECK constraint failed: (status = 'ok') = (message IS NULL)",
+        id="plugin-failed-without-message",
+    ),
+    pytest.param(
+        "UPDATE plugins SET status = 'failed', message = ''",
+        "CHECK constraint failed: message <> ''",
+        id="plugin-message-empty",
+    ),
+    pytest.param(
+        "INSERT INTO warnings (source, text) VALUES ('plugin', 'whose?')",
+        "CHECK constraint failed: (source = 'plugin') = (plugin_id IS NOT NULL)",
+        id="warning-plugin-without-plugin",
+    ),
+    pytest.param(
+        "INSERT INTO warnings (source, plugin_id, text) VALUES ('graph', 1, 'not a plugin')",
+        "CHECK constraint failed: (source = 'plugin') = (plugin_id IS NOT NULL)",
+        id="warning-graph-with-plugin",
+    ),
+    pytest.param(
+        "INSERT INTO warnings (source, text) VALUES ('capture', 'of which session?')",
+        "CHECK constraint failed: source <> 'capture' OR session_id IS NOT NULL",
+        id="warning-capture-without-session",
+    ),
+    pytest.param(
+        "INSERT INTO warnings (source, text) VALUES ('store', '')",
+        "CHECK constraint failed: text <> ''",
+        id="warning-text-empty",
+    ),
+]
+"""Writes that break a rule of one row, which a CHECK states."""
+
+DUPLICATES = [
+    pytest.param(
+        "INSERT INTO commands (key, session_id, role, working_dir_path_id, start_ms, duration_ms)"
+        " VALUES ('build:0', 1, 'link', 1, 0, 0)",
+        "UNIQUE constraint failed: commands.key",
+        id="command-key",
+    ),
+    pytest.param(
+        "INSERT INTO sessions (kind, operation, start_ms, duration_ms)"
+        " VALUES ('build', 'k1/build/b2', 0, 0)",
+        "UNIQUE constraint failed: sessions.kind",
+        id="session-kind",
+    ),
+    pytest.param(
+        "INSERT INTO paths (root, path) VALUES ('source', 'a.c')",
+        "UNIQUE constraint failed: paths.root, paths.path",
+        id="path",
+    ),
+    pytest.param(
+        "INSERT INTO root_spellings (root, position, spelling) VALUES ('build', 2, '/w/build')",
+        "UNIQUE constraint failed: root_spellings.root, root_spellings.spelling",
+        id="root-spelling",
+    ),
+    pytest.param(
+        "INSERT INTO target_facts (fileapi_id, name, type, imported)"
+        " VALUES ('app::@1', 'app2', 'EXECUTABLE', 0)",
+        "UNIQUE constraint failed: target_facts.fileapi_id",
+        id="target-fileapi-id",
+    ),
+    pytest.param(
+        "INSERT INTO tests (name, config) VALUES ('runs', 'Debug'), ('runs', 'Debug')",
+        "UNIQUE constraint failed: index 'tests_by_name'",
+        id="test-name-and-config",
+    ),
+    pytest.param(
+        "INSERT INTO tests (name) VALUES ('runs')",
+        "UNIQUE constraint failed: index 'tests_by_name'",
+        id="test-name-without-config",
+    ),
+    pytest.param(
+        "INSERT INTO command_outputs (command_id, position, path_id, size_bytes)"
+        " VALUES (1, 0, 4, 0)",
+        "UNIQUE constraint failed: command_outputs.command_id, command_outputs.position",
+        id="list-position",
+    ),
+    pytest.param(
+        "INSERT INTO command_extra (command_id, name, value_json)"
+        " VALUES (1, 'interruptSignal', '9')",
+        "UNIQUE constraint failed: command_extra.command_id, command_extra.name",
+        id="command-extra-name",
+    ),
+    pytest.param(
         "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
         " reason_text) VALUES ('writes', 1, 'action', 3, 'file', 'matched', 'again')",
+        "UNIQUE constraint failed: edges.type, edges.source_id, edges.target_id",
+        id="edge",
+    ),
+    pytest.param(
         "INSERT INTO nodes (type, key) VALUES ('file', 'file:build:a.o')",
-        "INSERT INTO files (node_id, path_id, generated) VALUES (2, 3, 0)",
-        "INSERT INTO action_phases VALUES (5, 'queued', 30)",
+        "UNIQUE constraint failed: nodes.key",
+        id="node-key",
+    ),
+    pytest.param(
+        "INSERT INTO nodes (id, type, key) VALUES (7, 'file', 'file:build:a.o.2');"
+        " INSERT INTO files (node_id, path_id, generated) VALUES (7, 3, 1)",
+        "UNIQUE constraint failed: files.path_id",
+        id="file-path",
+    ),
+    pytest.param(
+        "INSERT INTO action_phases (action_id, phase, duration_ms) VALUES (5, 'queued', 30)",
+        "UNIQUE constraint failed: action_phases.action_id, action_phases.phase",
+        id="action-phase",
+    ),
+    pytest.param(
         "INSERT INTO plugins (name, version, status, elapsed_ms) VALUES ('probe', '2', 'ok', 0)",
+        "UNIQUE constraint failed: plugins.name",
+        id="plugin-name",
+    ),
+    pytest.param(
         "INSERT INTO ext (node_id, plugin_id, data) VALUES (1, 1, '{}')",
-    ],
-)
-def test_a_second_copy_of_a_graph_element_is_refused(graph: database.Connection, sql: str) -> None:
-    """One edge per type and ends, one node per key and file, one phase name per action."""
-    with pytest.raises(database.IntegrityError, match="UNIQUE"):
-        graph.execute(sql)
+        "UNIQUE constraint failed: ext.node_id, ext.plugin_id",
+        id="ext-of-a-plugin-on-a-node",
+    ),
+]
+"""Writes of a second copy of what the report holds once."""
 
 
 @pytest.mark.parametrize(
-    "sql",
-    [
-        "INSERT INTO edge_reads (edge_id, kind) VALUES (2, 'explicit')",
-        "INSERT INTO edge_waits (edge_id, cause) VALUES (1, 'data')",
-    ],
+    ("sql", "constraint"),
+    [*LOOKUP_VALUES, *MISSING_ROWS, *NODE_AND_EDGE_TYPES, *NUMBERS, *RULES, *DUPLICATES],
 )
-def test_a_side_table_takes_only_edges_of_its_type(graph: database.Connection, sql: str) -> None:
-    """A read kind goes on a reads edge, a wait cause on a waited_for edge."""
-    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
-        graph.execute(sql)
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "UPDATE edges SET plugin_id = 1 WHERE type = 'waited_for'",
-        "UPDATE edges SET origin = 'measured' WHERE type = 'waited_for'",
-        "UPDATE edges SET source_id = 1 WHERE type = 'waited_for'",
-        "UPDATE edges SET reason_text = '' WHERE id = 1",
-    ],
-)
-def test_waits_come_only_from_the_schedule_and_an_edge_joins_two_nodes(
-    graph: database.Connection, sql: str
+def test_a_write_that_breaks_the_schema_is_refused(
+    graph: database.Connection, sql: str, constraint: str
 ) -> None:
-    """A plugin cannot add a wait, a wait is modeled, and no node waits for itself."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        graph.execute(sql)
+    """Each write breaks one constraint, and the message of SQLite names it.
 
-
-@pytest.mark.parametrize(
-    ("fact_type", "references"),
-    [
-        ("command", "NULL, 1, NULL, NULL, NULL"),
-        ("command", "1, 1, NULL, NULL, NULL"),
-        ("session", "NULL, NULL, NULL, NULL, NULL"),
-        ("test", "NULL, NULL, 1, NULL, NULL"),
-    ],
-)
-def test_an_edge_fact_points_at_one_fact_of_its_type(
-    graph: database.Connection, fact_type: str, references: str
-) -> None:
-    """Exactly the column the fact type names is set: not another, not two, not none."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        graph.execute(
-            "INSERT INTO edge_facts (edge_id, position, fact_type, command_id, target_fact_id,"
-            f" target_edge_id, test_id, session_id) VALUES (2, 5, ?, {references})",
-            (fact_type,),
-        )
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "UPDATE resources SET capacity = 0",
-        "UPDATE actions SET passed = 1 WHERE kind = 'compile'",
-        "UPDATE actions SET test_id = 1 WHERE kind = 'link'",
-        "UPDATE action_phases SET duration_ms = -1",
-        "UPDATE files SET generated = 2",
-    ],
-)
-def test_an_action_attribute_out_of_range_is_refused(graph: database.Connection, sql: str) -> None:
-    """A capacity is at least 1, and only a test action has a test and a result."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        graph.execute(sql)
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "INSERT INTO ext (node_id, edge_id, plugin_id, data) VALUES (2, 1, 1, '{}')",
-        "INSERT INTO ext (node_id, edge_id, plugin_id, data) VALUES (NULL, NULL, 1, '{}')",
-        "INSERT INTO ext (edge_id, plugin_id, data) VALUES (1, 1, '[1, 2]')",
-    ],
-)
-def test_ext_is_one_json_object_on_one_node_or_edge(graph: database.Connection, sql: str) -> None:
-    """An entry belongs to a node or an edge, never both or neither."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        graph.execute(sql)
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "UPDATE plugins SET message = 'it broke'",
-        "UPDATE plugins SET status = 'failed'",
-        "UPDATE plugins SET elapsed_ms = -1",
-        "INSERT INTO warnings (source, text) VALUES ('plugin', 'whose?')",
-        "INSERT INTO warnings (source, plugin_id, text) VALUES ('graph', 1, 'not a plugin')",
-        "INSERT INTO warnings (source, text) VALUES ('capture', 'of which session?')",
-        "INSERT INTO warnings (source, text) VALUES ('store', '')",
-    ],
-)
-def test_plugin_statuses_and_warnings_say_whose_they_are(
-    graph: database.Connection, sql: str
-) -> None:
-    """A failed plugin says why, and a warning names its plugin or session when it has one."""
-    with pytest.raises(database.IntegrityError, match="CHECK"):
-        graph.execute(sql)
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "UPDATE nodes SET type = 'edge' WHERE id = 6",
-        "UPDATE nodes SET plugin_id = 9 WHERE id = 6",
-        "UPDATE edges SET reason_backtrace_id = 9 WHERE id = 1",
-        "UPDATE actions SET outcome = 'skipped'",
-        "UPDATE edge_reads SET kind = 'guessed'",
-        "UPDATE edge_waits SET cause = 'luck'",
-        "UPDATE edge_facts SET command_id = 9 WHERE fact_type = 'command'",
-        "INSERT INTO warnings (source, text) VALUES ('linter', 'x')",
-    ],
-)
-def test_a_graph_value_outside_its_lookup_or_reference_is_refused(
-    graph: database.Connection, sql: str
-) -> None:
-    """Node types, authors, outcomes, read kinds, wait causes and facts all resolve."""
-    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
-        graph.execute(sql)
+    A foreign key failure names no constraint, so each foreign key case can
+    break only one.
+    """
+    with pytest.raises(database.IntegrityError, match=re.escape(constraint)):
+        graph.executescript(sql)
