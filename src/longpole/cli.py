@@ -8,6 +8,7 @@ hook delivers, and shows what actually gated it.
 │ analyze      Analyze a build: totals, critical path, parallelism, sizes, tests.                  │
 │ capture      Store what an instrumentation index delivers; CMake runs this at each hook.         │
 │ export       Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.   │
+│ query        Run one SQL statement that only reads on a report, and print its rows.              │
 │ store        List the store; 'store show' prints an operation, 'store prune' deletes.            │
 │ --help (-h)  Display this message and exit.                                                      │
 │ --version    Display application version.                                                        │
@@ -32,6 +33,7 @@ from longpole.commands import (
     analyze,
     capture,
     export,
+    query,
     store,
 )
 
@@ -58,6 +60,7 @@ app = App(
 app.command(capture.capture)
 app.command(analyze.analyze)
 app.command(export.export)
+app.command(query.query)
 app.command(store.app)
 
 
