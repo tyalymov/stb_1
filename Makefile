@@ -52,9 +52,10 @@ check:
 	$(LOCK) $(MAKE) fix typecheck test
 
 # CI changes nothing: it fails on anything a fix would have changed. Unit
-# tests also run on the newest supported Python.
+# tests also run on the newest supported Python, and the CMake tests on the
+# older CMake releases. check leaves both out to stay fast.
 ci:
-	$(LOCK) $(MAKE) lint typecheck test test-newest
+	$(LOCK) $(MAKE) lint typecheck test test-newest test-cmake-releases
 
 fix:
 	uv run ruff check --fix --quiet .
@@ -72,6 +73,12 @@ test:
 
 test-newest:
 	UV_PROJECT_ENVIRONMENT=/opt/venv-3.14 uv run --python 3.14 pytest -n auto -m "not e2e"
+
+# test runs the CMake tests outside the e2e matrix on the plain cmake, the
+# newest release. This runs them on the others; the e2e matrix names its own.
+test-cmake-releases:
+	LONGPOLE_CMAKE=cmake-4.3.6 $(PYTEST) -m "cmake and not e2e"
+	LONGPOLE_CMAKE=cmake-4.4.5 $(PYTEST) -m "cmake and not e2e"
 
 # Rewrites the e2e expected files. Serial on purpose: combinations that share
 # an expected file must agree, which parallel workers could not see.

@@ -48,8 +48,9 @@ make test ARGS=tests/test_cmake_behaviors.py
 ```
 
 They run against the `cmake` on `PATH`, which in the dev image is the
-newest release, or the one `LONGPOLE_CMAKE` points to. CI runs them on the
-newest release only. To run them on another release, use `make shell`:
+newest release, or the one `LONGPOLE_CMAKE` points to. `make ci`, and so
+CI, runs them on every release in the image. To run them on another
+release, use `make shell`:
 
 ```sh
 LONGPOLE_CMAKE=cmake-4.3.6 uv run pytest tests/test_cmake_behaviors.py

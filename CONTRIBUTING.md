@@ -32,7 +32,9 @@ pytest runs on all cores and gives each test to the next free worker.
 `make check` takes about a minute on 16 cores. Two checks at the same time
 wait for each other on a lock, because a second one would double the load.
 `make ci` is what CI runs. It changes no file and fails on anything that
-`make check` would fix. It also runs the unit tests on Python 3.14.
+`make check` would fix. It also runs the unit tests on Python 3.14, and
+the CMake tests outside the e2e matrix on CMake 4.3.6 and 4.4.5. It takes
+about a minute and a half on 16 cores.
 
 Tests find their tools by name on `PATH`. A test whose tool is missing
 skips, and so does a test whose CMake is older than 4.3. The image sets
