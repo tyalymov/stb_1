@@ -308,3 +308,179 @@ def test_a_failed_savepoint_undoes_only_its_own_rows(conn: database.Connection) 
         with database.savepoint(conn):
             conn.execute(insert, ("kept",))
     assert names(conn, "origins") == [*LOOKUPS["origins"], "before", "kept"]
+
+
+@pytest.fixture
+def facts(conn: database.Connection) -> database.Connection:
+    """A report with one valid row in each fact table, ids starting at 1."""
+    conn.executescript(
+        """
+        INSERT INTO root_spellings (root, position, spelling)
+            VALUES ('source', 0, '/w/src'), ('build', 0, '/w/build'), ('build', 1, '/l/build');
+        INSERT INTO paths (root, path)
+            VALUES ('build', '.'), ('source', 'a.c'), ('build', 'a.o'), ('external', '/usr/x.h');
+        INSERT INTO hosts (os_name, logical_cpus) VALUES ('Linux', 16);
+        INSERT INTO sessions (kind, operation, start_ms, duration_ms, host_id)
+            VALUES ('build', 'k1/build/b1', 1796083201000, 400, 1);
+        INSERT INTO session_labels (session_id, position, label) VALUES (1, 0, 'sha:abc');
+        INSERT INTO commands (key, session_id, role, command_line, working_dir_path_id,
+                              result, start_ms, duration_ms, target_name, source_path_id,
+                              language, config, stdout)
+            VALUES ('build:0', 1, 'compile', 'cc -c a.c', 1, 0, 1796083201000, 300, 'app', 2,
+                    'C', 'Debug', '');
+        INSERT INTO command_args (command_id, position, arg) VALUES (1, 0, 'cc'), (1, 1, '-c');
+        INSERT INTO command_outputs (command_id, position, path_id, size_bytes)
+            VALUES (1, 0, 3, 1024);
+        INSERT INTO command_metrics VALUES (1, 2048, 250000, 30000);
+        INSERT INTO command_host_load VALUES (1, 100.5, 101.5, NULL, 0.25);
+        INSERT INTO command_extra VALUES (1, 'interruptSignal', '2');
+        INSERT INTO backtraces DEFAULT VALUES;
+        INSERT INTO frames (backtrace_id, position, path_id, line, command)
+            VALUES (1, 0, 2, 3, 'add_executable');
+        INSERT INTO target_facts (fileapi_id, name, type, imported, defined_at_backtrace_id)
+            VALUES ('app::@1', 'app', 'EXECUTABLE', 0, 1),
+                   ('m::@1', 'm', 'UNKNOWN_LIBRARY', 1, NULL);
+        INSERT INTO target_labels VALUES (1, 0, 'tool');
+        INSERT INTO target_sources VALUES (1, 0, 2, 0, 'C');
+        INSERT INTO target_artifacts VALUES (1, 0, 3);
+        INSERT INTO target_edges (kind, target_fact_id, dependency_fact_id, fragment, backtrace_id)
+            VALUES ('links', 1, 2, NULL, 1), ('links', 1, NULL, '-lm', NULL);
+        INSERT INTO tests (name, config, program_path_id, defined_at_backtrace_id)
+            VALUES ('runs', NULL, 3, 1);
+        INSERT INTO test_args VALUES (1, 0, '/w/build/app');
+        INSERT INTO test_properties VALUES (1, 'TIMEOUT', '30');
+        """
+    )
+    return conn
+
+
+def test_the_facts_of_a_run_fit_the_schema(facts: database.Connection) -> None:
+    """The rows of every fact table join up through their keys."""
+    rows = facts.execute(
+        "SELECT c.key, s.kind, h.logical_cpus, w.path, src.path, o.size_bytes, m.max_rss_kib"
+        " FROM commands c JOIN sessions s ON s.id = c.session_id"
+        " JOIN hosts h ON h.id = s.host_id JOIN paths w ON w.id = c.working_dir_path_id"
+        " JOIN paths src ON src.id = c.source_path_id"
+        " JOIN command_outputs o ON o.command_id = c.id"
+        " JOIN command_metrics m ON m.command_id = c.id"
+    ).fetchall()
+    assert rows == [("build:0", "build", 16, ".", "a.c", 1024, 2048)]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO sessions (kind, operation, start_ms, duration_ms)"
+        " VALUES ('deploy', 'k1/deploy/d1', 0, 0)",
+        "UPDATE commands SET role = 'compiler'",
+        "UPDATE target_facts SET type = 'STATIC'",
+        "UPDATE target_edges SET kind = 'uses'",
+        "INSERT INTO paths (root, path) VALUES ('home', 'a.c')",
+    ],
+)
+def test_a_value_the_lookup_does_not_list_is_refused(facts: database.Connection, sql: str) -> None:
+    """An unknown role, session kind or target type stops the writer instead of passing silently."""
+    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
+        facts.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE commands SET working_dir_path_id = 99",
+        "UPDATE commands SET session_id = 99",
+        "INSERT INTO frames (backtrace_id, position, path_id) VALUES (99, 0, 1)",
+        "UPDATE target_edges SET dependency_fact_id = 99 WHERE fragment IS NULL",
+        "INSERT INTO test_args VALUES (99, 0, 'x')",
+    ],
+)
+def test_a_reference_to_a_missing_row_is_refused(facts: database.Connection, sql: str) -> None:
+    """A fact never points at a path, session, backtrace, target or test that is not there."""
+    with pytest.raises(database.IntegrityError, match="FOREIGN KEY"):
+        facts.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE sessions SET duration_ms = -1",
+        "UPDATE commands SET duration_ms = -1",
+        "UPDATE commands SET start_ms = -1",
+        "UPDATE command_outputs SET size_bytes = -1",
+        "UPDATE command_metrics SET user_time_us = -1",
+        "UPDATE command_host_load SET load_average_after = -0.5",
+        "UPDATE hosts SET logical_cpus = 0",
+        "UPDATE frames SET line = 0",
+        "UPDATE command_args SET position = -1 WHERE position = 1",
+    ],
+)
+def test_a_negative_amount_is_refused(facts: database.Connection, sql: str) -> None:
+    """Times, sizes, counts and positions cannot go below their least value."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        facts.execute(sql)
+
+
+@pytest.mark.parametrize(
+    ("root", "path"),
+    [("external", "usr/x.h"), ("source", "/w/src/a.c"), ("build", "/w/build/a.o")],
+)
+def test_only_an_external_path_is_absolute(
+    facts: database.Connection, root: str, path: str
+) -> None:
+    """A path in a tree is relative to its root, so the report does not depend on where it was."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        facts.execute("INSERT INTO paths (root, path) VALUES (?, ?)", (root, path))
+
+
+@pytest.mark.parametrize(("root", "spelling"), [("external", "/usr"), ("source", "w/src")])
+def test_a_root_spelling_is_an_absolute_path_of_a_tree(
+    facts: database.Connection, root: str, spelling: str
+) -> None:
+    """External paths have no root to spell."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        facts.execute(
+            "INSERT INTO root_spellings (root, position, spelling) VALUES (?, 5, ?)",
+            (root, spelling),
+        )
+
+
+def test_a_target_edge_needs_a_dependency_or_a_fragment(facts: database.Connection) -> None:
+    """An edge to nothing says nothing."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        facts.execute("INSERT INTO target_edges (kind, target_fact_id) VALUES ('depends', 1)")
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE target_facts SET imported = 2",
+        "UPDATE target_sources SET generated = -1",
+        "UPDATE commands SET config = ''",
+    ],
+)
+def test_a_flag_is_0_or_1_and_an_empty_config_is_null(facts: database.Connection, sql: str) -> None:
+    """One spelling per value, so a query compares without guessing."""
+    with pytest.raises(database.IntegrityError, match="CHECK"):
+        facts.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO commands (key, session_id, role, working_dir_path_id, start_ms, duration_ms)"
+        " VALUES ('build:0', 1, 'link', 1, 0, 0)",
+        "INSERT INTO sessions (kind, operation, start_ms, duration_ms)"
+        " VALUES ('build', 'k1/build/b2', 0, 0)",
+        "INSERT INTO paths (root, path) VALUES ('source', 'a.c')",
+        "INSERT INTO root_spellings (root, position, spelling) VALUES ('build', 2, '/w/build')",
+        "INSERT INTO target_facts (fileapi_id, name, type, imported)"
+        " VALUES ('app::@1', 'app2', 'EXECUTABLE', 0)",
+        "INSERT INTO tests (name, config) VALUES ('runs', 'Debug'), ('runs', 'Debug')",
+        "INSERT INTO command_outputs VALUES (1, 0, 4, 0)",
+        "INSERT INTO command_extra VALUES (1, 'interruptSignal', '9')",
+    ],
+)
+def test_a_duplicate_is_refused(facts: database.Connection, sql: str) -> None:
+    """A command key, a session kind, a path, a target id and a test are each there once."""
+    with pytest.raises(database.IntegrityError, match="UNIQUE"):
+        facts.execute(sql)

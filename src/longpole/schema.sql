@@ -10,6 +10,38 @@
 --     source_type --> node_types.name
 --     target_type --> node_types.name
 --
+--   The facts of the build, as CMake recorded them:
+--
+--   root_spellings           every spelling of the source and build roots
+--   paths                    every path, once, as a root and a path under it
+--   hosts                    the machines the sessions ran on
+--   sessions                 one per stored operation: configure, build, test, install
+--     host_id --> hosts
+--     session_labels           the labels the operation was stored with
+--   commands                 one per instrumentation snippet
+--     session_id --> sessions
+--     working_dir_path_id, source_path_id --> paths
+--     command_args             the command line split into words, for display
+--     command_outputs          the files it wrote, with their sizes (path_id --> paths)
+--     command_metrics          its resource usage
+--     command_host_load        the memory and load of the machine around it
+--     command_extra            snippet fields this longpole does not know
+--   backtraces               a CMake call stack
+--     frames                   its calls, innermost first (path_id --> paths)
+--   target_facts             one per target of the File API reply
+--     defined_at_backtrace_id --> backtraces
+--     target_labels, target_sources, target_artifacts (path_id --> paths)
+--   target_edges             a dependency between targets
+--     target_fact_id, dependency_fact_id --> target_facts
+--     backtrace_id --> backtraces
+--   tests                    one per test of the test listing
+--     program_path_id, working_dir_path_id --> paths
+--     defined_at_backtrace_id --> backtraces
+--     test_args, test_properties
+--
+--   A table indented under another holds one of its lists or optional parts and refers to it
+--   by <table>_id. A column named after a lookup (role, kind, type, root) holds a name of it.
+--
 --   lookups                  the vocabulary of the model, one table per enumeration:
 --     session_kinds  roles        action_kinds  outcomes     placements  phase_names
 --     node_types     edge_types   read_kinds    wait_causes  origins     roots
@@ -23,7 +55,8 @@
 --   SELECT name, description FROM edge_types;
 --
 -- Times are integer milliseconds since the Unix epoch, and each column with a unit carries it
--- in its name (_ms, _kib, _us, _bytes). The comments inside each CREATE TABLE stay in
+-- in its name (_ms, _kib, _us, _bytes). A list is a table with a position column that counts
+-- from 0. A boolean is an INTEGER that is 0 or 1. The comments inside each CREATE TABLE stay in
 -- sqlite_master, so the database describes itself.
 
 CREATE TABLE meta (
@@ -288,3 +321,210 @@ INSERT INTO edge_ends (edge_type, source_type, target_type) VALUES
     ('defined_in', 'target', 'file'),
     ('waited_for', 'action', 'action'),
     ('uses', 'action', 'resource');
+
+-- The facts of the build. They hold what CMake recorded and nothing derived from it.
+
+CREATE TABLE root_spellings (
+    -- Each way the source root and the build directory were written: resolved through symlinks
+    -- and as CMake wrote them. A client joins a path to a root with the spelling at position 0.
+    id INTEGER PRIMARY KEY,
+    root TEXT NOT NULL REFERENCES roots (name) CHECK (root <> 'external'),
+    position INTEGER NOT NULL CHECK (position >= 0), -- 0 is the path with symlinks resolved
+    spelling TEXT NOT NULL CHECK (spelling LIKE '/%'), -- an absolute path on the machine of the build
+    UNIQUE (root, position),
+    UNIQUE (root, spelling)
+);
+
+CREATE TABLE paths (
+    -- Every path the report names, once. Files, working directories and the CMake files of
+    -- backtraces refer to a row here.
+    id INTEGER PRIMARY KEY,
+    root TEXT NOT NULL REFERENCES roots (name),
+    path TEXT NOT NULL, -- relative to the root with / between parts and . for the root itself; absolute when external
+    UNIQUE (root, path),
+    CHECK ((root = 'external') = (path LIKE '/%'))
+);
+
+CREATE TABLE hosts (
+    -- A machine, as the staticSystemInformation of an index describes it. Any field is NULL
+    -- when the platform does not report it.
+    id INTEGER PRIMARY KEY,
+    os_name TEXT, -- such as Linux or macOS
+    os_version TEXT,
+    hostname TEXT,
+    processor_name TEXT,
+    logical_cpus INTEGER CHECK (logical_cpus > 0), -- the number of cores the build could use at once
+    physical_cpus INTEGER CHECK (physical_cpus > 0),
+    total_memory_mib INTEGER CHECK (total_memory_mib >= 0)
+);
+
+CREATE TABLE sessions (
+    -- One stored operation of the pass, at most one of each kind.
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL UNIQUE REFERENCES session_kinds (name),
+    operation TEXT NOT NULL UNIQUE, -- id of the operation in the store: <key>/<kind>/<name>
+    start_ms INTEGER NOT NULL CHECK (start_ms >= 0), -- earliest start among its commands
+    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0), -- from that start to the latest end among its commands
+    host_id INTEGER REFERENCES hosts (id) -- NULL when the index did not describe the machine
+);
+
+CREATE TABLE session_labels (
+    -- The labels the operation was stored with, such as sha:<commit>.
+    session_id INTEGER NOT NULL REFERENCES sessions (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    label TEXT NOT NULL,
+    PRIMARY KEY (session_id, position)
+);
+
+CREATE TABLE commands (
+    -- One command CMake launched and timed: one instrumentation snippet.
+    id INTEGER PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE, -- <session kind>:<n>, n counting the commands of the session in start order
+    session_id INTEGER NOT NULL REFERENCES sessions (id),
+    role TEXT NOT NULL REFERENCES roles (name),
+    command_line TEXT, -- exactly as CMake wrote it, which is not shell-quoted; NULL for the build role
+    working_dir_path_id INTEGER NOT NULL REFERENCES paths (id),
+    result INTEGER, -- exit code; NULL when CMake could not tell
+    start_ms INTEGER NOT NULL CHECK (start_ms >= 0),
+    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0), -- wall-clock time
+    target_name TEXT, -- the target as the snippet names it; NULL for a command of no target
+    source_path_id INTEGER REFERENCES paths (id), -- the source of a compile
+    language TEXT, -- as the snippet spells it, such as C++
+    config TEXT CHECK (config <> ''), -- build configuration; NULL when empty or not given
+    test_name TEXT, -- the test of a test command
+    trace_file TEXT, -- the compile trace, relative to the stored operation, as the snippet names it
+    stdout TEXT, -- what the command printed, when CMake kept it
+    stderr TEXT
+);
+
+CREATE TABLE command_args (
+    -- The command line split into words. The split is a guess for display: CMake does not
+    -- quote the line, so read command_line for facts. A command without a line has no rows.
+    command_id INTEGER NOT NULL REFERENCES commands (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    arg TEXT NOT NULL,
+    PRIMARY KEY (command_id, position)
+);
+
+CREATE TABLE command_outputs (
+    -- The files a command wrote, in the order the snippet lists them.
+    command_id INTEGER NOT NULL REFERENCES commands (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    path_id INTEGER NOT NULL REFERENCES paths (id),
+    size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0), -- as measured when the command ended
+    PRIMARY KEY (command_id, position)
+);
+
+CREATE TABLE command_metrics (
+    -- Resource usage of the child processes of a command, as the kernel reported it.
+    command_id INTEGER PRIMARY KEY REFERENCES commands (id),
+    max_rss_kib INTEGER NOT NULL CHECK (max_rss_kib >= 0), -- peak resident set size
+    user_time_us INTEGER NOT NULL CHECK (user_time_us >= 0), -- CPU time in user mode
+    system_time_us INTEGER NOT NULL CHECK (system_time_us >= 0) -- CPU time in the kernel
+);
+
+CREATE TABLE command_host_load (
+    -- Memory and load of the whole machine around a command, not of the command itself.
+    command_id INTEGER PRIMARY KEY REFERENCES commands (id),
+    memory_used_before_kib REAL NOT NULL CHECK (memory_used_before_kib >= 0),
+    memory_used_after_kib REAL NOT NULL CHECK (memory_used_after_kib >= 0),
+    load_average_before REAL CHECK (load_average_before >= 0), -- one-minute load average; NULL when CMake wrote null, as on an idle machine
+    load_average_after REAL CHECK (load_average_after >= 0)
+);
+
+CREATE TABLE command_extra (
+    -- Snippet fields this longpole has no column for, such as those of a newer CMake.
+    command_id INTEGER NOT NULL REFERENCES commands (id),
+    name TEXT NOT NULL, -- the field name in the snippet
+    value_json TEXT NOT NULL, -- the value as JSON; read it with json_extract
+    PRIMARY KEY (command_id, name)
+);
+
+CREATE TABLE backtraces (
+    -- A CMake call stack: where a target, a target dependency or a test was declared.
+    id INTEGER PRIMARY KEY
+);
+
+CREATE TABLE frames (
+    -- One call of a backtrace. Position 0 is the innermost call, such as add_library itself.
+    backtrace_id INTEGER NOT NULL REFERENCES backtraces (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    path_id INTEGER NOT NULL REFERENCES paths (id), -- the CMakeLists.txt or .cmake file
+    line INTEGER CHECK (line >= 1), -- NULL when CMake gave none
+    command TEXT, -- the CMake command called there; NULL when CMake gave none
+    PRIMARY KEY (backtrace_id, position)
+);
+
+CREATE TABLE target_facts (
+    -- One target of the File API reply, built here or not.
+    id INTEGER PRIMARY KEY,
+    fileapi_id TEXT NOT NULL UNIQUE, -- the File API id, unique in the build tree
+    name TEXT NOT NULL, -- as written in CMakeLists.txt; several targets can share it
+    type TEXT NOT NULL REFERENCES target_types (name),
+    imported INTEGER NOT NULL CHECK (imported IN (0, 1)), -- 1 for an IMPORTED target, built elsewhere
+    defined_at_backtrace_id INTEGER REFERENCES backtraces (id) -- the add_library or add_executable call
+);
+
+CREATE TABLE target_labels (
+    -- The LABELS property of a target.
+    target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    label TEXT NOT NULL,
+    PRIMARY KEY (target_fact_id, position)
+);
+
+CREATE TABLE target_sources (
+    -- The source files of a target, in the order of the File API reply.
+    target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    path_id INTEGER NOT NULL REFERENCES paths (id),
+    generated INTEGER NOT NULL CHECK (generated IN (0, 1)), -- 1 when the build generates the file
+    language TEXT, -- in the File API spelling, such as CXX; NULL for a source that is not compiled
+    PRIMARY KEY (target_fact_id, position)
+);
+
+CREATE TABLE target_artifacts (
+    -- The files a target produces, such as its library or program.
+    target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    path_id INTEGER NOT NULL REFERENCES paths (id),
+    PRIMARY KEY (target_fact_id, position)
+);
+
+CREATE TABLE target_edges (
+    -- A dependency of one target on another target or on a link item that is no target.
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL REFERENCES target_edge_kinds (name),
+    target_fact_id INTEGER NOT NULL REFERENCES target_facts (id), -- the dependent target
+    dependency_fact_id INTEGER REFERENCES target_facts (id), -- the target it depends on; NULL for a fragment
+    fragment TEXT, -- a link item that is no target, such as -lm
+    backtrace_id INTEGER REFERENCES backtraces (id), -- the call that declared it; NULL when CMake gave none
+    CHECK (dependency_fact_id IS NOT NULL OR fragment IS NOT NULL)
+);
+
+CREATE TABLE tests (
+    -- One test of the listing of ctest --show-only=json-v1.
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    config TEXT, -- the configuration the test is defined for; NULL when the listing gives none
+    program_path_id INTEGER REFERENCES paths (id), -- the first word of the command when it is an absolute path
+    working_dir_path_id INTEGER REFERENCES paths (id), -- from the WORKING_DIRECTORY property
+    defined_at_backtrace_id INTEGER REFERENCES backtraces (id), -- the add_test call
+    UNIQUE (name, config)
+);
+
+CREATE TABLE test_args (
+    -- The command of a test. A test without a command has no rows.
+    test_id INTEGER NOT NULL REFERENCES tests (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    arg TEXT NOT NULL,
+    PRIMARY KEY (test_id, position)
+);
+
+CREATE TABLE test_properties (
+    -- Every property of a test as the listing gives it, such as TIMEOUT or LABELS.
+    test_id INTEGER NOT NULL REFERENCES tests (id),
+    name TEXT NOT NULL,
+    value_json TEXT NOT NULL, -- the value as JSON; read it with json_extract
+    PRIMARY KEY (test_id, name)
+);
