@@ -79,8 +79,19 @@ class PluginError(LongpoleError):
 
 
 class ReportFormatError(LongpoleError):
-    """A ``report.json`` does not have the layout ``docs/report-format.md`` describes.
+    """A report cannot be read as one this longpole writes.
 
-    Raised for a file that is not JSON, has another ``format_version``, or
-    has a field of the wrong type or a missing one.
+    Raised for a ``report.json`` that is not JSON, has another
+    ``format_version``, or has a field of the wrong type or a missing one. Raised
+    for a ``report.db`` that is missing, is not a SQLite file, or has no ``meta``
+    row of the schema version this longpole writes.
+    """
+
+
+class QueryError(LongpoleError):
+    """An SQL statement on a report cannot run, and changed nothing.
+
+    Raised for a statement that is not valid SQL, names a table or column the
+    schema lacks, is more than one statement, or does more than read where
+    only reading is allowed.
     """
