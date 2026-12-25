@@ -8,6 +8,7 @@ from longpole.jsonfields import Json
 from tests.conftest import BuiltChain
 from tests.support.cmake import InstrumentationQuery
 from tests.support.schemas import cmake_violation
+from tests.support.text import normalize
 
 
 def _snippet(**overrides: object) -> Json:
@@ -40,13 +41,14 @@ def test_missing_required_field_is_reported_with_its_name() -> None:
     """A snippet without ``duration`` fails, and the message says which field is missing."""
     snippet = _snippet()
     del snippet["duration"]
-    assert "duration" in (cmake_violation("snippet", snippet) or "")
+    violation = normalize(cmake_violation("snippet", snippet) or "")
+    assert "'duration' is a required property" in violation
 
 
 def test_error_message_points_into_the_document() -> None:
     """A bad nested value is located by its JSON path."""
     violation = cmake_violation("snippet", _snippet(version={"major": 1, "minor": "two"}))
-    assert (violation or "").startswith("at version/minor:")
+    assert normalize(violation or "").startswith("at version/minor:")
 
 
 def test_index_minor_version_outside_v1_is_rejected() -> None:

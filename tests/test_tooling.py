@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -33,8 +34,9 @@ def test_describe_reports_version_and_data_version(cmake_binary: Path) -> None:
 
 def test_describe_fails_loudly_for_a_missing_binary(tmp_path: Path) -> None:
     """A path that is not an executable is a CMakeToolError, not an OSError."""
-    with pytest.raises(CMakeToolError, match="cannot run"):
-        describe(tmp_path / "no-such-cmake")
+    missing = tmp_path / "no-such-cmake"
+    with pytest.raises(CMakeToolError, match=re.escape(f"cannot run {missing}")):
+        describe(missing)
 
 
 def test_data_version_by_release_line() -> None:
@@ -136,11 +138,13 @@ def test_ctest_show_only_that_prints_no_json_is_a_tool_error(tmp_path: Path) -> 
     fake = tmp_path / "ctest"
     fake.write_text("#!/bin/sh\necho not json\n", encoding="utf-8")
     fake.chmod(0o755)
-    with pytest.raises(CMakeToolError, match="did not print JSON"):
+    message = f"{fake} --show-only=json-v1 did not print JSON"
+    with pytest.raises(CMakeToolError, match=re.escape(message)):
         ctest_show_only(fake, tmp_path)
 
 
 def test_ctest_show_only_reports_a_ctest_that_cannot_run(tmp_path: Path) -> None:
     """A missing ctest is a CMakeToolError, which the plugin turns into a warning."""
-    with pytest.raises(CMakeToolError, match="cannot run"):
-        ctest_show_only(tmp_path / "no-ctest", tmp_path)
+    missing = tmp_path / "no-ctest"
+    with pytest.raises(CMakeToolError, match=re.escape(f"cannot run {missing}")):
+        ctest_show_only(missing, tmp_path)

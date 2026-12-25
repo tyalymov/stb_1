@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -95,6 +96,7 @@ def test_sections_are_written_sorted_so_the_same_findings_give_the_same_bytes(
     write_report(tmp_path / REPORT_FILE, report)
     first = (tmp_path / REPORT_FILE).read_text("utf-8")
     write_report(tmp_path / REPORT_FILE, flipped)
+    # Byte identity is the promise here, so the text is compared as is.
     assert (tmp_path / REPORT_FILE).read_text("utf-8") == first
     assert list(document(tmp_path / REPORT_FILE)["sections"]) == sorted(report.sections)
 
@@ -251,12 +253,13 @@ def test_the_report_of_a_store_without_a_build_lies_outside_every_key(tmp_path: 
 def test_a_build_without_a_report_names_the_command_to_make_one(tmp_path: Path) -> None:
     """The user is told what to run, not shown a missing-file error."""
     store = Store(tmp_path / "store")
-    with pytest.raises(UsageError, match=r"no report in .*; run `longpole analyze` first"):
+    with pytest.raises(UsageError, match=re.escape("run `longpole analyze` first")):
         store.read_report()
     sample_pass(store, tmp_path / "build")
     build = store.find_build()
     assert build is not None
-    with pytest.raises(UsageError, match=rf"longpole analyze --build {build.name}` first"):
+    command = f"run `longpole analyze --build {build.name}` first"
+    with pytest.raises(UsageError, match=re.escape(command)):
         store.read_report("latest")
     with pytest.raises(UnknownReferenceError):
         store.read_report("nope")

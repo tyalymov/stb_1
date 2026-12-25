@@ -18,6 +18,7 @@ from longpole.model import HostLoad, ProcessMetrics
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Command, Output
 from tests.conftest import BuiltChain
+from tests.support.text import normalize
 
 
 def _compile_snippet(minor: int = 0, **overrides: object) -> Json:
@@ -60,7 +61,7 @@ def test_a_missing_or_mistyped_snippet_is_an_error_when_asking_show_only(tmp_pat
         read_show_only(tmp_path / "gone.json")
     bad = tmp_path / "ctest-1.json"
     bad.write_text(json.dumps(_compile_snippet(showOnly="yes")), encoding="utf-8")
-    with pytest.raises(SnippetFormatError, match="showOnly"):
+    with pytest.raises(SnippetFormatError, match="field 'showOnly' must be a boolean"):
         read_show_only(bad)
 
 
@@ -103,8 +104,8 @@ def test_the_command_line_is_split_and_a_broken_one_stays_whole_with_a_warning()
     assert command.argv == ("cc", "-DNAME=a b", "x.c")
     broken, warnings = _command(_compile_snippet(command="cc -DNAME='a b"))
     assert broken.argv == ("cc -DNAME='a b",)
-    assert len(warnings) == 1
-    assert warnings[0].startswith("build:3")
+    (warning,) = warnings
+    assert "build:3: the command line cannot be split" in normalize(warning)
 
 
 def test_a_build_snippet_has_no_argv() -> None:
@@ -205,6 +206,7 @@ def test_the_command_line_is_kept_as_cmake_wrote_it() -> None:
     """CMake does not shell-quote the line, so the raw text is the fact and argv a guess."""
     line = r"""/usr/bin/cc -DBS=a\b "-DNAME="a b"" -DS='x' -c "/tmp/x/src dir/u v.c" """.strip()
     command, _ = _command(_compile_snippet(command=line))
+    # Spaces split arguments, so the line is compared byte for byte.
     assert command.command_line == line
     assert command.argv is not None
     assert command.argv[0] == "/usr/bin/cc"

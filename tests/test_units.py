@@ -23,6 +23,7 @@ from longpole import units
 )
 def test_duration_picks_the_unit_by_magnitude(milliseconds: int, text: str) -> None:
     """Milliseconds under a second, tenths of seconds under a minute, then m:ss and h:mm."""
+    # Every table cell shows this text, the space before the unit included: compared as is.
     assert units.duration(milliseconds) == text
 
 
@@ -40,4 +41,5 @@ def test_duration_picks_the_unit_by_magnitude(milliseconds: int, text: str) -> N
 )
 def test_size_uses_binary_units(byte_count: int, text: str) -> None:
     """Bytes are exact; larger sizes get one decimal and a binary prefix."""
+    # Every table cell shows this text, the space before the unit included: compared as is.
     assert units.size(byte_count) == text
