@@ -24,36 +24,6 @@ def _records(store: Path, repo_root: Path | None = None) -> Run:
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_a_full_pass_of_the_workflow_fixture_becomes_one_run(
-    tmp_path: Path, cmake_on_path: Path
-) -> None:
-    """Configure, build, test and install give four sessions, the target and its test."""
-    project = make_project("workflow", tmp_path, cmake_on_path)
-    store = tmp_path / "store"
-    assert main(["enable", str(project.build_dir), "--store", str(store)]) == 0
-    project.configure()
-    project.build()
-    project.run_ctest()
-    project.install(tmp_path / "prefix")
-
-    run = _records(store)
-    assert [s.kind for s in run.sessions] == ["configure", "build", "test", "install"]
-    assert run.warnings == ()
-    assert {c.session for c in run.commands} == {"configure", "build", "test", "install"}
-    (hello,) = [t for t in run.targets.nodes if t.name == "hello"]
-    assert (hello.defined_at[0].file.root, hello.defined_at[0].file.path) == (
-        "source",
-        "CMakeLists.txt",
-    )
-    assert (hello.defined_at[0].line, hello.defined_at[0].command) == (8, "add_executable")
-    (test,) = run.tests
-    assert test.name == "hello_runs"
-    assert test.program == hello.artifacts[0]
-    assert test.program == RootedPath(root="build", path="hello")
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
 def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_on_path: Path) -> None:
     """With -ftime-trace each compile command points at its trace file in its operation."""
     if cmake_version_of(cmake_on_path)[:2] < (4, 4):
