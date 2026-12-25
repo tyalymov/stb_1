@@ -80,20 +80,25 @@ def test_without_hooks_snippets_accumulate_across_builds(
 
     The first build of the chain leaves twelve snippets (configure, generate,
     three custom, three compile, three link, cmakeBuild); a second build keeps
-    them all and adds one more cmakeBuild. It may add more: once on Linux CI
-    Ninja ran one more step in the second build, so the test does not depend
-    on what Ninja finds out of date.
+    them all and adds one more cmakeBuild.
+
+    In about one no-op rebuild of thirty it also adds a `build` snippet of
+    zero length that starts 1 ms after that cmakeBuild ends. Its writer is the
+    `ctest --start-instrumentation` helper of the ninja run, which seems to
+    outlive `cmake --build` and then take the run for a plain ninja run.
     """
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(InstrumentationQuery(options=("dynamicSystemInformation",)))
     project.configure()
     project.build()
     first = set(project.snippet_files())
-    assert len(first) == 12
+    assert len(first) == 12, sorted(path.name for path in first)
     project.build()
-    added = set(project.snippet_files()) - first
-    assert first <= set(project.snippet_files())
-    assert [path.name.split("-")[0] for path in added].count("cmakeBuild") == 1
+    after = set(project.snippet_files())
+    added = sorted(path.name for path in after - first)
+    assert first <= after
+    roles = [name.split("-")[0] for name in added]
+    assert roles in (["cmakeBuild"], ["build", "cmakeBuild"]), added
 
 
 def test_post_generate_indexes_configure_and_generate(tmp_path: Path, cmake_binary: Path) -> None:
