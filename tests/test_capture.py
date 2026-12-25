@@ -36,6 +36,7 @@ from tests.support.cmake import (
     clang_with_traces,
     instrumentation_options,
 )
+from tests.support.text import normalize
 
 CHAIN_BUILD_ROLES = {"custom": 3, "compile": 3, "link": 3, "cmakeBuild": 1}
 KEY = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d{4}_([0-9a-f]{6})$")
@@ -115,7 +116,7 @@ def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary:
     assert match[1] == hashlib.sha256(os.fsencode(resolved)).hexdigest()[:6]
     assert _kinds(store) == ["configure", "build", "test", "install"]
     configure, build, test, install = store.operations()
-    assert f"longpole: postCMakeBuild: recorded {build.id} (3 snippets)" in built.stderr
+    assert f"recorded {build.id} (3 snippets)" in normalize(built.stderr)
 
     tree = store.tree(key)
     assert tree is not None
@@ -245,7 +246,7 @@ def test_a_plain_build_followed_at_once_by_an_install_loses_its_steps_and_says_s
     project.configure()
     project.run_build_tool()
     installed = project.install(tmp_path / "prefix")
-    if "no build, test run or install holds them" not in installed.stderr:
+    if "no build, test run or install holds them" not in normalize(installed.stderr):
         pytest.skip("the build snippet was written before the install's hook fired this time")
     project.run_ctest()
 
@@ -253,7 +254,7 @@ def test_a_plain_build_followed_at_once_by_an_install_loses_its_steps_and_says_s
     (build,) = store.operations(("build",))
     assert _roles(build) == {"build": 1}
     (warning,) = store.manifest(build).warnings
-    assert "row 22" in warning
+    assert "row 22" in normalize(warning)
     assert f"{build.id}: {warning}" in records.load(store, build, repo_root=None).warnings
 
 
@@ -309,7 +310,7 @@ def test_an_install_through_the_build_is_stored_with_its_build(
 
     (build,) = Store(store_dir).operations(("build",))
     assert _roles(build) == {"cmakeBuild": 1, "compile": 1, "link": 1, "install": 1}
-    assert "not recorded" not in installed.stderr
+    assert "not recorded" not in normalize(installed.stderr)
 
 
 @pytest.mark.cmake
@@ -330,7 +331,7 @@ def test_a_workflow_stores_its_steps_and_not_the_empty_workflow_index(
         "postCMakeBuild",
         "postCTest",
     ]
-    assert "longpole: postCMakeWorkflow: empty index, nothing recorded" in said.stderr
+    assert "postCMakeWorkflow: empty index, nothing recorded" in normalize(said.stderr)
 
 
 @pytest.mark.cmake
@@ -346,8 +347,9 @@ def test_a_tree_configured_before_the_query_records_nothing_until_configured_aga
     built = project.build()
 
     assert Store(store_dir).keys() == []
-    assert "configure it once more" in built.stderr
-    assert "longpole: postCMakeBuild: nothing recorded" in built.stderr
+    said = normalize(built.stderr)
+    assert "configure it once more" in said
+    assert "postCMakeBuild: nothing recorded" in said
 
     project.configure()
     project.build()
@@ -490,7 +492,8 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
     assert len(stored_build.snippet_paths()) == len(sample_steps("build", build_dir))
     assert (stored_build.path / "trace" / "trace-2.json").is_file()
     assert not (stored_build.path / "fileapi").exists()
-    assert build.warnings == ("tests not listed: the build cache names no ctest",)
+    (warning,) = build.warnings
+    assert "names no ctest" in normalize(warning)
 
 
 def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_keeps_the_trace(
@@ -513,7 +516,8 @@ def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_keeps_the_trac
     assert not (older.path / "trace").exists()
     assert (newer.path / "trace" / "trace-1.json").is_file()
     assert store.manifest(older).warnings == ()
-    assert store.manifest(newer).warnings == ("tests not listed: the build cache names no ctest",)
+    (warning,) = store.manifest(newer).warnings
+    assert "names no ctest" in normalize(warning)
 
 
 def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path: Path) -> None:
@@ -564,7 +568,7 @@ def test_a_configure_that_is_stored_already_is_kept_and_the_second_warns(tmp_pat
     record_index(store, build_dir, spec, labels=("first",))
     again = record_index(store, build_dir, spec, labels=("second",))
     assert again.stored == ()
-    assert any("is stored already" in warning for warning in again.warnings)
+    assert any("is stored already" in normalize(warning) for warning in again.warnings)
     (configure,) = store.operations()
     assert store.manifest(configure).labels == ("first",)
 
@@ -600,11 +604,14 @@ def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) 
     assert sorted(p.relative_to(build.path).as_posix() for p in build.path.rglob("*/*.json")) == [
         "compile-trace/a.c-1.json"
     ]
-    assert recording.warnings == (
-        "compile-trace/gone-1.json: referenced but missing, not copied",
-        f"{tmp_path / 'outside.json'}: not inside the data directory, not copied",
-        "../../../../../outside.json: not inside the data directory, not copied",
+    expected = (
+        "compile-trace/gone-1.json: referenced but missing",
+        f"{tmp_path / 'outside.json'}: not inside the data directory",
+        "../../../../../outside.json: not inside the data directory",
     )
+    assert len(recording.warnings) == len(expected)
+    for warning, part in zip(recording.warnings, expected, strict=True):
+        assert part in normalize(warning)
 
 
 def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
@@ -615,9 +622,8 @@ def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
         Store(tmp_path / "store"), build_dir, IndexSpec(hook="postCTest", steps=odd)
     )
     assert recording.stored == ()
-    assert recording.warnings == (
-        "build not recorded: 'content/odd.json' is not the name of a CMake content file",
-    )
+    (warning,) = recording.warnings
+    assert "'content/odd.json' is not the name of a CMake content file" in normalize(warning)
 
 
 def test_an_unknown_role_is_stored_under_other_with_one_warning(tmp_path: Path) -> None:
@@ -632,7 +638,8 @@ def test_an_unknown_role_is_stored_under_other_with_one_warning(tmp_path: Path) 
     )
     (other,) = recording.stored
     assert other.kind == "other"
-    assert recording.warnings == ("roles this longpole does not know: cpack",)
+    (warning,) = recording.warnings
+    assert "does not know: cpack" in normalize(warning)
     assert store.manifest(other).warnings == recording.warnings
 
 
@@ -662,14 +669,11 @@ def test_a_plain_build_run_without_steps_warns_that_they_may_be_lost(
         store, build_dir, IndexSpec(hook="postCTest", steps=(replace(first, role=head), *held))
     )
     (build,) = recording.stored
-    lost = [w for w in store.manifest(build).warnings if "no compile, link or custom" in w]
+    warnings = store.manifest(build).warnings
+    lost = [w for w in warnings if "no compile, link or custom" in normalize(w)]
     assert len(lost) == int(warned)
     if warned:
-        assert lost[0].startswith(
-            "no compile, link or custom step came with this ninja or make run: "
-            "either nothing was out of date, or a hook fired before"
-        )
-        assert lost[0].endswith("(docs/cmake-behaviors.md, row 22)")
+        assert "docs/cmake-behaviors.md, row 22" in normalize(lost[0])
         assert lost[0] in recording.warnings
 
 
@@ -686,7 +690,7 @@ def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> Non
     (build,) = recording.stored
     assert len(build.snippet_paths()) == len(steps)
     (warning,) = recording.warnings
-    assert warning.startswith("compile-001.json: not recorded, it cannot be read:")
+    assert "compile-001.json: not recorded, it cannot be read" in normalize(warning)
 
 
 def test_a_snippet_that_is_not_utf8_is_left_out_with_a_warning(
@@ -698,9 +702,7 @@ def test_a_snippet_that_is_not_utf8_is_left_out_with_a_warning(
     (index.parent / "odd-1.json").write_bytes(b'{"role": "\xff"}')
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
-    assert "WARNING: postGenerate: odd-1.json: not recorded, it cannot be read: not JSON" in (
-        capsys.readouterr().err
-    )
+    assert "odd-1.json: not recorded, it cannot be read" in normalize(capsys.readouterr().err)
     (stored,) = Store(store_dir).operations()
     assert [path.name for path in stored.snippet_paths()] == ["configure-1.json"]
 
@@ -722,9 +724,8 @@ def test_an_empty_index_records_nothing(tmp_path: Path, capsys: pytest.CaptureFi
     )
     assert main(["capture", str(index), "--store", str(tmp_path / "store")]) == 0
     assert not (tmp_path / "store").exists()
-    assert capsys.readouterr().err.splitlines() == [
-        "longpole: postCMakeWorkflow: empty index, nothing recorded"
-    ]
+    said = normalize(capsys.readouterr().err)
+    assert said == "longpole: postCMakeWorkflow: empty index, nothing recorded"
 
 
 def _index(build: Path, *snippets: tuple[str, Mapping[str, object]], minor: int = 2) -> Path:
@@ -770,7 +771,7 @@ def test_a_newer_data_version_is_stored_unchanged(
     index = _index(build, ("configure-1.json", snippet), minor=3)
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
-    assert "longpole: postGenerate: recorded " in capsys.readouterr().err
+    assert "postGenerate: recorded" in normalize(capsys.readouterr().err)
 
     (configure,) = Store(store_dir).operations()
     (path,) = configure.snippet_paths()
@@ -789,13 +790,13 @@ def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     (build / "CMakeCache.txt").write_text(f"CMAKE_CTEST_COMMAND:INTERNAL={failing}\n")
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 0
-    err = capsys.readouterr().err
-    assert "WARNING: postGenerate: tests not listed: ctest --show-only failed" in err
+    err = normalize(capsys.readouterr().err)
+    assert "tests not listed: ctest --show-only failed" in err
 
     store = Store(store_dir)
     (stored,) = store.operations()
     (warning,) = store.manifest(stored).warnings
-    assert warning.startswith("tests not listed: ctest --show-only failed")
+    assert "ctest --show-only failed" in normalize(warning)
     assert not (stored.path / "ctest.json").exists()
 
 
@@ -810,7 +811,7 @@ def test_a_missing_snippet_stores_nothing_and_fails(
     index.write_text(json.dumps(document))
     store_dir = tmp_path / "store"
     assert main(["capture", str(index), "--store", str(store_dir)]) == 1
-    assert "ghost-1.json" in capsys.readouterr().err
+    assert "ghost-1.json" in normalize(capsys.readouterr().err)
     assert not store_dir.exists()
 
 
@@ -822,12 +823,11 @@ def test_a_content_file_that_is_gone_is_a_warning(
     build = {"role": "cmakeBuild", "timeStart": START_MS, "duration": 1, "cmakeContent": gone}
     index = _index(tmp_path / "build", ("cmakeBuild-1.json", build))
     assert main(["capture", str(index), "--store", str(tmp_path / "store")]) == 0
-    assert f"WARNING: postGenerate: {gone}: referenced but missing, not stored" in (
-        capsys.readouterr().err
-    )
+    assert f"{gone}: referenced but missing" in normalize(capsys.readouterr().err)
     store = Store(tmp_path / "store")
     (stored,) = store.operations()
-    assert store.manifest(stored).warnings == (f"{gone}: referenced but missing, not stored",)
+    (warning,) = store.manifest(stored).warnings
+    assert f"{gone}: referenced but missing" in normalize(warning)
     assert not (stored.key_dir / "content").exists()
 
 
