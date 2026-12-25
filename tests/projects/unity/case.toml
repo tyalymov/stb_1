@@ -1,0 +1,26 @@
+# app is a unity build. CMake makes unity_0_c.c from a.c and b.c and
+# unity_1_c.c from c.c and d.c. They compile for 900 and 300 ms, main.c,
+# kept out of the batches, for 600 ms, and app links for 300 ms. The
+# critical path is unity_0_c.c, then the link.
+#
+# GCC and Clang make the same report apart from the commands. Clang links
+# pass -Xlinker where GCC passes -Wl.
+steps = ["configure", "build"]
+
+[sleep]
+"unity_0_c.c.o" = 900
+"unity_1_c.c.o" = 300
+"main.c.o" = 600
+"app" = 300
+
+[[run]]
+cmake = "4.5.1"
+generator = ["Ninja", "Unix Makefiles"]
+compiler = ["gcc-14", "clang-19"]
+report = "expected/{generator}-{compiler}.json"
+
+[[run]]
+cmake = "4.3.6"
+generator = "Ninja"
+compiler = "gcc-14"
+report = "expected/{generator}-{compiler}.json"
