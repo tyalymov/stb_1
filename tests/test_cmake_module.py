@@ -92,7 +92,7 @@ def test_capture_from_a_module_of_this_protocol_stores_the_build(tmp_path: Path)
 
 @pytest.fixture
 def module_project(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
-    """The ``module`` fixture with the module written into it the way a user does."""
+    """The ``module`` test project with the module written into it the way a user does."""
     project = make_project("module", tmp_path, cmake_binary)
     cmake_dir = project.source_dir / "cmake"
     cmake_dir.mkdir()

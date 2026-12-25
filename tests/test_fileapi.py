@@ -282,7 +282,7 @@ def test_no_backtrace_node_is_no_frames() -> None:
 def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
     built_chain: BuiltChain,
 ) -> None:
-    """On a real CMake: b links a, c links b, with the CMakeLists lines of the chain fixture."""
+    """On a real CMake: b links a, c links b, with the CMakeLists lines of the chain project."""
     reply = read_reply(reply_dir(built_chain.project.build_dir))
     assert reply is not None
     source_dir, build_dir = codemodel_paths(reply)

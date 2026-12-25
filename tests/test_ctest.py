@@ -88,8 +88,8 @@ def test_a_broken_listing_is_a_tool_error() -> None:
 
 
 @pytest.mark.cmake
-def test_the_real_listing_of_the_with_tests_fixture(with_tests: CMakeProject) -> None:
-    """Four tests, defined on lines 9 to 12 of the fixture's CMakeLists.txt."""
+def test_the_real_listing_of_the_with_tests_project(with_tests: CMakeProject) -> None:
+    """Four tests, defined on lines 9 to 12 of the project's CMakeLists.txt."""
     with_tests.configure()
     document = json.loads(ctest_show_only(with_tests.ctest, with_tests.build_dir))
     roots = PathRoots.of(
