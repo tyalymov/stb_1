@@ -3,9 +3,9 @@ project(deep_chain C)
 
 # Eight static libraries in a line, l1 <- l2 <- ... <- l8, and a program on
 # top of l8. Each library has one source, made from level.c.in at configure
-# time, whose function calls the one of the level below. The generators
-# build the objects of a target after every target it links, so the build
-# runs the levels one after another.
+# time, whose function calls the one of the level below. With Ninja, no
+# compile waits for the archive of the level below. With one job, Ninja
+# still runs the levels in order: l1.c, libl1.a, l2.c, libl2.a and so on.
 
 set(previous "")
 foreach(level RANGE 1 8)

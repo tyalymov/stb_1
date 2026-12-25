@@ -8,13 +8,16 @@
 # to its importer. So the critical path is main.cpp, whose action spans
 # nearly the whole build, then the link.
 #
-# CMake 4.5 gives every C++20 target import std. With Clang, and with
-# GCC 15, it adds the target @cmake_cxx_std@synth_0, which scans std.cc and
-# std.compat.cc of libstdc++ 15 and builds nothing, since nothing imports
-# std. Their real scan times, about 37 and 8 ms, order them last among the
-# sources. The scans pass -resource-dir, which names the Clang version; the
-# runner replaces it with <clang-resource-dir>, so every Clang shares one
-# file. CMake finds clang-scan-deps-N by itself.
+# CMake 4.5 makes import std available to every C++20 target. With Clang,
+# and with GCC 15, it adds the target @cmake_cxx_std@synth_0, which scans
+# std.cc and std.compat.cc of libstdc++ 15. Nothing imports std, so they
+# are only scanned. Their scan times are real, about 37 and 8 ms, and order
+# them last in the slowest sources, std.cc first. The two differ by about
+# 25 ms, the thinnest margin of the matrix.
+#
+# The scans pass -resource-dir, which names the Clang version; the runner
+# replaces it with <clang-resource-dir>, so every Clang shares one file.
+# CMake finds clang-scan-deps-N by itself.
 steps = ["configure", "build"]
 
 [sleep]

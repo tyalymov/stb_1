@@ -1,8 +1,12 @@
 # Ninja Multi-Config, configured for its three configurations and built
 # for Release only. core.c compiles for 1500 ms and main.c for 600 ms, and
-# app links for 300 ms. The archive of core has no sleep, so core.c is
+# app links for 300 ms. The archive of core has no sleep. core.c alone is
 # 600 ms slower than main.c and the link together, which keeps core first
 # among the targets.
+#
+# The codemodel holds all three configurations, and longpole reads the
+# first one, Debug, although the build is Release. The report warns that
+# it read the Debug codemodel.
 steps = ["configure", "build"]
 build = ["--config", "Release"]
 
