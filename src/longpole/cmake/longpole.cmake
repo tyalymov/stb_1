@@ -22,8 +22,9 @@
 # Only the top-level project records: a copy of the module included by a
 # dependency (add_subdirectory, FetchContent) returns without a word, so a
 # consumer who does not use longpole sees nothing and one who does is recorded
-# once. A store or labels value with a quote, a backslash or a tab or
-# newline in it cannot go into the callback, so the module refuses it.
+# once. A longpole path, store or label with a quote, a backslash, a semicolon
+# or a tab or newline in it cannot go into the callback, so the module refuses
+# it.
 #
 # The module cannot break the build: when it cannot record, it says why in one
 # warning and registers nothing.
@@ -75,20 +76,12 @@ function(_longpole_register)
   cmake_path(SET store "${store}")
   cmake_path(ABSOLUTE_PATH store BASE_DIRECTORY "${CMAKE_BINARY_DIR}" NORMALIZE)
 
-  # The callback is a list, so a semicolon would split the program or the store in two.
-  # Labels are a list themselves and cannot hold one.
-  foreach(value IN ITEMS "${executable}" "${store}")
-    if(value MATCHES ";")
-      message(WARNING "longpole: disabled: ${value} has a semicolon in it, which cannot go into the callback")
-      return()
-    endif()
-  endforeach()
-
   # CMake quotes an argument with a space in it; a quote inside one would end that early,
-  # a backslash is dropped, and a tab or newline splits the argument.
+  # a backslash is dropped, and a tab or newline splits the argument. The callback is a
+  # list, so a semicolon splits it too (labels are a list already and never hold one).
   foreach(value IN ITEMS "${executable}" "${store}" ${LONGPOLE_LABELS})
-    if(value MATCHES "[\"\\\\\t\r\n]")
-      message(WARNING "longpole: disabled: ${value} has a quote, a backslash or a whitespace other than a space in it, which cannot go into the callback")
+    if(value MATCHES "[;\"\\\\\t\r\n]")
+      message(WARNING "longpole: disabled: ${value} has a quote, a backslash, a semicolon or a whitespace other than a space in it, which cannot go into the callback")
       return()
     endif()
   endforeach()

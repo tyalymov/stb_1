@@ -43,18 +43,14 @@ The project carries a copy of a CMake module, and every configure of the
 tree is recorded. Copy the module once and keep it in the repository. How
 the module is distributed is not decided yet. For now, take the file from
 the longpole repository, where it is `src/longpole/cmake/longpole.cmake`, or
-from an installed longpole, where it is `longpole/cmake/longpole.cmake` in
-the `site-packages` of longpole's environment. The Python of that
-environment prints the path:
+from an installed longpole. To find it there, run this with the Python that
+the first line of the `longpole` script names (`head -1 "$(command -v longpole)"`):
 
 ```sh
 python -c "import longpole, pathlib; print(pathlib.Path(longpole.__file__).parent / 'cmake' / 'longpole.cmake')"
 ```
 
-After `pip install` this is the `python` of the virtual environment. After
-`uv tool install` it is `bin/python` in `$(uv tool dir)/longpole`, and after
-`pipx install` it is `bin/python` in
-`$(pipx environment --value PIPX_LOCAL_VENVS)/longpole`. Then copy the file:
+Then copy the file it prints:
 
 ```sh
 mkdir -p cmake
@@ -111,7 +107,7 @@ The module never breaks the build. When it cannot record, it gives one
 warning and registers nothing:
 
 ```
-CMake Warning at cmake/longpole.cmake:64 (message):
+CMake Warning at cmake/longpole.cmake:65 (message):
   longpole: disabled: longpole not found; install it or set
   LONGPOLE_EXECUTABLE
 ```

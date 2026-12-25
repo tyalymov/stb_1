@@ -182,6 +182,7 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     (reply_index,) = (operations[0].path / "fileapi").glob("index-*.json")
     toolchains = json.loads(reply_index.read_text("utf-8"))["reply"]["toolchains-v1"]
     assert toolchains["jsonFile"].startswith("toolchains-v1-")
+    assert (reply_index.parent / toolchains["jsonFile"]).is_file()
 
 
 def _disabled(project: CMakeProject, *args: str, executable: Path | None = LONGPOLE) -> str:
@@ -268,21 +269,13 @@ def test_module_refuses_a_label_it_cannot_pass_to_the_callback(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-@pytest.mark.parametrize(
-    ("bad", "refusal"),
-    [
-        ('a"b', "a quote, a backslash or a whitespace"),
-        ("a\\b", "a quote, a backslash or a whitespace"),
-        ("a;b", "a semicolon"),
-    ],
-    ids=["quote", "backslash", "semicolon"],
-)
+@pytest.mark.parametrize("bad", ['a"b', "a\\b", "a;b"], ids=["quote", "backslash", "semicolon"])
 def test_module_refuses_a_store_it_cannot_pass_to_the_callback(
-    module_project: CMakeProject, bad: str, refusal: str
+    module_project: CMakeProject, bad: str
 ) -> None:
     """The store goes into the callback like a label, and a semicolon would split it in two."""
     said = _disabled(module_project, f"-DLONGPOLE_STORE={bad}")
-    assert f"has {refusal}" in said
+    assert f"/{bad} has a quote, a backslash, a semicolon or a whitespace" in said
 
 
 @pytest.mark.cmake
@@ -294,7 +287,9 @@ def test_module_refuses_an_executable_with_a_semicolon(
     home = tmp_path / "a;b"
     home.mkdir()
     said = _disabled(module_project, executable=_stub(home, "exit 0"))
-    assert "has a semicolon in it" in said
+    # Not the path itself: CMake makes each list item of a -D path absolute, so the
+    # refused value is the stub path cut at the semicolon with the cwd put in front of the rest.
+    assert "has a quote, a backslash, a semicolon" in said
 
 
 @pytest.mark.cmake
@@ -347,10 +342,10 @@ def test_module_finds_a_longpole_that_moved(module_project: CMakeProject, tmp_pa
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_module_records_with_spaces_in_the_executable_and_the_store(
+def test_module_records_with_spaces_and_a_colon_in_the_executable_and_the_store(
     module_project: CMakeProject, tmp_path: Path
 ) -> None:
-    """Both go into the callback quoted by CMake, and the capture lands where it was told."""
+    """Spaces are quoted by CMake and a colon stays, and the capture lands where it was told."""
     home = tmp_path / "a b"
     home.mkdir()
     wrapper = _stub(home, f'exec "{LONGPOLE}" "$@"')
