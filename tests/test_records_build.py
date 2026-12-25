@@ -14,6 +14,7 @@ from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, clang_with_traces
+from tests.support.text import normalize
 
 
 def _records(store: Path, repo_root: Path | None = None) -> Run:
@@ -42,7 +43,7 @@ def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_on_path: Path)
     assert all(c.trace is not None and c.trace.is_relative_to(build.path) for c in compiles)
     assert len({c.trace for c in compiles}) == 3
     assert not [c for c in run.commands if c.role != "compile" and c.trace is not None]
-    assert not [w for w in run.warnings if "trace file" in w]
+    assert not [w for w in run.warnings if "trace file" in normalize(w)]
 
 
 @pytest.mark.cmake

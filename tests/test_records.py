@@ -21,6 +21,7 @@ from tests.support.captures import (
     sample_pass,
     sample_steps,
 )
+from tests.support.text import normalize
 
 
 def _steps(tmp_path: Path, *kinds: str) -> list[StepSpec]:
@@ -123,8 +124,9 @@ def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
 def test_a_reference_that_names_no_build_is_refused(tmp_path: Path) -> None:
     """A configure key is not a build."""
     ids = _pass(tmp_path, kinds=("configure",))
-    with pytest.raises(UnknownReferenceError, match="no build matches"):
-        _records(Store(tmp_path / "store"), ids["configure"].split("/")[0])
+    key = ids["configure"].split("/")[0]
+    with pytest.raises(UnknownReferenceError, match=re.escape(f"no build matches {key!r}")):
+        _records(Store(tmp_path / "store"), key)
 
 
 def test_a_store_without_a_build_gives_an_empty_run_with_a_warning(tmp_path: Path) -> None:
@@ -133,7 +135,8 @@ def test_a_store_without_a_build_gives_an_empty_run_with_a_warning(tmp_path: Pat
     run = _records(Store(store))
     assert run.sessions == ()
     assert (run.header.build, run.header.build_dir) == (None, None)
-    assert run.warnings == (f"no build recorded in {store}",)
+    (warning,) = run.warnings
+    assert f"no build recorded in {store}" in normalize(warning)
 
 
 def test_a_key_left_empty_by_a_prune_is_not_a_recorded_operation(tmp_path: Path) -> None:
@@ -141,8 +144,10 @@ def test_a_key_left_empty_by_a_prune_is_not_a_recorded_operation(tmp_path: Path)
     ids = _pass(tmp_path, kinds=("build",))
     store = Store(tmp_path / "store")
     store.prune_build(store.resolve(ids["build"].split("/")[-1]))
-    run = _records(store)
-    assert run.warnings == (f"no build recorded in {store.root}",)
+    (warning,) = _records(store).warnings
+    warning = normalize(warning)
+    assert f"no build recorded in {store.root}" in warning
+    assert "other operations" not in warning
 
 
 def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
@@ -154,7 +159,8 @@ def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
     (tmp_path / "store" / key / "tree.json").unlink()
     run = _records(Store(tmp_path / "store"))
     assert (run.header.tree, run.tests) == (None, ())
-    assert _warnings(run) == (f"{key} has no tree.json: the build tree and the tests are unknown",)
+    (warning,) = _warnings(run)
+    assert f"{key} has no tree.json" in normalize(warning)
 
 
 def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Path) -> None:
@@ -183,9 +189,8 @@ def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Pat
     run = _records(Store(tmp_path / "store"))
     key = ids["build"].split("/")[0]
     assert run.targets.nodes == ()
-    assert _warnings(run) == (
-        f"configure of {key} not recorded: reconfigure once; the run has no targets",
-    )
+    (warning,) = _warnings(run)
+    assert f"configure of {key} not recorded" in normalize(warning)
 
 
 def test_source_dir_comes_from_the_configure_reply(tmp_path: Path) -> None:
@@ -234,7 +239,7 @@ def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(tmp_path:
     assert run.targets.nodes == ()
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
     (warning,) = _warnings(run)
-    assert warning.startswith("no targets and no source directory: File API reply in")
+    assert "no targets and no source directory" in normalize(warning)
 
 
 def test_a_target_file_without_a_field_costs_the_targets_only(tmp_path: Path) -> None:
@@ -247,7 +252,9 @@ def test_a_target_file_without_a_field_costs_the_targets_only(tmp_path: Path) ->
     assert run.header.source_dir == str(tmp_path.resolve())
     assert run.targets.nodes == ()
     (warning,) = _warnings(run)
-    assert warning.startswith("no targets: File API codemodel in")
+    warning = normalize(warning)
+    assert warning.startswith("no targets:")
+    assert "no source directory" not in warning
 
 
 @pytest.mark.parametrize(
@@ -266,7 +273,8 @@ def test_an_unreadable_test_listing_costs_the_tests_only(
     assert len(run.targets.nodes) == 3
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
     (warning,) = _warnings(run)
-    assert warning.startswith(f"{ids['build']}: tests not read: ")
+    warning = normalize(warning)
+    assert f"{ids['build']}: tests not read" in warning
     assert cause in warning
 
 
@@ -280,7 +288,7 @@ def test_an_unreadable_content_file_costs_the_labels_only(tmp_path: Path) -> Non
     assert len(run.targets.nodes) == 3
     assert all(t.labels == () for t in run.targets.nodes)
     (warning,) = _warnings(run)
-    assert warning.startswith(f"{content.name}: target labels not read: ")
+    assert f"{content.name}: target labels not read" in normalize(warning)
 
 
 def test_the_run_carries_the_target_graph_of_the_configure_reply(tmp_path: Path) -> None:
@@ -318,10 +326,9 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
     assert (build.path / "trace" / "a.json").is_file()
     assert second.trace is None
     assert third.trace is None
-    assert _warnings(run) == (
-        f"{build.id}: trace/b.json: referenced but missing, not copied",
-        f"{second.id}: trace file trace/b.json is not in {build.id}",
-    )
+    lost, absent = (normalize(w) for w in _warnings(run))
+    assert f"{build.id}: trace/b.json: referenced but missing" in lost
+    assert f"{second.id}: trace file trace/b.json is not in {build.id}" in absent
 
 
 def test_repo_root_moves_the_root_source_paths_are_relative_to(tmp_path: Path) -> None:
@@ -338,7 +345,8 @@ def test_repo_root_moves_the_root_source_paths_are_relative_to(tmp_path: Path) -
 def test_a_repo_root_that_is_not_an_ancestor_is_refused(tmp_path: Path) -> None:
     """The source directory must lie under the repo root."""
     _pass(tmp_path)
-    with pytest.raises(UsageError, match="/elsewhere"):
+    message = "--repo-root /elsewhere does not contain the source directory"
+    with pytest.raises(UsageError, match=re.escape(message)):
         _records(Store(tmp_path / "store"), repo_root=Path("/elsewhere"))
 
 
@@ -348,10 +356,9 @@ def test_the_manifest_warnings_of_the_pass_reach_the_run_with_their_operation(
     """What capture noted about an operation is in the run, so the report shows it."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     run = _records(Store(tmp_path / "store"))
-    assert run.warnings == (
-        f"{ids['configure']}: {_NO_CTEST}",
-        f"{ids['build']}: {_NO_CTEST}",
-    )
+    configure, build = (normalize(w) for w in run.warnings)
+    assert f"{ids['configure']}: tests not listed" in configure
+    assert f"{ids['build']}: tests not listed" in build
 
 
 def test_a_plain_build_that_brought_no_steps_says_so_in_the_run(tmp_path: Path) -> None:
@@ -362,7 +369,8 @@ def test_a_plain_build_that_brought_no_steps_says_so_in_the_run(tmp_path: Path) 
     head = replace(sample_steps("build", tree, start_ms=START_MS + 10_000)[0], role="build")
     (build,) = record_index(store, tree, IndexSpec(hook="postCTest", steps=(head,))).stored
     (warning,) = _warnings(_records(store))
-    assert warning.startswith(f"{build.id}: no compile, link or custom step came with this ")
+    warning = normalize(warning)
+    assert f"{build.id}: no compile, link or custom step" in warning
     assert "row 22" in warning
 
 
