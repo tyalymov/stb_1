@@ -25,14 +25,22 @@ concurrency:
 # 10 GB, and each architecture's layers take a few GB of it. When GitHub
 # evicts them, the next run builds the image again, which takes some minutes.
 #
-# macOS and Windows cannot run this Linux image. A job for them installs CMake
-# and the compilers with setup actions and runs the uv commands of the
-# Makefile's container branch itself: on a host, make sends every check into
-# the container.
+# Only a push to main writes the cache. A pull request's cache is scoped to
+# its ref, so it would fill the 10 GB and evict the layers of main.
+#
+# CI no longer runs on macOS, or on Python 3.12 and 3.13. Every test runs on
+# Python 3.11, the oldest supported, and the unit tests also run on 3.14.
+# macOS and Windows cannot run this Linux image. On a host, make sends every
+# check into the container, so such a job installs CMake and the compilers
+# with setup actions and runs the `uv run` commands from the Makefile's
+# container branch directly.
 jobs:
   checks:
     name: checks / ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
+    # A cold image build takes some minutes, and the checks about 3 minutes
+    # on 4 cores.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -48,7 +56,7 @@ jobs:
           load: true
           push: false
           cache-from: type=gha,scope=${{ runner.arch }}
-          cache-to: type=gha,mode=max,scope=${{ runner.arch }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', runner.arch) || '' }}
       # The checkout is mounted at the same path, as make up does on a host.
       # The image holds the locked dependencies; uv sync installs the project.
       - run: >-
