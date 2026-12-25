@@ -34,15 +34,6 @@ def _records(store: Store, build: str = "latest", repo_root: Path | None = None)
     return records.load(store, store.find_build(build), repo_root=repo_root)
 
 
-_NO_CTEST = "tests not listed: the build cache names no ctest"
-"""The manifest warning of every sample configure and build: the fake tree names no ctest."""
-
-
-def _warnings(run: Run) -> tuple[str, ...]:
-    """The run's warnings without the sample tree's :data:`_NO_CTEST`."""
-    return tuple(warning for warning in run.warnings if not warning.endswith(_NO_CTEST))
-
-
 def _pass(
     tmp_path: Path,
     *,
@@ -88,11 +79,13 @@ def test_one_command_per_snippet_numbered_by_start(tmp_path: Path) -> None:
     assert build[0].role == "cmakeBuild"
 
 
-def test_labels_are_the_union_of_the_operations_labels(tmp_path: Path) -> None:
-    """Labels of the configure and the build end up on the run, first seen first."""
+def test_labels_stay_with_their_session_and_the_header_has_their_union(tmp_path: Path) -> None:
+    """Each session has the labels of its operation; the header has them all, first seen first."""
     _pass(tmp_path, kinds=("configure",), labels=("sha:abc", "ci"))
     _pass(tmp_path, kinds=("build",), labels=("ci", "nightly"))
-    assert _records(Store(tmp_path / "store")).header.labels == ("sha:abc", "ci", "nightly")
+    run = _records(Store(tmp_path / "store"))
+    assert [s.labels for s in run.sessions] == [("sha:abc", "ci"), ("ci", "nightly")]
+    assert run.header.labels == ("sha:abc", "ci", "nightly")
 
 
 def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path) -> None:
@@ -159,7 +152,7 @@ def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
     (tmp_path / "store" / key / "tree.json").unlink()
     run = _records(Store(tmp_path / "store"))
     assert (run.header.tree, run.tests) == (None, ())
-    (warning,) = _warnings(run)
+    (warning,) = run.warnings
     assert f"{key} has no tree.json" in normalize(warning)
 
 
@@ -180,7 +173,7 @@ def test_the_header_names_the_build_its_key_and_its_tree(tmp_path: Path) -> None
     assert (run.header.build, run.header.key) == (name, key)
     assert run.header.tree is not None
     assert run.header.tree.generator == "Ninja"
-    assert _warnings(run) == ()
+    assert run.warnings == ()
 
 
 def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Path) -> None:
@@ -189,7 +182,7 @@ def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Pat
     run = _records(Store(tmp_path / "store"))
     key = ids["build"].split("/")[0]
     assert run.targets.nodes == ()
-    (warning,) = _warnings(run)
+    (warning,) = run.warnings
     assert f"configure of {key} not recorded" in normalize(warning)
 
 
@@ -238,7 +231,7 @@ def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(tmp_path:
     assert run.header.source_dir is None
     assert run.targets.nodes == ()
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
-    (warning,) = _warnings(run)
+    (warning,) = run.warnings
     assert "no targets and no source directory" in normalize(warning)
 
 
@@ -251,7 +244,7 @@ def test_a_target_file_without_a_field_costs_the_targets_only(tmp_path: Path) ->
     run = _records(Store(tmp_path / "store"))
     assert run.header.source_dir == str(tmp_path.resolve())
     assert run.targets.nodes == ()
-    (warning,) = _warnings(run)
+    (warning,) = run.warnings
     warning = normalize(warning)
     assert warning.startswith("no targets:")
     assert "no source directory" not in warning
@@ -272,7 +265,7 @@ def test_an_unreadable_test_listing_costs_the_tests_only(
     assert run.tests == ()
     assert len(run.targets.nodes) == 3
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
-    (warning,) = _warnings(run)
+    (warning,) = run.warnings
     warning = normalize(warning)
     assert f"{ids['build']}: tests not read" in warning
     assert cause in warning
@@ -287,7 +280,7 @@ def test_an_unreadable_content_file_costs_the_labels_only(tmp_path: Path) -> Non
     run = _records(Store(tmp_path / "store"))
     assert len(run.targets.nodes) == 3
     assert all(t.labels == () for t in run.targets.nodes)
-    (warning,) = _warnings(run)
+    (warning,) = run.warnings
     assert f"{content.name}: target labels not read" in normalize(warning)
 
 
@@ -326,9 +319,10 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
     assert (build.path / "trace" / "a.json").is_file()
     assert second.trace is None
     assert third.trace is None
-    lost, absent = (normalize(w) for w in _warnings(run))
-    assert f"{build.id}: trace/b.json: referenced but missing" in lost
-    assert f"{second.id}: trace file trace/b.json is not in {build.id}" in absent
+    (_, session) = run.sessions
+    assert any("trace/b.json: referenced but missing" in normalize(w) for w in session.warnings)
+    (absent,) = run.warnings
+    assert f"{second.id}: trace file trace/b.json is not in {build.id}" in normalize(absent)
 
 
 def test_repo_root_moves_the_root_source_paths_are_relative_to(tmp_path: Path) -> None:
@@ -350,27 +344,28 @@ def test_a_repo_root_that_is_not_an_ancestor_is_refused(tmp_path: Path) -> None:
         _records(Store(tmp_path / "store"), repo_root=Path("/elsewhere"))
 
 
-def test_the_manifest_warnings_of_the_pass_reach_the_run_with_their_operation(
-    tmp_path: Path,
-) -> None:
-    """What capture noted about an operation is in the run, so the report shows it."""
-    ids = _pass(tmp_path, kinds=("configure", "build"))
+def test_the_manifest_warnings_of_the_pass_stay_with_their_session(tmp_path: Path) -> None:
+    """What capture noted about an operation is in its session, apart from the run's warnings."""
+    _pass(tmp_path, kinds=("configure", "build"))
     run = _records(Store(tmp_path / "store"))
-    configure, build = (normalize(w) for w in run.warnings)
-    assert f"{ids['configure']}: tests not listed" in configure
-    assert f"{ids['build']}: tests not listed" in build
+    for session in run.sessions:
+        (warning,) = session.warnings
+        assert "tests not listed" in normalize(warning)
+    assert run.warnings == ()
 
 
-def test_a_plain_build_that_brought_no_steps_says_so_in_the_run(tmp_path: Path) -> None:
-    """Its manifest's warning, that the steps may have been dropped, reaches the run."""
+def test_a_plain_build_that_brought_no_steps_says_so_in_its_session(tmp_path: Path) -> None:
+    """Its manifest's warning, that the steps may have been dropped, reaches its session."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "build", kinds=("configure",))
     tree = (tmp_path / "build").resolve()
     head = replace(sample_steps("build", tree, start_ms=START_MS + 10_000)[0], role="build")
     (build,) = record_index(store, tree, IndexSpec(hook="postCTest", steps=(head,))).stored
-    (warning,) = _warnings(_records(store))
+    (_, session) = _records(store).sessions
+    assert session.operation == build.id
+    (warning,) = session.warnings
     warning = normalize(warning)
-    assert f"{build.id}: no compile, link or custom step" in warning
+    assert "no compile, link or custom step" in warning
     assert "row 22" in warning
 
 

@@ -249,7 +249,8 @@ def test_a_plain_build_followed_at_once_by_an_install_loses_its_steps_and_says_s
     assert _roles(build) == {"build": 1}
     (warning,) = store.manifest(build).warnings
     assert "row 22" in normalize(warning)
-    assert f"{build.id}: {warning}" in records.load(store, build, repo_root=None).warnings
+    sessions = records.load(store, build, repo_root=None).sessions
+    assert warning in next(s for s in sessions if s.operation == build.id).warnings
 
 
 @pytest.mark.cmake

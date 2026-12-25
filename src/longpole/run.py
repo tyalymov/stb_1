@@ -2,7 +2,8 @@
 
 A run holds sessions (one per stored operation of the pass), the target graph,
 one command per snippet, the test listing and the warnings raised while reading
-the store (:mod:`longpole.records`). It lives in memory only, for one
+the store (:mod:`longpole.records`). A session keeps the warnings capture stored
+with its operation, apart from those. It lives in memory only, for one
 ``analyze``; ``docs/graph.md`` describes what plugins see of it.
 
 Paths are :class:`~longpole.paths.RootedPath`, so a run says nothing about
@@ -60,6 +61,8 @@ class Session:
         start_ms: Earliest start among its commands.
         duration_ms: From that start to the latest end among its commands.
         host: The machine, when the index described it.
+        warnings: What capture noted when it stored the operation, from its manifest.
+        labels: The labels the operation was stored with, such as ``sha:<commit>``.
     """
 
     kind: SessionKind
@@ -67,6 +70,13 @@ class Session:
     start_ms: int
     duration_ms: int
     host: SystemInfo | None
+    warnings: tuple[str, ...]
+    labels: tuple[str, ...]
+
+
+def capture_warnings(sessions: tuple[Session, ...]) -> tuple[str, ...]:
+    """The capture warnings of the sessions in order, each after its operation and a colon."""
+    return tuple(f"{s.operation}: {warning}" for s in sessions for warning in s.warnings)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -251,7 +261,8 @@ class Run:
         targets: The target graph.
         commands: One per snippet.
         tests: The test listing.
-        warnings: What reading the records noticed and the report should show.
+        warnings: What reading the records noticed and the report should show; the
+            warnings capture stored are in the sessions.
     """
 
     header: BuildHeader

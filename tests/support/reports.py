@@ -43,6 +43,8 @@ def session(kind: SessionKind, start: int, duration: int) -> Session:
             physical_cpus=None,
             total_memory_mib=None,
         ),
+        warnings=(),
+        labels=(),
     )
 
 

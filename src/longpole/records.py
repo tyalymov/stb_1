@@ -21,7 +21,15 @@ from longpole.errors import CMakeToolError, FileApiError, SnippetFormatError, Us
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import BuildHeader, Manifest, Tree
 from longpole.paths import PathRoots
-from longpole.run import Command, Run, Session, SessionKind, TargetGraph, TestDefinition
+from longpole.run import (
+    Command,
+    Run,
+    Session,
+    SessionKind,
+    TargetGraph,
+    TestDefinition,
+    capture_warnings,
+)
 from longpole.store import CTEST, FILEAPI, TREE, Operation, Pass, Store
 
 _LOG = logging.getLogger(__name__)
@@ -67,11 +75,8 @@ def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Ru
     roots, source_dir, source_root = _roots(tree, written, repo_root)
     sessions: list[Session] = []
     commands: list[Command] = []
-    labels: dict[str, None] = {}
     for kind, operation in _operations(found):
         manifest = store.manifest(operation)
-        labels.update(dict.fromkeys(manifest.labels))
-        warnings.extend(f"{operation.id}: {warning}" for warning in manifest.warnings)
         session, read = _session(kind, operation, manifest, roots, warnings)
         sessions.append(session)
         commands.extend(read)
@@ -79,7 +84,7 @@ def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Ru
     if configure is not None and reply is not None and written is not None:
         targets = _targets(configure, reply, written, commands, roots, warnings)
     tests = _tests(store, found, tree, roots, warnings)
-    for warning in warnings:
+    for warning in (*capture_warnings(tuple(sessions)), *warnings):
         _LOG.warning("%s", warning)
     header = BuildHeader(
         build=build.name if build is not None else None,
@@ -87,7 +92,7 @@ def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Ru
         tree=tree,
         source_dir=source_dir,
         source_root=source_root,
-        labels=tuple(labels),
+        labels=tuple(dict.fromkeys(label for s in sessions for label in s.labels)),
         tool_version=__version__,
     )
     return Run(
@@ -218,6 +223,8 @@ def _session(
         start_ms=start,
         duration_ms=end - start,
         host=snippets.system_info_from_static(manifest.host) if manifest.host is not None else None,
+        warnings=manifest.warnings,
+        labels=manifest.labels,
     )
     return session, tuple(commands)
 

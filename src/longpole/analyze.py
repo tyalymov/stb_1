@@ -22,7 +22,7 @@ from longpole.model import PluginStatus
 from longpole.plugins import engine
 from longpole.plugins.api import EnrichContext, EnrichHook
 from longpole.report import Report
-from longpole.run import Run
+from longpole.run import Run, capture_warnings
 
 log = logging.getLogger(__name__)
 
@@ -46,10 +46,11 @@ def analyze_run(run: Run, plugins: Sequence[EnrichHook], *, top: int) -> Analysi
     The plugins run in id order, each on a copy of the graph. The copy of a
     plugin that ends without an error becomes the graph the next one gets; a
     plugin that fails is recorded, and nothing it wrote is kept. ``top`` is
-    the rows of each list in a section. The report has the run's warnings and the core's, each core
-    warning after the name of its step, and one status per plugin. The core is
-    not a plugin and has no status: an error in a core step is a bug of
-    longpole, and it propagates, so there is no report.
+    the rows of each list in a section. The report has the capture warnings of
+    the sessions, the run's warnings and the core's, each core warning after
+    the name of its step, and one status per plugin. The core is not a plugin
+    and has no status: an error in a core step is a bug of longpole, and it
+    propagates, so there is no report.
     """
     # Plugins root many paths, such as every header of every compile trace, and
     # resolving each one through symlinks would ask the file system.
@@ -71,6 +72,6 @@ def analyze_run(run: Run, plugins: Sequence[EnrichHook], *, top: int) -> Analysi
         header=run.header,
         sections=sections,
         plugins=tuple(statuses),
-        warnings=(*run.warnings, *core_warnings),
+        warnings=(*capture_warnings(run.sessions), *run.warnings, *core_warnings),
     )
     return Analysis(report=report, graph=graph)
