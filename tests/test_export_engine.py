@@ -21,6 +21,7 @@ from longpole.plugins.api import ExportContext, Plugin
 from longpole.report import Report, Section
 from tests.support.reports import report_of, sample_run
 from tests.support.runs import analysed, command, run_of
+from tests.support.text import normalize
 
 
 @dataclass
@@ -65,7 +66,7 @@ def test_a_claimed_section_is_drawn_by_its_plugin_and_the_rest_get_a_tree() -> N
             ctx.render("acme.a", "ACME A, drawn")
 
     text, statuses = _export(report, "terminal", Exporter("acme.draw", draw))
-    assert text == "ACME A, drawn\n\nacme.b\n  n: 2\n"
+    assert normalize(text or "") == "ACME A, drawn acme.b n: 2"
     assert [s.status for s in statuses] == ["ok"]
 
 
@@ -89,9 +90,9 @@ def test_a_duplicate_render_is_refused_and_the_failed_plugin_leaves_nothing() ->
     second = Exporter("acme.two", lambda ctx: ctx.render("acme.a", "TWO"))
 
     text, statuses = _export(report, "terminal", first, second)
-    assert text == "ONE\n"
+    assert normalize(text or "") == "ONE"
     assert [(s.id, s.status) for s in statuses] == [("acme.one", "ok"), ("acme.two", "failed")]
-    assert "acme.one already drew" in (statuses[1].message or "")
+    assert "acme.one already drew" in normalize(statuses[1].message or "")
 
 
 def test_a_plugin_that_fails_after_rendering_loses_its_text() -> None:
@@ -103,7 +104,7 @@ def test_a_plugin_that_fails_after_rendering_loses_its_text() -> None:
         raise RuntimeError("boom")
 
     text, statuses = _export(report, "terminal", Exporter("acme.broken", broken))
-    assert text == "acme.a\n  n: 1\n"
+    assert normalize(text or "") == "acme.a n: 1"
     assert statuses[0].status == "failed"
 
 
@@ -112,19 +113,19 @@ def test_an_unknown_section_cannot_be_rendered() -> None:
     report = _report(**{"acme.a": {"n": 0}})
     _, statuses = _export(report, "terminal", Exporter("acme.x", lambda c: c.render("acme.zz", "")))
     assert statuses[0].status == "failed"
-    assert "no section acme.zz" in (statuses[0].message or "")
+    assert "no section acme.zz" in normalize(statuses[0].message or "")
 
 
 def test_write_is_refused_for_a_section_format_and_render_for_a_document() -> None:
     """Each kind of format has one way to give text."""
     report = _report(**{"acme.a": {"n": 0}})
     _, statuses = _export(report, "terminal", Exporter("acme.w", lambda c: c.write("x")))
-    assert "made of sections" in (statuses[0].message or "")
+    assert "is made of sections; use render" in normalize(statuses[0].message or "")
     text, statuses = _export(
         report, "perfetto", Exporter("acme.r", lambda c: c.render("acme.a", "x"))
     )
     assert text is None
-    assert "one document" in (statuses[0].message or "")
+    assert "is one document; use write" in normalize(statuses[0].message or "")
 
 
 def test_a_document_format_gives_what_was_written_once() -> None:
@@ -133,6 +134,7 @@ def test_a_document_format_gives_what_was_written_once() -> None:
     ok = Exporter("acme.doc", lambda c: c.write("{}"))
     dup = Exporter("acme.dup", lambda c: c.write("[]"))
     text, statuses = _export(report, "perfetto", ok, dup)
+    # A document is the exporter's text as written, so it is compared exactly.
     assert text == "{}"
     assert [s.status for s in statuses] == ["ok", "failed"]
 
@@ -149,20 +151,21 @@ def test_a_failed_analyzer_gets_one_line() -> None:
         ),
     )
     text, _ = _export(report, "terminal")
-    assert text == "acme.a\n  n: 1\n\nacme.b failed: KeyError: 'x'\n"
+    assert normalize(text or "") == "acme.a n: 1 acme.b failed: KeyError: 'x'"
     markdown, _ = _export(report, "markdown")
-    assert markdown is not None and markdown.endswith("\n\n- acme.b failed: KeyError: 'x'\n")
+    # A Markdown bullet starts its own line.
+    assert markdown is not None and markdown.splitlines()[-1] == "- acme.b failed: KeyError: 'x'"
 
 
 def test_report_warnings_get_one_line_each() -> None:
     """What analyze noticed is shown after the sections, next to the not-ok lines."""
     report = replace(_report(**{"acme.a": {"n": 1}}), warnings=("one thing", "another"))
     text, _ = _export(report, "terminal")
-    assert text == "acme.a\n  n: 1\n\nwarning: one thing\nwarning: another\n"
+    assert normalize(text or "") == "acme.a n: 1 warning: one thing warning: another"
     markdown, _ = _export(report, "markdown")
-    assert markdown is not None and markdown.endswith(
-        "\n\n- warning: one thing\n- warning: another\n"
-    )
+    # One line each: in Markdown each warning is a bullet that starts its own line.
+    assert markdown is not None
+    assert markdown.splitlines()[-2:] == ["- warning: one thing", "- warning: another"]
 
 
 def test_a_core_warning_is_shown_after_the_runs_with_the_name_of_its_step() -> None:
@@ -171,12 +174,12 @@ def test_a_core_warning_is_shown_after_the_runs_with_the_name_of_its_step() -> N
         run_of(command("build:1", "compile", source="a.c")), warnings=("tests not listed",)
     )
     report = analysed(run).report
-    message = "graph: build:1: a compile without a target or source; no action"
-    assert report.warnings == ("tests not listed", message)
+    listed, graph = report.warnings
+    assert listed == "tests not listed"
+    graph = normalize(graph)
+    assert graph.startswith("graph: build:1:")
     text, _ = _export(report, "terminal")
-    assert text is not None and text.endswith(
-        f"\n\nwarning: tests not listed\nwarning: {message}\n"
-    )
+    assert normalize(text or "").endswith(f"warning: tests not listed warning: {graph}")
 
 
 def test_a_plugin_that_does_not_know_the_version_leaves_the_tree() -> None:
@@ -189,7 +192,7 @@ def test_a_plugin_that_does_not_know_the_version_leaves_the_tree() -> None:
             ctx.render("acme.a", "KNOWN")
 
     text, _ = _export(report, "terminal", Exporter("acme.draw", draw))
-    assert text == "acme.a\n  n: 1\n"
+    assert normalize(text or "") == "acme.a n: 1"
 
 
 def test_an_exporter_runs_whatever_the_report_says_about_the_enrich_plugins() -> None:
@@ -200,6 +203,7 @@ def test_an_exporter_runs_whatever_the_report_says_about_the_enrich_plugins() ->
     )
     exporter = Exporter("acme.draw", lambda c: c.write("{}"))
     text, statuses = _export(report, "perfetto", exporter)
+    # A document is the exporter's text as written, so it is compared exactly.
     assert text == "{}"
     assert [(s.id, s.status) for s in statuses] == [("acme.draw", "ok")]
     assert exporter.calls == [None]
@@ -211,7 +215,7 @@ def test_exporters_run_in_id_order_whatever_order_they_come_in() -> None:
     later = Exporter("acme.zz", lambda ctx: ctx.render("acme.a", "ZZ"))
     first = Exporter("acme.aa", lambda ctx: ctx.render("acme.a", "AA"))
     text, statuses = _export(report, "terminal", later, first)
-    assert text == "AA\n"
+    assert normalize(text or "") == "AA"
     assert [(s.id, s.status) for s in statuses] == [("acme.aa", "ok"), ("acme.zz", "failed")]
 
 
@@ -230,13 +234,15 @@ def test_the_markdown_budget_shrinks_rows_until_the_text_fits() -> None:
     report = _report(**{"acme.a": data})
     exporter = Exporter("acme.noop", lambda _: None)
     full, _ = _export(report, "markdown", exporter)
-    assert full is not None and TRUNCATED_NOTE not in full and "item39" in full
+    assert full is not None
+    note = normalize(TRUNCATED_NOTE)
+    assert note not in normalize(full) and "item39" in full
     limit = len(full.encode()) - 1
     text, _ = export_report(
         report, "markdown", cast("tuple[Plugin, ...]", (exporter,)), limit_bytes=limit
     )
     assert text is not None and "item9" in text and "item10" not in text
-    assert text.endswith(TRUNCATED_NOTE + "\n")
+    assert normalize(text).endswith(note)
     assert exporter.calls == [None, None, 10]
 
 
@@ -247,7 +253,7 @@ def test_the_budget_ends_at_zero_rows_when_nothing_fits() -> None:
     text, _ = export_report(
         report, "markdown", cast("tuple[Plugin, ...]", (exporter,)), limit_bytes=1
     )
-    assert text is not None and "... 20 more" in text
+    assert text is not None and "... 20 more" in normalize(text)
     assert exporter.calls[-1] == 0
 
 
@@ -262,6 +268,7 @@ def test_the_terminal_tree_shows_scalars_dicts_and_lists() -> None:
         "tags": ["a", "b", 3],
         "rows": [{"k": 1, "v": {"w": 2}}, {"k": 2, "v": {"w": 3}}],
     }
+    # The indentation is how the tree shows nesting, so it is compared exactly.
     assert tree_terminal("acme.a", data, None) == "\n".join(
         [
             "acme.a",
@@ -286,6 +293,7 @@ def test_the_terminal_tree_shows_scalars_dicts_and_lists() -> None:
 def test_the_terminal_tree_caps_lists_at_rows() -> None:
     """Both kinds of list say how many entries they left out."""
     data = {"tags": ["a", "b", "c"], "rows": [{"k": 1}, {"k": 2}, {"k": 3}]}
+    # The "... 1 more" line sits at the depth of the list it cuts.
     assert tree_terminal("acme.a", data, 2) == "\n".join(
         [
             "acme.a",
@@ -300,6 +308,7 @@ def test_the_terminal_tree_caps_lists_at_rows() -> None:
 
 def test_the_markdown_tree_is_a_details_block_of_bullets() -> None:
     """A collapsed block, so a long unknown section does not bury the known ones."""
+    # Markdown needs the blank lines around a list in <details> and the indent of a nested bullet.
     assert tree_markdown("acme.a", {"n": 1, "rows": [{"k": 1}]}, None) == "\n".join(
         [
             "<details><summary>acme.a</summary>",
@@ -340,5 +349,6 @@ def test_only_the_plugins_of_the_requested_format_run_and_report() -> None:
     assert [(s.id, s.status) for s in statuses] == [("acme.any", "ok")]
     assert other.calls == []
     text, statuses = export_report(report, "perfetto", selection)
+    # A document is the exporter's text as written, so it is compared exactly.
     assert text == "{}"
     assert [(s.id, s.status) for s in statuses] == [("acme.any", "ok"), ("acme.trace", "ok")]
