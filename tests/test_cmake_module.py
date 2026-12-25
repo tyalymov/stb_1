@@ -106,7 +106,10 @@ def _configure(
     executable: Path | None = LONGPOLE,
     path_first: Path | None = None,
 ) -> str:
-    """Configure and return everything CMake said.
+    """Configure and return everything CMake said, each run of whitespace as one space.
+
+    CMake wraps a warning at a fixed width, so where a long temp path breaks a
+    line depends on the length of that path, and a phrase can be split.
 
     By default the venv's longpole is named on the command line; ``executable=None``
     leaves it to the cache and to PATH, with ``path_first`` put at the front of PATH.
@@ -131,7 +134,7 @@ def _configure(
         check=True,
         env=env,
     )
-    return result.stdout + result.stderr
+    return " ".join((result.stdout + result.stderr).split())
 
 
 def _callback(project: CMakeProject) -> str:
