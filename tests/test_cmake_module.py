@@ -31,7 +31,9 @@ NO_QUERY = "no .cmake/instrumentation/v1/query/generated and no .cmake/api"
 def test_cmake_module_prints_the_packaged_text(capsys: pytest.CaptureFixture[str]) -> None:
     """The command prints the file that ships in the wheel, unchanged."""
     assert main(["cmake-module"]) == 0
-    assert normalize(capsys.readouterr().out) == normalize(module_text())
+    # Compared as written: the output is saved as a file CMake reads, where a
+    # line break ends a comment and so changes what the module does.
+    assert capsys.readouterr().out == module_text()
 
 
 def test_module_text_holds_the_protocol_the_command_reports() -> None:
