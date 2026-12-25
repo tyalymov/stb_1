@@ -1,18 +1,63 @@
-.PHONY: lint typecheck test test-e2e check format image check-container update-expected-container
+.PHONY: check ci fix lint typecheck test update-expected image up down shell
 
 IMAGE ?= longpole-dev
-# One e2e combination builds on one job and spends most of its time asleep,
-# so one worker per core leaves every build a core of its own. The cap of
-# eight leaves half of a 16-core machine for other work. The slowest
-# combinations take about 18 s each, and the 113 combinations take about
-# 73 s on eight workers and 52 s on sixteen, on an idle machine.
-# Measured on 16 cores: eight workers next to eight busy loops stayed
-# stable, and so did sixteen workers next to sixteen. Eight workers next to
-# sixteen busy loops swapped a sorted list once in three full runs, where
-# its sleeps differ by 300 ms. CMake's records sometimes show two serial
-# steps overlapping by a few ms; the normalizer masks the parallelism
-# numbers that this changes.
-E2E_WORKERS ?= -n auto --maxprocesses=8
+
+# The dev image is the only environment that runs checks. On the host every
+# target but image, up, down and shell runs in a long-lived container of this
+# checkout, which mounts the checkout at the same path, so paths in errors and
+# diffs are the host's paths.
+ifeq ($(wildcard /.dockerenv),)
+
+# One container per checkout: worktrees of the same repository get their own.
+CONTAINER ?= longpole-dev-$(shell printf '%s' "$(CURDIR)" | shasum | cut -c1-8)
+EXEC = docker exec $(if $(shell test -t 0 && echo tty),-it) -w "$(CURDIR)" $(CONTAINER)
+
+check ci fix lint typecheck test update-expected: up
+	$(EXEC) make $@
+
+shell: up
+	$(EXEC) bash
+
+image:
+	docker build -f .devcontainer/Dockerfile -t $(IMAGE) .
+
+# Starts the container, or starts it again when the image was rebuilt since.
+up:
+	@image=$$(docker image inspect -f '{{.Id}}' $(IMAGE)) || { echo "no image $(IMAGE): run make image" >&2; exit 1; }; \
+	running=$$(docker inspect -f '{{if .State.Running}}{{.Image}}{{end}}' $(CONTAINER) 2>/dev/null); \
+	if [ "$$running" != "$$image" ]; then \
+		docker rm -f $(CONTAINER) >/dev/null 2>&1; \
+		docker run -d --init --name $(CONTAINER) -v "$(CURDIR):$(CURDIR)" -w "$(CURDIR)" \
+			$(IMAGE) sleep infinity >/dev/null && \
+		docker exec $(CONTAINER) uv sync --locked --quiet; \
+	fi
+
+down:
+	docker rm -f $(CONTAINER)
+
+else
+
+# Every test runs isolated in its own temp directory, so pytest takes all
+# cores and hands the next test to whichever worker is free. An e2e build is
+# single-threaded and sleeps most of its time, and its sleeps differ by at
+# least 300 ms, which one worker per core does not disturb (measured on 16
+# cores next to 16 busy loops). Two checks at once would double that load,
+# so check and ci wait for each other on a lock.
+PYTEST = uv run pytest -n auto --dist worksteal
+LOCK = flock /tmp/longpole-check.lock
+
+# Local check: fix what ruff can fix, then fail on what is left.
+check:
+	$(LOCK) $(MAKE) fix typecheck test
+
+# CI changes nothing: it fails on anything a fix would have changed. Unit
+# tests also run on the newest supported Python.
+ci:
+	$(LOCK) $(MAKE) lint typecheck test test-newest
+
+fix:
+	uv run ruff check --fix --quiet .
+	uv run ruff format --quiet .
 
 lint:
 	uv run ruff check .
@@ -22,28 +67,14 @@ typecheck:
 	uv run pyright
 
 test:
-	uv run pytest -m "not e2e"
+	$(PYTEST)
 
-# Skips on a host without the matrix's tools; the dev image has all of them.
-test-e2e:
-	uv run pytest -m e2e $(E2E_WORKERS)
+test-newest:
+	UV_PROJECT_ENVIRONMENT=/opt/venv-3.14 uv run --python 3.14 pytest -n auto -m "not e2e"
 
-check: lint typecheck test test-e2e
+# Rewrites the e2e expected files. Serial on purpose: combinations that share
+# an expected file must agree, which parallel workers could not see.
+update-expected:
+	uv run pytest -m e2e --update-expected
 
-format:
-	uv run ruff format .
-	uv run ruff check --fix .
-
-image:
-	docker build -f .devcontainer/Dockerfile -t $(IMAGE) .
-
-# Needs `make image` first. The checkout is mounted at /work; the image keeps
-# its Python environment in /opt/venv, so the host .venv is never used.
-CONTAINER = docker run --rm --init -e TINI_KILL_PROCESS_GROUP=1 -v "$(CURDIR):/work" -w /work $(IMAGE)
-
-check-container:
-	$(CONTAINER) bash -c 'uv sync --locked && make check'
-
-# Rewrites the e2e expected files from a serial run in the image.
-update-expected-container:
-	$(CONTAINER) bash -c 'uv sync --locked && uv run pytest -m e2e --update-expected'
+endif
