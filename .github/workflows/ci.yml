@@ -12,51 +12,45 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Every check runs in the dev image, the same one `make image` builds, so CI
+# has the toolchains a contributor has. Each job builds the image for its own
+# architecture with the layers cached in the GitHub Actions cache, then runs
+# `make ci` in it. Inside the container the Makefile runs the checks itself:
+# lint, typecheck, every test on the oldest supported Python, and the unit
+# tests again on the newest (test-newest).
+#
+# Why build instead of pulling from a registry: nothing is published, so the
+# workflow needs no write token, and a pull request from a fork runs the same
+# way with its own Dockerfile. The cost is cache space. The repository gets
+# 10 GB, and each architecture's layers take a few GB of it. When GitHub
+# evicts them, the next run builds the image again, which takes some minutes.
+#
+# macOS and Windows cannot run this Linux image. A job for them installs CMake
+# and the compilers with setup actions and runs the uv commands of the
+# Makefile's container branch itself: on a host, make sends every check into
+# the container.
 jobs:
   checks:
-    name: ${{ matrix.os }} / python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
+    name: checks / ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python: ["3.11", "3.12", "3.13", "3.14"]
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
-          enable-cache: true
-          python-version: ${{ matrix.python }}
-      - run: uv sync --locked
-      - run: make lint
-      - run: make typecheck
-      - run: make test
-
-  cmake:
-    name: cmake ${{ matrix.cmake }} / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.experimental }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        cmake: ["4.3.6", "4.4.5", "4.5.1"]
-        # A release candidate goes in as an include with experimental: true.
-        experimental: [false]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          python-version: "3.11"
-      - run: uv sync --locked
-      # The action's tag follows the newest CMake in its release catalog;
-      # bump it together with the matrix.
-      - id: cmake
-        uses: lukka/get-cmake@v4.5.1
-        with:
-          cmakeVersion: ${{ matrix.cmake }}
-      - run: cmake --version
-      - run: uv run pytest -m cmake
-        env:
-          LONGPOLE_CMAKE: ${{ steps.cmake.outputs.cmake-path }}
+          context: .
+          file: .devcontainer/Dockerfile
+          tags: longpole-dev
+          load: true
+          push: false
+          cache-from: type=gha,scope=${{ runner.arch }}
+          cache-to: type=gha,mode=max,scope=${{ runner.arch }}
+      # The checkout is mounted at the same path, as make up does on a host.
+      # The image holds the locked dependencies; uv sync installs the project.
+      - run: >-
+          docker run --rm --init -v "$PWD:$PWD" -w "$PWD" longpole-dev
+          sh -c 'uv sync --locked --quiet && make ci'
