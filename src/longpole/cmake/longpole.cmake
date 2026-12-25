@@ -4,8 +4,8 @@
 # Copy this file into the project as cmake/longpole.cmake and keep the copy in
 # the repository. Its protocol must match the one of the installed longpole:
 # after an upgrade that changes it, `longpole capture` refuses the callback at
-# the first hook and records nothing, so copy the file of the installed
-# longpole again. In the top-level CMakeLists.txt, after project():
+# each hook and records nothing, so copy the file of the installed longpole
+# again. In the top-level CMakeLists.txt, after project():
 #
 #   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 #   include(longpole OPTIONAL)

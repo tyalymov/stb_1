@@ -61,9 +61,9 @@ def read_reply(reply_dir: Path) -> Reply | None:
         return None
     try:
         entry = Fields(load_object(indexes[-1])).object("reply").optional_object("codemodel-v2")
-        if entry is None or not isinstance(entry.get("jsonFile"), str):
+        codemodel_file = entry.get("jsonFile") if entry is not None else None
+        if not isinstance(codemodel_file, str):
             return None
-        codemodel_file = Fields(entry).string("jsonFile")
         return Reply(reply_dir=reply_dir, codemodel=load_object(reply_dir / codemodel_file))
     except FieldError as exc:
         raise FileApiError(f"File API reply in {reply_dir}: {exc}") from exc

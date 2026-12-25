@@ -232,7 +232,7 @@ def test_module_warns_about_a_longpole_that_is_gone(module_project: CMakeProject
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_a_module_of_another_protocol_fails_at_the_first_hook(
+def test_a_module_of_another_protocol_fails_at_each_hook(
     module_project: CMakeProject,
 ) -> None:
     """The module registers the callback, and capture refuses it at each hook and stores nothing.

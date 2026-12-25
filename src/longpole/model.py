@@ -1,6 +1,6 @@
 """Value types the store and the run share.
 
-The CMake data version, the per-command metrics, the static host description
+The per-command metrics, the static host description
 from an index, the plugin statuses of the stages, the two files the store
 keeps beside CMake's (the manifest of an operation and the tree of a configure
 key), and the header that names the build a run and its report describe. The
@@ -19,23 +19,6 @@ from longpole.paths import RootedPath
 
 STORE_FORMAT_VERSION: Final = 1
 """Version of the store layout described in ``docs/store-format.md``."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class DataVersion:
-    """Version of CMake's instrumentation data, ``major.minor``.
-
-    Attributes:
-        major: Always 1 for the v1 API.
-        minor: 0 for CMake 4.3, 1 for 4.4, 2 for 4.5.
-    """
-
-    major: int
-    minor: int
-
-    def __str__(self) -> str:
-        """Format the version the way CMake prints it."""
-        return f"{self.major}.{self.minor}"
 
 
 @dataclass(frozen=True, kw_only=True)

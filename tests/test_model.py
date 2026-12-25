@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-from longpole.model import DataVersion, ProcessMetrics
-
-
-def test_data_version_prints_like_cmake() -> None:
-    """``str()`` gives ``major.minor``."""
-    assert str(DataVersion(major=1, minor=2)) == "1.2"
+from longpole.model import ProcessMetrics
 
 
 def test_process_metrics_cpu_time_sums_user_and_system() -> None:

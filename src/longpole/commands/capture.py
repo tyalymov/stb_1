@@ -20,9 +20,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Annotated
-
-from cyclopts import Parameter
 
 from longpole import output
 from longpole.capture import record
@@ -44,7 +41,7 @@ def capture(
     /,
     *,
     label: tuple[str, ...] = (),
-    module_protocol: Annotated[int, Parameter(name="--module-protocol")] = MODULE_PROTOCOL,
+    module_protocol: int = MODULE_PROTOCOL,
 ) -> int:
     """Store what an instrumentation index delivers; CMake runs this at each hook.
 
@@ -81,7 +78,7 @@ def capture(
         raise UsageError(
             f"module protocol {module_protocol} in the callback, this longpole speaks "
             f"{MODULE_PROTOCOL}; nothing recorded: copy {MODULE} into the project "
-            "again and configure again"
+            "and configure again"
         )
     recording = record(index, Store(store), labels=label)
     hook = recording.hook

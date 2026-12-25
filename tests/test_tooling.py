@@ -1,4 +1,4 @@
-"""The cmake binary and a build tree's cache answer the questions longpole asks them."""
+"""ctest and a build tree's cache answer the questions longpole asks them."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ def test_missing_cache_reads_as_nothing(tmp_path: Path) -> None:
     assert read_cache(tmp_path) == CacheInfo(
         generator=None,
         ctest_command=None,
-        source_dir=None,
         cmake_version=None,
     )
 
@@ -48,7 +47,6 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
     assert read_cache(tmp_path) == CacheInfo(
         generator="Unix Makefiles",
         ctest_command=Path("/opt/cmake/bin/ctest"),
-        source_dir=Path("/src/project"),
         cmake_version="4.4.5",
     )
 
@@ -61,8 +59,6 @@ def test_real_cache_names_the_ctest_of_the_configuring_cmake(built_chain: BuiltC
     assert cache.generator == "Ninja"
     assert cache.ctest_command is not None
     assert cache.ctest_command.resolve() == built_chain.project.ctest.resolve()
-    assert cache.source_dir is not None
-    assert cache.source_dir.resolve() == built_chain.project.source_dir.resolve()
     assert cache.cmake_version == ".".join(map(str, built_chain.version))
 
 

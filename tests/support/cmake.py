@@ -21,12 +21,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import longpole
+from longpole.commands.capture import MODULE
 from tests.support.tools import require_tool
 
 CAPTURE_STUB = Path(__file__).with_name("capture_stub.py")
-MODULE = Path(longpole.__file__).parent / "cmake" / "longpole.cmake"
-"""The CMake module that ships in the package."""
 LONGPOLE = Path(sys.executable).with_name("longpole")
 """The script of the environment the tests run in, so no test depends on PATH."""
 EVERY_HOOK = (

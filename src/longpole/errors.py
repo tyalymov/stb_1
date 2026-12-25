@@ -33,10 +33,10 @@ class SnippetFormatError(LongpoleError):
 
 
 class CMakeToolError(LongpoleError):
-    """Running or reading the ``cmake`` executable failed.
+    """Running ``ctest`` to list the tests of a build tree failed.
 
-    Raised when the binary cannot be started, exits non-zero, times out or
-    prints something that is not the expected JSON or text.
+    Raised when it cannot be started, exits non-zero, times out or prints
+    something that is not JSON.
     """
 
 

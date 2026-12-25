@@ -17,7 +17,7 @@ from pathlib import Path
 from longpole.capture import Recording, record
 from longpole.cmake import fileapi
 from longpole.jsonfields import Json
-from longpole.model import DataVersion, HostLoad, ProcessMetrics
+from longpole.model import HostLoad, ProcessMetrics
 from longpole.store import Store
 
 CONTENT = "content/cmake-2026-12-01T00-00-00-0000.json"
@@ -106,7 +106,7 @@ class IndexSpec:
     Attributes:
         hook: The hook that fired.
         steps: One snippet each, in index order.
-        data_version: Version the index and snippets claim.
+        data_minor: Minor data version the index and snippets claim; the major is 1.
         trace: The index's ``trace`` file name, written empty, or ``None``.
         targets: Targets of the File API reply to write first, or ``None`` for none.
         edges: ``(dependent_id, dependency_id)`` pairs over the target ids.
@@ -115,7 +115,7 @@ class IndexSpec:
 
     hook: str
     steps: tuple[StepSpec, ...]
-    data_version: DataVersion = field(default_factory=lambda: DataVersion(major=1, minor=2))
+    data_minor: int = 2
     trace: str | None = None
     targets: tuple[TargetSpec, ...] | None = None
     edges: tuple[tuple[str, str], ...] = ()
@@ -150,7 +150,7 @@ def record_index(
     """
     data = build_dir / ".cmake" / "instrumentation" / "v1" / "data"
     data.mkdir(parents=True, exist_ok=True)
-    version = spec.data_version
+    version: Json = {"major": 1, "minor": spec.data_minor}
     names: list[str] = []
     for position, step in enumerate(spec.steps):
         name = f"{step.role}-{position:03d}.json"
@@ -161,7 +161,7 @@ def record_index(
             content.parent.mkdir(parents=True, exist_ok=True)
             content.write_text("{}", encoding="utf-8")
     index: Json = {
-        "version": {"major": version.major, "minor": version.minor},
+        "version": version,
         "buildDir": str(build_dir),
         "dataDir": str(data),
         "hook": spec.hook,
@@ -183,10 +183,10 @@ def record_index(
             (data / name).unlink(missing_ok=True)
 
 
-def _snippet(step: StepSpec, version: DataVersion) -> Json:
+def _snippet(step: StepSpec, version: Json) -> Json:
     """One snippet as CMake writes it, the inverse of ``snippets.command_from_snippet``."""
     document: Json = {
-        "version": {"major": version.major, "minor": version.minor},
+        "version": version,
         "role": step.role,
         "workingDir": step.working_dir,
         "result": step.result,

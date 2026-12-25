@@ -26,19 +26,17 @@ class CacheInfo:
     Attributes:
         generator: ``CMAKE_GENERATOR``, e.g. ``Ninja`` or ``Unix Makefiles``.
         ctest_command: ``CMAKE_CTEST_COMMAND``, the ``ctest`` that belongs to it.
-        source_dir: ``CMAKE_HOME_DIRECTORY``, the top-level source directory.
         cmake_version: Version of the CMake that wrote the cache, from the
             ``CMAKE_CACHE_*_VERSION`` entries.
     """
 
     generator: str | None
     ctest_command: Path | None
-    source_dir: Path | None
     cmake_version: str | None
 
 
 def read_cache(build_dir: Path) -> CacheInfo:
-    """Read generator, ``ctest``, source directory and CMake version from ``CMakeCache.txt``.
+    """Read generator, ``ctest`` and CMake version from ``CMakeCache.txt``.
 
     Only the ``INTERNAL`` entries CMake itself writes are consulted; a tree
     without a cache yields a :class:`CacheInfo` of ``None`` values rather
@@ -50,18 +48,15 @@ def read_cache(build_dir: Path) -> CacheInfo:
         return CacheInfo(
             generator=None,
             ctest_command=None,
-            source_dir=None,
             cmake_version=None,
         )
     entries = _internal_entries(cache.read_text(encoding="utf-8", errors="replace"))
     ctest = entries.get("CMAKE_CTEST_COMMAND")
-    source = entries.get("CMAKE_HOME_DIRECTORY")
     parts = [entries.get(f"CMAKE_CACHE_{part}_VERSION") for part in ("MAJOR", "MINOR", "PATCH")]
     version = ".".join(part for part in parts if part) if all(parts) else None
     return CacheInfo(
         generator=entries.get("CMAKE_GENERATOR"),
         ctest_command=Path(ctest) if ctest else None,
-        source_dir=Path(source) if source else None,
         cmake_version=version,
     )
 
@@ -147,19 +142,19 @@ def _internal_entries(cache_text: str) -> dict[str, str]:
     return entries
 
 
-def _run(cmake: Path, *arguments: str, timeout: float) -> str:
-    """Run the executable and return its standard output.
+def _run(program: Path, *arguments: str, timeout: float) -> str:
+    """Run ``program`` and return its standard output.
 
     Raises:
         CMakeToolError: The process cannot start, exits non-zero or times out.
     """
-    command = [str(cmake), *arguments]
+    command = [str(program), *arguments]
     try:
         completed = subprocess.run(
             command, capture_output=True, text=True, timeout=timeout, check=False
         )
     except OSError as exc:
-        raise CMakeToolError(f"cannot run {cmake}: {exc}") from exc
+        raise CMakeToolError(f"cannot run {program}: {exc}") from exc
     except subprocess.TimeoutExpired as exc:
         raise CMakeToolError(f"{' '.join(command)} did not finish within {timeout:g} s") from exc
     if completed.returncode != 0:
