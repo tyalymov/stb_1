@@ -193,7 +193,9 @@ def _build(
                 raise
             continue
         if step in combination.fails:
-            pytest.fail(f"{combination.id}: {step} exited 0, but the case says it fails")
+            pytest.fail(
+                f"{combination.id}: {step} exited 0, but the case says it fails", pytrace=False
+            )
 
 
 def _run_step(
@@ -229,14 +231,14 @@ def _compiler_options(tools: Tools, layout: Layout, launcher: str | None) -> lis
     """
     if tools.cc is None or tools.cxx is None:
         return []
-    command = ";".join([sys.executable, "-S", str(LAUNCHER), str(layout.sleep)])
-    compile_command = command if launcher is None else f"{command};{launcher}"
+    sleeper = ";".join([sys.executable, "-S", str(LAUNCHER), str(layout.sleep)])
+    compile_launcher = sleeper if launcher is None else f"{sleeper};{launcher}"
     options: list[str] = []
     for language, compiler in (("C", tools.cc), ("CXX", tools.cxx)):
         options += [
             f"-DCMAKE_{language}_COMPILER={compiler}",
-            f"-DCMAKE_{language}_COMPILER_LAUNCHER={compile_command}",
-            f"-DCMAKE_{language}_LINKER_LAUNCHER={command}",
+            f"-DCMAKE_{language}_COMPILER_LAUNCHER={compile_launcher}",
+            f"-DCMAKE_{language}_LINKER_LAUNCHER={sleeper}",
         ]
     return options
 

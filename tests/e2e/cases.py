@@ -6,9 +6,9 @@ each is a string or a list, and a run expands to every combination of them.
 The other keys are single values:
 
     steps = ["configure", "build"]       # what the test does, in order
-    fails = ["build"]                    # steps that must exit non-zero; not test
+    fails = ["build"]                    # steps that must exit non-zero; `test` cannot be one
     configure = ["-DX=1"]                # extra `cmake` arguments on configure
-    build = ["--config", "Release"]      # extra `cmake --build` arguments
+    build = ["--config", "Release"]      # extra `cmake --build` arguments for build, not clean
     launcher = "ccache"                  # a tool on PATH run after the sleep
     analyze = ["--plugins", "clang"]     # extra `longpole analyze` arguments
     label = "clang-plugin"               # tells apart runs with the same axes
@@ -192,11 +192,12 @@ def _expand(
     if unknown := sorted(set(names) - set(STEPS)):
         raise CaseError(f"unknown steps {unknown}; known: {sorted(STEPS)}")
     steps = cast(tuple[Step, ...], names)
-    fails = frozenset(_strings(settings, "fails"))
-    if stray := sorted(fails - set(steps)):
+    failing = frozenset(_strings(settings, "fails"))
+    if stray := sorted(failing - set(steps)):
         raise CaseError(f"fails names {stray}, which are not in steps")
-    if "test" in fails:
+    if "test" in failing:
         raise CaseError("fails cannot name test: ctest's exit code is not checked")
+    fails = cast(frozenset[Step], failing)
     configure, analyze = _strings(settings, "configure"), _strings(settings, "analyze")
     build = _strings(settings, "build")
     launcher = _optional_string(settings, "launcher")
@@ -222,7 +223,7 @@ def _expand(
                 compiler=compiler,
                 label=label,
                 steps=steps,
-                fails=cast(frozenset[Step], fails),
+                fails=fails,
                 configure=configure,
                 build=build,
                 launcher=launcher,
