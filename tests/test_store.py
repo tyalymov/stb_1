@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import time
 from datetime import UTC, datetime, timedelta
@@ -22,6 +23,7 @@ from longpole.store import (
     operation_name,
     operation_time,
 )
+from tests.support.text import normalize
 
 CONTENT_A = "content/cmake-2026-12-01T00-00-00-0000.json"
 CONTENT_B = "content/cmake-2026-12-01T01-00-00-0000.json"
@@ -89,7 +91,8 @@ def test_a_second_configure_of_a_key_is_refused_before_anything_is_written(
     def fill(staging: Path) -> Manifest:
         raise AssertionError("fill ran")
 
-    with pytest.raises(FileExistsError, match="configure"):
+    message = f"the configure of {KEY_A} is already stored"
+    with pytest.raises(FileExistsError, match=re.escape(message)):
         store.write_operation(KEY_A, "configure", None, fill)
 
 
@@ -201,7 +204,8 @@ def test_an_operation_id_as_store_show_prints_it_is_a_reference(tmp_path: Path) 
         assert store.resolve(operation.id) == operation
     assert store.resolve(KEY_A) == configure
     assert store.resolve(first.id, ("build",), noun="build") == first
-    with pytest.raises(UnknownReferenceError, match="no build matches"):
+    message = f"no build matches {configure.id!r}"
+    with pytest.raises(UnknownReferenceError, match=re.escape(message)):
         store.resolve(configure.id, ("build",), noun="build")
 
 
@@ -212,15 +216,16 @@ def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
     _write(store, KEY_A, "build", START + 1000)
     with pytest.raises(UnknownReferenceError, match="no operation matches 'zzz'"):
         store.resolve("zzz")
-    with pytest.raises(UnknownReferenceError, match="only 2 operation"):
+    with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 2 operation(s)")):
         store.resolve("latest~2")
     with pytest.raises(UnknownReferenceError, match="no operation labelled 'nope'"):
         store.resolve("label:nope")
-    with pytest.raises(UnknownReferenceError, match="ambiguous"):
-        store.resolve(operation_name(START)[:10])
-    with pytest.raises(UnknownReferenceError, match="only 0 operation"):
+    prefix = operation_name(START)[:10]
+    with pytest.raises(UnknownReferenceError, match=f"{prefix!r} is ambiguous"):
+        store.resolve(prefix)
+    with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 0 operation(s)")):
         store.resolve("latest", ("test",))
-    with pytest.raises(UnknownReferenceError, match="no configure key matches"):
+    with pytest.raises(UnknownReferenceError, match="no configure key matches '1999'"):
         store.resolve_key("1999")
 
 
@@ -232,9 +237,10 @@ def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
     name = operation_name(START)
     with pytest.raises(UnknownReferenceError) as caught:
         store.resolve(name)
-    assert str(caught.value) == (
-        f"{name!r} is ambiguous: {KEY_A}/build/{name}, {KEY_B}/build/{name}"
-    )
+    message = normalize(str(caught.value))
+    assert f"{name!r} is ambiguous" in message
+    assert f"{KEY_A}/build/{name}" in message
+    assert f"{KEY_B}/build/{name}" in message
     assert store.resolve(f"{KEY_B}/build/{name}").key == KEY_B, "the id tells them apart"
 
 
@@ -248,7 +254,7 @@ def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> Non
     with pytest.raises(StoreFormatError, match="is store format 2; this longpole reads format 1"):
         store.manifest(build)
     path.write_text(json.dumps({**document, "hook": 7}))
-    with pytest.raises(StoreFormatError, match="hook"):
+    with pytest.raises(StoreFormatError, match=r"\$\.hook: must be a str"):
         store.manifest(build)
 
 
@@ -357,7 +363,7 @@ def test_a_configure_key_is_cmakes_utc_time_and_a_hash_of_the_build_dir() -> Non
 )
 def test_a_configure_key_needs_the_name_of_a_content_file(content: str) -> None:
     """Anything else in ``cmakeContent`` names no configure."""
-    with pytest.raises(ValueError, match="not the name of a CMake content file"):
+    with pytest.raises(ValueError, match=re.escape(f"{content!r} is not the name of a CMake")):
         configure_key(content, Path("/work/build"))
 
 
@@ -406,7 +412,7 @@ def test_keys_and_operations_order_by_time_not_by_name() -> None:
 )
 def test_key_time_refuses_what_is_not_a_key(name: str) -> None:
     """Compact times, operation names and short hashes are not keys."""
-    with pytest.raises(ValueError, match="not a configure key"):
+    with pytest.raises(ValueError, match=re.escape(f"{name!r} is not a configure key")):
         key_time(name)
 
 
@@ -421,5 +427,5 @@ def test_key_time_refuses_what_is_not_a_key(name: str) -> None:
 )
 def test_operation_time_refuses_what_is_not_an_operation_name(name: str) -> None:
     """Keys, short milliseconds and a dangling dash are not operation names."""
-    with pytest.raises(ValueError, match="not an operation name"):
+    with pytest.raises(ValueError, match=re.escape(f"{name!r} is not an operation name")):
         operation_time(name)
