@@ -14,17 +14,15 @@ The other keys are single values:
     plugins = "clang"                    # `longpole report --plugins`
     queries = ["meta", "readers"]        # what the run asks report.db, in this order
     expected = "expected/{generator}.txt"  # the expected answers to the queries
-    report = "expected/cmake{cmake}-{generator}.json"  # the expected analyze JSON
     [sleep]                              # top level only: ms per output file name
     "gen_a.c.o" = 300
     [query.readers]                      # top level only: a query of this project
     sql = "SELECT ..."
 
-A run checks ``report.db`` when it has ``expected``, the ``analyze`` JSON when
-it has ``report``, or both; it needs one of them. A name in ``queries`` is the
-project's own ``[query.<name>]``, or else ``tests/e2e/queries/<name>.sql``.
-``expected`` needs at least one query, and a run without ``expected`` sets
-``queries = []`` when the top level names some.
+Every run writes ``report.db`` and compares the answers to its ``queries``
+with ``expected``; both are required, and ``queries`` names at least one. A
+name in ``queries`` is the project's own ``[query.<name>]``, or else
+``tests/e2e/queries/<name>.sql``.
 
 The ``[sleep]`` values of compiles and links that a list of the report
 sorts by time should differ by 300 ms or more: under load a 200 ms compile
@@ -53,11 +51,10 @@ from typing import Any, Literal, cast, get_args
 
 CASE_FILE = "case.toml"
 AXES = ("cmake", "generator", "compiler")
-OUTPUTS = ("report", "expected")
 RUN_KEYS = frozenset(
     {
         *AXES,
-        *OUTPUTS,
+        "expected",
         *("steps", "fails", "configure", "build", "launcher", "label"),
         *("plugins", "queries"),
     }
@@ -113,11 +110,8 @@ class Combination:
             that runs the compiles after the sleeping launcher; ``None`` for none.
         plugins: The ``--plugins`` value of ``longpole report``; empty for none.
         sleep: Milliseconds the launcher sleeps per output file name.
-        queries: What the run asks ``report.db``, in order; empty without ``expected``.
-        expected: Expected normalized answers to the queries; ``None`` when the run
-            does not write ``report.db``.
-        report: Expected normalized ``report.json``; ``None`` when the run does not
-            analyze.
+        queries: What the run asks ``report.db``, in order; never empty.
+        expected: Expected normalized answers to the queries.
     """
 
     project: str
@@ -134,8 +128,7 @@ class Combination:
     plugins: str
     sleep: Mapping[str, int]
     queries: tuple[Query, ...]
-    expected: Path | None
-    report: Path | None
+    expected: Path
 
     @property
     def id(self) -> str:
@@ -247,12 +240,11 @@ def _expand(
     if twice := sorted({name for name in names if names.count(name) > 1}):
         raise CaseError(f"queries names {twice} more than once")
     queries = tuple(_query(name, own_queries) for name in names)
+    if not queries:
+        raise CaseError("queries must name at least one query")
     expected = _optional_string(settings, "expected")
-    report = _optional_string(settings, "report")
-    if expected is None and report is None:
-        raise CaseError("needs expected, report or both")
-    if (expected is None) != (not queries):
-        raise CaseError("expected and a non-empty queries go together")
+    if expected is None:
+        raise CaseError("expected is required")
 
     combinations: list[Combination] = []
     for cmake, generator, compiler in itertools.product(cmakes, generators, compilers):
@@ -278,15 +270,10 @@ def _expand(
                 plugins=plugins,
                 sleep=sleep,
                 queries=queries,
-                expected=_path(directory, expected, values),
-                report=_path(directory, report, values),
+                expected=directory / _fill(expected, values),
             )
         )
     return combinations
-
-
-def _path(directory: Path, template: str | None, values: dict[str, str | None]) -> Path | None:
-    return None if template is None else directory / _fill(template, values)
 
 
 def _fill(template: str, values: dict[str, str | None]) -> str:

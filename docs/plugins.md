@@ -71,7 +71,7 @@ choose only among plugins outside the core.
 
 A mask that matches no installed plugin is not an error. longpole imports
 only the plugins that a mask selects. A package that is installed and not
-selected costs nothing. `analyze` runs no plugins.
+selected costs nothing.
 
 ## The stage and its context
 

@@ -2,8 +2,7 @@
 
 Without an action the command lists the configure keys, oldest first, each
 with its operations. ``show`` prints one operation, ``prune`` deletes whole
-keys, or a build with its report and the test runs and installs that belong to
-it.
+keys, or a build with the test runs and installs that belong to it.
 """
 
 from __future__ import annotations
@@ -159,8 +158,8 @@ def prune(
 
     Args:
         store: Store to prune.
-        build: Delete a build, its report and the test runs and installs after it, named as
-            'store show' takes it; may be repeated.
+        build: Delete a build and the test runs and installs after it, named as 'store show'
+            takes it; may be repeated.
         key: Delete a whole key: latest, latest~N or a prefix of it; may be repeated.
         keep: Keep only the N newest keys; a key is as new as its newest operation.
         older_than: Delete keys whose newest operation is older than AGE, e.g. 90d.

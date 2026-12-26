@@ -1,4 +1,4 @@
-"""The store keeps operations and reports by configure key, and finds them again by reference."""
+"""The store keeps operations by configure key, and finds them again by reference."""
 
 from __future__ import annotations
 
@@ -140,14 +140,13 @@ def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
 
 
 def test_operations_come_oldest_first_across_keys(tmp_path: Path) -> None:
-    """Times order them, not names; reports, staging and unfinished folders are not read."""
+    """Times order them, not names; staging, unfinished and foreign folders are not read."""
     store = Store(tmp_path / "store")
     a_configure = _write(store, KEY_A, "configure", START)
     a_build = _write(store, KEY_A, "build", START + 1000)
     b_configure = _write(store, KEY_B, "configure", START)
     b_build = _write(store, KEY_B, "build", START + 3_600_000)
     a_test = _write(store, KEY_A, "test", START + 3_700_000)
-    (store.root / "reports" / "no-build").mkdir(parents=True)
     (store.root / KEY_A / ".staging-x").mkdir()
     (store.root / KEY_A / "build" / operation_name(START + 2000)).mkdir()
     (store.root / "notes").mkdir()
@@ -321,7 +320,7 @@ def test_pruning_keys_by_count_age_and_name(tmp_path: Path) -> None:
     assert store.keys() == []
 
 
-def test_pruning_a_build_takes_its_report_tests_and_installs(tmp_path: Path) -> None:
+def test_pruning_a_build_takes_its_tests_and_installs(tmp_path: Path) -> None:
     """What belongs to its pass goes with it, so the build before does not inherit it."""
     store = Store(tmp_path / "store")
     configure = _write(store, KEY_A, "configure", START)
@@ -332,11 +331,8 @@ def test_pruning_a_build_takes_its_report_tests_and_installs(tmp_path: Path) -> 
     install = _write(store, KEY_A, "install", START + 7000)
     later = _write(store, KEY_A, "build", START + 9000)
     later_test = _write(store, KEY_A, "test", START + 9500)
-    report = store.root / KEY_A / "reports" / str(build.name)
-    report.mkdir(parents=True)
     assert store.prune_build(build) == [
         build.id,
-        f"{KEY_A}/reports/{build.name}",
         test.id,
         install.id,
     ]

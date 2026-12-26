@@ -15,9 +15,8 @@ import os
 from dataclasses import replace
 from pathlib import Path
 
-from longpole import __version__
 from longpole.cmake import ctest, fileapi, snippets
-from longpole.errors import CMakeToolError, FileApiError, SnippetFormatError, UsageError
+from longpole.errors import CMakeToolError, FileApiError, SnippetFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import BuildHeader, Manifest, Tree
 from longpole.paths import PathRoots
@@ -28,14 +27,13 @@ from longpole.run import (
     SessionKind,
     TargetGraph,
     TestDefinition,
-    capture_warnings,
 )
 from longpole.store import CTEST, FILEAPI, TREE, Operation, Pass, Store
 
 _LOG = logging.getLogger(__name__)
 
 
-def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Run:
+def load(store: Store, build: Operation | None) -> Run:
     """Read CMake's files of the build's pass into a run.
 
     ``None``, a store without a build, gives an empty run with a warning that says
@@ -46,7 +44,6 @@ def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Ru
     stops the whole read, since the store is then broken and must be fixed or pruned.
 
     Raises:
-        UsageError: ``repo_root`` does not contain the source directory.
         SnippetFormatError: A snippet is not JSON or not v1 data; the message
             names the file.
         StoreFormatError: A manifest of the pass is malformed.
@@ -72,7 +69,7 @@ def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Ru
             warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
     configure = found.configure if found is not None else None
     reply, written = _reply(configure, warnings)
-    roots, source_dir, source_root = _roots(tree, written, repo_root)
+    roots, source_dir = _roots(tree, written)
     sessions: list[Session] = []
     commands: list[Command] = []
     for kind, operation in _operations(found):
@@ -84,16 +81,14 @@ def load(store: Store, build: Operation | None, *, repo_root: Path | None) -> Ru
     if configure is not None and reply is not None and written is not None:
         targets = _targets(configure, reply, written, commands, roots, warnings)
     tests = _tests(store, found, tree, roots, warnings)
-    for warning in (*capture_warnings(tuple(sessions)), *warnings):
+    capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
+    for warning in (*capture_warnings, *warnings):
         _LOG.warning("%s", warning)
     header = BuildHeader(
         build=build.name if build is not None else None,
         key=build.key if build is not None else None,
         tree=tree,
         source_dir=source_dir,
-        source_root=source_root,
-        labels=tuple(dict.fromkeys(label for s in sessions for label in s.labels)),
-        tool_version=__version__,
     )
     return Run(
         header=header,
@@ -139,36 +134,21 @@ def _reply(
         return None, None
 
 
-def _roots(
-    tree: Tree | None, written: tuple[str, str] | None, repo_root: Path | None
-) -> tuple[PathRoots, str | None, str | None]:
-    """The path roots of the run, its source directory and its source root.
+def _roots(tree: Tree | None, written: tuple[str, str] | None) -> tuple[PathRoots, str | None]:
+    """The path roots of the run and its source directory.
 
-    The build root is the tree. The source directory is the top directory of
-    the File API reply; without one it is unknown. The source root, which
-    ``source`` paths are relative to, is ``repo_root`` when given and the
-    source directory otherwise. Both are returned resolved; the roots keep the
-    spellings CMake used too, for matching.
-
-    Raises:
-        UsageError: ``repo_root`` does not contain the source directory.
+    The build root is the tree. The source root is the top directory of the
+    File API reply; without one it is unknown. The source directory is returned
+    resolved; the roots keep the spellings CMake used too, for matching.
     """
     written_source, written_build = written if written is not None else (None, None)
     source_dir = os.path.realpath(written_source) if written_source is not None else None
-    if repo_root is None:
-        source_root, written_root = source_dir, written_source
-    else:
-        source_root, written_root = os.path.realpath(repo_root), str(repo_root)
-        if source_dir is not None and not Path(source_dir).is_relative_to(source_root):
-            raise UsageError(
-                f"--repo-root {repo_root} does not contain the source directory {source_dir}"
-            )
     roots = PathRoots.of(
         build_dir=tree.build_dir if tree is not None else None,
-        source_root=written_root,
+        source_root=written_source,
         build_spellings=[written_build] if written_build is not None else (),
     )
-    return roots, source_dir, source_root
+    return roots, source_dir
 
 
 def _session(

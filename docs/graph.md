@@ -25,7 +25,7 @@ and the waits ([plugins.md](plugins.md#enrich)).
 
 | Field | Meaning |
 |-------|---------|
-| `header` | The `BuildHeader` the report gets too: `build` (the build's operation name), `key`, `tree` (`build_dir`, `cmake_version`, `generator`), `source_dir`, `source_root`, `labels` (union of the operations' labels), `tool_version`; `build_dir` and `absolute(path)` read it. `build`, `key` and `tree` are `None` for a store without a build; `source_dir` is also `None` without a configure. |
+| `header` | The `BuildHeader` the report gets too: `build` (the build's operation name), `key`, `tree` (`build_dir`, `cmake_version`, `generator`), `source_dir`; `build_dir` reads it. `build`, `key` and `tree` are `None` for a store without a build; `source_dir` is also `None` without a configure. |
 | `roots` | The `PathRoots` of the run: every way the source root and the build directory were written (as CMake wrote them and resolved through symlinks), so that plugins classify paths by text: a plugin roots many paths, such as every header of every compile trace, and looking each one up would ask the file system every time. |
 | `sessions` | One per operation of the pass, in pipeline order (configure, build, test, install): `kind`, `operation` (its id in the store, such as `<key>/build/<op time>`), `start_ms`, `duration_ms`, `host` (from the manifest's `host`, `None` without it; `logical_cpus` is the machine's core count), `warnings` and `labels` (what capture stored in the manifest). The time is the span of the session's commands. |
 | `targets` | `nodes` (`id`, `name`, `type`, `imported`, `labels`, `defined_at`, `artifacts`, `sources`) and `edges` (`kind`, `target`, `dependency`, `fragment`, `backtrace`). Edge kinds: `links`, `orders`, `compiles_with`, `depends`. An edge whose `dependency` is `None` carries a `fragment` instead: a link item that is no target, such as `-lm`. |
@@ -48,9 +48,7 @@ A run holds no path as written on the capture machine. A path is a
   path that a plugin roots with `run.roots` in `analyze` is normalized but
   not resolved, because those roots never ask the file system.
 
-The source root is `--repo-root` when given and the project's source dir
-otherwise, so a project in a subdirectory of a repository gets paths like
-`sub/CMakeLists.txt`. A build directory inside the source tree classifies as
+The source root is the project's source dir. A build directory inside the source tree classifies as
 `build`: the longest root wins. Each root is matched under every spelling it
 is known by (as CMake wrote it and with symlinks resolved).
 

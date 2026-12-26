@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from longpole import records
-from longpole.errors import SnippetFormatError, UnknownReferenceError, UsageError
+from longpole.errors import SnippetFormatError, UnknownReferenceError
 from longpole.run import Run
 from longpole.store import Store
 from tests.support.captures import (
@@ -29,9 +29,9 @@ def _steps(tmp_path: Path, *kinds: str) -> list[StepSpec]:
     return [step for kind in kinds for step in sample_steps(kind, tmp_path / "build")]
 
 
-def _records(store: Store, build: str = "latest", repo_root: Path | None = None) -> Run:
-    """The run ``analyze`` would read for a build."""
-    return records.load(store, store.find_build(build), repo_root=repo_root)
+def _records(store: Store, build: str = "latest") -> Run:
+    """The run ``report`` would read for a build."""
+    return records.load(store, store.find_build(build))
 
 
 def _pass(
@@ -79,13 +79,12 @@ def test_one_command_per_snippet_numbered_by_start(tmp_path: Path) -> None:
     assert build[0].role == "cmakeBuild"
 
 
-def test_labels_stay_with_their_session_and_the_header_has_their_union(tmp_path: Path) -> None:
-    """Each session has the labels of its operation; the header has them all, first seen first."""
+def test_labels_stay_with_their_session(tmp_path: Path) -> None:
+    """Each session has the labels of its operation, in the order they were given."""
     _pass(tmp_path, kinds=("configure",), labels=("sha:abc", "ci"))
     _pass(tmp_path, kinds=("build",), labels=("ci", "nightly"))
     run = _records(Store(tmp_path / "store"))
     assert [s.labels for s in run.sessions] == [("sha:abc", "ci"), ("ci", "nightly")]
-    assert run.header.labels == ("sha:abc", "ci", "nightly")
 
 
 def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path) -> None:
@@ -193,7 +192,6 @@ def test_source_dir_comes_from_the_configure_reply(tmp_path: Path) -> None:
     source = str(tmp_path.resolve())
     assert run.header.build_dir == f"{source}/build"
     assert run.header.source_dir == source
-    assert run.header.source_root == source
     assert run.roots.source == (source,)
     assert f"{source}/build" in run.roots.build
     compile_command = next(c for c in run.commands if c.role == "compile")
@@ -323,25 +321,6 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
     assert any("trace/b.json: referenced but missing" in normalize(w) for w in session.warnings)
     (absent,) = run.warnings
     assert f"{second.id}: trace file trace/b.json is not in {build.id}" in normalize(absent)
-
-
-def test_repo_root_moves_the_root_source_paths_are_relative_to(tmp_path: Path) -> None:
-    """With a repo root one level up, the project's paths gain its directory name."""
-    _pass(tmp_path)
-    above = tmp_path.resolve().parent
-    run = _records(Store(tmp_path / "store"), repo_root=above)
-    assert run.header.source_dir == str(tmp_path.resolve())
-    assert run.header.source_root == str(above)
-    configure = next(c for c in run.commands if c.session == "configure")
-    assert (configure.working_dir.root, configure.working_dir.path) == ("source", tmp_path.name)
-
-
-def test_a_repo_root_that_is_not_an_ancestor_is_refused(tmp_path: Path) -> None:
-    """The source directory must lie under the repo root."""
-    _pass(tmp_path)
-    message = "--repo-root /elsewhere does not contain the source directory"
-    with pytest.raises(UsageError, match=re.escape(message)):
-        _records(Store(tmp_path / "store"), repo_root=Path("/elsewhere"))
 
 
 def test_the_manifest_warnings_of_the_pass_stay_with_their_session(tmp_path: Path) -> None:

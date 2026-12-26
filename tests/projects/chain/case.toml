@@ -17,8 +17,8 @@
 # The runs are grouped by what their outputs share. CMake 4.5 records
 # process metrics and older versions write none, so 4.5 has its own files:
 # metrics counts the commands of each role that have them, never the
-# values. The analyze reports mask the metrics. Clang links pass -Xlinker
-# where GCC passes -Wl, so Clang has its own files.
+# values. Clang links pass -Xlinker where GCC passes -Wl, so Clang has its
+# own files.
 steps = ["configure", "build"]
 queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
@@ -59,25 +59,21 @@ cmake = ["4.3.6", "4.4.5"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
 expected = "expected/{generator}.txt"
-report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
 expected = "expected/{generator}-cmake4.5.txt"
-report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["gcc-12", "gcc-13", "gcc-15"]
 expected = "expected/{generator}-cmake4.5.txt"
-report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
 expected = "expected/{generator}-cmake4.5-clang.txt"
-report = "expected/{generator}-clang.json"

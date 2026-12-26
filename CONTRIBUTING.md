@@ -180,8 +180,7 @@ How a plugin is written and registered is in [docs/plugins.md](docs/plugins.md).
 These are the rules for plugins in this repository.
 
 - The core is no plugin. It is plain code in `src/longpole/core/`, one module
-  per step: the graph steps in `core/graph/`, the analysis steps in
-  `core/analysis/`. `analyze` calls them in a fixed order written in code, and
+  per step. `core.build` calls them in a fixed order written in code, and
   nothing registers them. A new step is a module and a call in the order.
 - There are no built-in plugins. The ids `core` and `core.*` are reserved
   for longpole itself; the registry ignores an installed package that
@@ -196,31 +195,22 @@ These are the rules for plugins in this repository.
   the core steps tables of `docs/graph.md` too.
 - Keep imports cheap. A selected plugin is imported by every command that
   selects it, even one whose hook it does not have. Do not import `networkx`
-  or `rich` at module level in a plugin. Only `longpole/graph.py` imports
-  `networkx`, and only `longpole/analyze.py` and the `analyze` command import
-  that module, the command inside its function (by convention).
-  `tests/test_registry.py::test_choosing_the_built_ins_imports_no_heavy_module`
-  checks the built-ins for `networkx`, and
+  or `rich` at module level in a plugin.
   `tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` checks
   `clang` for `networkx`.
 
 ## File formats
 
-- The one file the stages write is `report.json`. It has a schema,
-  `src/longpole/schemas/report.schema.json`, and a page,
-  `docs/report-format.md`. `tests/test_report_format.py` validates what the
-  writer produces against the schema, so the two cannot drift apart. What
-  `analyze` builds in memory, the run and the graph, is described for plugin
-  authors in `docs/graph.md`.
+- The one file the stages write is `report.db`. Its schema is
+  `src/longpole/schema.sql`, and `tests/test_database.py` pins its
+  constraints. The graph in it is described for plugin authors in
+  `docs/graph.md`.
 - Every format and protocol stays at version 1 until the first release:
-  `STORE_FORMAT_VERSION`, `REPORT_FORMAT_VERSION`, the section versions,
-  `PLUGIN_API_VERSION` and `MODULE_PROTOCOL`. Nobody holds data of an older
+  `STORE_FORMAT_VERSION`, `SCHEMA_VERSION`, `PLUGIN_API_VERSION` and
+  `MODULE_PROTOCOL`. Nobody holds data of an older
   layout yet, so a breaking change before the release keeps the number.
-- After the release, a change to the envelope of the report raises
-  `REPORT_FORMAT_VERSION`. Change the schema and the page in the same commit.
-  A reader refuses another version.
-- The `version` of a core section changes on its own, when the shape of that
-  section's `data` changes. `report.schema.json` changes with it.
+- After the release, a change to `schema.sql` raises `SCHEMA_VERSION`. A
+  reader refuses another version.
 - The store layout is described in `docs/store-format.md`. Its version is
   `STORE_FORMAT_VERSION` in `longpole/model.py`; `longpole/store.py` is the
   only module that knows the layout.
@@ -245,8 +235,8 @@ Where tests go (a convention):
 
 - `tests/test_<module>.py` for a module or a command.
 - `tests/test_core_<step>.py` for a core step, such as
-  `test_core_schedule.py` or `test_core_graph_actions.py`. They are driven
-  through `tests/support/reports.py` and `tests/support/runs.py`.
+  `test_core_schedule.py` or `test_core_actions.py`. They are driven
+  through `tests/support/runs.py` and `tests/support/database.py`.
 - `tests/test_clang_*.py` for the `clang` plugin.
 - `tests/e2e/` for the end-to-end matrix: one test builds each
   combination of `tests/projects/<name>/case.toml` and compares its outputs
@@ -266,15 +256,11 @@ Helpers in `tests/support/`:
   the test when it is missing.
 - `captures.py`: a fake build tree and the CMake files of an index, stored
   through the real callback code; `sample_pass` records a whole pass.
-- `runs.py`: hand-made runs for tests of the core and the plugins, and
-  `analysed`, which runs the core and the chosen plugins over one in memory
-  and keeps the graph.
-- `reports.py`: a sample run analyzed in memory, for tests of the core
-  sections.
+- `runs.py`: hand-made runs for tests of the facts, the core and the
+  plugins, and `sample_run`, a small chain build with its sessions.
 - `plugins.py`: `Probe`, an enrich plugin made in the test, and
   `install_plugin`, which installs a test plugin package onto `sys.path`.
-- `schemas.py`: checks a document against the published schemas and the
-  vendored CMake ones.
+- `schemas.py`: checks a document against the vendored CMake schemas.
 - `clang.py`: traces and runs for the `clang` plugin tests.
 - `capture_stub.py`: a callback that copies an index and its snippets aside.
 
@@ -296,18 +282,19 @@ generator and compiler, and its id says so, as in
 `chain-cmake4.3.6-ninja-gcc14`. The test copies the project to its own
 temp directory and builds it with the CMake module, which the configure
 includes through `CMAKE_PROJECT_TOP_LEVEL_INCLUDES`, so the project stays
-as written. Then it runs `report` and `analyze`, normalizes the outputs
-and compares each with its expected file.
+as written. Then it runs `report`, asks `report.db` the queries of the
+case, normalizes the answers and compares them with the expected file.
 
 ### Adding a project
 
 A project is a folder under `tests/projects/` with a plain
 `CMakeLists.txt` that a person could build by hand, a `case.toml`, and
 the expected files. No Python changes. This is the `case.toml` of
-`workflow`:
+`workflow`, with fewer queries:
 
 ```toml
 steps = ["configure", "build", "test", "install"]
+queries = ["meta", "actions", "edges", "critical_path"]
 configure = ["-DINSTALL_SLEEP=0.3"]
 
 [sleep]
@@ -318,13 +305,14 @@ configure = ["-DINSTALL_SLEEP=0.3"]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
-report = "expected/{generator}.json"
+expected = "expected/{generator}.txt"
 ```
 
 Keys at the top level are defaults for every `[[run]]`. In a run,
 `cmake`, `generator` and `compiler` are axes. An axis with a list expands
-to one combination per value. `report` names the expected report of each
-combination, as a template relative to the project. Several combinations
+to one combination per value. `queries` names what each combination asks
+`report.db`, and `expected` names the file of its expected answers, as a
+template relative to the project. Several combinations
 may share one file. The docstring of `tests/e2e/cases.py` lists every key.
 Write the `case.toml`, then run `make update-expected` and read every
 new expected file before you commit it.
@@ -356,8 +344,8 @@ and so does `make update-expected`. Compare the two with `diff` or
 `code --diff`:
 
 ```sh
-code --diff tests/projects/chain/expected/ninja.json \
-  tests/projects/chain/expected/ninja.chain-cmake4.3.6-ninja-gcc14.actual.json
+code --diff tests/projects/chain/expected/ninja.txt \
+  tests/projects/chain/expected/ninja.chain-cmake4.3.6-ninja-gcc14.actual.txt
 ```
 
 When the change is right, `make update-expected` rewrites every expected

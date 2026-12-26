@@ -219,7 +219,7 @@ def test_a_plain_build_after_a_cmake_build_takes_that_builds_test_listing(
     assert not (plain.path / "ctest.json").exists()
     (listed,) = json.loads((configure.path / "ctest.json").read_text("utf-8"))["tests"]
     assert "command" not in listed
-    (test,) = records.load(store, plain, repo_root=None).tests
+    (test,) = records.load(store, plain).tests
     assert test.program == RootedPath(root="build", path="hello")
 
 
@@ -249,7 +249,7 @@ def test_a_plain_build_followed_at_once_by_an_install_loses_its_steps_and_says_s
     assert _roles(build) == {"build": 1}
     (warning,) = store.manifest(build).warnings
     assert "row 22" in normalize(warning)
-    sessions = records.load(store, build, repo_root=None).sessions
+    sessions = records.load(store, build).sessions
     assert warning in next(s for s in sessions if s.operation == build.id).warnings
 
 

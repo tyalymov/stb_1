@@ -24,7 +24,7 @@ Example, a stored build whose compile ``build:1`` of target ``a`` wrote a
 that this longpole does not know:
 
     conn = database.create(Path("report.db.tmp"))
-    write_facts(conn, records.load(store, store.find_build("latest"), repo_root=None))
+    write_facts(conn, records.load(store, store.find_build("latest")))
     database.read(conn, "SELECT c.key, c.target_name, p.path, o.size_bytes"
                         " FROM command_outputs o JOIN commands c ON c.id = o.command_id"
                         " JOIN paths p ON p.id = o.path_id WHERE c.role = 'compile'")
@@ -163,7 +163,7 @@ class _Tables:
         client could not tell which spelling to join a path to.
         """
         trees = (
-            ("source", run.header.source_root, run.roots.source),
+            ("source", run.header.source_dir, run.roots.source),
             ("build", run.header.build_dir, run.roots.build),
         )
         for root, resolved, spellings in trees:

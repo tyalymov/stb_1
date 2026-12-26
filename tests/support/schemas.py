@@ -1,4 +1,4 @@
-"""Checking documents against the schemas longpole publishes and the CMake schemas it vendors."""
+"""Checking documents against the CMake schemas longpole vendors."""
 
 # jsonschema ships partial type information; only the validator calls are affected.
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
@@ -16,17 +16,6 @@ from jsonschema.exceptions import ValidationError, best_match
 from longpole.jsonfields import Json
 
 CMakeKind = Literal["query", "index", "snippet"]
-
-
-def _schema(name: str) -> Any:
-    text = resources.files("longpole.schemas").joinpath(name).read_text("utf-8")
-    return json.loads(text)
-
-
-def report_errors(document: object) -> list[str]:
-    """Violations of ``report.schema.json``, as messages."""
-    validator = Draft202012Validator(_schema("report.schema.json"))
-    return [error.message for error in validator.iter_errors(cast(Any, document))]
 
 
 def cmake_violation(kind: CMakeKind, document: Json) -> str | None:

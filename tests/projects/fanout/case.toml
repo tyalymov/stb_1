@@ -29,4 +29,3 @@ cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
 expected = "expected/{generator}.txt"
-report = "expected/{generator}.json"

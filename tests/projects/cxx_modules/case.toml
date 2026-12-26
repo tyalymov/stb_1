@@ -50,25 +50,21 @@ cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
 expected = "expected/{generator}-clang.txt"
-report = "expected/{generator}-clang.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["gcc-14", "gcc-15"]
 expected = "expected/{generator}-{compiler}.txt"
-report = "expected/{generator}-{compiler}.json"
 
 [[run]]
 cmake = ["4.3.6", "4.4.5"]
 generator = "Ninja"
 compiler = "clang-19"
 expected = "expected/cmake{cmake}-{generator}-{compiler}.txt"
-report = "expected/cmake{cmake}-{generator}-{compiler}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja Multi-Config"
 compiler = "clang-19"
 expected = "expected/{generator}-{compiler}.txt"
-report = "expected/{generator}-{compiler}.json"

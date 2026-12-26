@@ -85,7 +85,7 @@ def test_unknown_command_is_a_usage_error(capsys: pytest.CaptureFixture[str]) ->
     assert main(["frobnicate"]) == 1
     err = normalize(capsys.readouterr().err)
     assert 'Unknown command "frobnicate"' in err
-    assert "capture, analyze, query, report, store" in err
+    assert "capture, query, report, store" in err
 
 
 def test_unknown_option_is_a_usage_error(
@@ -99,7 +99,7 @@ def test_unknown_option_is_a_usage_error(
 
 def test_bad_log_level_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
     """`--log-level` accepts only the four known names."""
-    assert main(["--log-level", "loud", "analyze"]) == 1
+    assert main(["--log-level", "loud", "report"]) == 1
     assert '"loud" for --log-level' in normalize(capsys.readouterr().err)
 
 

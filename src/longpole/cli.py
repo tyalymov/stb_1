@@ -5,7 +5,6 @@ later can write for every configure, compile, link, custom command and test step
 hook delivers, and shows what actually gated it.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ analyze      Analyze a build: totals, critical path, parallelism, sizes, tests.                  │
 │ capture      Store what an instrumentation index delivers; CMake runs this at each hook.         │
 │ query        Run one SQL statement that only reads on a report, and print its rows.              │
 │ report       Build the report database of a build and print its path.                            │
@@ -30,7 +29,6 @@ from rich.console import Console
 
 from longpole import __version__
 from longpole.commands import (
-    analyze,
     capture,
     query,
     report,
@@ -58,7 +56,6 @@ app = App(
 )
 """The commands. Nothing here exits the process or prints errors; :func:`main` does both."""
 app.command(capture.capture)
-app.command(analyze.analyze)
 app.command(query.query)
 app.command(report.report)
 app.command(store.app)

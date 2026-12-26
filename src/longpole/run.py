@@ -3,8 +3,8 @@
 A run holds sessions (one per stored operation of the pass), the target graph,
 one command per snippet, the test listing and the warnings raised while reading
 the store (:mod:`longpole.records`). A session keeps the warnings capture stored
-with its operation, apart from those. It lives in memory only, for one
-``analyze``; ``docs/graph.md`` describes what plugins see of it.
+with its operation, apart from those. It lives in memory only, while
+``report`` writes its facts into the report database.
 
 Paths are :class:`~longpole.paths.RootedPath`, so a run says nothing about
 where the build happened to live. The one exception is a command's trace file,
@@ -16,17 +16,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Literal
+from typing import Literal
 
 from longpole.model import BuildHeader, HostLoad, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots, RootedPath
-
-WRAPPER_ROLES: Final = frozenset({"build", "cmakeBuild", "cmakeInstall", "ctest"})
-"""Roles of commands that time a whole invocation and enclose the other commands.
-
-They count as commands but are left out of phase totals and busy time, since
-adding them to the commands they contain would count that time twice.
-"""
 
 SessionKind = Literal["configure", "build", "test", "install"]
 EdgeKind = Literal["links", "orders", "compiles_with", "depends"]
@@ -72,11 +65,6 @@ class Session:
     host: SystemInfo | None
     warnings: tuple[str, ...]
     labels: tuple[str, ...]
-
-
-def capture_warnings(sessions: tuple[Session, ...]) -> tuple[str, ...]:
-    """The capture warnings of the sessions in order, each after its operation and a colon."""
-    return tuple(f"{s.operation}: {warning}" for s in sessions for warning in s.warnings)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -189,8 +177,8 @@ class Command:
         start_ms: Start, milliseconds since the epoch.
         duration_ms: Wall-clock duration.
         outputs: Files it produced.
-        target: Target name as the snippet gives it; :mod:`longpole.core.graph` matches it to a
-            File API id.
+        target: Target name as the snippet gives it; :mod:`longpole.core.actions` matches it to
+            a File API id.
         source: Source file of a compile.
         language: Language as the snippet spells it (``C++``).
         config: Build configuration, ``None`` when empty or not carried.

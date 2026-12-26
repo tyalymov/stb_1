@@ -62,7 +62,7 @@ def report(
     """
     enrichers = [p for p in engine.select(plugins) if isinstance(p, EnrichHook)]
     where = Store(store)
-    run = records.load(where, where.find_build(build), repo_root=None)
+    run = records.load(where, where.find_build(build))
     statuses = write_report(run, enrichers, output)
     failed = [status for status in statuses if status.status != "ok"]
     stdout(str(output))

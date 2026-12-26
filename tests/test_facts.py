@@ -17,8 +17,15 @@ from longpole.run import Frame, Run, Source, TargetGraph
 from longpole.store import Store
 from tests.support.captures import SYSTEM, sample_pass
 from tests.support.database import report_db, rows
-from tests.support.reports import sample_run
-from tests.support.runs import BUILD, build_file, command, listed_test, source_file, target
+from tests.support.runs import (
+    BUILD,
+    build_file,
+    command,
+    listed_test,
+    sample_run,
+    source_file,
+    target,
+)
 from tests.support.text import normalize
 
 FACT_TABLES = (
@@ -132,7 +139,7 @@ def store_run(tmp_path: Path) -> Run:
     """The run of a sample pass, configure and build, stored with two labels."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "build", kinds=("configure", "build"), labels=("sha:abc", "ci"))
-    return records.load(store, store.find_build("latest"), repo_root=None)
+    return records.load(store, store.find_build("latest"))
 
 
 def test_every_fact_table_gets_rows_and_every_reference_holds(tmp_path: Path) -> None:

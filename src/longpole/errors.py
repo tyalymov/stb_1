@@ -80,10 +80,8 @@ class PluginError(LongpoleError):
 class ReportFormatError(LongpoleError):
     """A report cannot be read as one this longpole writes.
 
-    Raised for a ``report.json`` that is not JSON, has another
-    ``format_version``, or has a field of the wrong type or a missing one. Raised
-    for a ``report.db`` that is missing, is not a SQLite file, or has no ``meta``
-    row of the schema version this longpole writes.
+    Raised for a ``report.db`` that is missing, is not a SQLite file, or has no
+    ``meta`` row of the schema version this longpole writes.
     """
 
 

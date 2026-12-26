@@ -8,10 +8,12 @@ import shutil
 import stat
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
+from longpole import database
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.commands.capture import MODULE_PROTOCOL
@@ -25,6 +27,7 @@ from tests.support.cmake import (
     data_minor,
     instrumentation_options,
 )
+from tests.support.database import rows
 from tests.support.text import normalize
 from tests.support.tools import missing_tool, require_tool
 
@@ -415,7 +418,6 @@ def test_a_dependency_that_includes_the_module_records_nothing_and_says_nothing(
 def test_module_records_a_ninja_multi_config_build(
     tmp_path: Path,
     cmake_binary: Path,
-    capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Two configurations still make one report, which warns that the first was read."""
@@ -428,14 +430,14 @@ def test_module_records_a_ninja_multi_config_build(
     _configure(project, "-DCMAKE_CONFIGURATION_TYPES=Debug;Release")
     project.build("--config", "Debug")
 
-    store = Store(project.build_dir / ".longpole")
-    capsys.readouterr()
-    assert main(["analyze", "--store", str(store.root), "--output-format", "json"]) == 0
-    report = json.loads(capsys.readouterr().out)
+    store = project.build_dir / ".longpole"
+    report = tmp_path / "report.db"
+    assert main(["report", str(store), "--output", str(report)]) == 0
+    with closing(database.open_read_only(report)) as conn:
+        warnings = [str(text) for (text,) in rows(conn, "SELECT text FROM warnings")]
     read_first = "2 configurations in the codemodel; read the first"
-    assert any(read_first in normalize(w) for w in report["warnings"])
+    assert any(read_first in normalize(w) for w in warnings)
     assert "2 configurations in the codemodel" in normalize(caplog.text)
-    assert store.report_path(store.find_build()).is_file()
 
 
 @pytest.mark.cmake

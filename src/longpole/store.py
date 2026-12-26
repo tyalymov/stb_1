@@ -1,13 +1,12 @@
-"""The store: what CMake recorded, organised by configure, and the reports made from it.
+"""The store: what CMake recorded, organised by configure.
 
 A store is a directory with one folder per configure key
 (``docs/store-format.md``). A configure key names the configure that generated
 the build system: the UTC time of its content file and a hash of the build
 tree. Under it lie ``tree.json``, the configure's ``content/`` file, the one
 ``configure/`` operation, one folder per build, test run and install, named
-by its UTC start, and ``reports/`` with one report per analyzed build. This
-module is the only one that knows the layout: the callback writes through it
-and every reader finds operations and reports through it.
+by its UTC start. This module is the only one that knows the layout: the
+callback writes through it and every reader finds operations through it.
 
 Every command gets the store's path explicitly through ``--store``; nothing
 looks for it in the environment or the working directory.
@@ -32,12 +31,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, Literal, get_args
 
-from longpole import report as reportfile
 from longpole.cmake import snippets
-from longpole.errors import StoreFormatError, UnknownReferenceError, UsageError
+from longpole.errors import StoreFormatError, UnknownReferenceError
 from longpole.jsonfields import FieldError, load_dataclass, load_object
 from longpole.model import STORE_FORMAT_VERSION, Manifest, Tree
-from longpole.report import Report
 
 MANIFEST: Final = "manifest.json"
 """An operation's manifest, written last: a folder that has one is complete."""
@@ -56,12 +53,6 @@ CONTENT: Final = "content"
 
 COMPILE_TRACE: Final = "compile-trace"
 """The folder CMake writes compile traces to; an operation keeps CMake's path."""
-
-REPORTS: Final = "reports"
-"""A key's reports, one folder per build."""
-
-NO_BUILD: Final = "no-build"
-"""The folder under the store's own ``reports/`` for the report of a store with no build."""
 
 OperationKind = Literal["configure", "build", "test", "install", "other"]
 """What an operation under a configure key is; also the name of the folder it lies in."""
@@ -277,7 +268,7 @@ def _write_json(path: Path, document: object) -> None:
 
 
 class Store:
-    """The store on disk: operations and reports by configure key.
+    """The store on disk: operations by configure key.
 
     Attributes:
         root: The store directory.
@@ -543,15 +534,14 @@ class Store:
         return [key for key in by_age if key in doomed]
 
     def prune_build(self, build: Operation) -> list[str]:
-        """Delete a build, its report, and the test runs and installs of its window.
+        """Delete a build and the test runs and installs of its window.
 
         They go with it because they belong to its pass (:meth:`pass_for`); left alone, they
         would fall into the window of the build before it. Returns what was deleted, as store
         paths.
         """
         deleted: list[str] = []
-        doomed = [build.path, build.key_dir / REPORTS / str(build.name)]
-        doomed += [op.path for op in self._window(build)]
+        doomed = [build.path, *(op.path for op in self._window(build))]
         for path in doomed:
             if path.is_dir():
                 shutil.rmtree(path)
@@ -568,42 +558,3 @@ class Store:
         if ref == "latest" and not self.operations(("build",)):
             return None
         return self.resolve(ref, ("build",), noun="build")
-
-    def report_path(self, build: Operation | None) -> Path:
-        """Where the report of a build lies: ``<key>/reports/<build>/report.json``.
-
-        The report of a store with no build lies in ``reports/no-build/`` at the top,
-        which no key can collide with.
-        """
-        if build is None:
-            return self.root / REPORTS / NO_BUILD / reportfile.REPORT_FILE
-        return build.key_dir / REPORTS / str(build.name) / reportfile.REPORT_FILE
-
-    def write_report(self, build: Operation | None, report: Report) -> Path:
-        """Store the report of a build, replacing an earlier one atomically; returns its path.
-
-        Raises:
-            OSError: The store cannot be written.
-        """
-        path = self.report_path(build)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        reportfile.write_report(path, report)
-        return path
-
-    def read_report(self, ref: str = "latest") -> Report:
-        """Load the report of the build a reference names.
-
-        Raises:
-            UnknownReferenceError: The reference names no single build.
-            UsageError: The build has no report yet; the message says what to run.
-            ReportFormatError: The ``report.json`` cannot be read.
-        """
-        build = self.find_build(ref)
-        path = self.report_path(build)
-        if not path.is_file():
-            if build is None:
-                raise UsageError(f"no report in {self.root}; run `longpole analyze` first")
-            raise UsageError(
-                f"no report for build {build.id}; run `longpole analyze --build {build.name}` first"
-            )
-        return reportfile.read_report(path)

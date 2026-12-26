@@ -1,28 +1,25 @@
-"""Hand-made runs for tests of the core and the plugins, and a way to analyze one in memory.
+"""Hand-made runs for tests of the facts, the core and the plugins.
 
-:func:`analysed` runs the core over a run, as ``analyze`` does. Tests read
-the warnings of the core through :func:`core_warnings`.
+:func:`run_of` makes a run of hand-made commands, targets and tests;
+:func:`sample_run` is a small chain build with sessions, for tests that need a
+whole pass.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import replace
 from pathlib import Path
-from typing import Literal
 
-from longpole.analyze import analyze_run
-from longpole.graph import ExecutionGraph
-from longpole.graphtypes import Edge, Node
-from longpole.model import BuildHeader, Tree
+from longpole.model import BuildHeader, SystemInfo, Tree
 from longpole.paths import PathRoots, RootedPath
-from longpole.report import Report
 from longpole.run import (
     Command,
     EdgeKind,
     Frame,
     Output,
     Run,
+    Session,
     SessionKind,
     Source,
     Target,
@@ -30,6 +27,7 @@ from longpole.run import (
     TargetGraph,
     TestDefinition,
 )
+from longpole.store import operation_name
 
 BUILD = RootedPath(root="build", path=".")
 
@@ -156,9 +154,6 @@ HEADER = BuildHeader(
     key="2026-12-17_10-14-00.0000_a1b2c3",
     tree=Tree(build_dir="/b", cmake_version="4.4.4", generator="Ninja"),
     source_dir="/s",
-    source_root="/s",
-    labels=(),
-    tool_version="0",
 )
 """The header of every hand-made run: a build of ``/b``, configured from ``/s``."""
 
@@ -181,83 +176,112 @@ def run_of(
     )
 
 
-@dataclass(frozen=True, kw_only=True)
-class NodeEntry:
-    """A node of the graph with its author and what plugins wrote on it.
-
-    Attributes:
-        node: The node.
-        by: Who created it: ``core`` or a plugin id.
-        ext: Plugin output, one key per plugin id.
-    """
-
-    node: Node
-    by: str
-    ext: dict[str, object]
+EPOCH_MS = 1_700_000_000_000
 
 
-@dataclass(frozen=True, kw_only=True)
-class EdgeEntry:
-    """An edge of the graph with its author and what plugins wrote on it.
-
-    Attributes:
-        edge: The edge.
-        by: Who added it: ``core`` or a plugin id.
-        ext: Plugin output, one key per plugin id.
-    """
-
-    edge: Edge
-    by: str
-    ext: dict[str, object]
-
-
-@dataclass(frozen=True, kw_only=True)
-class Graph:
-    """A snapshot of the execution graph, for a test to compare.
-
-    Attributes:
-        nodes: Every node, sorted by id.
-        edges: Every edge, sorted by type, then source, then target.
-    """
-
-    nodes: tuple[NodeEntry, ...]
-    edges: tuple[EdgeEntry, ...]
-
-
-def snapshot(graph: ExecutionGraph) -> Graph:
-    """Every node and edge of the graph, with their authors and ``ext``."""
-    nodes = sorted(graph.nodes(), key=lambda node: node.id)
-    edges = sorted(graph.edges(), key=lambda edge: (edge.type, edge.source, edge.target))
-    return Graph(
-        nodes=tuple(
-            NodeEntry(node=node, by=graph.author(node.id), ext=graph.ext(node.id)) for node in nodes
+def _session(kind: SessionKind, start: int, duration: int) -> Session:
+    """A session of one kind, starting ``start`` ms after the epoch of the samples."""
+    name = "" if kind == "configure" else f"/{operation_name(EPOCH_MS + start)}"
+    return Session(
+        kind=kind,
+        operation=f"{HEADER.key}/{kind}{name}",
+        start_ms=EPOCH_MS + start,
+        duration_ms=duration,
+        host=SystemInfo(
+            os_name=None,
+            os_version=None,
+            hostname=None,
+            processor_name=None,
+            logical_cpus=8,
+            physical_cpus=None,
+            total_memory_mib=None,
         ),
-        edges=tuple(
-            EdgeEntry(edge=edge, by=graph.author(edge), ext=graph.ext(edge)) for edge in edges
-        ),
+        warnings=(),
+        labels=(),
     )
 
 
-@dataclass(frozen=True, kw_only=True)
-class Analysed:
-    """What an in-memory analyze left.
+def _chain_edges() -> list[TargetEdge]:
+    """``b`` and ``c`` link what is before them (``CMakeLists.txt`` 40-42) and are ordered so."""
+    pairs = (("b", "a", 40), ("c", "b", 41), ("c", "a", 42))
+    edges: list[TargetEdge] = []
+    for dependent, dependency, line in pairs:
+        ids = (f"{dependent}::@1", f"{dependency}::@1")
+        edges.append(target_edge("links", *ids, line=line, command="target_link_libraries"))
+        edges.append(target_edge("depends", *ids))
+    return edges
 
-    Attributes:
-        graph: The graph the core built, as :func:`snapshot` gives it.
-        report: The report.
+
+def sample_run() -> Run:
+    """A small chain build: configure, a custom command, three compiles and links, one test.
+
+    Targets ``a``, ``b`` and ``c`` form a chain of links. Every compile takes 24 ms
+    and every link 36 ms, so the build session's leaf work is 30 + 72 + 108 ms and
+    its span, set by the ``build`` wrapper, is 1506 ms. The test session has a
+    ``ctest`` wrapper around one 50 ms test.
     """
-
-    graph: Graph
-    report: Report
-
-
-def analysed(run: Run, *, top: int = 10) -> Analysed:
-    """Run the core over the run in memory, as ``analyze`` does."""
-    analysis = analyze_run(run, top=top)
-    return Analysed(graph=snapshot(analysis.graph), report=analysis.report)
-
-
-def core_warnings(report: Report, step: Literal["graph", "schedule"]) -> tuple[str, ...]:
-    """The warnings of one core step, building the graph or the schedule, without the prefix."""
-    prefix = f"{step}: "
-    return tuple(w.removeprefix(prefix) for w in report.warnings if w.startswith(prefix))
+    built = [
+        command(
+            "build:1",
+            "custom",
+            session="build",
+            start=EPOCH_MS + 910,
+            duration=30,
+            outputs=("gen_a.c",),
+        )
+    ]
+    for offset, name in enumerate(("a", "b", "c")):
+        start = EPOCH_MS + 1000 + offset * 400
+        built.append(
+            command(
+                f"build:{2 + 2 * offset}",
+                "compile",
+                session="build",
+                start=start,
+                duration=24,
+                target=name,
+                source=f"gen_{name}.c",
+                outputs=(f"CMakeFiles/{name}.dir/gen_{name}.c.o",),
+                language="C",
+            )
+        )
+        built.append(
+            command(
+                f"build:{3 + 2 * offset}",
+                "link",
+                session="build",
+                start=start + 30,
+                duration=36,
+                target=name,
+                outputs=(f"lib{name}.dylib",),
+                language="C",
+            )
+        )
+    commands = (
+        command("configure:1", "configure", session="configure", start=EPOCH_MS, duration=272),
+        command("build:0", "build", session="build", start=EPOCH_MS + 900, duration=1506),
+        *built,
+        command("test:1", "ctest", session="test", start=EPOCH_MS + 3000, duration=60),
+        command(
+            "test:2",
+            "test",
+            session="test",
+            start=EPOCH_MS + 3005,
+            duration=50,
+            test_name="t1",
+        ),
+    )
+    run = run_of(
+        *commands,
+        targets=[target(f"{n}::@1", n, artifacts=(f"lib{n}.dylib",)) for n in ("a", "b", "c")],
+        edges=_chain_edges(),
+        tests=[listed_test("t1", line=12)],
+    )
+    return replace(
+        run,
+        sessions=(
+            _session("configure", 0, 272),
+            _session("build", 900, 1506),
+            _session("test", 3000, 60),
+        ),
+    )

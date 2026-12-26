@@ -3,15 +3,11 @@
 A combination comes from a project's ``case.toml`` (see ``cases.py``). The
 test copies the project into its own temp directory, builds it with the
 named CMake, generator and compiler while the CMake module records it (see
-``recording_options``), and checks what the case asks for:
-
-- ``expected``: ``longpole report`` writes ``report.db``, each query of the
-  case runs on it through ``longpole query --output-format csv``, and the
-  answers, joined as ``-- <name>`` blocks and normalized (see
-  ``normalize.py``), are compared with the expected text file. A mismatch is
-  a diff of CSV rows.
-- ``report``: ``longpole analyze``, normalized as JSON and compared with
-  its expected file.
+``recording_options``). Then ``longpole report`` writes ``report.db``, each
+query of the case runs on it through ``longpole query --output-format csv``,
+and the answers, joined as ``-- <name>`` blocks and normalized (see
+``normalize.py``), are compared with the expected text file. A mismatch is a
+diff of CSV rows.
 
 Builds and tests run on one job, and the launcher (``launcher.py``) sleeps
 before the compiles and links the case names, so the order of the steps and
@@ -24,8 +20,8 @@ actual text written next to the expected file as
 refuses it with ``-n``, so two combinations that share a file but disagree
 are caught.
 
-Before comparing, the test checks that the outputs name the CMake version of
-the combination, because the queries leave it out and normalizing masks it.
+Before comparing, the test checks that ``meta`` names the CMake version of the
+combination, because the queries leave it out and normalizing masks it.
 """
 
 from __future__ import annotations
@@ -40,16 +36,15 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import assert_never, cast
+from typing import assert_never
 
 import pytest
 
 from longpole.cli import main
-from longpole.store import Store
 from tests.conftest import NOT_PROJECT_FILES, PROJECTS
 from tests.e2e import launcher
 from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, Step, load_cases
-from tests.e2e.normalize import normalize, normalize_text
+from tests.e2e.normalize import normalize_text
 from tests.support.cmake import LONGPOLE, MODULE, CMakeProject, recording_options
 from tests.support.tools import require_tool
 
@@ -96,7 +91,7 @@ class Layout:
         root: The temp directory.
         source: The copy of the project.
         build: The build tree.
-        store: The longpole store, given to the CMake module and ``analyze``.
+        store: The longpole store, given to the CMake module and ``report``.
         prefix: The install prefix.
         sleep: The launcher's table of sleeps.
         report: The ``report.db`` the queries read.
@@ -133,28 +128,16 @@ def test_e2e(
     request: pytest.FixtureRequest,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The normalized outputs of one combination match its expected files."""
+    """The normalized answers of one combination match its expected file."""
     update = bool(request.config.getoption("--update-expected"))
     tools = _tools(combination)
     layout = Layout.under(tmp_path)
     _build(combination, tools, layout, monkeypatch)
     paths = _placeholders(tools, layout)
-    outputs: list[tuple[Path, str]] = []
-    if combination.expected is not None:
-        answers = _answers(combination, layout, capsys)
-        outputs.append((combination.expected, normalize_text(answers, paths)))
-    if combination.report is not None:
-        document = _analyzed(combination, layout)
-        capsys.readouterr()  # the report went to stdout too; a failure shows the diff instead
-        _check_cmake_version(combination, _json_cmake_version(document))
-        outputs.append((combination.report, normalize(document, paths)))
-    failures = [
-        failure
-        for expected, text in outputs
-        if (failure := _check(expected, text, combination.id, update))
-    ]
-    if failures:
-        pytest.fail("\n\n".join(failures), pytrace=False)
+    answers = normalize_text(_answers(combination, layout, capsys), paths)
+    failure = _check(combination.expected, answers, combination.id, update)
+    if failure is not None:
+        pytest.fail(failure, pytrace=False)
 
 
 def _tools(combination: Combination) -> Tools:
@@ -289,21 +272,7 @@ def _query(report: Path, sql: str, capsys: pytest.CaptureFixture[str]) -> str:
     return captured.out
 
 
-def _analyzed(combination: Combination, layout: Layout) -> object:
-    """Analyze the build and return the parsed report document."""
-    store = str(layout.store)
-    analyze = ["analyze", "--store", store, "--top", "1000", "--output-format", "json"]
-    assert main(analyze) == 0
-    where = Store(layout.store)
-    return json.loads(where.report_path(where.find_build()).read_text(encoding="utf-8"))
-
-
-def _json_cmake_version(report: object) -> object:
-    header = cast(dict[str, dict[str, dict[str, object]]], report)["header"]
-    return header["tree"]["cmake_version"]
-
-
-def _check_cmake_version(combination: Combination, recorded: object) -> None:
+def _check_cmake_version(combination: Combination, recorded: str) -> None:
     """Fail unless the report names the combination's CMake; the expected files leave it out."""
     if recorded != combination.cmake:
         pytest.fail(

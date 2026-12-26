@@ -10,8 +10,7 @@ from longpole import core
 from longpole.database import Connection, Value
 from longpole.run import Run
 from tests.support.database import report_db, rows, with_sessions
-from tests.support.reports import sample_run
-from tests.support.runs import command, links, listed_test, run_of, target
+from tests.support.runs import command, links, listed_test, run_of, sample_run, target
 from tests.support.text import normalize
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))

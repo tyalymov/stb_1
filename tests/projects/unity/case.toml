@@ -40,11 +40,9 @@ cmake = "4.5.1"
 generator = ["Ninja", "Unix Makefiles"]
 compiler = ["gcc-14", "clang-19"]
 expected = "expected/{generator}-{compiler}.txt"
-report = "expected/{generator}-{compiler}.json"
 
 [[run]]
 cmake = "4.3.6"
 generator = "Ninja"
 compiler = "gcc-14"
 expected = "expected/{generator}-{compiler}.txt"
-report = "expected/{generator}-{compiler}.json"

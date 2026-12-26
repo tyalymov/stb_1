@@ -16,10 +16,10 @@ from tests.support.cmake import CMakeProject, clang_with_traces, recording_optio
 from tests.support.text import normalize
 
 
-def _records(store: Path, repo_root: Path | None = None) -> Run:
-    """The run ``analyze`` would read for the newest build of the store."""
+def _records(store: Path) -> Run:
+    """The run ``report`` would read for the newest build of the store."""
     where = Store(store)
-    return records.load(where, where.find_build(), repo_root=repo_root)
+    return records.load(where, where.find_build())
 
 
 @pytest.mark.cmake
@@ -62,11 +62,11 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_bin
     assert run.warnings == ()
 
 
-def _built(project: CMakeProject, store: Path, repo_root: Path | None = None) -> Run:
+def _built(project: CMakeProject, store: Path) -> Run:
     """Configure and build ``project`` into ``store`` and read the run of the build."""
     project.configure(*recording_options(store))
     project.build()
-    return _records(store, repo_root)
+    return _records(store)
 
 
 def _classified(run: Run) -> tuple[RootedPath, RootedPath, RootedPath]:
@@ -113,18 +113,4 @@ def test_a_build_directory_inside_the_source_tree_is_build(
         RootedPath(root="source", path="CMakeLists.txt"),
         RootedPath(root="build", path="hello"),
         RootedPath(root="source", path="hello.c"),
-    )
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_repo_root_moves_source_paths_of_a_real_build(tmp_path: Path, cmake_binary: Path) -> None:
-    """With a repo root above the project, source paths gain the project's directory name."""
-    project = make_project("workflow", tmp_path, cmake_binary)
-    run = _built(project, tmp_path / "store", tmp_path)
-    assert run.header.source_root == str(tmp_path.resolve())
-    assert _classified(run) == (
-        RootedPath(root="source", path="source/CMakeLists.txt"),
-        RootedPath(root="build", path="hello"),
-        RootedPath(root="source", path="source/hello.c"),
     )

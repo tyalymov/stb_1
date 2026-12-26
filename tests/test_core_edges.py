@@ -10,8 +10,7 @@ from pathlib import Path
 from longpole import core
 from longpole.database import Connection
 from tests.support.database import built, edge_facts, report_db, rows
-from tests.support.reports import sample_run
-from tests.support.runs import command, links, listed_test, run_of, target
+from tests.support.runs import command, links, listed_test, run_of, sample_run, target
 from tests.support.text import normalize
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))

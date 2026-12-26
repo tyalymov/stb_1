@@ -14,9 +14,8 @@ build does not change. There is no wrapper around it.
 It works through CMake's instrumentation API. CMake calls `longpole capture`
 after each configure, build, install and test run, and the callback copies
 what CMake recorded into the store before CMake deletes it. `longpole
-analyze` turns what is stored into a report, and `longpole export` draws the
-report for a terminal, a CI job summary or Perfetto. Plugins can add to
-the graph that `analyze` builds.
+report` turns what is stored into a SQLite file that `longpole query` and
+any SQLite client read. Plugins can add to the graph that `report` builds.
 
 ## Install
 
@@ -74,19 +73,8 @@ CMake prints where the store is:
 it to every later command, or they look in `./.longpole` and find nothing:
 
 ```sh
-longpole analyze --store build/.longpole
+longpole report build/.longpole
 ```
-
-Without `--store`, `analyze` in the source directory finds no build and
-writes a report that says so:
-
-```
-WARNING: no build recorded in .longpole
-longpole: wrote .longpole/reports/no-build/report.json: 6 sections
-```
-
-That report lands in `./.longpole` in the source directory. Delete that
-stray directory.
 
 These cache variables change what the module does:
 
@@ -120,7 +108,7 @@ after you upgrade longpole.
 
 A plain `ninja` or `make` in the build tree is recorded, but it reaches the
 store only when the next `cmake` or `ctest` command fires a hook. Until then
-`analyze` does not see it.
+`report` does not see it.
 
 ## From the store to a report
 
@@ -134,22 +122,15 @@ The store keeps one folder per configure of the tree, named by the configure's
 time, and under it the configure, each build, each test run and each install,
 named by the time they started.
 
-The pipeline is `capture → analyze → export`. CMake runs `capture` at every
+The pipeline is `capture → report → query`. CMake runs `capture` at every
 hook, and you run the other two:
 
 ```sh
-longpole analyze    # the newest build -> <key>/reports/<build>/report.json
+longpole report build/.longpole    # the newest build -> ./report.db
+longpole query report.db "SELECT build, cmake_version FROM meta"
 ```
 
-Add `--store build/.longpole` to each of them.
-
-`analyze` prints one status line on standard error:
-
-```
-longpole: wrote .longpole/2026-12-17_11-11-47.0685_5c1d2e/reports/2026-12-17_11-11-49.204/report.json: 6 sections
-```
-
-`analyze` takes the newest build in the store, the configure that generated
+`report` takes the newest build in the store, the configure that generated
 its build system, which supplies the target graph, and the test run and
 install that followed the build. It reads them, builds the graph and writes
 the report in one go; nothing is written in between. `export` takes the
@@ -206,7 +187,7 @@ the bound is well below the span, the build was waiting for cores or for an
 ordering that CMake does not record.
 
 A store with no build still gets a report, which says so and exits with 0,
-so `analyze` works in a CI job that recorded nothing.
+so `report` works in a CI job that recorded nothing.
 
 ## Plugins
 
@@ -226,8 +207,7 @@ matches from what was added so far. Write `--plugins=MASKS` when the list
 starts with `-`. `report` runs the `enrich` hook of each selected plugin.
 When a plugin fails, the report is still written without what the plugin
 added, and the command exits with 1
-([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)). `analyze` runs
-no plugins.
+([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
 
 ```sh
 longpole report build/.longpole --plugins clang                 # the core and clang
@@ -260,16 +240,15 @@ it. [docs/plugins.md](docs/plugins.md) says how to write one.
 longpole store                         # every configure key with its operations
 longpole store show latest             # one operation: hook, host, labels, warnings
 longpole store prune --keep 5          # drop all but the 5 newest configure keys
-longpole store prune --build latest~1  # drop one build, its report, tests and installs
-longpole analyze --build latest~1      # the report of the build before the last
-longpole analyze --output-format json  # the report as JSON
+longpole store prune --build latest~1  # drop one build, its tests and installs
+longpole report build/.longpole --build latest~1  # the report of the build before the last
 ```
 
 An operation is named by `latest`, `latest~N`, `label:<name>`, its id as
 `store show` prints it (`<key>/build/<start>`), or a prefix of its UTC start
 such as `2026-12-20_19-46`; a configure by its id (`<key>/configure`) or a
 prefix of its key.
-`analyze --build` and the argument of `export` take a build the same way.
+`report --build` takes a build the same way.
 `store prune --key` takes `latest`, `latest~N` or a prefix of a key.
 
 ## What the store holds
@@ -281,13 +260,11 @@ the target graph comes from. Next to them are the list of the tree's tests
 (from `ctest`) and, per operation, a manifest with what is only knowable at
 capture time: the hook, the machine, your labels and warnings about files that
 could not be copied. The callback copies and stops. Parsing happens later, in
-`analyze`. The layout is described in
+`report`. The layout is described in
 [docs/store-format.md](docs/store-format.md). Besides the copies, `capture`
-writes the manifests, the test listings and a `tree.json` per configure key,
-and `analyze` writes the report of each build it reads, under its configure
-key: [docs/report-format.md](docs/report-format.md). What `analyze` reads out of
-a build, and the graph the core builds, stay in memory;
-[docs/graph.md](docs/graph.md) describes them.
+writes the manifests, the test listings and a `tree.json` per configure key.
+Reports do not live in the store: `report` writes them where `--output` says.
+[docs/graph.md](docs/graph.md) describes the graph the core builds.
 
 ## Limits
 

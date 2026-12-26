@@ -16,7 +16,8 @@ steps = ["configure", "build"]
 cmake = "4.4.5"
 generator = "Ninja"
 compiler = "gcc-14"
-report = "expected/report.json"
+queries = ["meta"]
+expected = "expected/answers.txt"
 """
 
 
@@ -41,9 +42,9 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     assert combination.fails == frozenset()
     assert (combination.configure, combination.sleep) == ((), {})
     assert (combination.build, combination.launcher) == ((), None)
-    assert combination.report == tmp_path / "chain" / "expected" / "report.json"
+    assert combination.expected == tmp_path / "chain" / "expected" / "answers.txt"
     assert combination.label is None
-    assert (combination.expected, combination.queries, combination.plugins) == (None, (), "")
+    assert ([query.name for query in combination.queries], combination.plugins) == (["meta"], "")
 
 
 def test_a_run_is_the_product_of_its_axes_and_fills_the_templates(tmp_path: Path) -> None:
@@ -60,9 +61,8 @@ configure = ["-DTOP=1"]
 cmake = ["4.3.6", "4.4.5"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
-report = "expected/cmake{cmake}-{generator}-{compiler}.json"
 queries = ["meta"]
-expected = "expected/chain.txt"
+expected = "expected/cmake{cmake}-{generator}-{compiler}.txt"
 [[run]]
 label = "clang-plugin"
 cmake = "4.5.1"
@@ -83,19 +83,17 @@ expected = "expected/{label}.txt"
         "chain-cmake4.5.1-ninja-clang19-clang-plugin",
     ]
     expected = tmp_path / "chain" / "expected"
-    assert combinations[1].report == expected / "cmake4.3.6-unix-makefiles-clang19.json"
-    assert {c.expected for c in combinations[:4]} == {expected / "chain.txt"}
+    assert combinations[1].expected == expected / "cmake4.3.6-unix-makefiles-clang19.txt"
     assert combinations[0].configure == ("-DTOP=1",)
     assert combinations[0].sleep == {"a.c.o": 100}
     plugin = combinations[4]
     assert plugin.configure == ("-DCMAKE_C_FLAGS=-ftime-trace",)
     assert plugin.plugins == "clang"
     assert plugin.expected == expected / "clang-plugin.txt"
-    assert plugin.report is None
 
 
 def test_a_run_asks_its_queries_and_names_the_plugins_of_the_report(tmp_path: Path) -> None:
-    """A project's own query wins over a shared one of the same name; a run may skip analyze."""
+    """A project's own query wins over a shared one of the same name; templates may be shared."""
     path = _write(
         tmp_path,
         "chain",
@@ -116,19 +114,19 @@ expected = "expected/{generator}.txt"
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = "clang-19"
-queries = []
-report = "expected/{cmake}.json"
+queries = ["meta"]
+expected = "expected/{generator}.txt"
 """,
     )
-    queried, analyzed = load_case(path)
+    queried, other = load_case(path)
     assert [query.name for query in queried.queries] == ["meta", "critical_path", "readers"]
     meta, critical_path, readers = (query.sql for query in queried.queries)
     assert (meta, readers) == ("SELECT generator FROM meta", "SELECT 1")
     assert critical_path == (SHARED_QUERIES / "critical_path.sql").read_text(encoding="utf-8")
     assert queried.expected == tmp_path / "chain" / "expected" / "ninja.txt"
-    assert (queried.plugins, queried.report) == ("clang", None)
-    assert (analyzed.queries, analyzed.expected, analyzed.plugins) == ((), None, "")
-    assert analyzed.report == tmp_path / "chain" / "expected" / "4.5.1.json"
+    assert queried.plugins == "clang"
+    assert ([query.name for query in other.queries], other.plugins) == (["meta"], "")
+    assert other.expected == queried.expected
 
 
 def test_a_run_names_the_steps_that_fail(tmp_path: Path) -> None:
@@ -162,7 +160,8 @@ def test_a_project_without_a_compiler_leaves_it_out_of_the_id(tmp_path: Path) ->
 steps = ["configure", "test"]
 cmake = "4.4.5"
 generator = "Ninja"
-report = "expected/report.json"
+queries = ["meta"]
+expected = "expected/answers.txt"
 """,
     )
     (combination,) = load_case(path)
@@ -175,27 +174,20 @@ report = "expected/report.json"
     [
         pytest.param(("", "colour = 1\n"), r"unknown keys \['colour'\] at the top level", id="top"),
         pytest.param(("[[run]]\n", "[[run]]\nlaunch = []\n"), r"run 1: unknown keys", id="run"),
-        pytest.param(("report.json", "{arch}.json"), r"unknown placeholder \{arch\}", id="field"),
-        pytest.param(("report.json", "{label}.json"), r"\{label\} in .*no label", id="no-label"),
+        pytest.param(("answers.txt", "{arch}.txt"), r"unknown placeholder \{arch\}", id="field"),
+        pytest.param(("answers.txt", "{label}.txt"), r"\{label\} in .*no label", id="no-label"),
         pytest.param(('"4.4.5"', '"4.4"'), r"bad cmake \['4.4'\]", id="version"),
         pytest.param(('"4.4.5"', "[]"), r"cmake must not be an empty list", id="empty-axis"),
         pytest.param(('"Ninja"', '"Xcode"'), r"bad generator \['Xcode'\]", id="generator"),
         pytest.param(('"gcc-14"', '"gcc14"'), r"bad compiler \['gcc14'\]", id="compiler"),
         pytest.param(('"build"]', '"bulid"]'), r"unknown steps \['bulid'\]", id="step"),
         pytest.param(
-            ('report = "expected/report.json"\n', ""),
-            r"needs expected, report or both",
-            id="output",
+            ('expected = "expected/answers.txt"\n', ""), r"expected is required", id="no-expected"
         ),
+        pytest.param(('["meta"]', "[]"), r"queries must name at least one query", id="no-queries"),
+        pytest.param(('["meta"]', '["mtea"]'), r"unknown query 'mtea'; known: \[", id="query"),
         pytest.param(
-            ("report", "expected"), r"expected and a non-empty queries go together", id="no-queries"
-        ),
-        pytest.param(
-            ("", 'queries = ["meta"]\n'), r"expected and a non-empty queries", id="no-expected"
-        ),
-        pytest.param(("", 'queries = ["mtea"]\n'), r"unknown query 'mtea'; known: \[", id="query"),
-        pytest.param(
-            ("", 'queries = ["meta", "meta"]\n'), r"queries names \['meta'\] more", id="twice"
+            ('["meta"]', '["meta", "meta"]'), r"queries names \['meta'\] more", id="twice"
         ),
         pytest.param(
             ("[[run]]", "[query.x]\nsql = ''\n[[run]]"), r"query\.x needs sql", id="no-sql"

@@ -5,10 +5,10 @@
 # 300 ms in both builds, because the launcher sleeps before ccache runs,
 # and app links for 300 ms.
 #
-# The store keeps all three builds, and `report` and `analyze` take the
-# newest, so report.db holds the warm build alone. compiles_through_ccache
-# pins that ccache is in each compile command, and slowest_sources the
-# order a.c, b.c, main.c. Nothing can show a cache hit: the queries select
+# The store keeps all three builds, and `report` takes the newest, so
+# report.db holds the warm build alone. compiles_through_ccache pins that
+# ccache is in each compile command, and slowest_sources the order a.c,
+# b.c, main.c. Nothing can show a cache hit: the queries select
 # no time, and longpole does not know whether ccache took an object from
 # the cache or compiled it.
 steps = ["configure", "build", "clean", "build"]
@@ -37,4 +37,3 @@ cmake = ["4.3.6", "4.5.1"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
 expected = "expected/{generator}.txt"
-report = "expected/{generator}.json"
