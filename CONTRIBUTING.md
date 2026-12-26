@@ -204,8 +204,8 @@ table after every table it refers to; a test checks the order.
 
 The rest of the code writes with `execute` and `executemany` on the
 connection, in SQL that avoids what only SQLite has. Parameters are `?`
-placeholders with a tuple of values, never named ones, which fewer engines take. A change of engine
-should be a change of `database.py` alone. A set operation of the graph,
+placeholders with a tuple of values, never named ones, which fewer engines
+take. A change of engine should be a change of `database.py` alone. A set operation of the graph,
 such as an edge for each source a compile read, is one
 `INSERT ... SELECT`. Procedural work stays in Python and writes its rows
 with one `executemany`: the grouping of commands into actions, the

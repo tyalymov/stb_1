@@ -27,8 +27,8 @@ or a target lists it as a generated source. Its size stays in
 ``command_outputs``, one per writer.
 
 Warnings with source ``graph``: a custom command that names a target the run
-lacks or that several targets share, a file that two actions write, and a test
-that ran but is not in the test listing.
+lacks, a file that two actions write, and a test that ran but is not in the
+test listing.
 
 Example, the compile ``build:1`` of ``a.c`` for target ``a`` (``a::@1``),
 which wrote ``a.o``:
