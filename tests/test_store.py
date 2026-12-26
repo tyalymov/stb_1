@@ -18,6 +18,7 @@ from longpole.model import Manifest, Tree
 from longpole.store import (
     Operation,
     OperationKind,
+    Pruned,
     Store,
     configure_key,
     key_time,
@@ -355,7 +356,7 @@ def test_pruning_a_build_takes_its_tests_and_installs(tmp_path: Path) -> None:
 
 
 def test_two_pruned_builds_of_one_key_each_take_their_own_window(tmp_path: Path) -> None:
-    """Windows are chosen before deleting, so the older build does not take the newer's test."""
+    """Two builds beyond the count go, each with its own test run; the newest build stays."""
     store = Store(tmp_path / "store")
     first = _write(store, KEY_A, "build", START + 1000)
     first_test = _write(store, KEY_A, "test", START + 2000)
@@ -365,6 +366,41 @@ def test_two_pruned_builds_of_one_key_each_take_their_own_window(tmp_path: Path)
     pruned = store.prune(keep_builds=1, older_than=KEEP_KEYS)
     assert pruned.deleted == (first.id, first_test.id, second.id, second_test.id)
     assert store.operations() == [third]
+
+
+def test_pruning_keeps_an_other_operation_in_the_window_of_a_pruned_build(
+    tmp_path: Path,
+) -> None:
+    """Only test runs and installs go with a build; an ``other`` operation stays."""
+    store = Store(tmp_path / "store")
+    first = _write(store, KEY_A, "build", START + 1000)
+    other = _write(store, KEY_A, "other", START + 2000)
+    second = _write(store, KEY_A, "build", START + 5000)
+    pruned = store.prune(keep_builds=1, older_than=KEEP_KEYS)
+    assert pruned.deleted == (first.id,)
+    assert store.operations() == [other, second]
+
+
+def test_pruning_keeps_a_test_run_before_the_first_build(tmp_path: Path) -> None:
+    """A test run in no build's window stays, even when every build goes."""
+    store = Store(tmp_path / "store")
+    configure = _write(store, KEY_A, "configure", START)
+    test = _write(store, KEY_A, "test", START + 500)
+    build = _write(store, KEY_A, "build", START + 1000)
+    pruned = store.prune(keep_builds=0, older_than=KEEP_KEYS)
+    assert pruned.deleted == (build.id,)
+    assert store.operations() == [configure, test]
+
+
+def test_pruning_keeps_a_recent_key_with_only_a_configure(tmp_path: Path) -> None:
+    """A key of an hour ago with no build is within the age and has no build to count."""
+    store = Store(tmp_path / "store")
+    moment = datetime.now(UTC) - timedelta(hours=1)
+    key = configure_key(f"content/cmake-{moment:%Y-%m-%dT%H-%M-%S}-0000.json", Path("/c/build"))
+    configure = _write(store, key, "configure", int(moment.timestamp() * 1000))
+    pruned = store.prune(keep_builds=0, older_than=timedelta(days=30))
+    assert pruned == Pruned(deleted=(), failed=())
+    assert store.operations() == [configure]
 
 
 def test_a_key_a_capture_is_writing_into_is_left_alone(tmp_path: Path) -> None:
