@@ -339,7 +339,7 @@ class Store:
 
     def keys(self) -> list[str]:
         """Every configure key in the store, oldest first."""
-        if not self.root.is_dir():
+        if not self.root.exists():
             return []
         found = [
             path.name

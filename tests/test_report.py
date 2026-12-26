@@ -136,6 +136,18 @@ def test_an_empty_store_gets_a_report_without_a_build_that_says_so(
     assert f"no build recorded in {store}" in normalize(err)
 
 
+def test_a_file_passed_as_the_store_is_refused_and_left_alone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An earlier report given as the store must not be replaced by an empty one."""
+    path = tmp_path / "report.db"
+    assert _report(capsys, _store(tmp_path).root, "--output", str(path))[0] == 0
+    before = path.read_bytes()
+    code, out, err = _report(capsys, path, "--output", str(path))
+    assert code == 1 and not out and err
+    assert path.read_bytes() == before and _leftovers(tmp_path) == []
+
+
 def test_a_store_with_no_build_but_a_configure_says_so(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
