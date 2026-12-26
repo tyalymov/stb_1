@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -36,15 +36,6 @@ app = App(
 )
 
 
-@dataclass(frozen=True, kw_only=True)
-class _Key:
-    """One configure key of the listing and its operations, oldest first."""
-
-    key: str
-    tree: Tree | None
-    operations: list[tuple[Operation, Manifest]]
-
-
 @app.default
 def list_store(store: Path, /, *, output_format: Literal["text", "json"] = "text") -> int:
     """List the configure keys in the store, oldest first, with their operations.
@@ -58,23 +49,17 @@ def list_store(store: Path, /, *, output_format: Literal["text", "json"] = "text
         StoreFormatError: A manifest or a tree.json is malformed.
     """
     opened = Store(store)
-    if not opened.keys():
+    keys = opened.keys()
+    if not keys:
         log.warning("nothing in %s", opened.root)
     by_key: dict[str, list[tuple[Operation, Manifest]]] = {}
     for op in opened.operations():
         by_key.setdefault(op.key, []).append((op, opened.manifest(op)))
-    listing = [
-        _Key(
-            key=key,
-            tree=opened.tree(key),
-            operations=by_key.get(key, []),
-        )
-        for key in opened.keys()  # noqa: SIM118 -- a Store, not a dict
-    ]
+    entries = [(key, opened.tree(key), by_key.get(key, [])) for key in keys]
     if output_format == "json":
-        output.stdout(json.dumps([_key_document(entry) for entry in listing], indent=2))
-    elif listing:
-        output.stdout("\n".join(map(_key_lines, listing)))
+        output.stdout(json.dumps([_key_document(*entry) for entry in entries], indent=2))
+    elif entries:
+        output.stdout("\n".join(_key_lines(*entry) for entry in entries))
     return 0
 
 
@@ -113,15 +98,14 @@ def prune(
     return 1 if pruned.failed else 0
 
 
-def _key_lines(entry: _Key) -> str:
+def _key_lines(key: str, tree: Tree | None, operations: list[tuple[Operation, Manifest]]) -> str:
     """A key on one line with its tree, then one indented line per operation."""
-    tree = entry.tree
     if tree is None:
-        header = [entry.key, "(no tree.json)"]
+        header = [key, "(no tree.json)"]
     else:
-        header = [entry.key, tree.build_dir, tree.generator or "", tree.cmake_version or ""]
+        header = [key, tree.build_dir, tree.generator or "", tree.cmake_version or ""]
     lines = ["  ".join(field for field in header if field)]
-    for op, manifest in entry.operations:
+    for op, manifest in operations:
         count = len(op.snippet_paths())
         fields = [
             op.kind.ljust(len("configure")),
@@ -135,11 +119,13 @@ def _key_lines(entry: _Key) -> str:
     return "\n".join(lines)
 
 
-def _key_document(entry: _Key) -> dict[str, object]:
+def _key_document(
+    key: str, tree: Tree | None, operations: list[tuple[Operation, Manifest]]
+) -> dict[str, object]:
     """A key, its tree and its operations, for JSON."""
     return {
-        "key": entry.key,
-        "tree": asdict(entry.tree) if entry.tree is not None else None,
+        "key": key,
+        "tree": asdict(tree) if tree is not None else None,
         "operations": [
             {
                 "id": op.id,
@@ -149,6 +135,6 @@ def _key_document(entry: _Key) -> dict[str, object]:
                 "labels": manifest.labels,
                 "snippets": len(op.snippet_paths()),
             }
-            for op, manifest in entry.operations
+            for op, manifest in operations
         ],
     }
