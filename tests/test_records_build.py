@@ -19,7 +19,7 @@ from tests.support.text import normalize
 def _records(store: Path) -> Run:
     """The run ``report`` would read for the newest build of the store."""
     where = Store(store)
-    return records.load(where, where.find_build())
+    return records.load(where, where.find_build("latest"))
 
 
 @pytest.mark.cmake

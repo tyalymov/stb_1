@@ -59,7 +59,7 @@ def test_the_report_is_written_where_asked_and_its_path_printed(
 ) -> None:
     """By default ./report.db; stdout is the path alone."""
     store = _store(tmp_path)
-    build = store.find_build()
+    build = store.find_build("latest")
     assert build is not None
     monkeypatch.chdir(tmp_path)
     code, out, _ = _report(capsys, store.root)
@@ -109,7 +109,7 @@ def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
 ) -> None:
     """The store is broken and must be fixed or pruned; no report is written."""
     store = _store(tmp_path)
-    build = store.find_build()
+    build = store.find_build("latest")
     assert build is not None
     victim = build.snippet_paths()[1]
     victim.write_text("{broken", encoding="utf-8")

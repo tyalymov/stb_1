@@ -59,8 +59,8 @@ class StoreFormatError(LongpoleError):
 class UnknownReferenceError(LongpoleError):
     """A reference does not name exactly one stored operation or configure key.
 
-    Raised for a prefix that matches nothing or several of them, a
-    ``label:`` with no match, or ``latest`` in an empty store.
+    Raised for a prefix that matches nothing or several of them, or a
+    ``label:`` with no match.
     """
 
 

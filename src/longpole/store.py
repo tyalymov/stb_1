@@ -412,8 +412,8 @@ class Store:
         except (FieldError, FileNotFoundError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
-    def resolve_build(self, ref: str) -> Operation:
-        """Turn a reference into one build.
+    def find_build(self, ref: str) -> Operation | None:
+        """Turn a reference into one build; ``None`` only for ``latest`` in a store with no build.
 
         ``latest~N`` counts back from the newest, and ``label:<x>`` takes the newest build
         with that label. Anything else is the build's id (:attr:`Operation.id`, as ``store
@@ -424,6 +424,8 @@ class Store:
             StoreFormatError: ``label:`` met a manifest it cannot read.
         """
         found = self.operations(("build",))
+        if ref == "latest" and not found:
+            return None
         latest = _LATEST_PATTERN.match(ref)
         if latest:
             back = int(latest.group(1) or 0)
@@ -519,14 +521,3 @@ class Store:
                 else:
                     deleted.append(name)
         return Pruned(deleted=tuple(deleted), failed=tuple(failed))
-
-    def find_build(self, ref: str = "latest") -> Operation | None:
-        """The build a reference names; ``None`` only for ``latest`` in a store with no build.
-
-        Raises:
-            UnknownReferenceError: Nothing matches, or a prefix matches more than one build.
-            StoreFormatError: ``label:`` met a manifest it cannot read.
-        """
-        if ref == "latest" and not self.operations(("build",)):
-            return None
-        return self.resolve_build(ref)

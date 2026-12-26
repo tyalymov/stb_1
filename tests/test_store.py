@@ -183,11 +183,11 @@ def test_references_find_builds(tmp_path: Path) -> None:
     first = _write(store, KEY_A, "build", START + 1000, labels=("ci:7",))
     second = _write(store, KEY_A, "build", START + 1000)
     _write(store, KEY_A, "test", START + 5000)
-    assert store.resolve_build("latest") == second
-    assert store.resolve_build("latest~1") == first
-    assert store.resolve_build(operation_name(START + 1000)) == first, "a whole name is no prefix"
-    assert store.resolve_build(f"{operation_name(START + 1000)}-2") == second
-    assert store.resolve_build("label:ci:7") == first
+    assert store.find_build("latest") == second
+    assert store.find_build("latest~1") == first
+    assert store.find_build(operation_name(START + 1000)) == first, "a whole name is no prefix"
+    assert store.find_build(f"{operation_name(START + 1000)}-2") == second
+    assert store.find_build("label:ci:7") == first
 
 
 def test_a_build_id_is_a_reference(tmp_path: Path) -> None:
@@ -197,10 +197,10 @@ def test_a_build_id_is_a_reference(tmp_path: Path) -> None:
     first = _write(store, KEY_A, "build", START + 1000)
     second = _write(store, KEY_A, "build", START + 1000)
     for build in (first, second):
-        assert store.resolve_build(build.id) == build
+        assert store.find_build(build.id) == build
     message = f"no build matches {configure.id!r}"
     with pytest.raises(UnknownReferenceError, match=re.escape(message)):
-        store.resolve_build(configure.id)
+        store.find_build(configure.id)
 
 
 def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
@@ -208,18 +208,17 @@ def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "build", START)
     later = _write(store, KEY_A, "build", START + 1000)
-    assert store.resolve_build(operation_name(START + 1000)[:19]) == later, "a unique prefix"
+    assert store.find_build(operation_name(START + 1000)[:19]) == later, "a unique prefix"
     with pytest.raises(UnknownReferenceError, match="no build matches 'zzz'"):
-        store.resolve_build("zzz")
+        store.find_build("zzz")
     with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 2 build(s)")):
-        store.resolve_build("latest~2")
+        store.find_build("latest~2")
     with pytest.raises(UnknownReferenceError, match="no build labelled 'nope'"):
-        store.resolve_build("label:nope")
+        store.find_build("label:nope")
     prefix = operation_name(START)[:10]
     with pytest.raises(UnknownReferenceError, match=f"{prefix!r} is ambiguous"):
-        store.resolve_build(prefix)
-    with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 0 build(s)")):
-        Store(tmp_path / "empty").resolve_build("latest")
+        store.find_build(prefix)
+    assert Store(tmp_path / "empty").find_build("latest") is None
 
 
 def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
@@ -229,12 +228,13 @@ def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
     _write(store, KEY_B, "build", START)
     name = operation_name(START)
     with pytest.raises(UnknownReferenceError) as caught:
-        store.resolve_build(name)
+        store.find_build(name)
     message = normalize(str(caught.value))
     assert f"{name!r} is ambiguous" in message
     assert f"{KEY_A}/build/{name}" in message
     assert f"{KEY_B}/build/{name}" in message
-    assert store.resolve_build(f"{KEY_B}/build/{name}").key == KEY_B, "the id tells them apart"
+    told_apart = store.find_build(f"{KEY_B}/build/{name}")
+    assert told_apart is not None and told_apart.key == KEY_B, "the id tells them apart"
 
 
 def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> None:
