@@ -199,30 +199,14 @@ first operation of its key.
 
 The store grows with every build. Nothing deletes from it on its own:
 deleting data is something a person or a script asks for, with
-`longpole store prune`. Without options, prune keeps the store small. It
-deletes the keys with no operation in the last 30 days, and in every other
-key it keeps the 20 newest builds. A key is one build tree with one
-configuration. A CI runner that rebuilds one tree adds builds to
-one key, and a developer who switches branches adds keys, so prune needs
-both rules.
+`longpole store prune`. It has one rule, the age: everything that started
+longer than `--older-than AGE` ago goes. AGE is a number and a unit: `30m`,
+`12h` or `90d`, up to `36500d`. The default is `30d`.
 
-Prune has four rules, and they add up: it deletes everything that any rule
-names.
-
-| Option | Default | Deletes |
-|--------|---------|---------|
-| `--older-than AGE` | `30d` | Every key whose newest operation is older than AGE, as a whole. AGE is a number and a unit: `30m`, `12h` or `90d`, up to `36500d`. The time of the key itself counts as an operation. |
-| `--keep-builds N` | `20` | In every other key, the builds beyond the N newest. |
-| `--build REF` | none | The build named, in a key that stays. REF is `latest`, `latest~N`, `label:<name>`, the build's id or a prefix of its UTC start. The option may be repeated. |
-| `--key REF` | none | The key named, as a whole. REF is `latest`, `latest~N` or a prefix of the key. The option may be repeated. |
-
-So `store prune STORE --build X` deletes build X and also what the two
-default rules hit. A build goes with the test runs and installs of its
-window, the ones `report` would read with it. Left alone, they would fall
-into the window of the build before it. Configures stay, and so do the
-`other/` folders of a key that stays. Every reference is resolved before
-anything is deleted, so a reference that names no single build or key
-deletes nothing.
+The rule applies to each build, test run, install and `other/` folder on
+its own. A configure stays while its key holds something newer, because the
+newer operations ran on it. A key with nothing newer goes as a whole. The
+time of the key itself counts as an operation.
 
 Prune prints each deleted item as a path in the store, one per line, or a
 JSON list with `--output-format json`. It deletes key by key, oldest first.

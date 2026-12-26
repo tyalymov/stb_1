@@ -152,7 +152,7 @@ The rules behind that shape:
   module-level `app`.
 - A value the user must give is a positional argument without a default.
   An optional value is an `--option` with a real default, such as
-  `--keep-builds 20` or `--output ./report.db`. No default is `None` meaning "not
+  `--older-than 30d` or `--output ./report.db`. No default is `None` meaning "not
   given", so the code works with what it got and has no branch for a
   missing value. An empty list is a value too: a loop over it does
   nothing. An option that can have no real default does not exist.

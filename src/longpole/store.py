@@ -12,9 +12,9 @@ Every command that reads or writes a store gets its path as the first argument;
 nothing looks for it in the environment or the working directory.
 
 Builds are addressed by references: ``latest``, ``latest~N``,
-``label:<name>``, a build's id or a prefix of its name; keys by ``latest``,
-``latest~N`` or a prefix. Names are compared by the times they hold, never
-as strings (:func:`key_time`, :func:`operation_time`).
+``label:<name>``, a build's id or a prefix of its name. Names are compared by
+the times they hold, never as strings (:func:`key_time`,
+:func:`operation_time`).
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import os
 import re
 import shutil
 import uuid
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -200,48 +200,6 @@ class Pruned:
     failed: tuple[str, ...]
 
 
-def _pick(
-    ref: str,
-    names: Sequence[str],
-    labels: Callable[[int], tuple[str, ...]],
-    noun: str,
-    shown: Sequence[str] | None = None,
-) -> int:
-    """The position in ``names`` (oldest first) a reference names.
-
-    ``latest~N`` counts back from the newest, ``label:<x>`` takes the newest whose
-    ``labels`` hold ``x``, and anything else is a unique name or a unique prefix of one.
-    ``shown`` is what the ambiguity error lists for each name, where names can repeat;
-    the names themselves when ``None``.
-
-    Raises:
-        UnknownReferenceError: Nothing matches, or the name or prefix matches more than one.
-    """
-    latest = _LATEST_PATTERN.match(ref)
-    if latest:
-        back = int(latest.group(1) or 0)
-        if back >= len(names):
-            raise UnknownReferenceError(f"{ref}: the store has only {len(names)} {noun}(s)")
-        return len(names) - 1 - back
-    if ref.startswith("label:"):
-        wanted = ref[len("label:") :]
-        for position in reversed(range(len(names))):
-            if wanted in labels(position):
-                return position
-        raise UnknownReferenceError(f"no {noun} labelled {wanted!r}")
-    # A whole name wins over the longer names it is a prefix of, as ``x`` over ``x-2``; two
-    # trees that share a store can still have operations of one name.
-    matches = [position for position, name in enumerate(names) if name == ref] or [
-        position for position, name in enumerate(names) if name.startswith(ref)
-    ]
-    if len(matches) == 1:
-        return matches[0]
-    if not matches:
-        raise UnknownReferenceError(f"no {noun} matches {ref!r}")
-    listed = names if shown is None else shown
-    raise UnknownReferenceError(f"{ref!r} is ambiguous: {', '.join(listed[i] for i in matches)}")
-
-
 def _by_start(operation: Operation) -> tuple[datetime, str, str]:
     """Sort key of operations: start, then key and name for those that start together."""
     return (operation.started, operation.key, operation.name or "")
@@ -280,24 +238,6 @@ def _window(build: Operation, operations: Sequence[Operation]) -> list[Operation
         and build.started <= op.started
         and (closes is None or op.started < closes)
     ]
-
-
-def _doomed_operations(
-    operations: Sequence[Operation], keep_builds: int, named: Collection[str]
-) -> list[Operation]:
-    """The operations of one key, oldest first, that a prune deletes from a key it keeps.
-
-    The builds beyond the ``keep_builds`` newest go, and the builds ``named`` by id, each with
-    the test runs and installs of its window. Windows are taken from all of ``operations``,
-    so one build's window does not depend on another build that goes with it.
-    """
-    builds = [op for op in operations if op.kind == "build"]
-    beyond_count = {op.id for op in builds[: max(len(builds) - keep_builds, 0)]}
-    doomed: set[str] = set()
-    for build in builds:
-        if build.id in beyond_count or build.id in named:
-            doomed.update(op.id for op in (build, *_window(build, operations)))
-    return [op for op in operations if op.id in doomed]
 
 
 def _write_json(path: Path, document: object) -> None:
@@ -475,35 +415,37 @@ class Store:
     def resolve_build(self, ref: str) -> Operation:
         """Turn a reference into one build.
 
-        A reference is ``latest``, ``latest~N``, ``label:<x>``, the build's id
-        (:attr:`Operation.id`, as ``store`` and ``store prune`` print it), or its name or a
-        unique prefix of it.
+        ``latest~N`` counts back from the newest, and ``label:<x>`` takes the newest build
+        with that label. Anything else is the build's id (:attr:`Operation.id`, as ``store
+        prune`` prints it), or its name or a unique prefix of it.
 
         Raises:
             UnknownReferenceError: Nothing matches, or a prefix matches more than one build.
             StoreFormatError: ``label:`` met a manifest it cannot read.
         """
         found = self.operations(("build",))
-        by_id = next((op for op in found if op.id == ref), None)
-        if by_id is not None:
-            return by_id
-        position = _pick(
-            ref,
-            [op.path.name for op in found],
-            lambda i: self.manifest(found[i]).labels,
-            "build",
-            shown=[op.id for op in found],
-        )
-        return found[position]
-
-    def resolve_key(self, ref: str) -> str:
-        """Turn a reference into a configure key: ``latest``, ``latest~N`` or a key prefix.
-
-        Raises:
-            UnknownReferenceError: Nothing matches, or a prefix matches more than one key.
-        """
-        keys = self.keys()
-        return keys[_pick(ref, keys, lambda _: (), "configure key")]
+        latest = _LATEST_PATTERN.match(ref)
+        if latest:
+            back = int(latest.group(1) or 0)
+            if back >= len(found):
+                raise UnknownReferenceError(f"{ref}: the store has only {len(found)} build(s)")
+            return found[-1 - back]
+        if ref.startswith("label:"):
+            wanted = ref[len("label:") :]
+            for op in reversed(found):
+                if wanted in self.manifest(op).labels:
+                    return op
+            raise UnknownReferenceError(f"no build labelled {wanted!r}")
+        # A whole name wins over the longer names it is a prefix of, as ``x`` over ``x-2``; two
+        # trees that share a store can still have builds of one name.
+        matches = [op for op in found if ref in (op.id, op.path.name)] or [
+            op for op in found if op.path.name.startswith(ref)
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if not matches:
+            raise UnknownReferenceError(f"no build matches {ref!r}")
+        raise UnknownReferenceError(f"{ref!r} is ambiguous: {', '.join(op.id for op in matches)}")
 
     def pass_for(self, build: Operation) -> Pass:
         """The configure, test run and install that belong with a build.
@@ -534,22 +476,11 @@ class Store:
             install=installs[-1] if installs else None,
         )
 
-    def prune(
-        self,
-        *,
-        keep_builds: int,
-        older_than: timedelta,
-        builds: Sequence[Operation] = (),
-        keys: Sequence[str] = (),
-    ) -> Pruned:
-        """Delete everything any rule names, key by key, oldest key first.
+    def prune(self, older_than: timedelta) -> Pruned:
+        """Delete every operation older than ``older_than``, key by key, oldest key first.
 
-        A key goes whole when its newest operation is older than ``older_than`` or when
-        ``keys`` names it. In every other key, the builds beyond the ``keep_builds`` newest go,
-        and so do the ``builds`` named. A build takes the test runs and installs of its window
-        (:meth:`pass_for`): left alone, they would fall into the window of the build before it.
-        Configures stay. ``keep_builds`` must not be negative; the ``store prune`` command
-        refuses one.
+        A key with nothing newer goes whole. In every other key the configure stays, however
+        old it is: the newer operations ran on it.
 
         A key with a staging folder is left alone and reported: a capture is writing into it,
         or one was killed and left the folder behind. Only a person can tell which. A folder
@@ -559,16 +490,18 @@ class Store:
         for op in self.operations():
             by_key[op.key].append(op)
         floor = datetime.now(UTC) - older_than
-        named = {op.id for op in builds}
         deleted: list[str] = []
         failed: list[str] = []
         for key, operations in by_key.items():
             newest = max([key_time(key), *(op.started for op in operations)])
-            if key in keys or newest < floor:
+            if newest < floor:
                 doomed = {key: self.root / key}
             else:
-                chosen = _doomed_operations(operations, keep_builds, named)
-                doomed = {op.id: op.path for op in chosen}
+                doomed = {
+                    op.id: op.path
+                    for op in operations
+                    if op.kind != "configure" and op.started < floor
+                }
             if not doomed:
                 continue
             staging = sorted(path.name for path in (self.root / key).glob(".staging-*"))

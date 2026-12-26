@@ -188,7 +188,6 @@ def test_references_find_builds(tmp_path: Path) -> None:
     assert store.resolve_build(operation_name(START + 1000)) == first, "a whole name is no prefix"
     assert store.resolve_build(f"{operation_name(START + 1000)}-2") == second
     assert store.resolve_build("label:ci:7") == first
-    assert store.resolve_key("latest") == KEY_A
 
 
 def test_a_build_id_is_a_reference(tmp_path: Path) -> None:
@@ -221,8 +220,6 @@ def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
         store.resolve_build(prefix)
     with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 0 build(s)")):
         Store(tmp_path / "empty").resolve_build("latest")
-    with pytest.raises(UnknownReferenceError, match="no configure key matches '1999'"):
-        store.resolve_key("1999")
 
 
 def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
@@ -305,10 +302,6 @@ def test_a_pass_skips_a_test_listing_and_may_lack_a_configure(tmp_path: Path) ->
     assert found.test == test
 
 
-KEEP_KEYS = timedelta(days=36500)
-"""An age no key of a fixed sample date reaches."""
-
-
 def test_a_key_is_as_old_as_its_newest_operation(tmp_path: Path) -> None:
     """A key of an old configure with a build of an hour ago stays; a key all old goes whole."""
     store = Store(tmp_path / "store")
@@ -316,84 +309,33 @@ def test_a_key_is_as_old_as_its_newest_operation(tmp_path: Path) -> None:
     _write(store, KEY_A, "configure", START)
     _write(store, KEY_A, "build", recent)
     _write(store, KEY_B, "build", START + 3_600_500)
-    assert store.prune(keep_builds=20, older_than=timedelta(days=1)).deleted == (KEY_B,)
+    assert store.prune(timedelta(days=1)).deleted == (KEY_B,)
     assert store.keys() == [KEY_A]
 
 
-def test_pruning_takes_the_union_of_every_rule(tmp_path: Path) -> None:
-    """A named key, a named build and the builds beyond the count all go in one prune."""
+def test_pruning_deletes_each_old_operation_of_a_key_that_stays(tmp_path: Path) -> None:
+    """Every kind but the configure goes by its own start; what is newer than the age stays."""
     store = Store(tmp_path / "store")
+    recent = int(time.time() * 1000) - 3_600_000
     configure = _write(store, KEY_A, "configure", START)
-    first = _write(store, KEY_A, "build", START + 1000)
-    second = _write(store, KEY_A, "build", START + 2000)
-    third = _write(store, KEY_A, "build", START + 3000)
-    _write(store, KEY_B, "build", START + 3_600_500)
-    pruned = store.prune(keep_builds=2, older_than=KEEP_KEYS, builds=[third], keys=[KEY_B])
-    assert pruned.deleted == (first.id, third.id, KEY_B)
-    assert store.operations() == [configure, second]
-
-
-def test_pruning_a_build_takes_its_tests_and_installs(tmp_path: Path) -> None:
-    """What belongs to its pass goes with it, so the build before does not inherit it."""
-    store = Store(tmp_path / "store")
-    configure = _write(store, KEY_A, "configure", START)
-    first = _write(store, KEY_A, "build", START + 1000)
-    first_test = _write(store, KEY_A, "test", START + 2000)
-    build = _write(store, KEY_A, "build", START + 5000)
-    test = _write(store, KEY_A, "test", START + 6000)
-    install = _write(store, KEY_A, "install", START + 7000)
-    later = _write(store, KEY_A, "build", START + 9000)
-    later_test = _write(store, KEY_A, "test", START + 9500)
-    pruned = store.prune(keep_builds=20, older_than=KEEP_KEYS, builds=[build])
-    assert pruned.deleted == (build.id, test.id, install.id)
-    assert store.operations() == [configure, first, first_test, later, later_test]
-    assert store.pass_for(first).test == first_test
-
-
-def test_two_pruned_builds_of_one_key_each_take_their_own_window(tmp_path: Path) -> None:
-    """Two builds beyond the count go, each with its own test run; the newest build stays."""
-    store = Store(tmp_path / "store")
-    first = _write(store, KEY_A, "build", START + 1000)
-    first_test = _write(store, KEY_A, "test", START + 2000)
-    second = _write(store, KEY_A, "build", START + 5000)
-    second_test = _write(store, KEY_A, "test", START + 6000)
-    third = _write(store, KEY_A, "build", START + 9000)
-    pruned = store.prune(keep_builds=1, older_than=KEEP_KEYS)
-    assert pruned.deleted == (first.id, first_test.id, second.id, second_test.id)
-    assert store.operations() == [third]
-
-
-def test_pruning_keeps_an_other_operation_in_the_window_of_a_pruned_build(
-    tmp_path: Path,
-) -> None:
-    """Only test runs and installs go with a build; an ``other`` operation stays."""
-    store = Store(tmp_path / "store")
-    first = _write(store, KEY_A, "build", START + 1000)
-    other = _write(store, KEY_A, "other", START + 2000)
-    second = _write(store, KEY_A, "build", START + 5000)
-    pruned = store.prune(keep_builds=1, older_than=KEEP_KEYS)
-    assert pruned.deleted == (first.id,)
-    assert store.operations() == [other, second]
-
-
-def test_pruning_keeps_a_test_run_before_the_first_build(tmp_path: Path) -> None:
-    """A test run in no build's window stays, even when every build goes."""
-    store = Store(tmp_path / "store")
-    configure = _write(store, KEY_A, "configure", START)
-    test = _write(store, KEY_A, "test", START + 500)
     build = _write(store, KEY_A, "build", START + 1000)
-    pruned = store.prune(keep_builds=0, older_than=KEEP_KEYS)
-    assert pruned.deleted == (build.id,)
-    assert store.operations() == [configure, test]
+    test = _write(store, KEY_A, "test", START + 2000)
+    install = _write(store, KEY_A, "install", START + 3000)
+    other = _write(store, KEY_A, "other", START + 4000)
+    later = _write(store, KEY_A, "build", recent)
+    later_test = _write(store, KEY_A, "test", recent + 1000)
+    pruned = store.prune(timedelta(days=1))
+    assert pruned == Pruned(deleted=(build.id, test.id, install.id, other.id), failed=())
+    assert store.operations() == [configure, later, later_test]
 
 
 def test_pruning_keeps_a_recent_key_with_only_a_configure(tmp_path: Path) -> None:
-    """A key of an hour ago with no build is within the age and has no build to count."""
+    """A key of an hour ago is within the age, also with no build."""
     store = Store(tmp_path / "store")
     moment = datetime.now(UTC) - timedelta(hours=1)
     key = configure_key(f"content/cmake-{moment:%Y-%m-%dT%H-%M-%S}-0000.json", Path("/c/build"))
     configure = _write(store, key, "configure", int(moment.timestamp() * 1000))
-    pruned = store.prune(keep_builds=0, older_than=timedelta(days=30))
+    pruned = store.prune(timedelta(days=30))
     assert pruned == Pruned(deleted=(), failed=())
     assert store.operations() == [configure]
 
@@ -404,7 +346,7 @@ def test_a_key_a_capture_is_writing_into_is_left_alone(tmp_path: Path) -> None:
     busy = _write(store, KEY_A, "build", START)
     _write(store, KEY_B, "build", START + 3_600_500)
     (store.root / KEY_A / ".staging-0123").mkdir()
-    pruned = store.prune(keep_builds=20, older_than=timedelta(0))
+    pruned = store.prune(timedelta(0))
     assert pruned.deleted == (KEY_B,)
     assert pruned.failed == (
         f"{KEY_A}: left alone, .staging-0123 is there; a capture is writing into it,"
@@ -429,7 +371,7 @@ def test_a_folder_that_cannot_be_deleted_does_not_stop_the_prune(
 
     # The file system is the boundary here: a real refusal needs another user or a mount.
     monkeypatch.setattr(shutil, "rmtree", refuse_key_a)
-    pruned = store.prune(keep_builds=20, older_than=timedelta(0))
+    pruned = store.prune(timedelta(0))
     assert pruned.deleted == (KEY_B,)
     (failure,) = pruned.failed
     assert failure.startswith(f"{KEY_A}: ")

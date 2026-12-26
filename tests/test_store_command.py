@@ -107,10 +107,6 @@ def test_a_store_named_prune_is_listed_as_dot_slash_prune(
     assert "STORE requires an argument" in normalize(capsys.readouterr().err)
 
 
-OLDER_THAN_ANY_SAMPLE = ["--older-than", "36500d"]
-"""Arguments that keep every key of :func:`_store`: its dates are fixed, and 30d would hit them."""
-
-
 def _pass_at(
     store: Store,
     tree: Path,
@@ -126,16 +122,6 @@ def _pass_at(
         start_ms=int(moment.timestamp() * 1000) + offset_ms,
         content=f"content/cmake-{moment:%Y-%m-%dT%H-%M-%S}-0000.json",
     )
-
-
-def _builds(store: Store, tree: Path, moment: datetime, count: int) -> list[dict[str, str]]:
-    """One key: a configure, then ``count`` builds 100 s apart, each with its test run."""
-    first = _pass_at(store, tree, moment)
-    later = [
-        _pass_at(store, tree, moment, kinds=("build", "test"), offset_ms=100_000 * n)
-        for n in range(1, count)
-    ]
-    return [first, *later]
 
 
 def _old_key(store: Store, tmp_path: Path) -> dict[str, str]:
@@ -168,15 +154,6 @@ def test_the_default_age_is_30_days(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert store.keys() == [_key(kept["build"])]
 
 
-def test_the_default_count_is_20_builds(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Of 21 builds of a key, a bare prune deletes the oldest with its test run."""
-    store = Store(tmp_path / "store")
-    passes = _builds(store, tmp_path / "one", datetime.now(UTC) - timedelta(hours=1), 21)
-    assert main(["store", "prune", str(store.root)]) == 0
-    assert capsys.readouterr().out.splitlines() == [passes[0]["build"], passes[0]["test"]]
-    assert len(store.operations(("build",))) == 20
-
-
 def test_an_age_option_replaces_the_default(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -188,24 +165,23 @@ def test_an_age_option_replaces_the_default(
     assert store.keys() == []
 
 
-def test_keep_builds_deletes_the_older_builds_with_their_test_runs(
+def test_prune_deletes_old_operations_and_keeps_the_configure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """--keep-builds 1 leaves the configure and the newest build with its test run."""
+    """In a key still built, the old build and test run go; the configure and the new build stay."""
     store = Store(tmp_path / "store")
-    first, second, third = _builds(store, tmp_path / "one", datetime.now(UTC), 3)
-    assert main(["store", "prune", str(store.root), "--keep-builds", "1"]) == 0
-    assert capsys.readouterr().out.splitlines() == [
-        first["build"],
-        first["test"],
-        second["build"],
-        second["test"],
-    ]
-    assert [op.id for op in store.operations()] == [
-        first["configure"],
-        third["build"],
-        third["test"],
-    ]
+    now = datetime.now(UTC)
+    old = _pass_at(store, tmp_path / "one", now - timedelta(days=60))
+    new = _pass_at(
+        store,
+        tmp_path / "one",
+        now - timedelta(days=60),
+        kinds=("build",),
+        offset_ms=int(timedelta(days=59).total_seconds() * 1000),
+    )
+    assert main(["store", "prune", str(store.root)]) == 0
+    assert capsys.readouterr().out.splitlines() == [old["build"], old["test"]]
+    assert [op.id for op in store.operations()] == [old["configure"], new["build"]]
 
 
 def test_prune_prints_json_for_a_program(
@@ -213,50 +189,15 @@ def test_prune_prints_json_for_a_program(
 ) -> None:
     """The JSON form is the list of deleted store paths."""
     store, first, second = _store(tmp_path)
-    root = str(store.root)
-    arguments = ["--keep-builds", "0", *OLDER_THAN_ANY_SAMPLE, "--output-format", "json"]
-    assert main(["store", "prune", root, *arguments]) == 0
-    assert json.loads(capsys.readouterr().out) == [first["build"], first["test"], second["build"]]
-
-
-def test_keep_builds_counts_in_each_key(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Two keys of one build each keep their build under --keep-builds 1; 0 takes every build."""
-    store, first, second = _store(tmp_path)
-    root = str(store.root)
-    assert main(["store", "prune", root, "--keep-builds", "1", *OLDER_THAN_ANY_SAMPLE]) == 0
-    assert capsys.readouterr().out == ""
-    assert main(["store", "prune", root, "--keep-builds", "0", *OLDER_THAN_ANY_SAMPLE]) == 0
-    assert capsys.readouterr().out.splitlines() == [first["build"], first["test"], second["build"]]
-    assert [op.id for op in store.operations()] == [first["configure"], second["configure"]]
-
-
-def test_a_named_build_adds_to_the_default_rules(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """--build alone still deletes the old key: the rules add up, as the help says."""
-    store = Store(tmp_path / "store")
-    now = datetime.now(UTC)
-    old = _pass_at(store, tmp_path / "old", now - timedelta(days=60))
-    first, second, third = _builds(store, tmp_path / "fresh", now - timedelta(hours=1), 3)
-    assert main(["store", "prune", str(store.root), "--build", "latest~1"]) == 0
-    assert capsys.readouterr().out.splitlines() == [
-        _key(old["build"]),
-        second["build"],
-        second["test"],
-    ]
-    assert [op.id for op in store.operations()] == [
-        first["configure"],
-        first["build"],
-        first["test"],
-        third["build"],
-        third["test"],
-    ]
+    arguments = ["--older-than", "0m", "--output-format", "json"]
+    assert main(["store", "prune", str(store.root), *arguments]) == 0
+    assert json.loads(capsys.readouterr().out) == [_key(first["build"]), _key(second["build"])]
 
 
 def test_nothing_to_delete_prints_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A fresh key with one build is within every default; the output stays empty."""
+    """A fresh key is within the default age; the output stays empty."""
     store = Store(tmp_path / "store")
     _pass_at(store, tmp_path / "one", datetime.now(UTC))
     before = store.operations()
@@ -288,43 +229,9 @@ def test_prune_goes_on_past_a_key_in_use_and_exits_1(
     assert store.keys() == [_key(first["build"])]
 
 
-def test_prune_a_named_key(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """--key deletes the key it names, whole; the other key stays."""
-    store, first, second = _store(tmp_path)
-    root = str(store.root)
-    assert main(["store", "prune", root, "--key", "latest~1", *OLDER_THAN_ANY_SAMPLE]) == 0
-    assert capsys.readouterr().out.splitlines() == [_key(first["build"])]
-    assert store.keys() == [_key(second["build"])]
-
-
-def test_prune_a_build_with_its_tests(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """--build deletes one build and its test run; the rest of the key stays."""
-    store, first, _ = _store(tmp_path)
-    root = str(store.root)
-    assert main(["store", "prune", root, "--build", "label:ci:42", *OLDER_THAN_ANY_SAMPLE]) == 0
-    assert capsys.readouterr().out.splitlines() == [first["build"], first["test"]]
-    assert [op.id for op in store.operations() if op.key == _key(first["build"])] == [
-        first["configure"]
-    ]
-
-
-def test_prune_resolves_every_reference_before_deleting(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """One reference that names nothing stops the whole prune, the default rules too."""
-    store, _, _ = _store(tmp_path)
-    _old_key(store, tmp_path)
-    before = store.operations()
-    root = str(store.root)
-    assert main(["store", "prune", root, "--build", "latest", "--key", "nosuch"]) == 1
-    assert "no configure key matches 'nosuch'" in normalize(capsys.readouterr().err)
-    assert store.operations() == before
-
-
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
-        (["--keep-builds", "-1"], "--keep-builds must not be negative"),
         (["--older-than=-1d"], "'-1d' is not an age like 90m, 12h or 7d"),
         (["--older-than", "99999999d"], "'99999999d' is longer than 100 years"),
     ],
@@ -332,7 +239,7 @@ def test_prune_resolves_every_reference_before_deleting(
 def test_prune_refuses_a_value_out_of_range(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], message: str
 ) -> None:
-    """A negative count or age, or an age past the calendar, deletes nothing; exit code 1."""
+    """A negative age, or an age past the calendar, deletes nothing; exit code 1."""
     store, _, _ = _store(tmp_path)
     _old_key(store, tmp_path)
     before = store.operations()

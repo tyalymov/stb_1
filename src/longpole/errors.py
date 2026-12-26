@@ -14,7 +14,7 @@ class LongpoleError(Exception):
 
 
 class UsageError(LongpoleError):
-    """The arguments parsed but make no sense together, e.g. a negative ``--keep-builds``."""
+    """The arguments parsed but make no sense together, e.g. an empty mask in ``--plugins``."""
 
 
 class IndexFormatError(LongpoleError):

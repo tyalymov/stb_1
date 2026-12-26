@@ -1,9 +1,7 @@
 """``longpole store``: what the store holds, by configure key.
 
 Without an action the command lists the configure keys, oldest first, each
-with its operations. ``prune`` deletes old keys, the builds beyond the newest
-of each key with the test runs and installs that belong to them, and what it
-is told to delete.
+with its operations. ``prune`` deletes what is older than an age.
 """
 
 from __future__ import annotations
@@ -18,7 +16,6 @@ from typing import Annotated
 from cyclopts import App, Parameter, Token
 
 from longpole import output
-from longpole.errors import UsageError
 from longpole.model import Manifest, Tree
 from longpole.output import OutputFormat
 from longpole.store import Operation, Store
@@ -119,46 +116,28 @@ def prune(
     store: Path,
     /,
     *,
-    keep_builds: int = 20,
     older_than: Age = timedelta(days=30),
-    build: tuple[str, ...] = (),
-    key: tuple[str, ...] = (),
     output_format: Output = "text",
 ) -> int:
-    """Delete old keys, the builds beyond the newest of each key, and what is named.
+    """Delete what is older than an age.
 
-    The rules add up: --keep-builds and --older-than always apply, with their defaults when
-    not given, so 'store prune STORE --build X' also deletes what those defaults hit. A
-    build takes with it the test runs and installs that started after it and before the
-    next build of its key; configures stay. Every reference is resolved before anything is
-    deleted. What went is printed, one store path per line. A folder that cannot be
-    deleted, or a key with a .staging-* folder, is named on standard error and makes the
-    exit code 1; the prune goes on with the rest. A capture writes into that folder, and a
-    killed one leaves it behind: remove it when no capture runs.
+    Every build, test run and install that started longer than AGE ago goes. A configure
+    stays while its key holds something newer; a key with nothing newer goes whole. What
+    went is printed, one store path per line. A folder that cannot be deleted, or a key
+    with a .staging-* folder, is named on standard error and makes the exit code 1; the
+    prune goes on with the rest. A capture writes into that folder, and a killed one leaves
+    it behind: remove it when no capture runs.
 
     Args:
         store: Store to prune.
-        keep_builds: In every key, keep the N newest builds and delete the rest with their
-            test runs and installs (default: 20).
-        older_than: Delete keys whose newest operation is older than AGE, such as 90d, 12h
-            or 30m, up to 36500d (default: 30d).
-        build: Delete a build with its test runs and installs: latest, latest~N,
-            label:<name>, its id or a prefix of its UTC start; may be repeated.
-        key: Delete a whole key: latest, latest~N or a prefix of it; may be repeated.
+        older_than: Delete what is older than AGE, such as 90d, 12h or 30m, up to 36500d
+            (default: 30d).
         output_format: text, or json for a program.
-
-    Raises:
-        UsageError: --keep-builds is negative.
-        UnknownReferenceError: A reference names no single build or key.
     """
-    if keep_builds < 0:
-        raise UsageError("store prune: --keep-builds must not be negative")
     opened = Store(store)
-    builds = [opened.resolve_build(ref) for ref in build]
-    keys = [opened.resolve_key(ref) for ref in key]
     if not opened.keys():
         log.warning("nothing in %s", opened.root)
-    pruned = opened.prune(keep_builds=keep_builds, older_than=older_than, builds=builds, keys=keys)
+    pruned = opened.prune(older_than)
     output.result(list(pruned.deleted), output_format, text="\n".join)
     for failure in pruned.failed:
         log.warning("not deleted: %s", failure)

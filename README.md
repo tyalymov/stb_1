@@ -299,19 +299,15 @@ $ longpole store build/.longpole
 Labels follow the snippet count. `--output-format json` gives the same
 listing to a program, which can filter it by label.
 
-Only `longpole store prune` deletes from the store. Without options it
-deletes the keys with no operation in the last 30 days (`--older-than`),
-and in every other key it keeps the 20 newest builds (`--keep-builds`).
-`--build` and `--key` delete what they name. The rules add up, so
-`--build X` also applies the defaults. Prune prints each path it deleted:
+Only `longpole store prune` deletes from the store. It deletes what is older
+than `--older-than`, 30 days by default, and prints each path it deleted:
 
 ```console
-$ longpole store prune build/.longpole --build latest
-2026-12-26_09-35-19.0631_182231/build/2026-12-26_09-35-19.740
+$ longpole store prune build/.longpole --older-than 12h
+2026-12-26_09-35-19.0631_182231
 ```
 
-[docs/store-format.md](docs/store-format.md#pruning) describes every rule
-and what goes with a build.
+[docs/store-format.md](docs/store-format.md#pruning) says what stays.
 
 The store holds the files CMake wrote, unchanged and sorted by configure.
 These are the snippets of each configure, build, test run and install, and

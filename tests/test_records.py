@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from dataclasses import replace
-from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -132,11 +132,12 @@ def test_a_store_without_a_build_gives_an_empty_run_with_a_warning(tmp_path: Pat
     assert f"no build recorded in {store}" in normalize(warning)
 
 
-def test_a_key_left_empty_by_a_prune_is_not_a_recorded_operation(tmp_path: Path) -> None:
-    """A key folder whose only build was pruned holds no operation, so the plain warning stands."""
+def test_a_key_without_operations_is_not_a_recorded_operation(tmp_path: Path) -> None:
+    """A key folder whose only build was removed holds no operation: the plain warning stands."""
     _pass(tmp_path, kinds=("build",))
     store = Store(tmp_path / "store")
-    store.prune(keep_builds=0, older_than=timedelta(days=36500))
+    (build,) = store.operations()
+    shutil.rmtree(build.path)
     (warning,) = _records(store).warnings
     warning = normalize(warning)
     assert f"no build recorded in {store.root}" in warning
