@@ -140,7 +140,7 @@ def prune(
     pruned = opened.prune(older_than)
     output.result(list(pruned.deleted), output_format, text="\n".join)
     for failure in pruned.failed:
-        log.warning("not deleted: %s", failure)
+        log.error("not deleted: %s", failure)
     log.info("deleted %d item(s) from %s", len(pruned.deleted), store)
     return 1 if pruned.failed else 0
 

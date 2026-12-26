@@ -222,7 +222,8 @@ def test_prune_goes_on_past_a_key_in_use_and_exits_1(
     """A key a capture writes into stays and is named; the other old key goes and is printed."""
     store, first, second = _store(tmp_path)
     (store.root / _key(first["build"]) / ".staging-0123").mkdir()
-    assert main(["store", "prune", str(store.root), "--older-than", "0m"]) == 1
+    arguments = ["--log-level", "error", "store", "prune", str(store.root), "--older-than", "0m"]
+    assert main(arguments) == 1
     captured = capsys.readouterr()
     assert captured.out.splitlines() == [_key(second["build"])]
     assert f"not deleted: {_key(first['build'])}: left alone, .staging-" in normalize(captured.err)
