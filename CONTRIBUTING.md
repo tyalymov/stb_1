@@ -136,10 +136,10 @@ The rules behind that shape:
   from a test.
 - Each command lives in its own file under `longpole/commands/` and is a
   plain function: its signature is its command line. Parameters before `/`
-  are positional arguments, parameters after `*` are `--options`, the
-  annotations give the types, the defaults make them optional, and the
-  `Args:` section of its docstring is the help text, with the docstring's
-  first paragraphs as the command's description. A command with actions of
+  are positional arguments, and parameters after `*` are `--options`. The
+  annotations give the types, and the defaults make them optional. The
+  `Args:` section of its docstring is the help text, and the docstring's
+  first paragraphs are the command's description. A command with actions of
   its own (`store prune`) is a cyclopts `App` whose default
   function handles the bare command. An option that several actions of
   one command share, such as `--output-format` of `store` and
@@ -150,6 +150,12 @@ The rules behind that shape:
   working directory to fill one in. Every command that reads a store takes
   it as its first argument. `cli.py` registers the commands on the
   module-level `app`.
+- A value the user must give is a positional argument without a default.
+  An optional value is an `--option` with a real default, such as
+  `--keep-builds 20` or `--output ./report.db`. No default is `None` meaning "not
+  given", so the code works with what it got and has no branch for a
+  missing value. An empty list is a value too: a loop over it does
+  nothing. An option that can have no real default does not exist.
 - Errors are a small hierarchy under `LongpoleError`. Low-level exceptions
   are wrapped at the layer boundary with a message a user can act on. `main`
   does not tell them apart: every exception is one `ERROR:` line on stderr
@@ -159,7 +165,7 @@ The rules behind that shape:
   A test compares the two, with the help rendered at a fixed width so the
   text does not depend on the terminal; `scripts/sync-cli-help.py`
   regenerates the docstring after a help string changes. When a command or
-  an option changes, update the command list in `README.md` too.
+  an option changes, update `README.md` too.
 
 ## Logging and output
 
@@ -172,41 +178,87 @@ The output layer is `longpole/output.py`: `output.stdout(text)` for
 results, `output.stderr(text)` for messages to the person at the terminal.
 ruff's `T20` rule flags `print` anywhere in the package.
 
+## The report database
+
+`report.db` is a SQLite file, and
+[`src/longpole/schema.sql`](src/longpole/schema.sql) creates its tables.
+[docs/schema.md](docs/schema.md) describes them and the principles behind
+them. A change to the schema follows those principles. In short, a fact is
+written once and the graph refers to it. Each list and each enumeration is
+a table. Every rule that SQL can state is a constraint of the schema, and
+Python does not check it again. Write the comment of a new table or column inside
+its `CREATE TABLE`, so a client reads it from `sqlite_master`. Put a new
+table after every table it refers to; a test checks the order.
+
+`src/longpole/database.py` is the one module of the package that imports
+`sqlite3`. Everything SQLite needs beyond portable SQL is there:
+
+- `create` and `open_read_only` open a report. Every connection switches
+  on foreign keys, which SQLite checks only when asked.
+- `transaction` and `savepoint` are the only way to group writes. The
+  connection runs with `isolation_level=None`, so Python opens no
+  transaction by itself.
+- `read` runs one statement that may only read, under an authorizer. The
+  `query` command and the plugins read through it.
+- `IntegrityError` and the other error types are aliases, so no other
+  module imports `sqlite3`.
+
+The rest of the code writes with `execute` and `executemany` on the
+connection, in SQL that avoids what only SQLite has. A change of engine
+should be a change of `database.py` alone. A set operation of the graph,
+such as an edge for each source a compile read, is one
+`INSERT ... SELECT`. Procedural work stays in Python and writes its rows
+with one `executemany`: the grouping of commands into actions, the
+schedule, a plugin. The facts, the graph of the core and the schedule each
+run in one transaction, and each plugin runs in a savepoint.
+
 ## Plugins
 
 How a plugin is written and registered is in [docs/plugins.md](docs/plugins.md).
 These are the rules for plugins in this repository.
 
 - The core is no plugin. It is plain code in `src/longpole/core/`, one module
-  per step. `core.build` calls them in a fixed order written in code, and
-  nothing registers them. A new step is a module and a call in the order.
+  per step. `pipeline.write_report` runs the steps in a fixed order written
+  in code: the facts, `core.build`, the plugins, then `schedule.add_waits`.
+  Nothing registers them. A new step is a module and a call in the order.
 - There are no built-in plugins. The ids `core` and `core.*` are reserved
   for longpole itself; the registry ignores an installed package that
   claims one.
 - A plugin in this repository, like `clang`, is a package
   under `src/longpole/plugins/`. It is registered in the entry points of
   `pyproject.toml` and chosen by a mask.
-- A plugin talks to longpole only through its context. By convention a plugin
-  never imports another plugin.
-- A plugin fills the model through its `enrich` hook and writes no section
-  of the report. When a core step changes what it adds, change its row in
-  the core steps tables of `docs/graph.md` too.
+- A plugin talks to longpole only through its `EnrichContext`
+  (`src/longpole/plugins/api.py`). It reads with SQL through `rows` and
+  writes through the methods of the context, which record it as the author
+  of what it writes. It never gets the connection, because the schema
+  cannot stop a writer from changing what the core wrote. By convention a
+  plugin never imports another plugin.
+- A plugin runs inside a savepoint. When it fails, everything it wrote is
+  rolled back, and its row in `plugins` says why. When a core step changes
+  what it adds, change its rows in the tables of `docs/graph.md` too.
+- longpole imports a plugin only when a mask selects it, so an installed
+  package that is broken cannot hurt a report that does not select it.
+  Keep it that way: nothing outside `plugins/registry.py` imports a plugin
+  module. `tests/test_registry.py` and `tests/test_clang_plugin.py` check
+  it.
 
 ## File formats
 
-- The one file the stages write is `report.db`. Its schema is
-  `src/longpole/schema.sql`, and `tests/test_database.py` pins its
-  constraints. The graph in it is described for plugin authors in
-  `docs/graph.md`.
+- `report` writes one file, `report.db`. Its schema is
+  `src/longpole/schema.sql`, and `docs/schema.md` describes it.
+  `tests/test_database.py` pins its constraints, and `tests/test_report.py`
+  checks the rules the writers keep on a built report.
 - Every format and protocol stays at version 1 until the first release:
   `STORE_FORMAT_VERSION`, `SCHEMA_VERSION`, `PLUGIN_API_VERSION` and
   `MODULE_PROTOCOL`. Nobody holds data of an older
-  layout yet, so a breaking change before the release keeps the number.
+  layout yet, so a breaking change before the release keeps the number,
+  and there is no migration code.
 - After the release, a change to `schema.sql` raises `SCHEMA_VERSION`. A
   reader refuses another version.
 - The store layout is described in `docs/store-format.md`. Its version is
   `STORE_FORMAT_VERSION` in `longpole/model.py`; `longpole/store.py` is the
-  only module that knows the layout.
+  only module that knows the layout. The store holds only what `capture`
+  wrote; a report never goes into it.
 - The vendored CMake schemas in `src/longpole/cmake/schemas/` are refreshed
   with `scripts/refresh-schemas.sh`, which also records the CMake tag.
 
@@ -215,8 +267,10 @@ These are the rules for plugins in this repository.
 - Integration tests go through `main`: call `main([...])` with `tmp_path`
   and `capsys`, then assert on the exit code and the captured output. No
   subprocesses for our own code.
-- Unit tests cover the pure functions: section steps and parsers take a model
-  and return a result, without touching the file system.
+- Unit tests cover the parsers, which take a document and return a model
+  without touching the file system, and the steps of the report. A test of
+  a step writes a hand-made run into a report database in `tmp_path`, runs
+  the step and asserts on the rows with SQL.
 - Test projects under `tests/projects/` are real CMake projects, configured,
   built and tested with real CMake versions.
 - Behaviour of CMake that the documentation does not spell out is pinned
@@ -251,6 +305,10 @@ Helpers in `tests/support/`:
   through the real callback code; `sample_pass` records a whole pass.
 - `runs.py`: hand-made runs for tests of the facts, the core and the
   plugins, and `sample_run`, a small chain build with its sessions.
+- `database.py`: a report database made from a run, with the facts
+  (`report_db`) or after the core (`built`), and `rows`, which reads it.
+- `text.py`: `normalize`, the text of a tool's output without its line
+  breaks and runs of spaces, for assertions with `in`.
 - `plugins.py`: `Probe`, an enrich plugin made in the test, and
   `install_plugin`, which installs a test plugin package onto `sys.path`.
 - `schemas.py`: checks a document against the vendored CMake schemas.
@@ -275,8 +333,21 @@ generator and compiler, and its id says so, as in
 `chain-cmake4.3.6-ninja-gcc14`. The test copies the project to its own
 temp directory and builds it with the CMake module, which the configure
 includes through `CMAKE_PROJECT_TOP_LEVEL_INCLUDES`, so the project stays
-as written. Then it runs `report`, asks `report.db` the queries of the
-case, normalizes the answers and compares them with the expected file.
+as written. Then it runs `report` and asks `report.db` the queries of the
+case through `longpole query --output-format csv`. It joins the answers as
+`-- <name>` blocks, normalizes them and compares them with the expected
+file.
+
+The e2e test checks the report with queries and their expected answers,
+not with a dump of the whole database. A query states what it checks: the
+actions of each target, who reads a file, the order of the critical path.
+Its answer leaves out times, sizes and versions, so it is the same on every
+run. A query that sorts by time selects no time, and the sleeps of the
+launcher keep its order apart (see
+[Why the answers are stable](#why-the-answers-are-stable)). The queries
+every project can ask are in `tests/e2e/queries/<name>.sql`, each with a
+comment that says what it pins. A query of one project only is a
+`[query.<name>]` table in its `case.toml`.
 
 ### Adding a project
 
@@ -305,12 +376,13 @@ Keys at the top level are defaults for every `[[run]]`. In a run,
 `cmake`, `generator` and `compiler` are axes. An axis with a list expands
 to one combination per value. `queries` names what each combination asks
 `report.db`, and `expected` names the file of its expected answers, as a
-template relative to the project. Several combinations
+template relative to the project. A name in `queries` is the project's own
+`[query.<name>]`, or else `tests/e2e/queries/<name>.sql`. Several combinations
 may share one file. The docstring of `tests/e2e/cases.py` lists every key.
 Write the `case.toml`, then run `make update-expected` and read every
 new expected file before you commit it.
 
-### Why the reports are stable
+### Why the answers are stable
 
 Every build runs on one job, and so does CTest. `tests/e2e/launcher.py`
 is the compiler and linker launcher of every e2e build. It sleeps the
@@ -324,9 +396,11 @@ only 100 ms apart. The tests of `with_tests` sleep 0.1, 0.3, 0.5 and
 0.2 s, and some custom commands of `chain` and `fanout` are 0.1 s apart.
 They held in every measured run. If one of them flakes, make the gaps
 wider or mask the value. Never lower the number of workers.
-`tests/e2e/normalize.py` then replaces what changes from run to run with
-placeholders, such as paths, times, sizes and versions. Its
-docstring lists every rule and why it is there.
+The queries select no times, sizes or versions. `tests/e2e/normalize.py`
+then replaces the two things that still change from run to run with
+placeholders: the paths of the temp directory and the tools, and the File
+API hashes in action keys. Its docstring lists the rules and why they are
+there.
 
 ### Updating expected files
 
@@ -342,8 +416,12 @@ code --diff tests/projects/chain/expected/ninja.txt \
 ```
 
 When the change is right, `make update-expected` rewrites every expected
-file from a new run. It runs the matrix on one worker, so it can see two
-combinations that share a file but disagree. That takes about 9 minutes.
+file from a new run. It runs `pytest -m e2e --update-expected`, which
+writes the expected files instead of comparing them. It runs the matrix on
+one worker, and `--update-expected` refuses `-n`, so it can see two
+combinations that share a file but disagree. To rewrite the files of one
+project, run `uv run pytest -m e2e --update-expected -k <project>` in
+`make shell`. That takes about 9 minutes.
 Read the git diff before you commit.
 
 ## Comments and text
