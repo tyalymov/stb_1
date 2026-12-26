@@ -22,7 +22,7 @@ from cyclopts import Parameter
 from longpole import records
 from longpole.output import stderr, stdout
 from longpole.pipeline import write_report
-from longpole.plugins import engine
+from longpole.plugins import registry
 from longpole.store import Store
 
 PluginMasks = Annotated[
@@ -73,7 +73,7 @@ def report(
         StoreFormatError: A manifest of the build's operations is malformed.
         OSError: The report cannot be written.
     """
-    chosen = engine.select(plugins)
+    chosen = registry.select(plugins)
     where = Store(store)
     run = records.load(where, where.find_build(build))
     statuses = write_report(run, chosen, output)

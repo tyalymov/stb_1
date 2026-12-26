@@ -22,7 +22,7 @@ you select it.
    $ longpole report build/.longpole --plugins clang
    ```
 
-`report` runs the plugin in the enrich stage
+`report` calls its `enrich` hook
 ([../plugins.md](../plugins.md#enrich)). When it fails, nothing it added is
 kept ([../plugins.md](../plugins.md#when-a-plugin-fails)).
 

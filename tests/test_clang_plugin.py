@@ -245,7 +245,7 @@ def test_clang_is_found_through_the_package_entry_point() -> None:
 def test_selecting_no_plugin_does_not_import_the_plugin() -> None:
     """An empty ``--plugins`` leaves ``longpole.plugins.clang`` out of ``sys.modules``."""
     code = (
-        "import sys; from longpole.plugins import engine; engine.select(''); "
+        "import sys; from longpole.plugins import registry; registry.select(''); "
         "sys.exit(1 if 'longpole.plugins.clang' in sys.modules else 0)"
     )
     assert subprocess.run([sys.executable, "-I", "-c", code], check=False).returncode == 0

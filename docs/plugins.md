@@ -188,7 +188,6 @@ Here the plugin `acme.bad` adds a `reads` edge from `hdr.h` to the compile of
 
 ```console
 $ longpole report store --plugins acme.bad
-ERROR: acme.bad failed in enrich: PluginError: plugin acme.bad: add_edge('reads', 8, 2) was refused: its reason is a Reason with at least one fact
 report.db
 longpole: acme.bad failed: PluginError: plugin acme.bad: add_edge('reads', 8, 2) was refused: its reason is a Reason with at least one fact
 ```

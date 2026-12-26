@@ -17,7 +17,7 @@ from longpole.commands.options import DEFAULT_STORE, Age, Output, StorePath
 from longpole.errors import UsageError
 from longpole.model import Manifest, Tree
 from longpole.store import COMPILE_TRACE, CTEST, FILEAPI, Operation, Store
-from longpole.tables import render, table
+from longpole.tables import pairs
 
 log = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ def show(
         ("compile traces", str(traces)),
         ("longpole", manifest.tool_version),
     ]
-    lines = [render(table(("", ""), rows, show_header=False))]
+    lines = [pairs(rows)]
     lines += [f"warning: {text}" for text in manifest.warnings]
     document = {
         "id": op.id,

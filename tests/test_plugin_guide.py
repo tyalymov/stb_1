@@ -19,7 +19,7 @@ from longpole.cli import main
 from longpole.database import Value
 from longpole.errors import PluginError
 from longpole.pipeline import write_report
-from longpole.plugins import engine
+from longpole.plugins import registry
 from longpole.plugins.api import EnrichContext, Reason
 from longpole.store import Store
 from tests.support.captures import sample_pass
@@ -91,7 +91,7 @@ def test_the_guides_example_writes_ext_and_a_note(
 ) -> None:
     """Every compile gets its time in ext; only the one over the limit gets a note."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
-    plugins = engine.select("acme.slow")
+    plugins = registry.select("acme.slow")
     run = run_of(
         command("build:1", "compile", duration=30, target="a", source="a.c", outputs=("a.o",)),
         command("build:2", "compile", duration=5, target="a", source="b.c", outputs=("b.o",)),

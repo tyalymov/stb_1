@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from longpole.errors import PluginError, UsageError
-from longpole.plugins import engine, registry
+from longpole.plugins import registry
 from tests.support.plugins import install_plugin, plugin_source
 from tests.support.text import normalize
 
@@ -28,7 +28,7 @@ def _install(
 
 
 def _ids(masks: str) -> list[str]:
-    return [plugin.id for plugin in engine.select(masks)]
+    return [plugin.id for plugin in registry.select(masks)]
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(

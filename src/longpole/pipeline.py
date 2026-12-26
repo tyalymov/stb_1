@@ -52,7 +52,7 @@ def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> tuple[Plu
     step of the facts or of the core raises, the temporary file is removed,
     ``output`` is as it was, and the error goes on. Each warning of the graph
     and the schedule is logged; reading the store logs its own warnings and
-    the plugin engine those of plugins.
+    :func:`_run_plugin` those of plugins.
 
     Raises:
         OSError: The directory of ``output`` cannot be written.
@@ -103,7 +103,8 @@ def _run_plugin(
     Raising, exiting or returning anything but a tuple of strings marks the
     plugin failed: one plugin failing must not stop the others. The
     ``plugins`` row is written first, since the nodes and edges the plugin
-    makes point at it as their author. Warnings and the failure are logged.
+    makes point at it as their author. Its warnings are logged; ``report``
+    prints the failure.
     """
     add_plugin_row(conn, plugin.id, plugin.version)
     context = EnrichContext(plugin.id, conn, roots=roots, traces=traces)
@@ -127,8 +128,6 @@ def _run_plugin(
     )
     for warning in warnings:
         log.warning("%s: %s", plugin.id, warning)
-    if message is not None:
-        log.error("%s failed in enrich: %s", plugin.id, message)
     with database.transaction(conn):
         conn.execute(
             "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE name = ?",
