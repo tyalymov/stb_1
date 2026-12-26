@@ -2,8 +2,8 @@
 
 longpole records what CMake writes with `longpole capture`, the callback.
 The `report` command reads what was recorded for one build and writes
-`report.db`, a SQLite database: first the facts of the build, then the
-execution graph of the core, then the waits. All of that is the core, and it
+`report.db`, a SQLite database. It writes the facts of the build first, then
+the execution graph of the core, then the waits. All of that is the core, and it
 runs every time. `report` calls the `enrich` method of each selected plugin
 after the graph of the core and before the waits. A plugin adds to the graph
 what it knows of the build: nodes, edges, attributes of the model, notes and
@@ -94,6 +94,13 @@ adds its own part. The waits come after the last plugin. So a plugin sees no
 `waited_for` edges, and the schedule takes the edges of every plugin into
 account when it adds them.
 
+Before the hook runs, `report` writes the row of the plugin in the table
+`plugins`, because the nodes and edges the plugin makes refer to it as
+their author. Until the hook ends, the row says `failed` with the message
+"did not finish". Then the row gets the real status, the time the hook
+took in `elapsed_ms` and, for a failure, the error. The report is renamed
+into place only when it is complete, so no reader sees the placeholder.
+
 The context reads the report:
 
 | Call | What it gives |
@@ -104,15 +111,19 @@ The context reads the report:
 | `trace(command)` | The compile trace the store keeps for the command with this key, such as `build:3`, or `None`. Open the file yourself. |
 
 Nodes and edges are rows of `nodes` and `edges`, and the calls that write
-take and return their ids. Read the graph with SQL: the actions are in
-`actions`, their commands in `commands` (`commands.action_id`), the files in
-`files` with their paths in `paths`, the kind of a read in `edge_reads`.
+take and return their ids. Read the graph with SQL. The actions are in
+`actions`, and their commands in `commands` (`commands.action_id`). The
+files are in `files` with their paths in `paths`, and the kind of a read is
+in `edge_reads` ([schema.md](schema.md)).
 
 #### What a plugin writes
 
 A plugin adds to the graph and never removes anything. It uses only the node
-and edge types of the model ([graph.md](graph.md#the-execution-graph)), and
-writes through these calls:
+and edge types of the model ([graph.md](graph.md#the-graph)). It writes only
+through the calls of the context below, and never gets the connection. The
+schema refuses a wrong row, but it cannot tell a plugin's write from the
+core's, so a plugin with the connection could change what the core
+recorded. The calls:
 
 | Call | What it does |
 |------|--------------|
@@ -131,9 +142,11 @@ name only one test has) or `session:<kind>`.
 
 The context records the plugin as the author of each node and edge it makes.
 A plugin cannot change what the core recorded, write the `ext` entry of
-another plugin, or add waits. Every call is atomic. When a call breaks a rule,
-of the schema or one the context checks, it raises `PluginError` that names
-the call, and the report is as it was before the call. For example:
+another plugin, or add waits. Every call is atomic: it runs its statements
+inside a savepoint of its own. When a call breaks a rule, of the schema or
+one the context checks, the savepoint rolls back. The call then raises
+`PluginError` that names the call, and the report is as it was before the
+call. For example:
 
 - `add_action`: no commands, a command the report does not have or that an
   action already has, commands of two sessions, a key that does not start
@@ -175,11 +188,13 @@ anything other than a tuple of strings. A call of the context that is refused
 raises `PluginError`, so it fails the plugin unless the plugin catches it.
 longpole then does this:
 
-- It drops everything the plugin wrote. The plugin runs inside a savepoint,
-  and `report` rolls it back. So the plugins after it and the waits see the
-  report as if it had not been selected.
-- It marks the plugin `failed` in the table `plugins`, with the error, and
-  the other plugins go on.
+- It drops everything the plugin wrote. The whole hook runs inside a
+  savepoint, and `report` rolls it back to the state before the hook. So
+  the plugins after it and the waits see the report as if it had not been
+  selected. The check of the returned value runs inside the savepoint too,
+  so a hook that returns something other than warnings leaves nothing.
+- It marks the plugin `failed` in the table `plugins`, with the error as
+  `<exception type>: <message>`, and the other plugins go on.
 - `report` still writes the report.
 - The command exits with 1.
 
@@ -307,4 +322,5 @@ too.
 
 - [plugins/clang.md](plugins/clang.md): a plugin from this repository.
 - [store-format.md](store-format.md): what capture writes.
-- [graph.md](graph.md): the run and the graph, their ids, and the edge rules.
+- [graph.md](graph.md): how the graph is made, its keys, and the edge rules.
+- [schema.md](schema.md): the tables of `report.db`.

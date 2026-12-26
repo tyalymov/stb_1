@@ -88,9 +88,14 @@ does not find that writer, and the compile waits by the target rule only.
 Clang writes an include only when it took longer than
 `-ftime-trace-granularity`, 500 microseconds by default. With the default, a
 small project often has few include events or none. In the project above,
-the default leaves no include of `hdr.h`, which takes a few microseconds, so
-the wait stays on the target rule and the plugin warns that the traces hold
-no include events. Lower the value to see more headers.
+the default leaves no include of `hdr.h`, which takes a few microseconds.
+The wait then stays on the target rule, and the plugin warns that the
+traces hold no include events. Lower the value to see more headers.
+
+The hint needs include time in the traces. Some traces of a small project
+have no include total at all, and then the plugin adds no header and gives
+no warning. If a build with `-ftime-trace` shows no `discovered` reads,
+lower the value anyway.
 
 `-ftime-trace-granularity=0` keeps every include, and every header a compile
 read gets a `reads` edge. In the project above, the compile of `main.c`
@@ -101,14 +106,15 @@ a single target.
 ## Warnings
 
 The plugin returns warnings, which go to the table `warnings` of `report.db`
-with the plugin, and to standard error. It fails only on its own bugs. These give a warning:
+with the source `plugin`, and to standard error. It fails only on its own bugs. These give a warning:
 
 - a trace that cannot be used: a missing file, bad JSON, another format;
 - a trace whose command belongs to no compile action, and a second trace of
   one compile;
 - a relative header path when the compile has no directory to join it to;
 - no trace at all, or include time in the traces but no include events.
-  The warnings say what to change:
+  A trace with no include time gives no warning. The warnings say what to
+  change:
 
   ```text
   no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; the CMake module already asks for compileTrace
