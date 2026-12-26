@@ -39,7 +39,7 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     )
     assert combination.steps == ("configure", "build")
     assert combination.fails == frozenset()
-    assert (combination.configure, combination.analyze, combination.sleep) == ((), (), {})
+    assert (combination.configure, combination.sleep) == ((), {})
     assert (combination.build, combination.launcher) == ((), None)
     assert combination.report == tmp_path / "chain" / "expected" / "report.json"
     assert combination.label is None
@@ -69,8 +69,9 @@ cmake = "4.5.1"
 generator = "Ninja"
 compiler = "clang-19"
 configure = ["-DCMAKE_C_FLAGS=-ftime-trace"]
-analyze = ["--plugins", "clang"]
-report = "expected/{label}.json"
+plugins = "clang"
+queries = ["meta"]
+expected = "expected/{label}.txt"
 """,
     )
     combinations = load_case(path)
@@ -88,9 +89,9 @@ report = "expected/{label}.json"
     assert combinations[0].sleep == {"a.c.o": 100}
     plugin = combinations[4]
     assert plugin.configure == ("-DCMAKE_C_FLAGS=-ftime-trace",)
-    assert plugin.analyze == ("--plugins", "clang")
-    assert plugin.report == expected / "clang-plugin.json"
-    assert plugin.expected is None
+    assert plugin.plugins == "clang"
+    assert plugin.expected == expected / "clang-plugin.txt"
+    assert plugin.report is None
 
 
 def test_a_run_asks_its_queries_and_names_the_plugins_of_the_report(tmp_path: Path) -> None:

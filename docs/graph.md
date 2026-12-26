@@ -1,9 +1,8 @@
 # The run and the execution graph
 
 `longpole analyze` reads one build and the operations that belong with it from
-the store into a run. The core builds the execution graph over the run, the
-selected plugins add to the graph, and the core analyses it and writes the
-report. All of this happens in memory: nothing but the report is written to
+the store into a run. The core builds the execution graph over the run,
+analyses it and writes the report. All of this happens in memory: nothing but the report is written to
 disk. This page describes the run and the graph, which is also what a plugin
 sees. The Python types are in `longpole.run` (the run) and
 `longpole.graphtypes` (the graph); how a plugin reaches them is in
@@ -15,14 +14,12 @@ sees. The Python types are in `longpole.run` (the run) and
 |-------|------|--------------|
 | capture | `longpole capture` | CMake runs it at every instrumentation hook. It stores the snippets, the compile traces, the File API reply and the test listing ([store-format.md](store-format.md)). |
 | graph | `longpole.records`, `longpole.core.graph` | `analyze` reads a run from the store, and the core turns its facts into the graph of actions, targets and files ([Core steps](#core-steps)). |
-| enrich | the `enrich` hook of each plugin | Each plugin chosen with `--plugins` adds nodes, edges and attributes of the model ([plugins.md](plugins.md#enrich)). The default chooses none. |
 | analyze | `longpole.core.analysis` | The core adds the waits ([Waits](#waits)) and computes the sections of the report. |
 | report | `longpole.report` | `analyze` stores the report as `report.json` in the store ([report-format.md](report-format.md)). |
 
-The core runs every time, in a fixed order, and `--plugins` cannot leave a
-part of it out. In `analyze`, plugins run in the enrich stage only, between
-the graph and the analysis. In what order they run and what each one sees is
-in [plugins.md](plugins.md#enrich).
+The core runs every time, in a fixed order. `analyze` runs no plugins:
+they run in `longpole report`, over the report database, between the graph
+and the waits ([plugins.md](plugins.md#enrich)).
 
 ## The run
 
@@ -159,11 +156,11 @@ Some of the fields of an action in detail:
   most once; empty by default.
 
 An action node holds only what its commands measured. Relations are edges.
-After a node is made, a plugin can change two things on it besides its own
-`ext` entry ([plugins.md](plugins.md#what-a-plugin-writes)). With `set_action` it sets an
-action's `outcome`, `placement` and `phases`, for what the commands alone do
-not show, such as a cache hit or remote execution. With `set_note` it sets the
-`note` of any node or edge.
+In `report.db`, a plugin can change two things on a node besides its own
+`ext` entry ([plugins.md](plugins.md#what-a-plugin-writes)). With `set_action`
+it sets an action's `outcome`, `placement` and `phases`, for what the
+commands alone do not show, such as a cache hit or remote execution. With
+`set_node_note` and `set_edge_note` it sets the `note` of any node or edge.
 
 Commands that wrap other commands make no action: `configure`, `generate`,
 `build`, `cmakeBuild`, `cmakeInstall` and `ctest`. They stay in `commands`.
@@ -381,6 +378,6 @@ logged. Each starts with the part of the core that gave it:
 An error in a core step is a bug of longpole. `analyze` stops, logs the error,
 writes no report and exits with 1.
 
-A plugin returns its own warnings from `enrich`, and they go to its entry in
-the report's `plugins`. A plugin that fails leaves nothing in the graph
+A plugin returns its own warnings from `enrich`, and `longpole report` keeps
+them in `report.db`. A plugin that fails leaves nothing in the graph
 ([plugins.md](plugins.md#when-a-plugin-fails)).

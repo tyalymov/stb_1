@@ -16,7 +16,6 @@ from longpole.report import REPORT_FILE, read_report
 from longpole.store import Store
 from tests.support.captures import START_MS, sample_pass
 from tests.support.cmake import CMakeProject, recording_options
-from tests.support.plugins import install_plugin
 from tests.support.reports import validate_report
 from tests.support.text import normalize
 
@@ -80,18 +79,7 @@ def test_the_report_is_written_under_the_key_valid_and_named_in_one_line(
     assert (report.header.build, report.header.key) == (build.name, build.key)
     assert report.header.build_dir == os.path.realpath(tmp_path / "src" / "build")
     assert out == ""
-    assert f"wrote {path}: 6 sections, 0 plugins not ok" in normalize(err)
-
-
-def test_every_selected_plugin_with_the_enrich_hook_gets_one_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Each enrich plugin is listed once; the core is not listed."""
-    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=_PROBE)
-    store = _store(tmp_path)
-    assert _analyze(capsys, "--store", str(store.root), "--plugins=acme.probe")[0] == 0
-    ids = [status.id for status in read_report(_report_path(store)).plugins]
-    assert ids == ["acme.probe"]
+    assert f"wrote {path}: 6 sections" in normalize(err)
 
 
 def test_json_output_is_the_report_document(
@@ -181,46 +169,6 @@ def test_a_failed_core_step_stops_analyze_and_writes_no_report(
     assert not _report_path(store).exists()
 
 
-def test_a_failed_plugin_is_not_ok_and_the_report_keeps_every_core_section(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The failure gets its own line and the count in the status line."""
-    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.boom", source=_BOOM)
-    store = _store(tmp_path)
-    code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.boom")
-    assert code == 1
-    err = normalize(err)
-    assert out == ""
-    assert "acme.boom failed" in err
-    assert "1 plugin not ok" in err
-    assert set(read_report(_report_path(store)).sections) == SECTIONS
-    validate_report(_report_path(store))
-
-
-def test_the_core_needs_no_plugin(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """With no plugin selected, the core alone writes every core section."""
-    store = _store(tmp_path)
-    code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.none")
-    assert code == 0, err
-    report = read_report(_report_path(store))
-    assert report.plugins == ()
-    assert set(report.sections) == SECTIONS
-
-
-def test_without_plugins_no_plugin_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """--plugins is empty by default: an installed plugin, clang included, waits to be chosen.
-
-    The plugin fails in its hook, so had it run, the exit code would be 1.
-    """
-    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.loud", source=_LOUD)
-    store = _store(tmp_path)
-    code, _, err = _analyze(capsys, "--store", str(store.root))
-    assert code == 0, err
-    assert read_report(_report_path(store)).plugins == ()
-
-
 def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -234,90 +182,6 @@ def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
     assert code == 1 and not out.strip()
     assert f"snippet file {victim}" in normalize(err)
     assert not _report_path(store).exists()
-
-
-_PROBE = """
-from longpole.graphtypes import ResourceNode
-
-class Probe:
-    id = "acme.probe"
-    version = "1.0"
-    api_version = 1
-
-    def enrich(self, ctx):
-        action = next(n for n in ctx.nodes("action") if n.kind == "compile")
-        ctx.set_ext(action.id, {"seen": True})
-        ctx.add_node(ResourceNode(id="resource:acme.probe"))
-        seen = ctx.ext(action.id, "acme.probe")
-        return (f"saw {dict(seen)} and {[n.id for n in ctx.nodes('resource')]}",)
-
-PLUGIN = Probe()
-"""
-
-_BAD_TYPE = """
-from longpole.graphtypes import Reason
-
-class Bad:
-    id = "acme.bad"
-    version = "1.0"
-    api_version = 1
-
-    def enrich(self, ctx):
-        action = next(n for n in ctx.nodes("action") if n.kind == "compile")
-        ctx.set_ext(action.id, {"seen": True})
-        why = Reason(text="t", facts=(f"command:{action.commands[0]}",))
-        ctx.add_edge("thing", action.id, action.id, origin="measured", reason=why)
-        return ()
-
-PLUGIN = Bad()
-"""
-
-_LOUD = """
-class Loud:
-    id = "acme.loud"
-    version = "1.0"
-    api_version = 1
-
-    def enrich(self, ctx):
-        raise RuntimeError("enrich ran")
-
-PLUGIN = Loud()
-"""
-
-_BOOM = """
-class Boom:
-    id = "acme.boom"
-    version = "1.0"
-    api_version = 1
-
-    def enrich(self, ctx):
-        raise RuntimeError("boom")
-
-PLUGIN = Boom()
-"""
-
-
-def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A plugin reads back what it added; a refused write fails only that plugin, whole."""
-    site = tmp_path / "site"
-    install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
-    install_plugin(site, monkeypatch, plugin_id="acme.bad", source=_BAD_TYPE)
-    store = _store(tmp_path)
-    code, _, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.*")
-    report = read_report(_report_path(store))
-    assert code == 1
-    assert "acme.bad added an edge of type 'thing'" in normalize(err)
-    assert {s.id: s.status for s in report.plugins if s.id.startswith("acme.")} == {
-        "acme.bad": "failed",
-        "acme.probe": "ok",
-    }
-    probe = next(s for s in report.plugins if s.id == "acme.probe")
-    assert len(probe.warnings) == 1
-    seen = normalize(probe.warnings[0])
-    assert "{'seen': True}" in seen and "['resource:acme.probe']" in seen
-    assert set(report.sections) == SECTIONS
 
 
 def test_an_empty_store_gets_a_report_that_says_so(

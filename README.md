@@ -82,7 +82,7 @@ writes a report that says so:
 
 ```
 WARNING: no build recorded in .longpole
-longpole: wrote .longpole/reports/no-build/report.json: 6 sections, 0 plugins not ok
+longpole: wrote .longpole/reports/no-build/report.json: 6 sections
 ```
 
 That report lands in `./.longpole` in the source directory. Delete that
@@ -146,7 +146,7 @@ Add `--store build/.longpole` to each of them.
 `analyze` prints one status line on standard error:
 
 ```
-longpole: wrote .longpole/2026-12-17_11-11-47.0685_5c1d2e/reports/2026-12-17_11-11-49.204/report.json: 6 sections, 0 plugins not ok
+longpole: wrote .longpole/2026-12-17_11-11-47.0685_5c1d2e/reports/2026-12-17_11-11-49.204/report.json: 6 sections
 ```
 
 `analyze` takes the newest build in the store, the configure that generated
@@ -205,36 +205,33 @@ cores the machine has, the build cannot finish before that chain does. When
 the bound is well below the span, the build was waiting for cores or for an
 ordering that CMake does not record.
 
-When a plugin fails, the report is still written without what the plugin
-added, and the command exits with 1
-([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
-
 A store with no build still gets a report, which says so and exits with 0,
 so `analyze` works in a CI job that recorded nothing.
 
 ## Plugins
 
-The core of longpole always runs. It builds the execution graph of a build,
-adds the waits and writes the six sections of the report. Plugins add to the
-graph in between. What ships with longpole:
+The core of longpole always runs. In `longpole report` it writes the facts
+of a build and the execution graph into `report.db`, and adds the waits.
+Plugins add to the graph in between. What ships with longpole:
 
 | Part | What it does | How it runs |
 |------|--------------|-------------|
-| core graph steps | build the execution graph from the run | always, in `analyze` |
-| core analysis steps | add the waits and write `core.summary`, `core.critical_path`, `core.utilization`, `core.sizes`, `core.tests`, `core.timeline` | always, in `analyze` |
-| built-in exporters: `core.terminal`, `core.markdown`, `core.perfetto` | draw the report | always, in `export` and in `analyze` for its own output |
+| core | write the facts and the execution graph, then add the waits | always, in `report` |
 | `clang` | adds the headers each compile read, from Clang's `-ftime-trace` | when selected: `--plugins clang` |
 
-`analyze` and `export` take `--plugins`, a comma-separated list of glob
-masks. The default is empty: no plugin runs, only the core. The masks are
-read left to right: a mask adds the plugins it matches, and `-mask` removes
-the ones it matches from what was added so far. Write `--plugins=MASKS` when
-the list starts with `-`. `analyze` runs the `enrich` hook of each selected
-plugin, `export` its `export` hook.
+`report` takes `--plugins`, a comma-separated list of glob masks. The
+default is empty: no plugin runs, only the core. The masks are read left to
+right: a mask adds the plugins it matches, and `-mask` removes the ones it
+matches from what was added so far. Write `--plugins=MASKS` when the list
+starts with `-`. `report` runs the `enrich` hook of each selected plugin.
+When a plugin fails, the report is still written without what the plugin
+added, and the command exits with 1
+([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)). `analyze` runs
+no plugins.
 
 ```sh
-longpole analyze --plugins clang                 # the core and clang
-longpole analyze --plugins "acme.*,-acme.slow"   # every acme plugin but one
+longpole report build/.longpole --plugins clang                 # the core and clang
+longpole report build/.longpole --plugins "acme.*,-acme.slow"   # every acme plugin but one
 ```
 
 longpole refuses an empty mask (`a,,b`, a trailing comma or a lone `-`) and
@@ -242,13 +239,14 @@ a mask with a `"` or a space inside it. Masks choose only among plugins
 outside the core, so a mask that names the core is refused too:
 
 ```
-$ longpole analyze --plugins "core.*,clang"
+$ longpole report build/.longpole --plugins "core.*,clang"
 ERROR: --plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), which are always on; --plugins chooses only plugins outside the core
 ```
 
 The `clang` plugin is installed with longpole but not built in. It reads
 the `-ftime-trace` files of Clang and adds the headers each compile read to
-the graph, so a compile waits for the command that wrote a header it read.
+the graph in `report.db`, so a compile waits for the command that wrote a
+header it read.
 It needs CMake 4.4 or newer and `-DCMAKE_CXX_FLAGS=-ftime-trace`. See
 [docs/plugins/clang.md](docs/plugins/clang.md).
 
@@ -288,7 +286,7 @@ could not be copied. The callback copies and stops. Parsing happens later, in
 writes the manifests, the test listings and a `tree.json` per configure key,
 and `analyze` writes the report of each build it reads, under its configure
 key: [docs/report-format.md](docs/report-format.md). What `analyze` reads out of
-a build, and the graph the core and the plugins build, stay in memory;
+a build, and the graph the core builds, stay in memory;
 [docs/graph.md](docs/graph.md) describes them.
 
 ## Limits

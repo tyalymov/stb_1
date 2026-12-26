@@ -293,7 +293,7 @@ def _analyzed(combination: Combination, layout: Layout) -> object:
     """Analyze the build and return the parsed report document."""
     store = str(layout.store)
     analyze = ["analyze", "--store", store, "--top", "1000", "--output-format", "json"]
-    assert main([*analyze, *combination.analyze]) == 0
+    assert main(analyze) == 0
     where = Store(layout.store)
     return json.loads(where.report_path(where.find_build()).read_text(encoding="utf-8"))
 

@@ -390,20 +390,16 @@ def test_the_core_needs_no_plugin_and_none_runs_unless_chosen(
         assert ("waited_for",) in edge_types and ("reads",) in edge_types
 
 
-def test_a_plugin_for_the_graph_of_analyze_is_refused_with_the_reason(
+def test_clang_runs_in_report_and_says_how_to_get_traces(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Clang still takes the in-memory graph, so report records it as failed and says why."""
+    """The sample pass has no compile traces, so clang ends ok with its hint."""
     store = _store(tmp_path)
     path = tmp_path / "report.db"
     code, _, err = _report(capsys, store.root, "--plugins", "clang", "--output", str(path))
-    assert code == 1
-    reason = "clang is written for the in-memory graph of analyze; run it there"
-    assert f"longpole: clang failed: PluginError: {reason}" in normalize(err)
-    assert _one(path, "SELECT status, message FROM plugins WHERE name = 'clang'") == (
-        "failed",
-        f"PluginError: {reason}",
-    )
+    assert code == 0, err
+    assert "clang: no compile traces: pass -ftime-trace to Clang" in normalize(err)
+    assert _one(path, "SELECT status, message FROM plugins WHERE name = 'clang'") == ("ok", None)
 
 
 _BROKEN_RULES = {

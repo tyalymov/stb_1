@@ -7,8 +7,8 @@
 # that hdr.h has a writer and no reader, and edges that the compile waits
 # for hdr.h only because of add_dependencies (CMakeLists.txt:20). With
 # Clang, -ftime-trace and the clang plugin, the trace shows that main.c
-# reads hdr.h, and the wait says so instead; those runs check the analyze
-# report alone until the plugin writes report.db.
+# reads hdr.h: readers_of_hdr pins the discovered read, edges the wait by
+# the file rule, and clang_ext the compiles the plugin measured.
 steps = ["configure", "build"]
 queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
@@ -46,7 +46,10 @@ cmake = ["4.4.5", "4.5.1"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
 configure = ["-DCMAKE_C_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
-analyze = ["--plugins", "clang"]
-queries = []
+plugins = "clang"
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "readers_of_hdr", "clang_ext"]
 label = "clang-plugin"
-report = "expected/{generator}-{label}.json"
+expected = "expected/{generator}-{label}.txt"

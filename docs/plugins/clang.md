@@ -3,8 +3,8 @@
 How plugins work in general: [../plugins.md](../plugins.md).
 
 `clang` reads the `-ftime-trace` file of each compile and adds what it
-measured to the execution graph: the headers each compile read, and where
-Clang spent its time. It is installed with longpole but not built in, so you
+measured to the execution graph in `report.db`: the headers each compile
+read, and where Clang spent its time. It is installed with longpole but not built in, so you
 select it.
 
 ## Turn it on
@@ -16,20 +16,19 @@ select it.
 2. Pass `-ftime-trace` to Clang yourself, for example
    `-DCMAKE_CXX_FLAGS=-ftime-trace`. CMake never adds the flag. AppleClang
    accepts it too.
-3. Select `clang` in `analyze`:
+3. Select `clang` in `report`:
 
    ```console
-   $ longpole analyze --plugins clang
+   $ longpole report build/.longpole --plugins clang
    ```
 
-`analyze` runs the plugin in the enrich stage
+`report` runs the plugin in the enrich stage
 ([../plugins.md](../plugins.md#enrich)). When it fails, nothing it added is
-kept ([../plugins.md](../plugins.md#when-a-plugin-fails)). The plugin has no
-export hook, so `export` needs no `--plugins` for it.
+kept ([../plugins.md](../plugins.md#when-a-plugin-fails)).
 
 ## What the plugin adds to the graph
 
-The plugin opens the `trace` file of each compile command
+The plugin opens the trace the store keeps for each compile command
 ([../graph.md](../graph.md#compile-traces)) and writes:
 
 - A `file` node for each header a compile read. A header in the source or
@@ -37,14 +36,14 @@ The plugin opens the `trace` file of each compile command
   that output. A header outside both trees, such as a system header, is rooted
   `external`.
 - A `reads` edge of kind `discovered` from each header to each compile that
-  read it. Its origin is `measured`, its fact is `command:<id>` of the
+  read it. Its origin is `measured`, its fact is `command:<key>` of the
   compile, and its reason names the time and the trace:
-  `compiling main.c spent 0.0 ms in version.h (-ftime-trace)`. A header that
+  `compiling main.c spent 0.0 ms in hdr.h (-ftime-trace)`. A header that
   is the compile's own source gets no edge, because the core already has that
   read as `explicit`. When a plugin that ran before has already added a
   `reads` edge for the pair, that edge stays as it is, without clang's times.
-- `ext["clang"]` on each of those edges: `us`, `self_us` and `count`.
-- `ext["clang"]` on each compile action: `compiler_us`, `frontend_us`,
+- the `ext` entry `clang` on each of those edges: `us`, `self_us` and `count`.
+- the `ext` entry `clang` on each compile action: `compiler_us`, `frontend_us`,
   `backend_us`, `headers_us`, the number of `headers`, and every phase
   (`phases`: `name`, `us`, `count`). A total the trace lacks is `null`.
 
@@ -52,8 +51,9 @@ A header is a plain dependency of the compile in the graph. There are no
 edges between headers: which header pulls in which differs from compile to
 compile because of include guards.
 
-The plugin writes no section of the report, and longpole treats `ext["clang"]`
-as opaque data ([../plugins.md](../plugins.md#ext)). All times in it are
+longpole treats the `ext` entries of `clang` as opaque JSON
+([../plugins.md](../plugins.md#ext)); a client reads them with
+`json_extract`. All times in it are
 integer microseconds, as in the trace. `us` of a header is inclusive: it holds
 the time of the headers it includes, so the `us` of different headers must not
 be added up. `self_us` leaves out the headers a header includes directly, and
@@ -62,20 +62,21 @@ Clang leaves some includes out of it, so it need not equal the sum over the
 edges. The time of a header also varies from one trace to the next, so compare
 ranks and ratios, not exact numbers.
 
-## What it changes in the report
+## What it changes in the waits
 
 The schedule's file rule takes every `reads` edge
 ([../graph.md](../graph.md#waits)). So a compile that read a header the build
 wrote waits for the command that wrote it, and the critical path can change.
-Take a small project in which `main.c` includes `version.h`, and a custom
-command of the same target writes `version.h`. Without the plugin, the
-compile waits for it by the target rule, cause `order`:
-`compile main.c waits for custom command version.h, a command of its own target`.
+Take the `codegen` test project, in which `main.c` includes `hdr.h`, a
+custom command of the target `headers` writes `hdr.h`, and `uses_hdr` is
+ordered after `headers` with `add_dependencies`. Without the plugin, the
+compile waits for the custom command by the target rule, cause `order`:
+`uses_hdr is ordered after headers (CMakeLists.txt:20 add_dependencies)`.
 With the plugin and a trace that keeps every include, it waits by the file
 rule, cause `data`:
-`compile main.c reads version.h, written by custom command version.h`.
+`compile main.c reads hdr.h, written by custom command hdr.h`.
 
-The plugin roots a header as the compiler spelled it, and `analyze` does not
+The plugin roots a header as the compiler spelled it, and does not
 resolve paths, to keep the file system out of it. Spellings that differ only
 by `..` or by being relative are one node, with their times added up. A
 header reached through a symlink, or spelled in a different case on macOS, is
@@ -86,21 +87,21 @@ does not find that writer, and the compile waits by the target rule only.
 
 Clang writes an include only when it took longer than
 `-ftime-trace-granularity`, 500 microseconds by default. With the default, a
-small project often has few include events or none. In the small project
-above, the default leaves `main.c` reading 15 system headers and not
-`version.h`, so its wait stays on the target rule. Lower the value to see
-more headers.
+small project often has few include events or none. In the project above,
+the default leaves no include of `hdr.h`, which takes a few microseconds, so
+the wait stays on the target rule and the plugin warns that the traces hold
+no include events. Lower the value to see more headers.
 
 `-ftime-trace-granularity=0` keeps every include, and every header a compile
-read gets a `reads` edge. In the small project above, the compile of `main.c`
-then gets 40 of them, `version.h` among them. For a large build use the
+read gets a `reads` edge. In the project above, the compile of `main.c`
+then reads `hdr.h`. For a large build use the
 default or a value of 100 to 500 microseconds; keep 0 for a small project or
 a single target.
 
 ## Warnings
 
-The plugin returns warnings, which go to its entry in the report's `plugins`
-and to standard error. It fails only on its own bugs. These give a warning:
+The plugin returns warnings, which go to the table `warnings` of `report.db`
+with the plugin, and to standard error. It fails only on its own bugs. These give a warning:
 
 - a trace that cannot be used: a missing file, bad JSON, another format;
 - a trace whose command belongs to no compile action, and a second trace of

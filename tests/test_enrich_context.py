@@ -117,6 +117,18 @@ def test_a_context_needs_the_row_of_its_plugin(conn: Connection) -> None:
         _context(conn, "ghost")
 
 
+def test_a_context_never_writes_as_another_plugin(conn: Connection) -> None:
+    """``plugin_id`` cannot be set, so the author of every write stays the plugin's row."""
+    ctx = _context(conn)
+    with pytest.raises(AttributeError):
+        ctx.plugin_id = "other"  # pyright: ignore[reportAttributeAccessIssue]
+    node = ctx.add_resource("pool")
+    assert _one(
+        conn,
+        f"SELECT p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id WHERE n.id = {node}",
+    ) == ("acme",)
+
+
 def test_add_action_takes_commands_no_action_has_and_records_its_author(
     conn: Connection,
 ) -> None:
@@ -390,6 +402,11 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
         "an edge the core has",
         _edge("reads", "file:source:a.c", COMPILE, kind="discovered"),
         "UNIQUE constraint failed",
+    ),
+    (
+        "an edge type of the plugin's own",
+        _edge("depends", COMPILE, "target:b::@1"),
+        "FOREIGN KEY constraint failed",
     ),
     (
         "an unknown origin",

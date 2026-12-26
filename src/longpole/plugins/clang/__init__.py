@@ -1,88 +1,69 @@
 """The ``clang`` plugin: where Clang spends its compile time, from ``-ftime-trace``.
 
-It is not built in: select it with ``--plugins clang``. CMake stores
-the trace of a compile only when the project passes ``-ftime-trace`` to Clang
-and CMake is 4.4 or newer; see ``docs/cmake-behaviors.md``.
+It is not built in: select it with ``longpole report --plugins clang``.
+CMake stores the trace of a compile only when the project passes
+``-ftime-trace`` to Clang and CMake is 4.4 or newer; see
+``docs/cmake-behaviors.md``.
 
-It reads the compile actions of :mod:`longpole.core.graph` and the trace of each compile
-command (``Command.trace``), and writes:
+It reads the compile actions of the report and their commands, opens the
+trace the store keeps for each command (:meth:`EnrichContext.trace`), and
+writes:
 
-- ``ext["clang"]`` on each compile action: the compiler, frontend, backend and
-  include totals, and every phase;
+- the ``ext`` entry ``clang`` of each compile action: the compiler, frontend,
+  backend and include totals, the number of headers, and every phase;
 - a ``file`` node for each header, shared by all compiles and with the core:
   a header the build wrote is the node of that output;
 - a ``reads`` edge of kind ``discovered`` from each header to each compile that
-  read it, with the time of that header in that compile in ``ext["clang"]``.
+  read it, with the time of that header in that compile in its ``ext`` entry.
 
-A header is a plain dependency of the compile in the graph. The times are an
-opaque blob in ``ext["clang"]``: longpole itself never reads them, and the
-plugin writes no section. Nothing writes the graph
-or its ``ext`` out yet, so today the one effect of the plugin outside the graph
-is the file-rule wait shown below.
+A header is a plain dependency of the compile in the graph, so the schedule's
+file rule takes it like any other read. The times are opaque JSON in ``ext``:
+longpole itself never reads them.
 
-Example: the project of :mod:`longpole.core.graph`, in which main.c
-includes stdio.h and the generated version.h:
+Example: the test project ``tests/projects/codegen``, in which a custom
+command writes hdr.h and main.c includes it:
 
-    src/CMakeLists.txt
-        add_custom_command(OUTPUT version.h ...)
-        add_library(util STATIC util.c)
-        add_executable(app main.c ${CMAKE_CURRENT_BINARY_DIR}/version.h)
-        target_include_directories(app PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-    src/main.c
-        #include <stdio.h>
-        #include "version.h"
-        ...
+    add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/hdr.h ...)
+    add_custom_target(headers DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/hdr.h)
+    add_executable(uses_hdr main.c)
+    add_dependencies(uses_hdr headers)
 
-configured in /tmp/lp-g0 with clang and with ``-ftime-trace
+configured in /tmp/lp-g0/build with clang-19 and ``-ftime-trace
 -ftime-trace-granularity=0`` in ``CMAKE_C_FLAGS``, so that the trace keeps
-every event, built and measured as in that module, then analyzed with:
+every event, built, then reported with:
 
-    longpole analyze --store store --plugins clang
+    longpole report store --plugins clang
 
-Before the plugin, the graph has the two compile actions, each reading only its
-source, and the run has a trace for each compile command. ``@6890...`` is the
-File API id of the ``src`` directory, shortened:
+The core makes the compile ``build:3`` the action
+``compile:uses_hdr::@6890427a1f51a3e7e1df:source:main.c`` (``compile:...main.c``
+below), and its stored trace holds, among 121 events:
 
-    file:source:main.c --reads explicit--> compile:app::@6890...:source:main.c  commands build:7
-    file:source:util.c --reads explicit--> compile:util::@6890...:source:util.c commands build:1
-    custom:build:version.h --writes--> file:build:version.h
+    {"name": "Source", "ph": "b", "ts": 1008, "args": {"detail": "/tmp/lp-g0/build/hdr.h"}}
+    {"name": "Source", "ph": "e", "ts": 1010}
+    {"name": "Total ExecuteCompiler", "ph": "X", "ts": 0, "dur": 2607, ...}
+    {"name": "Total Frontend", "ph": "X", "ts": 0, "dur": 630, ...}
+    {"name": "Total Backend", "ph": "X", "ts": 0, "dur": 1113, ...}
+    {"name": "Total Source", "ph": "X", "ts": 0, "dur": 1, ...}
 
-    trace of build:7, main.c-80f6...json (426 events), among them:
-        {"name": "Source", "ph": "b", "ts": 4598, "args": {"detail": "/tmp/lp-g0/build/version.h"}}
-        {"name": "Source", "ph": "e", "ts": 4599}
-        {"name": "Total ExecuteCompiler", "ph": "X", "dur": 5920}
-        {"name": "Total Frontend", "ph": "X", "dur": 3719}
-        {"name": "Total Backend", "ph": "X", "dur": 960}
-        {"name": "Total Source", "ph": "X", "dur": 2}
+The plugin roots ``/tmp/lp-g0/build/hdr.h`` as ``build:hdr.h``, the node the
+core made for the custom command's output, and writes:
 
-After it, each compile action has ``ext["clang"]``, and main.c reads the 40
-headers it included: 39 SDK headers, each a new file node rooted ``external``,
-and version.h through the node the core made for the custom command's output:
+    reads edge 10: file:build:hdr.h -> compile:...main.c
+        kind discovered, origin measured, plugin clang, fact command:build:3
+        reason "compiling main.c spent 0.0 ms in hdr.h (-ftime-trace)"
+        ext {"us": 2, "self_us": 2, "count": 1}
+    ext of compile:...main.c
+        {"compiler_us": 2607, "frontend_us": 630, "backend_us": 1113, "headers_us": 1,
+         "headers": 1, "phases": [{"name": "CodeGenPasses", "us": 633, "count": 1}, ...]}
 
-    compile:app::@6890...:source:main.c
-    |   ext {"compiler_us": 5920, "frontend_us": 3719, "backend_us": 960, "headers_us": 2,
-    |        "headers": 40, "phases": [{"name": "ParseDeclarationOrFunctionDefinition",
-    |        "us": 794, "count": 103}, ...]}
-    |-- <--reads discovered--  file:build:version.h
-    |       measured, reason "compiling main.c spent 0.0 ms in version.h (-ftime-trace)"
-    |       fact command:build:7, ext {"us": 1, "self_us": 1, "count": 1}
-    `-- <--reads discovered--  file:external:/Applications/Xcode.app/.../usr/include/stdio.h
-            ...
+The schedule then has the compile wait for the custom command by the file
+rule, cause ``data``, "compile main.c reads hdr.h, written by custom command
+hdr.h"; without the plugin it waits by the target rule, cause ``order``,
+"uses_hdr is ordered after headers (CMakeLists.txt:20 add_dependencies)".
 
-    compile:util::@6890...:source:util.c
-        ext {"compiler_us": 2406, "frontend_us": 379, "backend_us": 878, "headers_us": 1,
-             "headers": 0, "phases": [...]}
-
-The schedule then has compile main.c wait for the custom command by the file
-rule, cause ``data``, "compile main.c reads version.h, written by custom command
-version.h"; without the plugin it waits by the target rule, cause ``order``, "a
-command of its own target".
-
-With the default granularity of 500 us, as in ``-DCMAKE_C_FLAGS=-ftime-trace``
-alone in /tmp/lp-demo2, the trace keeps only the headers that took 500 us or
-more: main.c reads 15 SDK headers, stdio.h among them, but not version.h, so
-it waits for the custom command by the target rule again. When no header is
-left at all, the plugin warns "the traces report include time but hold no
+With the default granularity of 500 us, as with ``-DCMAKE_C_FLAGS=-ftime-trace``
+alone, the trace keeps no include of hdr.h, the compile waits by the target
+rule again, and the plugin warns "the traces report include time but hold no
 include events: lower -ftime-trace-granularity (the default is 500 us)".
 
 The rules behind it:
@@ -90,9 +71,11 @@ The rules behind it:
 * There are no edges between headers: which header pulls in which differs from
   compile to compile because of include guards.
 * A header outside the source and build trees is a file node rooted
-  ``external``. A header that is the compile's own source gets no edge, as the
-  core already has that read as ``explicit``.
-* A header is rooted as the compiler spelled it: analyze does not resolve
+  ``external``. A header that is the source of the compile's first command
+  gets no edge, as the core already has that read as ``explicit``.
+* A relative header path is joined to the command's working directory, made
+  absolute with the first spelling of its root in ``root_spellings``.
+* A header is rooted as the compiler spelled it: the plugin does not resolve
   paths, to keep the file system out of it. A header reached through a symlink,
   or spelled in a different case on macOS, is a node apart from the output of
   the command that wrote it, so the file rule does not find that writer.
@@ -103,6 +86,8 @@ The rules behind it:
 * ``us`` of a header is inclusive: it holds the time of the headers it
   includes, so the ``us`` of different headers must not be added up;
   ``self_us`` adds up.
+* A header that already has a ``reads`` edge to the compile, from the core or
+  from a plugin that ran earlier, keeps that edge, without clang's times.
 * A trace that cannot be used is a warning, not a failure: the plugin fails
   only on its own bugs. So is a trace whose command belongs to no compile
   action, and a second trace of one action. With no trace at all, or with
@@ -113,17 +98,15 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path, PurePosixPath
+from typing import cast, get_args
 
 from longpole import __version__
-from longpole.graph import GraphContext
-from longpole.graphtypes import ActionNode, Reason
-from longpole.paths import RootedPath
-from longpole.plugins.api import PLUGIN_API_VERSION
+from longpole.paths import Root, RootedPath
+from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext, Reason
 from longpole.plugins.clang.trace import TraceSummary, summarize
-from longpole.run import Command
 
 ID = "clang"
 
@@ -139,6 +122,51 @@ NO_HEADERS_HINT = (
 _Times = tuple[int, int, int]
 """``us``, ``self_us`` and ``count`` of one header in one compile, as in the edge's ``ext``."""
 
+# Every command with its working directory made absolute through position 0 of its root, as
+# the run's header did, and, for a command of a compile action, that action and the source of
+# its first command. A working directory whose root has no spelling stays relative.
+_COMMANDS = """
+WITH first AS (
+    SELECT action_id, source_path_id,
+        ROW_NUMBER() OVER (PARTITION BY action_id ORDER BY start_ms, key) AS place
+    FROM commands WHERE action_id IS NOT NULL
+)
+SELECT c.key,
+    CASE
+        WHEN wd.root = 'external' OR spelling.spelling IS NULL THEN wd.path
+        WHEN wd.path = '.' THEN spelling.spelling
+        ELSE rtrim(spelling.spelling, '/') || '/' || wd.path
+    END,
+    a.node_id, n.key, source.root, source.path
+FROM commands c
+JOIN paths wd ON wd.id = c.working_dir_path_id
+LEFT JOIN root_spellings spelling ON spelling.root = wd.root AND spelling.position = 0
+LEFT JOIN actions a ON a.node_id = c.action_id AND a.kind = 'compile'
+LEFT JOIN nodes n ON n.id = a.node_id
+LEFT JOIN first f ON f.action_id = a.node_id AND f.place = 1
+LEFT JOIN paths source ON source.id = f.source_path_id
+ORDER BY c.id
+"""
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Compile:
+    """A compile action: its node, its key and the source of its first command."""
+
+    node: int
+    key: str
+    source: RootedPath | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Command:
+    """A command with a trace, and the compile action it belongs to, if any."""
+
+    key: str
+    trace: Path
+    working_dir: str
+    action: _Compile | None
+
 
 class Clang:
     """Plugin that reads the ``-ftime-trace`` documents of compile commands.
@@ -147,49 +175,38 @@ class Clang:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
-        graph_context: The hook takes the in-memory graph of ``analyze``, so
-            ``report`` refuses to run it.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
-    graph_context = True
 
-    def enrich(self, ctx: GraphContext) -> tuple[str, ...]:
-        """Add what the traces of the compiles measured to the graph."""
-        compiles = [
-            node
-            for node in ctx.nodes("action")
-            if isinstance(node, ActionNode) and node.kind == "compile"
-        ]
-        by_command = {command_id: node for node in compiles for command_id in node.commands}
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+        """Add what the traces of the compiles measured to the report."""
 
         # Many compiles include the same headers, and rooting them was a third of the trace work.
         @cache
         def rooted(path: str, base: str) -> RootedPath:
-            return ctx.run.roots.rooted(path, base=base)
+            return ctx.roots.rooted(path, base=base)
 
         warnings: list[str] = []
-        traced: set[str] = set()
+        traced: set[int] = set()
         any_headers = any_include_time = False
-        for command in ctx.run.commands:
-            if command.trace is None:
-                continue
-            action = by_command.get(command.id)
+        for command in _traced_commands(ctx):
+            action = command.action
             if action is None:
-                warnings.append(f"trace of {command.id} belongs to no compile action, skipped")
-            elif action.id in traced:
+                warnings.append(f"trace of {command.key} belongs to no compile action, skipped")
+            elif action.node in traced:
                 warnings.append(
-                    f"{action.id} has more than one trace; kept the first, "
-                    f"skipped the one of {command.id}"
+                    f"{action.key} has more than one trace; kept the first, "
+                    f"skipped the one of {command.key}"
                 )
             else:
-                found = _read_trace(ctx, command.trace, command, action, rooted, warnings)
+                found = _read_trace(command, action, rooted, warnings)
                 if found is not None:
                     summary, headers = found
-                    _add_trace(ctx, action, command, summary, headers)
-                    traced.add(action.id)
+                    _add_trace(ctx, action, command.key, summary, headers)
+                    traced.add(action.node)
                     any_headers = any_headers or bool(headers)
                     any_include_time = any_include_time or bool(summary.headers_us)
         if not traced:
@@ -202,11 +219,28 @@ class Clang:
         return tuple(warnings)
 
 
+def _traced_commands(ctx: EnrichContext) -> list[_Command]:
+    """The commands that have a trace in the store, in the order of the report."""
+    found: list[_Command] = []
+    for key, working_dir, node, action_key, root, path in ctx.rows(_COMMANDS):
+        trace = ctx.trace(str(key))
+        if trace is None:
+            continue
+        action = None
+        if node is not None:
+            source = None
+            if root in get_args(Root) and path is not None:
+                source = RootedPath(root=cast("Root", root), path=str(path))
+            action = _Compile(node=int(node), key=str(action_key), source=source)
+        found.append(
+            _Command(key=str(key), trace=trace, working_dir=str(working_dir), action=action)
+        )
+    return found
+
+
 def _read_trace(
-    ctx: GraphContext,
-    trace: Path,
-    command: Command,
-    action: ActionNode,
+    command: _Command,
+    action: _Compile,
     rooted: Callable[[str, str], RootedPath],
     warnings: list[str],
 ) -> tuple[TraceSummary, dict[RootedPath, _Times]] | None:
@@ -217,19 +251,18 @@ def _read_trace(
         left out, with every spelling of one header added up.
     """
     try:
-        document = json.loads(trace.read_text(encoding="utf-8"))
+        document = json.loads(command.trace.read_text(encoding="utf-8"))
         summary = summarize(document)
     except (OSError, ValueError, OverflowError, RecursionError) as exc:
         # a pruned file, bad JSON, another format, a number or nesting no one can read
-        warnings.append(f"trace of {command.id} skipped: {exc}")
+        warnings.append(f"trace of {command.key} skipped: {exc}")
         return None
-    base = ctx.run.header.absolute(command.working_dir)
     headers: dict[RootedPath, _Times] = {}
     for include in summary.includes:
         try:
-            place = rooted(include.path, base)
+            place = rooted(include.path, command.working_dir)
         except ValueError:  # a relative path, and the compile has no directory to join it to
-            warnings.append(f"{command.id}: header {include.path} skipped, no base directory")
+            warnings.append(f"{command.key}: header {include.path} skipped, no base directory")
             continue
         if place == action.source:  # the core already has the compile reading its source
             continue
@@ -239,9 +272,9 @@ def _read_trace(
 
 
 def _add_trace(
-    ctx: GraphContext,
-    action: ActionNode,
-    command: Command,
+    ctx: EnrichContext,
+    action: _Compile,
+    command: str,
     summary: TraceSummary,
     headers: dict[RootedPath, _Times],
 ) -> None:
@@ -250,8 +283,8 @@ def _add_trace(
     A header that already has a ``reads`` edge to the compile keeps that edge,
     without clang's times.
     """
-    ctx.set_ext(
-        action.id,
+    ctx.set_node_ext(
+        action.node,
         {
             "compiler_us": summary.compiler_us,
             "frontend_us": summary.frontend_us,
@@ -261,16 +294,22 @@ def _add_trace(
             "phases": [asdict(phase) for phase in summary.phases],
         },
     )
-    compiling = action.source.path if action.source else action.id
+    # The report takes one reads edge per pair; the core or an earlier plugin may have added it.
+    read = {
+        source
+        for (source,) in ctx.rows(
+            "SELECT source_id FROM edges WHERE type = 'reads' AND target_id = ?", action.node
+        )
+    }
+    compiling = action.source.path if action.source else action.key
     for path, (us, self_us, count) in headers.items():
         header = ctx.file(path)
-        # The graph takes one reads edge per pair; a plugin that ran earlier may have added it.
-        if ctx.edges("reads", source=header, target=action.id):
+        if header in read:
             continue
         edge = ctx.add_edge(
             "reads",
             header,
-            action.id,
+            action.node,
             origin="measured",
             kind="discovered",
             reason=Reason(
@@ -278,10 +317,10 @@ def _add_trace(
                     f"compiling {compiling} spent {us / 1000:.1f} ms "
                     f"in {PurePosixPath(path.path).name} (-ftime-trace)"
                 ),
-                facts=(f"command:{command.id}",),
+                facts=(f"command:{command}",),
             ),
         )
-        ctx.set_ext(edge, {"us": us, "self_us": self_us, "count": count})
+        ctx.set_edge_ext(edge, {"us": us, "self_us": self_us, "count": count})
 
 
 PLUGIN = Clang()

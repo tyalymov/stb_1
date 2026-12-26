@@ -14,7 +14,6 @@ The other keys are single values:
     plugins = "clang"                    # `longpole report --plugins`
     queries = ["meta", "readers"]        # what the run asks report.db, in this order
     expected = "expected/{generator}.txt"  # the expected answers to the queries
-    analyze = ["--plugins", "clang"]     # extra `longpole analyze` arguments
     report = "expected/cmake{cmake}-{generator}.json"  # the expected analyze JSON
     [sleep]                              # top level only: ms per output file name
     "gen_a.c.o" = 300
@@ -59,7 +58,7 @@ RUN_KEYS = frozenset(
     {
         *AXES,
         *OUTPUTS,
-        *("steps", "fails", "configure", "build", "launcher", "analyze", "label"),
+        *("steps", "fails", "configure", "build", "launcher", "label"),
         *("plugins", "queries"),
     }
 )
@@ -112,7 +111,6 @@ class Combination:
         build: Extra arguments for the build step.
         launcher: A compiler launcher found on ``PATH``, such as ``ccache``,
             that runs the compiles after the sleeping launcher; ``None`` for none.
-        analyze: Extra arguments for ``longpole analyze``.
         plugins: The ``--plugins`` value of ``longpole report``; empty for none.
         sleep: Milliseconds the launcher sleeps per output file name.
         queries: What the run asks ``report.db``, in order; empty without ``expected``.
@@ -133,7 +131,6 @@ class Combination:
     configure: tuple[str, ...]
     build: tuple[str, ...]
     launcher: str | None
-    analyze: tuple[str, ...]
     plugins: str
     sleep: Mapping[str, int]
     queries: tuple[Query, ...]
@@ -242,7 +239,7 @@ def _expand(
     if "test" in failing:
         raise CaseError("fails cannot name test: ctest's exit code is not checked")
     fails = cast(frozenset[Step], failing)
-    configure, analyze = _strings(settings, "configure"), _strings(settings, "analyze")
+    configure = _strings(settings, "configure")
     build = _strings(settings, "build")
     launcher = _optional_string(settings, "launcher")
     plugins = _optional_string(settings, "plugins") or ""
@@ -278,7 +275,6 @@ def _expand(
                 configure=configure,
                 build=build,
                 launcher=launcher,
-                analyze=analyze,
                 plugins=plugins,
                 sleep=sleep,
                 queries=queries,

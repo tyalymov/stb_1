@@ -1,29 +1,32 @@
 """The plugin guide says what the code does.
 
-The example in ``docs/plugins.md`` installs, runs through analyze, and fills
-the graph. Every message the guide quotes is the one longpole gives, and so
-is the message for a mask that names the core, which the README quotes.
+The example in ``docs/plugins.md`` installs, runs through ``report``, and
+writes its ``ext`` and notes. Every message the guide quotes is the one
+longpole gives, and so is the message for a mask that names the core, which
+the README quotes.
 """
 
 from __future__ import annotations
 
 import re
+from contextlib import closing
 from pathlib import Path
 from typing import cast
 
 import pytest
 
+from longpole import database
 from longpole.cli import main
+from longpole.database import Value
 from longpole.errors import PluginError
-from longpole.graph import GraphContext
-from longpole.graphtypes import Reason
+from longpole.pipeline import write_report
 from longpole.plugins import engine
-from longpole.plugins.api import EnrichHook
-from longpole.report import read_report
+from longpole.plugins.api import EnrichContext, EnrichHook, Reason
 from longpole.store import Store
 from tests.support.captures import sample_pass
+from tests.support.database import with_sessions
 from tests.support.plugins import Probe, install_plugin
-from tests.support.runs import analysed, command, run_of, target
+from tests.support.runs import command, run_of, target
 from tests.support.text import normalize
 
 DOCS = Path(__file__).parent.parent / "docs"
@@ -53,6 +56,13 @@ def _example() -> str:
     return blocks[0]
 
 
+def _one(path: Path, sql: str) -> tuple[Value, ...]:
+    """The one row a query on the report at ``path`` gives."""
+    with closing(database.open_read_only(path)) as conn:
+        (row,) = database.read(conn, sql).rows
+    return row
+
+
 def _store(tmp_path: Path) -> Store:
     """A store with the sample pass: three compiles of 24 ms each."""
     store = Store(tmp_path / "store")
@@ -60,23 +70,21 @@ def _store(tmp_path: Path) -> Store:
     return store
 
 
-def test_the_guides_example_runs_through_analyze(
+def test_the_guides_example_runs_through_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The plugin of the guide warns of each compile over the limit and writes no section."""
+    """The plugin of the guide warns of each compile over the limit, in the report too."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
     store = _store(tmp_path)
-    assert main(["analyze", "--store", str(store.root), SELECTION]) == 0
+    path = tmp_path / "report.db"
+    assert main(["report", str(store.root), SELECTION, "--output", str(path)]) == 0
     capsys.readouterr()
-
-    report = read_report(store.report_path(store.find_build()))
-    [status] = report.plugins
-    assert (status.id, status.status) == ("acme.slow", "ok")
-    a, b, c = (normalize(w) for w in status.warnings)
-    assert a == "compile:a::@1:build:gen_a.c took 24 ms"
-    assert b == "compile:b::@1:build:gen_b.c took 24 ms"
-    assert c == "compile:c::@1:build:gen_c.c took 24 ms"
-    assert not [section for section in report.sections if not section.startswith("core.")]
+    assert _one(path, "SELECT name, status FROM plugins") == ("acme.slow", "ok")
+    assert _one(path, "SELECT group_concat(text, '; ') FROM warnings WHERE source = 'plugin'") == (
+        "compile:a::@1:build:gen_a.c took 24 ms; "
+        "compile:b::@1:build:gen_b.c took 24 ms; "
+        "compile:c::@1:build:gen_c.c took 24 ms",
+    )
 
 
 def test_the_guides_example_writes_ext_and_a_note(
@@ -90,20 +98,21 @@ def test_the_guides_example_writes_ext_and_a_note(
         command("build:2", "compile", duration=5, target="a", source="b.c", outputs=("b.o",)),
         targets=[target("a::@1", "a")],
     )
-    result = analysed(run, cast("EnrichHook", plugin))
-    compiles = {e.node.id: e for e in result.graph.nodes if e.node.id.startswith("compile:")}
-    assert {i: (e.node.note, e.ext) for i, e in compiles.items()} == {
-        "compile:a::@1:source:a.c": ("over 20 ms", {"acme.slow": {"ms": 30}}),
-        "compile:a::@1:source:b.c": (None, {"acme.slow": {"ms": 5}}),
-    }
+    path = tmp_path / "report.db"
+    write_report(with_sessions(run), [cast("EnrichHook", plugin)], path)
+    assert _one(
+        path,
+        "SELECT group_concat(n.key || ' ' || COALESCE(n.note, '-') || ' ' || x.data, '; ')"
+        " FROM nodes n JOIN ext x ON x.node_id = n.id",
+    ) == ('compile:a::@1:source:a.c over 20 ms {"ms": 30}; compile:a::@1:source:b.c - {"ms": 5}',)
 
 
 def test_a_mask_that_names_the_core_is_refused_with_the_readmes_message(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """``core.*`` chooses nothing outside the core, so analyze stops before it reads the store."""
+    """``core.*`` chooses nothing outside the core, so report stops before it reads the store."""
     store = _store(tmp_path)
-    assert main(["analyze", "--store", str(store.root), "--plugins", "core.*,clang"]) == 1
+    assert main(["report", str(store.root), "--plugins", "core.*,clang"]) == 1
     message = (
         "--plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), "
         "which are always on; --plugins chooses only plugins outside the core"
@@ -111,26 +120,27 @@ def test_a_mask_that_names_the_core_is_refused_with_the_readmes_message(
     assert f"ERROR: {_quoted(message, README)}" in normalize(capsys.readouterr().err)
 
 
-def test_a_wait_from_a_plugin_is_refused_with_the_guides_message() -> None:
+def test_a_wait_from_a_plugin_is_refused_with_the_guides_message(tmp_path: Path) -> None:
     """The schedule derives the waits, so the context refuses a waited_for edge."""
     refused: list[str] = []
 
-    def body(ctx: GraphContext) -> None:
-        [link] = [n.id for n in ctx.nodes("action") if n.id.startswith("link:")]
+    def body(ctx: EnrichContext) -> None:
+        [(link,)] = ctx.rows("SELECT id FROM nodes WHERE key = 'link:a::@1'")
         reason = Reason(text="guessed", facts=("command:build:1",))
         try:
-            ctx.add_edge("waited_for", link, link, origin="modeled", reason=reason)
+            ctx.add_edge("waited_for", int(str(link)), 2, origin="modeled", reason=reason)
         except PluginError as exc:
             refused.append(str(exc))
 
     run = run_of(
         command("build:1", "link", target="a", outputs=("a",)),
+        command("build:2", "compile", target="a", source="a.c", outputs=("a.o",)),
         targets=[target("a::@1", "a")],
     )
-    analysed(run, Probe("acme.slow", body))
+    write_report(with_sessions(run), [Probe("acme.slow", body)], tmp_path / "report.db")
     assert [normalize(m) for m in refused] == [
         _quoted(
-            "plugin acme.slow added a waited_for edge; "
+            "plugin acme.slow: add_edge('waited_for', 1, 2) was refused: "
             "the schedule derives the waits after the plugins"
         )
     ]

@@ -26,15 +26,13 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import cast
 
 from longpole import core, database
 from longpole.core import schedule
 from longpole.database import Connection
-from longpole.errors import PluginError
 from longpole.facts import write_facts
 from longpole.model import PluginStatus
 from longpole.paths import PathRoots
@@ -105,20 +103,13 @@ def _run_plugin(
     plugin makes point at it as their author.
     """
     add_plugin_row(conn, plugin.id, plugin.version)
-    # EnrichHook is typed on the GraphContext of analyze until the plugins move to the
-    # database, and a plugin written for it says so with graph_context.
-    enrich = cast("Callable[[EnrichContext], object]", plugin.enrich)
     context = EnrichContext(plugin.id, conn, roots=roots, traces=traces)
 
     def hook() -> tuple[str, ...]:
-        if getattr(plugin, "graph_context", False):
-            raise PluginError(
-                f"{plugin.id} is written for the in-memory graph of analyze; run it there"
-            )
         # The result is checked inside the savepoint, so a hook that returns what
         # is not a tuple of warnings fails and leaves nothing either.
         with database.savepoint(conn):
-            return engine.checked("enrich", enrich(context))
+            return engine.checked("enrich", plugin.enrich(context))
 
     status = engine.run("enrich", plugin, hook)
     with database.transaction(conn):

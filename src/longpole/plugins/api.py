@@ -44,7 +44,6 @@ from longpole import database
 from longpole.core.edges import FACT_TYPES, GENERATED, insert_edge_facts
 from longpole.database import Connection, Value
 from longpole.errors import PluginError
-from longpole.graph import GraphContext
 from longpole.paths import PathRoots, RootedPath
 
 PLUGIN_API_VERSION = 1
@@ -424,12 +423,12 @@ class Plugin(Protocol):
 
 @runtime_checkable
 class EnrichHook(Plugin, Protocol):
-    """A plugin with the enrich hook: fill the execution graph before the core analyses it.
+    """A plugin with the enrich hook: add to the graph of the report before the schedule.
 
     ``enrich`` writes through ``ctx`` and returns warnings; raising means the
     plugin failed and nothing it wrote is kept.
     """
 
-    def enrich(self, ctx: GraphContext) -> tuple[str, ...]:
-        """Add what this plugin knows of the run in ``ctx`` to the graph."""
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
+        """Add what this plugin knows of the build to the report ``ctx`` opens."""
         ...

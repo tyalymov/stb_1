@@ -1,16 +1,24 @@
-"""Hand-made ``-ftime-trace`` files and runs of compiles that have them, for tests of ``clang``."""
+"""Hand-made ``-ftime-trace`` files, and reports of runs with them, for tests of ``clang``."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import replace
+from contextlib import closing
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
+from longpole import database
+from longpole.database import Value
+from longpole.model import PluginStatus
 from longpole.paths import PathRoots
-from longpole.plugins.clang import PLUGIN
+from longpole.pipeline import write_report
+from longpole.plugins.api import EnrichHook
+from longpole.plugins.clang import ID, PLUGIN
 from longpole.run import Command, Run
-from tests.support.runs import Analysed, EdgeEntry, analysed, command, run_of
+from tests.support.database import edge_facts, with_sessions
+from tests.support.runs import command, run_of
 
 LIGHT = "/s/include/light.hpp"
 
@@ -37,18 +45,91 @@ def trace(*events: object, compiler: int = 5000) -> str:
     return json.dumps({"traceEvents": [*events, total("ExecuteCompiler", compiler)]})
 
 
-def discovered(result: Analysed) -> dict[tuple[str, str], EdgeEntry]:
-    """The ``discovered`` reads of the graph, by (header file node, compile)."""
-    return {
-        (e.edge.source, e.edge.target): e
-        for e in result.graph.edges
-        if e.edge.type == "reads" and e.edge.kind == "discovered"
-    }
+@dataclass(frozen=True, kw_only=True)
+class Read:
+    """A ``discovered`` read in the report.
+
+    Attributes:
+        plugin: The plugin that added it.
+        origin: How it is known.
+        reason: Its reason text.
+        facts: Its facts as ``command:<key>``.
+        ext: The ``ext`` entry of ``clang`` on it, or ``None``.
+    """
+
+    plugin: str | None
+    origin: str
+    reason: str
+    facts: tuple[str, ...]
+    ext: dict[str, Any] | None
 
 
-def with_clang(run: Run) -> Analysed:
-    """Analyze the run with the core and ``clang``."""
-    return analysed(run, PLUGIN)
+_DISCOVERED = """
+SELECT e.id, source.key, target.key, p.name, e.origin, e.reason_text, x.data
+FROM edges e
+JOIN edge_reads r ON r.edge_id = e.id AND r.kind = 'discovered'
+JOIN nodes source ON source.id = e.source_id
+JOIN nodes target ON target.id = e.target_id
+LEFT JOIN plugins p ON p.id = e.plugin_id
+LEFT JOIN ext x ON x.edge_id = e.id AND x.plugin_id = (SELECT id FROM plugins WHERE name = ?)
+"""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Reported:
+    """A report written with ``clang``, and how each plugin ended.
+
+    Attributes:
+        path: The report database.
+        statuses: One per plugin, in the order they ran.
+    """
+
+    path: Path
+    statuses: tuple[PluginStatus, ...]
+
+    @property
+    def clang(self) -> PluginStatus:
+        """How ``clang`` ended."""
+        (status,) = (s for s in self.statuses if s.id == ID)
+        return status
+
+    def rows(self, sql: str, *params: Value) -> list[tuple[Value, ...]]:
+        """Every row a query on the report gives."""
+        with closing(database.open_read_only(self.path)) as conn:
+            return database.read(conn, sql, params).rows
+
+    def discovered(self) -> dict[tuple[str, str], Read]:
+        """The ``discovered`` reads, by the keys of (header file node, compile)."""
+        with closing(database.open_read_only(self.path)) as conn:
+            facts = edge_facts(conn)
+            found = database.read(conn, _DISCOVERED, (ID,)).rows
+        return {
+            (str(header), str(compile_)): Read(
+                plugin=None if plugin is None else str(plugin),
+                origin=str(origin),
+                reason=str(reason),
+                facts=facts[int(str(edge))],
+                ext=None if data is None else json.loads(str(data)),
+            )
+            for edge, header, compile_, plugin, origin, reason, data in found
+        }
+
+    def ext(self, key: str) -> dict[str, Any]:
+        """The ``ext`` entry of ``clang`` on the node with this key; the node must have one."""
+        (found,) = self.rows(
+            "SELECT x.data FROM ext x JOIN nodes n ON n.id = x.node_id"
+            " JOIN plugins p ON p.id = x.plugin_id WHERE n.key = ? AND p.name = ?",
+            key,
+            ID,
+        )
+        return json.loads(str(found[0]))
+
+
+def with_clang(directory: Path, run: Run, *others: EnrichHook) -> Reported:
+    """Write ``directory/report.db`` of the run with ``clang`` and the other plugins."""
+    path = directory / "report.db"
+    statuses = write_report(with_sessions(run), [PLUGIN, *others], path)
+    return Reported(path=path, statuses=statuses)
 
 
 def traced(
@@ -57,8 +138,8 @@ def traced(
     *,
     compiles: int = 2,
     roots: PathRoots | None = None,
-) -> Analysed:
-    """Analyze a run of compiles ``build:1`` (``a.cpp``), ``build:2``, ... with these traces.
+) -> Reported:
+    """Report a run of compiles ``build:1`` (``a.cpp``), ``build:2``, ... with these traces.
 
     ``traces[n]`` is the text of the trace of ``build:n``, written to ``trace<n>.json``
     in ``directory``; ``None`` points the command at that file without writing it, as
@@ -75,7 +156,7 @@ def traced(
         source = f"{'abcdef'[n - 1]}.cpp"
         commands.append(command(f"build:{n}", "compile", target="app", source=source, trace=file))
     run = run_of(*commands)
-    return with_clang(replace(run, roots=roots or run.roots))
+    return with_clang(directory, replace(run, roots=roots or run.roots))
 
 
 def two_traces() -> dict[int, str]:

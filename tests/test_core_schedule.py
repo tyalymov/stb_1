@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
 
 from longpole.graphtypes import Edge
 from longpole.run import Command, Run
-from tests.support.clang import discovered, pair, trace, with_clang
 from tests.support.runs import (
     Analysed,
     analysed,
@@ -351,38 +349,3 @@ def test_every_wait_is_modeled_and_its_facts_resolve() -> None:
     assert edges
     assert {e.origin for e in edges.values()} == {"modeled"}
     assert all(e.reason.facts for e in edges.values())
-
-
-def test_a_compile_waits_for_the_writer_of_a_header_its_trace_names(tmp_path: Path) -> None:
-    """The core alone orders the pair by the target; clang's discovered read makes it data."""
-    trace_file = tmp_path / "trace.json"
-    trace_file.write_text(trace(*pair("/b/gen.h", 0, 10)), encoding="utf-8")
-    run = run_of(
-        command("build:1", "custom", start=0, outputs=("gen.h",)),
-        command("build:2", "compile", start=20, target="a", source="a.c", trace=trace_file),
-        targets=[target("a::@1", "a", generated=("gen.h",))],
-    )
-    pair_ = ("compile:a::@1:source:a.c", "custom:build:gen.h")
-
-    alone = _waits(_analyze(run))[pair_]
-    assert alone.cause == "order"
-
-    edge = _waits(with_clang(run))[pair_]
-    assert edge.cause == "data"
-    assert "reads gen.h, written by custom command gen.h" in normalize(edge.reason.text)
-
-
-def test_a_compile_that_reads_a_file_it_writes_does_not_wait_for_itself(tmp_path: Path) -> None:
-    """Clang names a header the compile itself wrote; the file rule skips the pair."""
-    trace_file = tmp_path / "trace.json"
-    trace_file.write_text(trace(*pair("/b/gen.h", 0, 10)), encoding="utf-8")
-    run = run_of(
-        command(
-            "build:1", "compile", target="a", source="a.c", outputs=("gen.h",), trace=trace_file
-        ),
-        targets=[target("a::@1", "a")],
-    )
-    result = with_clang(run)
-    assert ("file:build:gen.h", "compile:a::@1:source:a.c") in discovered(result)
-    assert _waits(result) == {}
-    assert _warnings(result) == ()

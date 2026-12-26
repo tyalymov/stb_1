@@ -1,12 +1,17 @@
 # Three compiles sleep 900, 600 and 300 ms (a.cpp, b.cpp, c.cpp), so the
-# critical path is a.cpp, then the link. Every run uses the clang plugin,
-# so every run checks the analyze report alone until the plugin writes
-# report.db. The report shows only the plugin's status: the header reads
-# it finds change no wait here. With CMake 4.4 and newer and any Clang it
-# is ok and quiet. CMake 4.3 records no compile traces, and GCC writes
-# none, so those runs warn that there are no traces.
+# critical path is a.cpp, then the link. Every run reports with the clang
+# plugin. With CMake 4.4 and newer and any Clang it is ok and quiet:
+# headers_read pins that a.cpp reads heavy.hpp and light.hpp, b.cpp only
+# heavy.hpp and c.cpp only light.hpp, and clang_ext the compiles it
+# measured. Nothing writes the headers, so the reads add no wait. CMake 4.3
+# records no compile traces, and GCC writes none, so those runs warn that
+# there are no traces and read no header.
 steps = ["configure", "build"]
-analyze = ["--plugins", "clang"]
+plugins = "clang"
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "headers_read", "clang_ext"]
 
 [sleep]
 "a.cpp.o" = 900
@@ -14,26 +19,40 @@ analyze = ["--plugins", "clang"]
 "c.cpp.o" = 300
 "app" = 300
 
+[query.headers_read]
+sql = '''
+SELECT compile.key AS compile, header.key AS header, r.kind AS read_kind,
+       e.origin, plugin.name AS plugin
+FROM edges e
+JOIN edge_reads r ON r.edge_id = e.id
+JOIN nodes header ON header.id = e.source_id
+JOIN actions a ON a.node_id = e.target_id AND a.kind = 'compile'
+JOIN nodes compile ON compile.id = a.node_id
+LEFT JOIN plugins plugin ON plugin.id = e.plugin_id
+WHERE header.key GLOB 'file:source:include/*'
+ORDER BY compile.key, header.key
+'''
+
 [[run]]
 cmake = ["4.4.5", "4.5.1"]
 generator = "Ninja"
 compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
-report = "expected/{generator}.json"
+expected = "expected/{generator}.txt"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Unix Makefiles"
 compiler = "clang-19"
-report = "expected/{generator}.json"
+expected = "expected/{generator}.txt"
 
 [[run]]
 cmake = "4.3.6"
 generator = "Ninja"
 compiler = "clang-19"
-report = "expected/{generator}-cmake4.3.json"
+expected = "expected/{generator}-cmake4.3.txt"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = "gcc-14"
-report = "expected/{generator}-{compiler}.json"
+expected = "expected/{generator}-{compiler}.txt"

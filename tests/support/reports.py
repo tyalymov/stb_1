@@ -8,7 +8,6 @@ from dataclasses import replace
 from pathlib import Path
 
 from longpole.model import SystemInfo
-from longpole.plugins.api import EnrichHook
 from longpole.report import Report
 from longpole.run import Command, Run, Session, SessionKind, TargetEdge
 from longpole.store import operation_name
@@ -151,9 +150,9 @@ def failing(run: Run, command_id: str, result: int) -> Run:
     return replace(run, commands=tuple(swap))
 
 
-def report_of(run: Run, *plugins: EnrichHook, top: int = 10) -> Report:
-    """The report of the run after the core and the plugins."""
-    return analysed(run, *plugins, top=top).report
+def report_of(run: Run, *, top: int = 10) -> Report:
+    """The report of the run after the core."""
+    return analysed(run, top=top).report
 
 
 def validate_report(path: Path) -> None:

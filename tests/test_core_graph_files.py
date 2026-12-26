@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from longpole.graph import GraphContext
 from longpole.graphtypes import FileNode
 from longpole.run import Run
 from tests.support.runs import (
@@ -113,30 +112,3 @@ def test_an_imported_target_has_no_artifact_edge_and_a_test_listing_adds_nothing
     result = _analyze(run_of(targets=[imported], tests=[listed_test("t")]))
     assert result.graph.edges == ()
     assert result.graph.nodes == ()
-
-
-class _FailsAfterTouchingFiles:
-    """A plugin that asks for the file nodes the core made, then raises."""
-
-    id = "acme.fails"
-    version = "1"
-    api_version = 1
-
-    def enrich(self, ctx: GraphContext) -> tuple[str, ...]:
-        for action in ctx.nodes("action"):
-            for output in getattr(action, "outputs", ()):
-                ctx.file(output)
-        raise RuntimeError("boom")
-
-
-def test_a_failed_plugin_does_not_take_the_files_of_the_core_with_it() -> None:
-    """Asking for a file node that exists does not make it the asker's, so nothing is undone."""
-    run = run_of(
-        command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)),
-        targets=[target("a::@1", "a")],
-    )
-    result = analysed(run, _FailsAfterTouchingFiles())
-    assert [(s.id, s.status) for s in result.report.plugins] == [("acme.fails", "failed")]
-    writes = {(e.edge.source, e.edge.target) for e in result.graph.edges if e.edge.type == "writes"}
-    assert writes == {("compile:a::@1:source:a.c", "file:build:a.o")}
-    assert {e.by for e in result.graph.nodes if e.node.id == "file:build:a.o"} == {"core"}

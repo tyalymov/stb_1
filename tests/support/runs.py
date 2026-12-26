@@ -1,9 +1,7 @@
 """Hand-made runs for tests of the core and the plugins, and a way to analyze one in memory.
 
-:func:`analysed` runs the core around the plugins a test chooses, as
-``analyze`` does. Tests read the warnings of the core through
-:func:`core_warnings`, and the statuses of their own plugins in
-``report.plugins``.
+:func:`analysed` runs the core over a run, as ``analyze`` does. Tests read
+the warnings of the core through :func:`core_warnings`.
 """
 
 from __future__ import annotations
@@ -18,7 +16,6 @@ from longpole.graph import ExecutionGraph
 from longpole.graphtypes import Edge, Node
 from longpole.model import BuildHeader, Tree
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins.api import EnrichHook
 from longpole.report import Report
 from longpole.run import (
     Command,
@@ -246,17 +243,17 @@ class Analysed:
     """What an in-memory analyze left.
 
     Attributes:
-        graph: The graph the core and the plugins built, as :func:`snapshot` gives it.
-        report: The report, with one status per plugin.
+        graph: The graph the core built, as :func:`snapshot` gives it.
+        report: The report.
     """
 
     graph: Graph
     report: Report
 
 
-def analysed(run: Run, *plugins: EnrichHook, top: int = 10) -> Analysed:
-    """Run the core and the plugins over the run in memory, as ``analyze`` does."""
-    analysis = analyze_run(run, plugins, top=top)
+def analysed(run: Run, *, top: int = 10) -> Analysed:
+    """Run the core over the run in memory, as ``analyze`` does."""
+    analysis = analyze_run(run, top=top)
     return Analysed(graph=snapshot(analysis.graph), report=analysis.report)
 
 

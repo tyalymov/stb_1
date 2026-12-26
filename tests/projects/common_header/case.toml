@@ -5,11 +5,10 @@
 #
 # GCC writes no trace, so its runs leave the clang plugin out, and
 # readers_of_common pins that nothing is known to read the header. The
-# Clang runs build with -ftime-trace and analyze with the clang plugin,
-# which finds that every compile reads common.hpp. Nothing in the build
-# writes the header, so those reads add no wait, and the analyze report
-# shows only the plugin's status; those runs check it alone until the
-# plugin writes report.db.
+# Clang runs build with -ftime-trace and report with the clang plugin,
+# which finds that every compile reads common.hpp: readers_of_common pins
+# the discovered reads, and clang_ext the compiles the plugin measured.
+# Nothing in the build writes the header, so those reads add no wait.
 steps = ["configure", "build"]
 queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
@@ -55,17 +54,23 @@ cmake = ["4.4.5", "4.5.1"]
 generator = "Ninja"
 compiler = "clang-19"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
-analyze = ["--plugins", "clang"]
-queries = []
+plugins = "clang"
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "readers_of_common", "clang_ext"]
 label = "clang-plugin"
-report = "expected/{generator}-{label}.json"
+expected = "expected/{generator}-{label}.txt"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Unix Makefiles"
 compiler = "clang-21"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
-analyze = ["--plugins", "clang"]
-queries = []
+plugins = "clang"
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "readers_of_common", "clang_ext"]
 label = "clang-plugin"
-report = "expected/{generator}-{label}.json"
+expected = "expected/{generator}-{label}.txt"
