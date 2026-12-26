@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from dataclasses import asdict, dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
-from cyclopts import App, Parameter, Token
+from cyclopts import App, Parameter
 
 from longpole import output
 from longpole.model import Manifest, Tree
@@ -25,39 +24,11 @@ log = logging.getLogger(__name__)
 _NAME_WIDTH = len("2026-12-20_19-46-45.103")
 """Width of the name column, so the operations of every key line up."""
 
-_AGE = re.compile(r"^(\d+)([mhd])$")
-_UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
-_LONGEST = timedelta(days=36500)
-"""The longest age taken; now minus a much longer one is before the year 1."""
 
+def _within_100_years(_type: type, age: timedelta) -> None:
+    if not timedelta() <= age <= timedelta(days=36500):
+        raise ValueError("must be between 0 and 36500d")
 
-def duration(text: str) -> timedelta:
-    """Parse an age such as ``90m``, ``12h`` or ``7d``.
-
-    Raises:
-        ValueError: The text is not a number followed by m, h or d, or it is longer than
-            100 years.
-    """
-    match = _AGE.match(text.strip())
-    if match is None:
-        raise ValueError(f"{text!r} is not an age like 90m, 12h or 7d")
-    seconds = int(match[1]) * _UNIT_SECONDS[match[2]]
-    if seconds > _LONGEST.total_seconds():
-        raise ValueError(f"{text!r} is longer than 100 years (36500d)")
-    return timedelta(seconds=seconds)
-
-
-def _age(_type: type, tokens: list[Token]) -> timedelta:
-    """Adapt :func:`duration` to the converter signature cyclopts calls.
-
-    Raises:
-        ValueError: The token is not an age.
-    """
-    return duration(tokens[0].value)
-
-
-Age = Annotated[timedelta, Parameter(converter=_age, metavar="AGE")]
-"""``--older-than AGE``."""
 
 app = App(
     name="store",
@@ -112,7 +83,10 @@ def prune(
     store: Path,
     /,
     *,
-    older_than: Age = timedelta(days=30),
+    older_than: Annotated[
+        timedelta,
+        Parameter(metavar="AGE", validator=_within_100_years),
+    ] = timedelta(days=30),
 ) -> int:
     """Delete what is older than an age.
 
@@ -125,7 +99,7 @@ def prune(
 
     Args:
         store: Store to prune.
-        older_than: Delete what is older than AGE, such as 90d, 12h or 30m, up to 36500d
+        older_than: Delete what is older than AGE, such as 90d, 12h, 30m or 1h30m, up to 36500d
             (default: 30d).
     """
     opened = Store(store)

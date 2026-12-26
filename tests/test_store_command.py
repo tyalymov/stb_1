@@ -223,19 +223,15 @@ def test_prune_goes_on_past_a_key_in_use_and_exits_1(
 
 
 @pytest.mark.parametrize(
-    ("arguments", "message"),
-    [
-        (["--older-than=-1d"], "'-1d' is not an age like 90m, 12h or 7d"),
-        (["--older-than", "99999999d"], "'99999999d' is longer than 100 years"),
-    ],
+    "arguments",
+    [["--older-than=-1d"], ["--older-than", "99999999d"], ["--older-than", "soon"]],
 )
 def test_prune_refuses_a_value_out_of_range(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], message: str
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str]
 ) -> None:
-    """A negative age, or an age past the calendar, deletes nothing; exit code 1."""
+    """A malformed, negative or excessive age deletes nothing; exit code 1."""
     store, _, _ = _store(tmp_path)
     _old_key(store, tmp_path)
     before = store.operations()
     assert main(["store", "prune", str(store.root), *arguments]) == 1
-    assert message in normalize(capsys.readouterr().err)
     assert store.operations() == before

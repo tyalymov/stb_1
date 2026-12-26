@@ -194,8 +194,9 @@ first operation of its key.
 The store grows with every build. Nothing deletes from it on its own:
 deleting data is something a person or a script asks for, with
 `longpole store prune`. It has one rule, the age: everything that started
-longer than `--older-than AGE` ago goes. AGE is a number and a unit: `30m`,
-`12h` or `90d`, up to `36500d`. The default is `30d`.
+longer than `--older-than AGE` ago goes. AGE is a Cyclopts duration: a number and
+a unit, such as `30m`, `12h` or `90d`, or several of them, such as `1h30m`.
+It is not negative and at most `36500d`. The default is `30d`.
 
 The rule applies to each build, test run, install and `other/` folder on
 its own. A configure stays while its key holds something newer, because the
