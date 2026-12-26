@@ -200,11 +200,11 @@ table after every table it refers to; a test checks the order.
   transaction by itself.
 - `read` runs one statement that may only read, under an authorizer. The
   `query` command and the plugins read through it.
-- `IntegrityError` and the other error types are aliases, so no other
-  module imports `sqlite3`.
+- `IntegrityError` is an alias, so no other module imports `sqlite3`.
 
 The rest of the code writes with `execute` and `executemany` on the
-connection, in SQL that avoids what only SQLite has. A change of engine
+connection, in SQL that avoids what only SQLite has. Parameters are `?`
+placeholders with a tuple of values, never named ones, which fewer engines take. A change of engine
 should be a change of `database.py` alone. A set operation of the graph,
 such as an edge for each source a compile read, is one
 `INSERT ... SELECT`. Procedural work stays in Python and writes its rows

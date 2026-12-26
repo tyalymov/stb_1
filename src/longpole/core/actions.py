@@ -273,9 +273,8 @@ def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
     # the first of them in the listing, whose ids follow the listing.
     conn.executemany(
         "INSERT INTO actions (node_id, kind, session_id, outcome, test_id, passed)"
-        " SELECT id, :kind, :session_id, :outcome,"
-        " (SELECT MIN(id) FROM tests WHERE name = :test_name), :passed"
-        " FROM nodes WHERE key = :key",
+        " SELECT id, ?, ?, ?, (SELECT MIN(id) FROM tests WHERE name = ?), ?"
+        " FROM nodes WHERE key = ?",
         [_action_row(key, group) for key, group in actions],
     )
     conn.executemany(
@@ -284,15 +283,15 @@ def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
     )
 
 
-def _action_row(key: str, group: _Group) -> dict[str, str | int | None]:
-    """The parameters of the ``actions`` row of a group, by name."""
+def _action_row(key: str, group: _Group) -> tuple[str | int | None, ...]:
+    """The parameters of the ``actions`` row of a group, in the order of ``_write``'s insert."""
     first, last = group.commands[0], group.commands[-1]
     is_test = group.kind == "test"
-    return {
-        "key": key,
-        "kind": group.kind,
-        "session_id": first.session_id,
-        "outcome": "failed" if last.result not in (0, None) else "executed",
-        "test_name": first.test_name if is_test else None,
-        "passed": None if not is_test or last.result is None else int(last.result == 0),
-    }
+    return (
+        group.kind,
+        first.session_id,
+        "failed" if last.result not in (0, None) else "executed",
+        first.test_name if is_test else None,
+        None if not is_test or last.result is None else int(last.result == 0),
+        key,
+    )

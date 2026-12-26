@@ -377,8 +377,8 @@ class _Tables:
                 columns = list(rows[0])
                 conn.executemany(
                     f"INSERT INTO {table} ({', '.join(columns)})"
-                    f" VALUES ({', '.join(f':{column}' for column in columns)})",
-                    rows,
+                    f" VALUES ({', '.join('?' for _ in columns)})",
+                    [tuple(row[column] for column in columns) for row in rows],
                 )
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -177,7 +178,7 @@ def test_create_refuses_an_existing_file(report: Path) -> None:
 def test_a_read_only_report_refuses_any_write(report: Path) -> None:
     """Even a statement that bypasses :func:`database.read` cannot change the file."""
     conn = database.open_read_only(report)
-    with pytest.raises(database.OperationalError, match="readonly database"):
+    with pytest.raises(sqlite3.OperationalError, match="readonly database"):
         conn.execute("UPDATE meta SET build = 'b', key = 'k'")
     assert conn.execute("SELECT build FROM meta").fetchone() == (None,)
 
@@ -189,7 +190,7 @@ def test_a_read_only_report_creates_no_other_file(
     """Both need a second database on the connection, and a read-only one may attach none."""
     monkeypatch.chdir(tmp_path)
     conn = database.open_read_only(report)
-    with pytest.raises(database.OperationalError, match="too many attached databases"):
+    with pytest.raises(sqlite3.OperationalError, match="too many attached databases"):
         conn.execute(sql)
     with pytest.raises(QueryError, match="a query may only read"):
         database.read(conn, sql)
