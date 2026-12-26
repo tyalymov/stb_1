@@ -2,11 +2,6 @@
 generator,has_build
 Unix Makefiles,1
 
--- roots
-root,spelling
-build,<build>
-source,<src>
-
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
@@ -30,25 +25,40 @@ test,test:2,test,,medium,,,0,<cmake-bin>/cmake -E sleep 0.3
 test,test:3,test,,slow,,,0,<cmake-bin>/cmake -E sleep 0.5
 test,test:4,test,,failing,,,1,<cmake-bin>/cmake -P <src>/fail.cmake
 
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole>
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole>
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+test:0,<cmake-bin>/ctest | --test-dir | <build> | --parallel | 1
+test:1,<cmake-bin>/cmake | -E | sleep | 0.1
+test:2,<cmake-bin>/cmake | -E | sleep | 0.3
+test:3,<cmake-bin>/cmake | -E | sleep | 0.5
+test:4,<cmake-bin>/cmake | -P | <src>/fail.cmake
+
 -- actions
-session,key,kind,targets,outcome,placement,commands
-test,test:failing,test,,failed,local,test:4
-test,test:fast,test,,executed,local,test:1
-test,test:medium,test,,executed,local,test:2
-test,test:slow,test,,executed,local,test:3
+session,key,kind,targets,outcome,placement,commands,plugin
+test,test:failing,test,,failed,local,test:4,
+test,test:fast,test,,executed,local,test:1,
+test,test:medium,test,,executed,local,test:2,
+test,test:slow,test,,executed,local,test:3,
+
+-- files
+key,generated,plugin
+file:source:CMakeLists.txt,0,
+
+-- sources
+target,source,generated,language
 
 -- edges
-type,source,target,origin,read_kind,reason,facts,at,plugin
-defined_in,test:failing,file:source:CMakeLists.txt,measured,,the test listing puts add_test at CMakeLists.txt:12,test:failing,CMakeLists.txt:12 add_test,
-defined_in,test:fast,file:source:CMakeLists.txt,measured,,the test listing puts add_test at CMakeLists.txt:9,test:fast,CMakeLists.txt:9 add_test,
-defined_in,test:medium,file:source:CMakeLists.txt,measured,,the test listing puts add_test at CMakeLists.txt:10,test:medium,CMakeLists.txt:10 add_test,
-defined_in,test:slow,file:source:CMakeLists.txt,measured,,the test listing puts add_test at CMakeLists.txt:11,test:slow,CMakeLists.txt:11 add_test,
-
--- waits
-waiter,waited,cause,reason,facts,at
-test:failing,test:slow,session,ctest ran the tests one after another,command:test:3; command:test:4,
-test:medium,test:fast,session,ctest ran the tests one after another,command:test:1; command:test:2,
-test:slow,test:medium,session,ctest ran the tests one after another,command:test:2; command:test:3,
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+defined_in,test:failing,file:source:CMakeLists.txt,measured,,,the test listing puts add_test at CMakeLists.txt:12,test:failing,CMakeLists.txt:12 add_test,
+defined_in,test:fast,file:source:CMakeLists.txt,measured,,,the test listing puts add_test at CMakeLists.txt:9,test:fast,CMakeLists.txt:9 add_test,
+defined_in,test:medium,file:source:CMakeLists.txt,measured,,,the test listing puts add_test at CMakeLists.txt:10,test:medium,CMakeLists.txt:10 add_test,
+defined_in,test:slow,file:source:CMakeLists.txt,measured,,,the test listing puts add_test at CMakeLists.txt:11,test:slow,CMakeLists.txt:11 add_test,
+waited_for,test:failing,test:slow,modeled,,session,ctest ran the tests one after another,command:test:3; command:test:4,,
+waited_for,test:medium,test:fast,modeled,,session,ctest ran the tests one after another,command:test:1; command:test:2,,
+waited_for,test:slow,test:medium,modeled,,session,ctest ran the tests one after another,command:test:2; command:test:3,,
 
 -- critical_path
 session,chain

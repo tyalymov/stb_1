@@ -7,22 +7,24 @@
 # build, or longpole drops it.
 #
 # Nothing can run in parallel, so critical_path is every action of the
-# build: generator, compile and link of a, then of b, then of c. waits says
-# why each step waits: a compile reads its generated source, and a
-# generator is ordered after the target before it with the
+# build: generator, compile and link of a, then of b, then of c. The
+# waited_for edges say why each step waits: a compile reads its generated
+# source, and a generator is ordered after the target before it with the
 # target_link_libraries lines of CMakeLists.txt (40 and 50) as the reason.
 # reads_generated pins that each compile reads the source its own custom
 # command wrote.
 #
-# The runs are grouped by what their outputs share. The analyze reports mask
-# process metrics, which CMake 4.5 records and older versions write as null.
-# The Perfetto traces show them as slice args, so 4.5 has its own traces,
-# which also pin that it records metrics. Clang links pass -Xlinker where GCC
-# passes -Wl, so Clang has its own files.
+# The runs are grouped by what their outputs share. CMake 4.5 records
+# process metrics and older versions write none, so 4.5 has its own files:
+# metrics counts the commands of each role that have them, never the
+# values. The analyze reports mask the metrics, and the Perfetto traces
+# show them as slice args. Clang links pass -Xlinker where GCC passes -Wl,
+# so Clang has its own files.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
-           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
-           "artifacts", "unattributed", "tests", "warnings", "plugins", "reads_generated"]
+queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
+           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
+           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
+           "reads_generated", "metrics"]
 
 [sleep]
 "gen_a.c.o" = 1200
@@ -44,6 +46,15 @@ WHERE p.root = 'build' AND p.path GLOB 'gen_*.c'
 ORDER BY p.path, reader.key
 '''
 
+[query.metrics]
+sql = '''
+SELECT c.role, COUNT(*) AS commands, COUNT(m.command_id) AS with_metrics
+FROM commands c
+LEFT JOIN command_metrics m ON m.command_id = c.id
+GROUP BY c.role
+ORDER BY c.role
+'''
+
 [[run]]
 cmake = ["4.3.6", "4.4.5"]
 generator = ["Ninja", "Unix Makefiles"]
@@ -56,7 +67,7 @@ perfetto = "expected/{generator}.perfetto.json"
 cmake = "4.5.1"
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
-expected = "expected/{generator}.txt"
+expected = "expected/{generator}-cmake4.5.txt"
 report = "expected/{generator}.json"
 perfetto = "expected/{generator}-cmake4.5.perfetto.json"
 
@@ -64,7 +75,7 @@ perfetto = "expected/{generator}-cmake4.5.perfetto.json"
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["gcc-12", "gcc-13", "gcc-15"]
-expected = "expected/{generator}.txt"
+expected = "expected/{generator}-cmake4.5.txt"
 report = "expected/{generator}.json"
 perfetto = "expected/{generator}-cmake4.5.perfetto.json"
 
@@ -72,6 +83,6 @@ perfetto = "expected/{generator}-cmake4.5.perfetto.json"
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
-expected = "expected/{generator}-clang.txt"
+expected = "expected/{generator}-cmake4.5-clang.txt"
 report = "expected/{generator}-clang.json"
 perfetto = "expected/{generator}-cmake4.5-clang.perfetto.json"

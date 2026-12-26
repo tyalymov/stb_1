@@ -2,11 +2,6 @@
 generator,has_build
 Ninja,1
 
--- roots
-root,spelling
-build,<build>
-source,<src>
-
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
@@ -31,33 +26,59 @@ build,build:4,link,good,,,build:libgood.a,0,<ranlib> libgood.a
 build,build:5,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
 build,build:6,compile,app,,source:broken.c,build:CMakeFiles/app.dir/broken.c.o,1,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/broken.c.o -MF CMakeFiles/app.dir/broken.c.o.d -o CMakeFiles/app.dir/broken.c.o -c <src>/broken.c
 
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/good.dir/good.c.o | -MF | CMakeFiles/good.dir/good.c.o.d | -o | CMakeFiles/good.dir/good.c.o | -c | <src>/good.c
+build:2,<cmake-bin>/cmake | -E | rm | -f | libgood.a
+build:3,<ar> | qc | libgood.a | CMakeFiles/good.dir/good.c.o
+build:4,<ranlib> | libgood.a
+build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/main.c.o | -MF | CMakeFiles/app.dir/main.c.o.d | -o | CMakeFiles/app.dir/main.c.o | -c | <src>/main.c
+build:6,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/broken.c.o | -MF | CMakeFiles/app.dir/broken.c.o.d | -o | CMakeFiles/app.dir/broken.c.o | -c | <src>/broken.c
+
 -- actions
-session,key,kind,targets,outcome,placement,commands
-build,compile:app::@<hash>:source:broken.c,compile,app,failed,local,build:6
-build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:5
-build,compile:good::@<hash>:source:good.c,compile,good,executed,local,build:1
-build,link:good::@<hash>,link,good,executed,local,build:2 build:3 build:4
+session,key,kind,targets,outcome,placement,commands,plugin
+build,compile:app::@<hash>:source:broken.c,compile,app,failed,local,build:6,
+build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:5,
+build,compile:good::@<hash>:source:good.c,compile,good,executed,local,build:1,
+build,link:good::@<hash>,link,good,executed,local,build:2 build:3 build:4,
+
+-- files
+key,generated,plugin
+file:build:CMakeFiles/app.dir/broken.c.o,1,
+file:build:CMakeFiles/app.dir/main.c.o,1,
+file:build:CMakeFiles/good.dir/good.c.o,1,
+file:build:app,0,
+file:build:libgood.a,1,
+file:source:broken.c,0,
+file:source:good.c,0,
+file:source:main.c,0,
+
+-- sources
+target,source,generated,language
+app,source:main.c,0,C
+app,source:broken.c,0,C
+good,source:good.c,0,C
 
 -- edges
-type,source,target,origin,read_kind,reason,facts,at,plugin
-artifact_of,file:build:app,target:app::@<hash>,measured,,the File API lists app as an artifact of app,target:app,,
-artifact_of,file:build:libgood.a,target:good::@<hash>,measured,,the File API lists libgood.a as an artifact of good,target:good,,
-belongs_to,compile:app::@<hash>:source:broken.c,target:app::@<hash>,measured,,build:6 names target app,command:build:6,,
-belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,build:5 names target app,command:build:5,,
-belongs_to,compile:good::@<hash>:source:good.c,target:good::@<hash>,measured,,build:1 names target good,command:build:1,,
-belongs_to,link:good::@<hash>,target:good::@<hash>,measured,,build:2 names target good,command:build:2,,
-reads,file:build:CMakeFiles/good.dir/good.c.o,link:good::@<hash>,matched,explicit,link:good::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:2,,
-reads,file:source:broken.c,compile:app::@<hash>:source:broken.c,measured,explicit,build:6 compiled broken.c,command:build:6,,
-reads,file:source:good.c,compile:good::@<hash>:source:good.c,measured,explicit,build:1 compiled good.c,command:build:1,,
-reads,file:source:main.c,compile:app::@<hash>:source:main.c,measured,explicit,build:5 compiled main.c,command:build:5,,
-writes,compile:app::@<hash>:source:broken.c,file:build:CMakeFiles/app.dir/broken.c.o,measured,,compile:app::@<hash>:source:broken.c wrote CMakeFiles/app.dir/broken.c.o,command:build:6,,
-writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o,measured,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/main.c.o,command:build:5,,
-writes,compile:good::@<hash>:source:good.c,file:build:CMakeFiles/good.dir/good.c.o,measured,,compile:good::@<hash>:source:good.c wrote CMakeFiles/good.dir/good.c.o,command:build:1,,
-writes,link:good::@<hash>,file:build:libgood.a,measured,,link:good::@<hash> wrote libgood.a,command:build:2; command:build:3; command:build:4,,
-
--- waits
-waiter,waited,cause,reason,facts,at
-link:good::@<hash>,compile:good::@<hash>:source:good.c,data,"link libgood.a reads CMakeFiles/good.dir/good.c.o, written by compile good.c",command:build:1; command:build:2,
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+artifact_of,file:build:app,target:app::@<hash>,measured,,,the File API lists app as an artifact of app,target:app,,
+artifact_of,file:build:libgood.a,target:good::@<hash>,measured,,,the File API lists libgood.a as an artifact of good,target:good,,
+belongs_to,compile:app::@<hash>:source:broken.c,target:app::@<hash>,measured,,,build:6 names target app,command:build:6,,
+belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,,build:5 names target app,command:build:5,,
+belongs_to,compile:good::@<hash>:source:good.c,target:good::@<hash>,measured,,,build:1 names target good,command:build:1,,
+belongs_to,link:good::@<hash>,target:good::@<hash>,measured,,,build:2 names target good,command:build:2,,
+reads,file:build:CMakeFiles/good.dir/good.c.o,link:good::@<hash>,matched,explicit,,link:good::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:2,,
+reads,file:source:broken.c,compile:app::@<hash>:source:broken.c,measured,explicit,,build:6 compiled broken.c,command:build:6,,
+reads,file:source:good.c,compile:good::@<hash>:source:good.c,measured,explicit,,build:1 compiled good.c,command:build:1,,
+reads,file:source:main.c,compile:app::@<hash>:source:main.c,measured,explicit,,build:5 compiled main.c,command:build:5,,
+waited_for,link:good::@<hash>,compile:good::@<hash>:source:good.c,modeled,,data,"link libgood.a reads CMakeFiles/good.dir/good.c.o, written by compile good.c",command:build:1; command:build:2,,
+writes,compile:app::@<hash>:source:broken.c,file:build:CMakeFiles/app.dir/broken.c.o,measured,,,compile:app::@<hash>:source:broken.c wrote CMakeFiles/app.dir/broken.c.o,command:build:6,,
+writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o,measured,,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/main.c.o,command:build:5,,
+writes,compile:good::@<hash>:source:good.c,file:build:CMakeFiles/good.dir/good.c.o,measured,,,compile:good::@<hash>:source:good.c wrote CMakeFiles/good.dir/good.c.o,command:build:1,,
+writes,link:good::@<hash>,file:build:libgood.a,measured,,,link:good::@<hash> wrote libgood.a,command:build:2; command:build:3; command:build:4,,
 
 -- critical_path
 session,chain

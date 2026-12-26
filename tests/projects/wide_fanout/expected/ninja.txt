@@ -2,11 +2,6 @@
 generator,has_build
 Ninja,1
 
--- roots
-root,spelling
-build,<build>
-source,<src>
-
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
@@ -59,112 +54,191 @@ build,build:32,link,w8,,,build:libw8.a,0,<ranlib> libw8.a
 build,build:33,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
 build,build:34,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.c.o -o app libw1.a libw2.a libw3.a libw4.a libw5.a libw6.a libw7.a libw8.a"
 
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w1.dir/w1.c.o | -MF | CMakeFiles/w1.dir/w1.c.o.d | -o | CMakeFiles/w1.dir/w1.c.o | -c | <build>/w1.c
+build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w2.dir/w2.c.o | -MF | CMakeFiles/w2.dir/w2.c.o.d | -o | CMakeFiles/w2.dir/w2.c.o | -c | <build>/w2.c
+build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w3.dir/w3.c.o | -MF | CMakeFiles/w3.dir/w3.c.o.d | -o | CMakeFiles/w3.dir/w3.c.o | -c | <build>/w3.c
+build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w4.dir/w4.c.o | -MF | CMakeFiles/w4.dir/w4.c.o.d | -o | CMakeFiles/w4.dir/w4.c.o | -c | <build>/w4.c
+build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w5.dir/w5.c.o | -MF | CMakeFiles/w5.dir/w5.c.o.d | -o | CMakeFiles/w5.dir/w5.c.o | -c | <build>/w5.c
+build:6,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w6.dir/w6.c.o | -MF | CMakeFiles/w6.dir/w6.c.o.d | -o | CMakeFiles/w6.dir/w6.c.o | -c | <build>/w6.c
+build:7,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w7.dir/w7.c.o | -MF | CMakeFiles/w7.dir/w7.c.o.d | -o | CMakeFiles/w7.dir/w7.c.o | -c | <build>/w7.c
+build:8,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w8.dir/w8.c.o | -MF | CMakeFiles/w8.dir/w8.c.o.d | -o | CMakeFiles/w8.dir/w8.c.o | -c | <build>/w8.c
+build:9,<cmake-bin>/cmake | -E | rm | -f | libw1.a
+build:10,<ar> | qc | libw1.a | CMakeFiles/w1.dir/w1.c.o
+build:11,<ranlib> | libw1.a
+build:12,<cmake-bin>/cmake | -E | rm | -f | libw2.a
+build:13,<ar> | qc | libw2.a | CMakeFiles/w2.dir/w2.c.o
+build:14,<ranlib> | libw2.a
+build:15,<cmake-bin>/cmake | -E | rm | -f | libw3.a
+build:16,<ar> | qc | libw3.a | CMakeFiles/w3.dir/w3.c.o
+build:17,<ranlib> | libw3.a
+build:18,<cmake-bin>/cmake | -E | rm | -f | libw4.a
+build:19,<ar> | qc | libw4.a | CMakeFiles/w4.dir/w4.c.o
+build:20,<ranlib> | libw4.a
+build:21,<cmake-bin>/cmake | -E | rm | -f | libw5.a
+build:22,<ar> | qc | libw5.a | CMakeFiles/w5.dir/w5.c.o
+build:23,<ranlib> | libw5.a
+build:24,<cmake-bin>/cmake | -E | rm | -f | libw6.a
+build:25,<ar> | qc | libw6.a | CMakeFiles/w6.dir/w6.c.o
+build:26,<ranlib> | libw6.a
+build:27,<cmake-bin>/cmake | -E | rm | -f | libw7.a
+build:28,<ar> | qc | libw7.a | CMakeFiles/w7.dir/w7.c.o
+build:29,<ranlib> | libw7.a
+build:30,<cmake-bin>/cmake | -E | rm | -f | libw8.a
+build:31,<ar> | qc | libw8.a | CMakeFiles/w8.dir/w8.c.o
+build:32,<ranlib> | libw8.a
+build:33,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/main.c.o | -MF | CMakeFiles/app.dir/main.c.o.d | -o | CMakeFiles/app.dir/main.c.o | -c | <src>/main.c
+build:34,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.c.o | -o | app | libw1.a | libw2.a | libw3.a | libw4.a | libw5.a | libw6.a | libw7.a | libw8.a"
+
 -- actions
-session,key,kind,targets,outcome,placement,commands
-build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:33
-build,compile:w1::@<hash>:build:w1.c,compile,w1,executed,local,build:1
-build,compile:w2::@<hash>:build:w2.c,compile,w2,executed,local,build:2
-build,compile:w3::@<hash>:build:w3.c,compile,w3,executed,local,build:3
-build,compile:w4::@<hash>:build:w4.c,compile,w4,executed,local,build:4
-build,compile:w5::@<hash>:build:w5.c,compile,w5,executed,local,build:5
-build,compile:w6::@<hash>:build:w6.c,compile,w6,executed,local,build:6
-build,compile:w7::@<hash>:build:w7.c,compile,w7,executed,local,build:7
-build,compile:w8::@<hash>:build:w8.c,compile,w8,executed,local,build:8
-build,link:app::@<hash>,link,app,executed,local,build:34
-build,link:w1::@<hash>,link,w1,executed,local,build:9 build:10 build:11
-build,link:w2::@<hash>,link,w2,executed,local,build:12 build:13 build:14
-build,link:w3::@<hash>,link,w3,executed,local,build:15 build:16 build:17
-build,link:w4::@<hash>,link,w4,executed,local,build:18 build:19 build:20
-build,link:w5::@<hash>,link,w5,executed,local,build:21 build:22 build:23
-build,link:w6::@<hash>,link,w6,executed,local,build:24 build:25 build:26
-build,link:w7::@<hash>,link,w7,executed,local,build:27 build:28 build:29
-build,link:w8::@<hash>,link,w8,executed,local,build:30 build:31 build:32
+session,key,kind,targets,outcome,placement,commands,plugin
+build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:33,
+build,compile:w1::@<hash>:build:w1.c,compile,w1,executed,local,build:1,
+build,compile:w2::@<hash>:build:w2.c,compile,w2,executed,local,build:2,
+build,compile:w3::@<hash>:build:w3.c,compile,w3,executed,local,build:3,
+build,compile:w4::@<hash>:build:w4.c,compile,w4,executed,local,build:4,
+build,compile:w5::@<hash>:build:w5.c,compile,w5,executed,local,build:5,
+build,compile:w6::@<hash>:build:w6.c,compile,w6,executed,local,build:6,
+build,compile:w7::@<hash>:build:w7.c,compile,w7,executed,local,build:7,
+build,compile:w8::@<hash>:build:w8.c,compile,w8,executed,local,build:8,
+build,link:app::@<hash>,link,app,executed,local,build:34,
+build,link:w1::@<hash>,link,w1,executed,local,build:9 build:10 build:11,
+build,link:w2::@<hash>,link,w2,executed,local,build:12 build:13 build:14,
+build,link:w3::@<hash>,link,w3,executed,local,build:15 build:16 build:17,
+build,link:w4::@<hash>,link,w4,executed,local,build:18 build:19 build:20,
+build,link:w5::@<hash>,link,w5,executed,local,build:21 build:22 build:23,
+build,link:w6::@<hash>,link,w6,executed,local,build:24 build:25 build:26,
+build,link:w7::@<hash>,link,w7,executed,local,build:27 build:28 build:29,
+build,link:w8::@<hash>,link,w8,executed,local,build:30 build:31 build:32,
+
+-- files
+key,generated,plugin
+file:build:CMakeFiles/app.dir/main.c.o,1,
+file:build:CMakeFiles/w1.dir/w1.c.o,1,
+file:build:CMakeFiles/w2.dir/w2.c.o,1,
+file:build:CMakeFiles/w3.dir/w3.c.o,1,
+file:build:CMakeFiles/w4.dir/w4.c.o,1,
+file:build:CMakeFiles/w5.dir/w5.c.o,1,
+file:build:CMakeFiles/w6.dir/w6.c.o,1,
+file:build:CMakeFiles/w7.dir/w7.c.o,1,
+file:build:CMakeFiles/w8.dir/w8.c.o,1,
+file:build:app,1,
+file:build:libw1.a,1,
+file:build:libw2.a,1,
+file:build:libw3.a,1,
+file:build:libw4.a,1,
+file:build:libw5.a,1,
+file:build:libw6.a,1,
+file:build:libw7.a,1,
+file:build:libw8.a,1,
+file:build:w1.c,0,
+file:build:w2.c,0,
+file:build:w3.c,0,
+file:build:w4.c,0,
+file:build:w5.c,0,
+file:build:w6.c,0,
+file:build:w7.c,0,
+file:build:w8.c,0,
+file:source:main.c,0,
+
+-- sources
+target,source,generated,language
+app,source:main.c,0,C
+w1,build:w1.c,0,C
+w2,build:w2.c,0,C
+w3,build:w3.c,0,C
+w4,build:w4.c,0,C
+w5,build:w5.c,0,C
+w6,build:w6.c,0,C
+w7,build:w7.c,0,C
+w8,build:w8.c,0,C
 
 -- edges
-type,source,target,origin,read_kind,reason,facts,at,plugin
-artifact_of,file:build:app,target:app::@<hash>,measured,,the File API lists app as an artifact of app,target:app,,
-artifact_of,file:build:libw1.a,target:w1::@<hash>,measured,,the File API lists libw1.a as an artifact of w1,target:w1,,
-artifact_of,file:build:libw2.a,target:w2::@<hash>,measured,,the File API lists libw2.a as an artifact of w2,target:w2,,
-artifact_of,file:build:libw3.a,target:w3::@<hash>,measured,,the File API lists libw3.a as an artifact of w3,target:w3,,
-artifact_of,file:build:libw4.a,target:w4::@<hash>,measured,,the File API lists libw4.a as an artifact of w4,target:w4,,
-artifact_of,file:build:libw5.a,target:w5::@<hash>,measured,,the File API lists libw5.a as an artifact of w5,target:w5,,
-artifact_of,file:build:libw6.a,target:w6::@<hash>,measured,,the File API lists libw6.a as an artifact of w6,target:w6,,
-artifact_of,file:build:libw7.a,target:w7::@<hash>,measured,,the File API lists libw7.a as an artifact of w7,target:w7,,
-artifact_of,file:build:libw8.a,target:w8::@<hash>,measured,,the File API lists libw8.a as an artifact of w8,target:w8,,
-belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,build:33 names target app,command:build:33,,
-belongs_to,compile:w1::@<hash>:build:w1.c,target:w1::@<hash>,measured,,build:1 names target w1,command:build:1,,
-belongs_to,compile:w2::@<hash>:build:w2.c,target:w2::@<hash>,measured,,build:2 names target w2,command:build:2,,
-belongs_to,compile:w3::@<hash>:build:w3.c,target:w3::@<hash>,measured,,build:3 names target w3,command:build:3,,
-belongs_to,compile:w4::@<hash>:build:w4.c,target:w4::@<hash>,measured,,build:4 names target w4,command:build:4,,
-belongs_to,compile:w5::@<hash>:build:w5.c,target:w5::@<hash>,measured,,build:5 names target w5,command:build:5,,
-belongs_to,compile:w6::@<hash>:build:w6.c,target:w6::@<hash>,measured,,build:6 names target w6,command:build:6,,
-belongs_to,compile:w7::@<hash>:build:w7.c,target:w7::@<hash>,measured,,build:7 names target w7,command:build:7,,
-belongs_to,compile:w8::@<hash>:build:w8.c,target:w8::@<hash>,measured,,build:8 names target w8,command:build:8,,
-belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,build:34 names target app,command:build:34,,
-belongs_to,link:w1::@<hash>,target:w1::@<hash>,measured,,build:9 names target w1,command:build:9,,
-belongs_to,link:w2::@<hash>,target:w2::@<hash>,measured,,build:12 names target w2,command:build:12,,
-belongs_to,link:w3::@<hash>,target:w3::@<hash>,measured,,build:15 names target w3,command:build:15,,
-belongs_to,link:w4::@<hash>,target:w4::@<hash>,measured,,build:18 names target w4,command:build:18,,
-belongs_to,link:w5::@<hash>,target:w5::@<hash>,measured,,build:21 names target w5,command:build:21,,
-belongs_to,link:w6::@<hash>,target:w6::@<hash>,measured,,build:24 names target w6,command:build:24,,
-belongs_to,link:w7::@<hash>,target:w7::@<hash>,measured,,build:27 names target w7,command:build:27,,
-belongs_to,link:w8::@<hash>,target:w8::@<hash>,measured,,build:30 names target w8,command:build:30,,
-reads,file:build:CMakeFiles/app.dir/main.c.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:33; command:build:34,,
-reads,file:build:CMakeFiles/w1.dir/w1.c.o,link:w1::@<hash>,matched,explicit,link:w1::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:9,,
-reads,file:build:CMakeFiles/w2.dir/w2.c.o,link:w2::@<hash>,matched,explicit,link:w2::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:12,,
-reads,file:build:CMakeFiles/w3.dir/w3.c.o,link:w3::@<hash>,matched,explicit,link:w3::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:15,,
-reads,file:build:CMakeFiles/w4.dir/w4.c.o,link:w4::@<hash>,matched,explicit,link:w4::@<hash> links the objects its target's compiles wrote,command:build:4; command:build:18,,
-reads,file:build:CMakeFiles/w5.dir/w5.c.o,link:w5::@<hash>,matched,explicit,link:w5::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:21,,
-reads,file:build:CMakeFiles/w6.dir/w6.c.o,link:w6::@<hash>,matched,explicit,link:w6::@<hash> links the objects its target's compiles wrote,command:build:6; command:build:24,,
-reads,file:build:CMakeFiles/w7.dir/w7.c.o,link:w7::@<hash>,matched,explicit,link:w7::@<hash> links the objects its target's compiles wrote,command:build:7; command:build:27,,
-reads,file:build:CMakeFiles/w8.dir/w8.c.o,link:w8::@<hash>,matched,explicit,link:w8::@<hash> links the objects its target's compiles wrote,command:build:8; command:build:30,,
-reads,file:build:w1.c,compile:w1::@<hash>:build:w1.c,measured,explicit,build:1 compiled w1.c,command:build:1,,
-reads,file:build:w2.c,compile:w2::@<hash>:build:w2.c,measured,explicit,build:2 compiled w2.c,command:build:2,,
-reads,file:build:w3.c,compile:w3::@<hash>:build:w3.c,measured,explicit,build:3 compiled w3.c,command:build:3,,
-reads,file:build:w4.c,compile:w4::@<hash>:build:w4.c,measured,explicit,build:4 compiled w4.c,command:build:4,,
-reads,file:build:w5.c,compile:w5::@<hash>:build:w5.c,measured,explicit,build:5 compiled w5.c,command:build:5,,
-reads,file:build:w6.c,compile:w6::@<hash>:build:w6.c,measured,explicit,build:6 compiled w6.c,command:build:6,,
-reads,file:build:w7.c,compile:w7::@<hash>:build:w7.c,measured,explicit,build:7 compiled w7.c,command:build:7,,
-reads,file:build:w8.c,compile:w8::@<hash>:build:w8.c,measured,explicit,build:8 compiled w8.c,command:build:8,,
-reads,file:source:main.c,compile:app::@<hash>:source:main.c,measured,explicit,build:33 compiled main.c,command:build:33,,
-writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o,measured,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/main.c.o,command:build:33,,
-writes,compile:w1::@<hash>:build:w1.c,file:build:CMakeFiles/w1.dir/w1.c.o,measured,,compile:w1::@<hash>:build:w1.c wrote CMakeFiles/w1.dir/w1.c.o,command:build:1,,
-writes,compile:w2::@<hash>:build:w2.c,file:build:CMakeFiles/w2.dir/w2.c.o,measured,,compile:w2::@<hash>:build:w2.c wrote CMakeFiles/w2.dir/w2.c.o,command:build:2,,
-writes,compile:w3::@<hash>:build:w3.c,file:build:CMakeFiles/w3.dir/w3.c.o,measured,,compile:w3::@<hash>:build:w3.c wrote CMakeFiles/w3.dir/w3.c.o,command:build:3,,
-writes,compile:w4::@<hash>:build:w4.c,file:build:CMakeFiles/w4.dir/w4.c.o,measured,,compile:w4::@<hash>:build:w4.c wrote CMakeFiles/w4.dir/w4.c.o,command:build:4,,
-writes,compile:w5::@<hash>:build:w5.c,file:build:CMakeFiles/w5.dir/w5.c.o,measured,,compile:w5::@<hash>:build:w5.c wrote CMakeFiles/w5.dir/w5.c.o,command:build:5,,
-writes,compile:w6::@<hash>:build:w6.c,file:build:CMakeFiles/w6.dir/w6.c.o,measured,,compile:w6::@<hash>:build:w6.c wrote CMakeFiles/w6.dir/w6.c.o,command:build:6,,
-writes,compile:w7::@<hash>:build:w7.c,file:build:CMakeFiles/w7.dir/w7.c.o,measured,,compile:w7::@<hash>:build:w7.c wrote CMakeFiles/w7.dir/w7.c.o,command:build:7,,
-writes,compile:w8::@<hash>:build:w8.c,file:build:CMakeFiles/w8.dir/w8.c.o,measured,,compile:w8::@<hash>:build:w8.c wrote CMakeFiles/w8.dir/w8.c.o,command:build:8,,
-writes,link:app::@<hash>,file:build:app,measured,,link:app::@<hash> wrote app,command:build:34,,
-writes,link:w1::@<hash>,file:build:libw1.a,measured,,link:w1::@<hash> wrote libw1.a,command:build:9; command:build:10; command:build:11,,
-writes,link:w2::@<hash>,file:build:libw2.a,measured,,link:w2::@<hash> wrote libw2.a,command:build:12; command:build:13; command:build:14,,
-writes,link:w3::@<hash>,file:build:libw3.a,measured,,link:w3::@<hash> wrote libw3.a,command:build:15; command:build:16; command:build:17,,
-writes,link:w4::@<hash>,file:build:libw4.a,measured,,link:w4::@<hash> wrote libw4.a,command:build:18; command:build:19; command:build:20,,
-writes,link:w5::@<hash>,file:build:libw5.a,measured,,link:w5::@<hash> wrote libw5.a,command:build:21; command:build:22; command:build:23,,
-writes,link:w6::@<hash>,file:build:libw6.a,measured,,link:w6::@<hash> wrote libw6.a,command:build:24; command:build:25; command:build:26,,
-writes,link:w7::@<hash>,file:build:libw7.a,measured,,link:w7::@<hash> wrote libw7.a,command:build:27; command:build:28; command:build:29,,
-writes,link:w8::@<hash>,file:build:libw8.a,measured,,link:w8::@<hash> wrote libw8.a,command:build:30; command:build:31; command:build:32,,
-
--- waits
-waiter,waited,cause,reason,facts,at
-link:app::@<hash>,compile:app::@<hash>:source:main.c,data,"link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c",command:build:33; command:build:34,
-link:app::@<hash>,link:w1::@<hash>,order,app links w1 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w1; target_edge:app links w1,CMakeLists.txt:17 target_link_libraries
-link:app::@<hash>,link:w2::@<hash>,order,app links w2 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w2; target_edge:app links w2,CMakeLists.txt:17 target_link_libraries
-link:app::@<hash>,link:w3::@<hash>,order,app links w3 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w3; target_edge:app links w3,CMakeLists.txt:17 target_link_libraries
-link:app::@<hash>,link:w4::@<hash>,order,app links w4 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w4; target_edge:app links w4,CMakeLists.txt:17 target_link_libraries
-link:app::@<hash>,link:w5::@<hash>,order,app links w5 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w5; target_edge:app links w5,CMakeLists.txt:17 target_link_libraries
-link:app::@<hash>,link:w6::@<hash>,order,app links w6 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w6; target_edge:app links w6,CMakeLists.txt:17 target_link_libraries
-link:app::@<hash>,link:w7::@<hash>,order,app links w7 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w7; target_edge:app links w7,CMakeLists.txt:17 target_link_libraries
-link:app::@<hash>,link:w8::@<hash>,order,app links w8 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w8; target_edge:app links w8,CMakeLists.txt:17 target_link_libraries
-link:w1::@<hash>,compile:w1::@<hash>:build:w1.c,data,"link libw1.a reads CMakeFiles/w1.dir/w1.c.o, written by compile w1.c",command:build:1; command:build:9,
-link:w2::@<hash>,compile:w2::@<hash>:build:w2.c,data,"link libw2.a reads CMakeFiles/w2.dir/w2.c.o, written by compile w2.c",command:build:2; command:build:12,
-link:w3::@<hash>,compile:w3::@<hash>:build:w3.c,data,"link libw3.a reads CMakeFiles/w3.dir/w3.c.o, written by compile w3.c",command:build:3; command:build:15,
-link:w4::@<hash>,compile:w4::@<hash>:build:w4.c,data,"link libw4.a reads CMakeFiles/w4.dir/w4.c.o, written by compile w4.c",command:build:4; command:build:18,
-link:w5::@<hash>,compile:w5::@<hash>:build:w5.c,data,"link libw5.a reads CMakeFiles/w5.dir/w5.c.o, written by compile w5.c",command:build:5; command:build:21,
-link:w6::@<hash>,compile:w6::@<hash>:build:w6.c,data,"link libw6.a reads CMakeFiles/w6.dir/w6.c.o, written by compile w6.c",command:build:6; command:build:24,
-link:w7::@<hash>,compile:w7::@<hash>:build:w7.c,data,"link libw7.a reads CMakeFiles/w7.dir/w7.c.o, written by compile w7.c",command:build:7; command:build:27,
-link:w8::@<hash>,compile:w8::@<hash>:build:w8.c,data,"link libw8.a reads CMakeFiles/w8.dir/w8.c.o, written by compile w8.c",command:build:8; command:build:30,
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+artifact_of,file:build:app,target:app::@<hash>,measured,,,the File API lists app as an artifact of app,target:app,,
+artifact_of,file:build:libw1.a,target:w1::@<hash>,measured,,,the File API lists libw1.a as an artifact of w1,target:w1,,
+artifact_of,file:build:libw2.a,target:w2::@<hash>,measured,,,the File API lists libw2.a as an artifact of w2,target:w2,,
+artifact_of,file:build:libw3.a,target:w3::@<hash>,measured,,,the File API lists libw3.a as an artifact of w3,target:w3,,
+artifact_of,file:build:libw4.a,target:w4::@<hash>,measured,,,the File API lists libw4.a as an artifact of w4,target:w4,,
+artifact_of,file:build:libw5.a,target:w5::@<hash>,measured,,,the File API lists libw5.a as an artifact of w5,target:w5,,
+artifact_of,file:build:libw6.a,target:w6::@<hash>,measured,,,the File API lists libw6.a as an artifact of w6,target:w6,,
+artifact_of,file:build:libw7.a,target:w7::@<hash>,measured,,,the File API lists libw7.a as an artifact of w7,target:w7,,
+artifact_of,file:build:libw8.a,target:w8::@<hash>,measured,,,the File API lists libw8.a as an artifact of w8,target:w8,,
+belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,,build:33 names target app,command:build:33,,
+belongs_to,compile:w1::@<hash>:build:w1.c,target:w1::@<hash>,measured,,,build:1 names target w1,command:build:1,,
+belongs_to,compile:w2::@<hash>:build:w2.c,target:w2::@<hash>,measured,,,build:2 names target w2,command:build:2,,
+belongs_to,compile:w3::@<hash>:build:w3.c,target:w3::@<hash>,measured,,,build:3 names target w3,command:build:3,,
+belongs_to,compile:w4::@<hash>:build:w4.c,target:w4::@<hash>,measured,,,build:4 names target w4,command:build:4,,
+belongs_to,compile:w5::@<hash>:build:w5.c,target:w5::@<hash>,measured,,,build:5 names target w5,command:build:5,,
+belongs_to,compile:w6::@<hash>:build:w6.c,target:w6::@<hash>,measured,,,build:6 names target w6,command:build:6,,
+belongs_to,compile:w7::@<hash>:build:w7.c,target:w7::@<hash>,measured,,,build:7 names target w7,command:build:7,,
+belongs_to,compile:w8::@<hash>:build:w8.c,target:w8::@<hash>,measured,,,build:8 names target w8,command:build:8,,
+belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,,build:34 names target app,command:build:34,,
+belongs_to,link:w1::@<hash>,target:w1::@<hash>,measured,,,build:9 names target w1,command:build:9,,
+belongs_to,link:w2::@<hash>,target:w2::@<hash>,measured,,,build:12 names target w2,command:build:12,,
+belongs_to,link:w3::@<hash>,target:w3::@<hash>,measured,,,build:15 names target w3,command:build:15,,
+belongs_to,link:w4::@<hash>,target:w4::@<hash>,measured,,,build:18 names target w4,command:build:18,,
+belongs_to,link:w5::@<hash>,target:w5::@<hash>,measured,,,build:21 names target w5,command:build:21,,
+belongs_to,link:w6::@<hash>,target:w6::@<hash>,measured,,,build:24 names target w6,command:build:24,,
+belongs_to,link:w7::@<hash>,target:w7::@<hash>,measured,,,build:27 names target w7,command:build:27,,
+belongs_to,link:w8::@<hash>,target:w8::@<hash>,measured,,,build:30 names target w8,command:build:30,,
+reads,file:build:CMakeFiles/app.dir/main.c.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:33; command:build:34,,
+reads,file:build:CMakeFiles/w1.dir/w1.c.o,link:w1::@<hash>,matched,explicit,,link:w1::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:9,,
+reads,file:build:CMakeFiles/w2.dir/w2.c.o,link:w2::@<hash>,matched,explicit,,link:w2::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:12,,
+reads,file:build:CMakeFiles/w3.dir/w3.c.o,link:w3::@<hash>,matched,explicit,,link:w3::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:15,,
+reads,file:build:CMakeFiles/w4.dir/w4.c.o,link:w4::@<hash>,matched,explicit,,link:w4::@<hash> links the objects its target's compiles wrote,command:build:4; command:build:18,,
+reads,file:build:CMakeFiles/w5.dir/w5.c.o,link:w5::@<hash>,matched,explicit,,link:w5::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:21,,
+reads,file:build:CMakeFiles/w6.dir/w6.c.o,link:w6::@<hash>,matched,explicit,,link:w6::@<hash> links the objects its target's compiles wrote,command:build:6; command:build:24,,
+reads,file:build:CMakeFiles/w7.dir/w7.c.o,link:w7::@<hash>,matched,explicit,,link:w7::@<hash> links the objects its target's compiles wrote,command:build:7; command:build:27,,
+reads,file:build:CMakeFiles/w8.dir/w8.c.o,link:w8::@<hash>,matched,explicit,,link:w8::@<hash> links the objects its target's compiles wrote,command:build:8; command:build:30,,
+reads,file:build:w1.c,compile:w1::@<hash>:build:w1.c,measured,explicit,,build:1 compiled w1.c,command:build:1,,
+reads,file:build:w2.c,compile:w2::@<hash>:build:w2.c,measured,explicit,,build:2 compiled w2.c,command:build:2,,
+reads,file:build:w3.c,compile:w3::@<hash>:build:w3.c,measured,explicit,,build:3 compiled w3.c,command:build:3,,
+reads,file:build:w4.c,compile:w4::@<hash>:build:w4.c,measured,explicit,,build:4 compiled w4.c,command:build:4,,
+reads,file:build:w5.c,compile:w5::@<hash>:build:w5.c,measured,explicit,,build:5 compiled w5.c,command:build:5,,
+reads,file:build:w6.c,compile:w6::@<hash>:build:w6.c,measured,explicit,,build:6 compiled w6.c,command:build:6,,
+reads,file:build:w7.c,compile:w7::@<hash>:build:w7.c,measured,explicit,,build:7 compiled w7.c,command:build:7,,
+reads,file:build:w8.c,compile:w8::@<hash>:build:w8.c,measured,explicit,,build:8 compiled w8.c,command:build:8,,
+reads,file:source:main.c,compile:app::@<hash>:source:main.c,measured,explicit,,build:33 compiled main.c,command:build:33,,
+waited_for,link:app::@<hash>,compile:app::@<hash>:source:main.c,modeled,,data,"link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c",command:build:33; command:build:34,,
+waited_for,link:app::@<hash>,link:w1::@<hash>,modeled,,order,app links w1 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w1; target_edge:app links w1,CMakeLists.txt:17 target_link_libraries,
+waited_for,link:app::@<hash>,link:w2::@<hash>,modeled,,order,app links w2 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w2; target_edge:app links w2,CMakeLists.txt:17 target_link_libraries,
+waited_for,link:app::@<hash>,link:w3::@<hash>,modeled,,order,app links w3 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w3; target_edge:app links w3,CMakeLists.txt:17 target_link_libraries,
+waited_for,link:app::@<hash>,link:w4::@<hash>,modeled,,order,app links w4 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w4; target_edge:app links w4,CMakeLists.txt:17 target_link_libraries,
+waited_for,link:app::@<hash>,link:w5::@<hash>,modeled,,order,app links w5 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w5; target_edge:app links w5,CMakeLists.txt:17 target_link_libraries,
+waited_for,link:app::@<hash>,link:w6::@<hash>,modeled,,order,app links w6 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w6; target_edge:app links w6,CMakeLists.txt:17 target_link_libraries,
+waited_for,link:app::@<hash>,link:w7::@<hash>,modeled,,order,app links w7 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w7; target_edge:app links w7,CMakeLists.txt:17 target_link_libraries,
+waited_for,link:app::@<hash>,link:w8::@<hash>,modeled,,order,app links w8 (CMakeLists.txt:17 target_link_libraries),target_edge:app depends w8; target_edge:app links w8,CMakeLists.txt:17 target_link_libraries,
+waited_for,link:w1::@<hash>,compile:w1::@<hash>:build:w1.c,modeled,,data,"link libw1.a reads CMakeFiles/w1.dir/w1.c.o, written by compile w1.c",command:build:1; command:build:9,,
+waited_for,link:w2::@<hash>,compile:w2::@<hash>:build:w2.c,modeled,,data,"link libw2.a reads CMakeFiles/w2.dir/w2.c.o, written by compile w2.c",command:build:2; command:build:12,,
+waited_for,link:w3::@<hash>,compile:w3::@<hash>:build:w3.c,modeled,,data,"link libw3.a reads CMakeFiles/w3.dir/w3.c.o, written by compile w3.c",command:build:3; command:build:15,,
+waited_for,link:w4::@<hash>,compile:w4::@<hash>:build:w4.c,modeled,,data,"link libw4.a reads CMakeFiles/w4.dir/w4.c.o, written by compile w4.c",command:build:4; command:build:18,,
+waited_for,link:w5::@<hash>,compile:w5::@<hash>:build:w5.c,modeled,,data,"link libw5.a reads CMakeFiles/w5.dir/w5.c.o, written by compile w5.c",command:build:5; command:build:21,,
+waited_for,link:w6::@<hash>,compile:w6::@<hash>:build:w6.c,modeled,,data,"link libw6.a reads CMakeFiles/w6.dir/w6.c.o, written by compile w6.c",command:build:6; command:build:24,,
+waited_for,link:w7::@<hash>,compile:w7::@<hash>:build:w7.c,modeled,,data,"link libw7.a reads CMakeFiles/w7.dir/w7.c.o, written by compile w7.c",command:build:7; command:build:27,,
+waited_for,link:w8::@<hash>,compile:w8::@<hash>:build:w8.c,modeled,,data,"link libw8.a reads CMakeFiles/w8.dir/w8.c.o, written by compile w8.c",command:build:8; command:build:30,,
+writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o,measured,,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/main.c.o,command:build:33,,
+writes,compile:w1::@<hash>:build:w1.c,file:build:CMakeFiles/w1.dir/w1.c.o,measured,,,compile:w1::@<hash>:build:w1.c wrote CMakeFiles/w1.dir/w1.c.o,command:build:1,,
+writes,compile:w2::@<hash>:build:w2.c,file:build:CMakeFiles/w2.dir/w2.c.o,measured,,,compile:w2::@<hash>:build:w2.c wrote CMakeFiles/w2.dir/w2.c.o,command:build:2,,
+writes,compile:w3::@<hash>:build:w3.c,file:build:CMakeFiles/w3.dir/w3.c.o,measured,,,compile:w3::@<hash>:build:w3.c wrote CMakeFiles/w3.dir/w3.c.o,command:build:3,,
+writes,compile:w4::@<hash>:build:w4.c,file:build:CMakeFiles/w4.dir/w4.c.o,measured,,,compile:w4::@<hash>:build:w4.c wrote CMakeFiles/w4.dir/w4.c.o,command:build:4,,
+writes,compile:w5::@<hash>:build:w5.c,file:build:CMakeFiles/w5.dir/w5.c.o,measured,,,compile:w5::@<hash>:build:w5.c wrote CMakeFiles/w5.dir/w5.c.o,command:build:5,,
+writes,compile:w6::@<hash>:build:w6.c,file:build:CMakeFiles/w6.dir/w6.c.o,measured,,,compile:w6::@<hash>:build:w6.c wrote CMakeFiles/w6.dir/w6.c.o,command:build:6,,
+writes,compile:w7::@<hash>:build:w7.c,file:build:CMakeFiles/w7.dir/w7.c.o,measured,,,compile:w7::@<hash>:build:w7.c wrote CMakeFiles/w7.dir/w7.c.o,command:build:7,,
+writes,compile:w8::@<hash>:build:w8.c,file:build:CMakeFiles/w8.dir/w8.c.o,measured,,,compile:w8::@<hash>:build:w8.c wrote CMakeFiles/w8.dir/w8.c.o,command:build:8,,
+writes,link:app::@<hash>,file:build:app,measured,,,link:app::@<hash> wrote app,command:build:34,,
+writes,link:w1::@<hash>,file:build:libw1.a,measured,,,link:w1::@<hash> wrote libw1.a,command:build:9; command:build:10; command:build:11,,
+writes,link:w2::@<hash>,file:build:libw2.a,measured,,,link:w2::@<hash> wrote libw2.a,command:build:12; command:build:13; command:build:14,,
+writes,link:w3::@<hash>,file:build:libw3.a,measured,,,link:w3::@<hash> wrote libw3.a,command:build:15; command:build:16; command:build:17,,
+writes,link:w4::@<hash>,file:build:libw4.a,measured,,,link:w4::@<hash> wrote libw4.a,command:build:18; command:build:19; command:build:20,,
+writes,link:w5::@<hash>,file:build:libw5.a,measured,,,link:w5::@<hash> wrote libw5.a,command:build:21; command:build:22; command:build:23,,
+writes,link:w6::@<hash>,file:build:libw6.a,measured,,,link:w6::@<hash> wrote libw6.a,command:build:24; command:build:25; command:build:26,,
+writes,link:w7::@<hash>,file:build:libw7.a,measured,,,link:w7::@<hash> wrote libw7.a,command:build:27; command:build:28; command:build:29,,
+writes,link:w8::@<hash>,file:build:libw8.a,measured,,,link:w8::@<hash> wrote libw8.a,command:build:30; command:build:31; command:build:32,,
 
 -- critical_path
 session,chain

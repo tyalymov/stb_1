@@ -2,11 +2,6 @@
 generator,has_build
 Unix Makefiles,1
 
--- roots
-root,spelling
-build,<build>
-source,<src>
-
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
@@ -31,47 +26,78 @@ build,build:4,link,app,,,build:app,0,<python> -S <launcher> <tmp>/sleep.json <cx
 build,build:5,compile,tool,,source:tool.cpp,build:CMakeFiles/tool.dir/tool.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Winvalid-pch -Xclang -include-pch -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx.pch -Xclang -include -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx -MD -MT CMakeFiles/tool.dir/tool.cpp.o -MF CMakeFiles/tool.dir/tool.cpp.o.d -o CMakeFiles/tool.dir/tool.cpp.o -c <src>/tool.cpp
 build,build:6,link,tool,,,build:tool,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Xlinker --dependency-file=CMakeFiles/tool.dir/link.d CMakeFiles/tool.dir/tool.cpp.o -o tool
 
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Winvalid-pch | -fpch-instantiate-templates | -Xclang | -emit-pch | -Xclang | -include | -Xclang | <build>/CMakeFiles/app.dir/cmake_pch.hxx | -x | c++-header | -MD | -MT | CMakeFiles/app.dir/cmake_pch.hxx.pch | -MF | CMakeFiles/app.dir/cmake_pch.hxx.pch.d | -o | CMakeFiles/app.dir/cmake_pch.hxx.pch | -c | <build>/CMakeFiles/app.dir/cmake_pch.hxx.cxx
+build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Winvalid-pch | -Xclang | -include-pch | -Xclang | <build>/CMakeFiles/app.dir/cmake_pch.hxx.pch | -Xclang | -include | -Xclang | <build>/CMakeFiles/app.dir/cmake_pch.hxx | -MD | -MT | CMakeFiles/app.dir/main.cpp.o | -MF | CMakeFiles/app.dir/main.cpp.o.d | -o | CMakeFiles/app.dir/main.cpp.o | -c | <src>/main.cpp
+build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Winvalid-pch | -Xclang | -include-pch | -Xclang | <build>/CMakeFiles/app.dir/cmake_pch.hxx.pch | -Xclang | -include | -Xclang | <build>/CMakeFiles/app.dir/cmake_pch.hxx | -MD | -MT | CMakeFiles/app.dir/a.cpp.o | -MF | CMakeFiles/app.dir/a.cpp.o.d | -o | CMakeFiles/app.dir/a.cpp.o | -c | <src>/a.cpp
+build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Xlinker | --dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.cpp.o | CMakeFiles/app.dir/a.cpp.o | -o | app
+build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Winvalid-pch | -Xclang | -include-pch | -Xclang | <build>/CMakeFiles/app.dir/cmake_pch.hxx.pch | -Xclang | -include | -Xclang | <build>/CMakeFiles/app.dir/cmake_pch.hxx | -MD | -MT | CMakeFiles/tool.dir/tool.cpp.o | -MF | CMakeFiles/tool.dir/tool.cpp.o.d | -o | CMakeFiles/tool.dir/tool.cpp.o | -c | <src>/tool.cpp
+build:6,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Xlinker | --dependency-file=CMakeFiles/tool.dir/link.d | CMakeFiles/tool.dir/tool.cpp.o | -o | tool
+
 -- actions
-session,key,kind,targets,outcome,placement,commands
-build,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,compile,app,executed,local,build:1
-build,compile:app::@<hash>:source:a.cpp,compile,app,executed,local,build:3
-build,compile:app::@<hash>:source:main.cpp,compile,app,executed,local,build:2
-build,compile:tool::@<hash>:source:tool.cpp,compile,tool,executed,local,build:5
-build,link:app::@<hash>,link,app,executed,local,build:4
-build,link:tool::@<hash>,link,tool,executed,local,build:6
+session,key,kind,targets,outcome,placement,commands,plugin
+build,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,compile,app,executed,local,build:1,
+build,compile:app::@<hash>:source:a.cpp,compile,app,executed,local,build:3,
+build,compile:app::@<hash>:source:main.cpp,compile,app,executed,local,build:2,
+build,compile:tool::@<hash>:source:tool.cpp,compile,tool,executed,local,build:5,
+build,link:app::@<hash>,link,app,executed,local,build:4,
+build,link:tool::@<hash>,link,tool,executed,local,build:6,
+
+-- files
+key,generated,plugin
+file:build:CMakeFiles/app.dir/a.cpp.o,1,
+file:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,0,
+file:build:CMakeFiles/app.dir/cmake_pch.hxx.pch,1,
+file:build:CMakeFiles/app.dir/main.cpp.o,1,
+file:build:CMakeFiles/tool.dir/tool.cpp.o,1,
+file:build:app,1,
+file:build:tool,1,
+file:source:a.cpp,0,
+file:source:main.cpp,0,
+file:source:tool.cpp,0,
+
+-- sources
+target,source,generated,language
+app,build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,0,CXX
+app,source:main.cpp,0,CXX
+app,source:a.cpp,0,CXX
+app,build:CMakeFiles/app.dir/cmake_pch.hxx,0,
+tool,source:tool.cpp,0,CXX
+tool,build:CMakeFiles/app.dir/cmake_pch.hxx,0,
 
 -- edges
-type,source,target,origin,read_kind,reason,facts,at,plugin
-artifact_of,file:build:app,target:app::@<hash>,measured,,the File API lists app as an artifact of app,target:app,,
-artifact_of,file:build:tool,target:tool::@<hash>,measured,,the File API lists tool as an artifact of tool,target:tool,,
-belongs_to,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,target:app::@<hash>,measured,,build:1 names target app,command:build:1,,
-belongs_to,compile:app::@<hash>:source:a.cpp,target:app::@<hash>,measured,,build:3 names target app,command:build:3,,
-belongs_to,compile:app::@<hash>:source:main.cpp,target:app::@<hash>,measured,,build:2 names target app,command:build:2,,
-belongs_to,compile:tool::@<hash>:source:tool.cpp,target:tool::@<hash>,measured,,build:5 names target tool,command:build:5,,
-belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,build:4 names target app,command:build:4,,
-belongs_to,link:tool::@<hash>,target:tool::@<hash>,measured,,build:6 names target tool,command:build:6,,
-reads,file:build:CMakeFiles/app.dir/a.cpp.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:4,,
-reads,file:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,measured,explicit,build:1 compiled CMakeFiles/app.dir/cmake_pch.hxx.cxx,command:build:1,,
-reads,file:build:CMakeFiles/app.dir/cmake_pch.hxx.pch,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:4,,
-reads,file:build:CMakeFiles/app.dir/main.cpp.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:4,,
-reads,file:build:CMakeFiles/tool.dir/tool.cpp.o,link:tool::@<hash>,matched,explicit,link:tool::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
-reads,file:source:a.cpp,compile:app::@<hash>:source:a.cpp,measured,explicit,build:3 compiled a.cpp,command:build:3,,
-reads,file:source:main.cpp,compile:app::@<hash>:source:main.cpp,measured,explicit,build:2 compiled main.cpp,command:build:2,,
-reads,file:source:tool.cpp,compile:tool::@<hash>:source:tool.cpp,measured,explicit,build:5 compiled tool.cpp,command:build:5,,
-writes,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,file:build:CMakeFiles/app.dir/cmake_pch.hxx.pch,measured,,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx wrote CMakeFiles/app.dir/cmake_pch.hxx.pch,command:build:1,,
-writes,compile:app::@<hash>:source:a.cpp,file:build:CMakeFiles/app.dir/a.cpp.o,measured,,compile:app::@<hash>:source:a.cpp wrote CMakeFiles/app.dir/a.cpp.o,command:build:3,,
-writes,compile:app::@<hash>:source:main.cpp,file:build:CMakeFiles/app.dir/main.cpp.o,measured,,compile:app::@<hash>:source:main.cpp wrote CMakeFiles/app.dir/main.cpp.o,command:build:2,,
-writes,compile:tool::@<hash>:source:tool.cpp,file:build:CMakeFiles/tool.dir/tool.cpp.o,measured,,compile:tool::@<hash>:source:tool.cpp wrote CMakeFiles/tool.dir/tool.cpp.o,command:build:5,,
-writes,link:app::@<hash>,file:build:app,measured,,link:app::@<hash> wrote app,command:build:4,,
-writes,link:tool::@<hash>,file:build:tool,measured,,link:tool::@<hash> wrote tool,command:build:6,,
-
--- waits
-waiter,waited,cause,reason,facts,at
-link:app::@<hash>,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,data,"link app reads CMakeFiles/app.dir/cmake_pch.hxx.pch, written by compile CMakeFiles/app.dir/cmake_pch.hxx.cxx",command:build:1; command:build:4,
-link:app::@<hash>,compile:app::@<hash>:source:a.cpp,data,"link app reads CMakeFiles/app.dir/a.cpp.o, written by compile a.cpp",command:build:3; command:build:4,
-link:app::@<hash>,compile:app::@<hash>:source:main.cpp,data,"link app reads CMakeFiles/app.dir/main.cpp.o, written by compile main.cpp",command:build:2; command:build:4,
-link:tool::@<hash>,compile:tool::@<hash>:source:tool.cpp,data,"link tool reads CMakeFiles/tool.dir/tool.cpp.o, written by compile tool.cpp",command:build:5; command:build:6,
-link:tool::@<hash>,link:app::@<hash>,order,tool is ordered after app,target_edge:tool depends app; target_edge:tool orders app,
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+artifact_of,file:build:app,target:app::@<hash>,measured,,,the File API lists app as an artifact of app,target:app,,
+artifact_of,file:build:tool,target:tool::@<hash>,measured,,,the File API lists tool as an artifact of tool,target:tool,,
+belongs_to,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,target:app::@<hash>,measured,,,build:1 names target app,command:build:1,,
+belongs_to,compile:app::@<hash>:source:a.cpp,target:app::@<hash>,measured,,,build:3 names target app,command:build:3,,
+belongs_to,compile:app::@<hash>:source:main.cpp,target:app::@<hash>,measured,,,build:2 names target app,command:build:2,,
+belongs_to,compile:tool::@<hash>:source:tool.cpp,target:tool::@<hash>,measured,,,build:5 names target tool,command:build:5,,
+belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,,build:4 names target app,command:build:4,,
+belongs_to,link:tool::@<hash>,target:tool::@<hash>,measured,,,build:6 names target tool,command:build:6,,
+reads,file:build:CMakeFiles/app.dir/a.cpp.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:4,,
+reads,file:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,measured,explicit,,build:1 compiled CMakeFiles/app.dir/cmake_pch.hxx.cxx,command:build:1,,
+reads,file:build:CMakeFiles/app.dir/cmake_pch.hxx.pch,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:4,,
+reads,file:build:CMakeFiles/app.dir/main.cpp.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:4,,
+reads,file:build:CMakeFiles/tool.dir/tool.cpp.o,link:tool::@<hash>,matched,explicit,,link:tool::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
+reads,file:source:a.cpp,compile:app::@<hash>:source:a.cpp,measured,explicit,,build:3 compiled a.cpp,command:build:3,,
+reads,file:source:main.cpp,compile:app::@<hash>:source:main.cpp,measured,explicit,,build:2 compiled main.cpp,command:build:2,,
+reads,file:source:tool.cpp,compile:tool::@<hash>:source:tool.cpp,measured,explicit,,build:5 compiled tool.cpp,command:build:5,,
+waited_for,link:app::@<hash>,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,modeled,,data,"link app reads CMakeFiles/app.dir/cmake_pch.hxx.pch, written by compile CMakeFiles/app.dir/cmake_pch.hxx.cxx",command:build:1; command:build:4,,
+waited_for,link:app::@<hash>,compile:app::@<hash>:source:a.cpp,modeled,,data,"link app reads CMakeFiles/app.dir/a.cpp.o, written by compile a.cpp",command:build:3; command:build:4,,
+waited_for,link:app::@<hash>,compile:app::@<hash>:source:main.cpp,modeled,,data,"link app reads CMakeFiles/app.dir/main.cpp.o, written by compile main.cpp",command:build:2; command:build:4,,
+waited_for,link:tool::@<hash>,compile:tool::@<hash>:source:tool.cpp,modeled,,data,"link tool reads CMakeFiles/tool.dir/tool.cpp.o, written by compile tool.cpp",command:build:5; command:build:6,,
+waited_for,link:tool::@<hash>,link:app::@<hash>,modeled,,order,tool is ordered after app,target_edge:tool depends app; target_edge:tool orders app,,
+writes,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,file:build:CMakeFiles/app.dir/cmake_pch.hxx.pch,measured,,,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx wrote CMakeFiles/app.dir/cmake_pch.hxx.pch,command:build:1,,
+writes,compile:app::@<hash>:source:a.cpp,file:build:CMakeFiles/app.dir/a.cpp.o,measured,,,compile:app::@<hash>:source:a.cpp wrote CMakeFiles/app.dir/a.cpp.o,command:build:3,,
+writes,compile:app::@<hash>:source:main.cpp,file:build:CMakeFiles/app.dir/main.cpp.o,measured,,,compile:app::@<hash>:source:main.cpp wrote CMakeFiles/app.dir/main.cpp.o,command:build:2,,
+writes,compile:tool::@<hash>:source:tool.cpp,file:build:CMakeFiles/tool.dir/tool.cpp.o,measured,,,compile:tool::@<hash>:source:tool.cpp wrote CMakeFiles/tool.dir/tool.cpp.o,command:build:5,,
+writes,link:app::@<hash>,file:build:app,measured,,,link:app::@<hash> wrote app,command:build:4,,
+writes,link:tool::@<hash>,file:build:tool,measured,,,link:tool::@<hash> wrote tool,command:build:6,,
 
 -- critical_path
 session,chain

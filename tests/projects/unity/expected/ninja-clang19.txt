@@ -2,11 +2,6 @@
 generator,has_build
 Ninja,1
 
--- roots
-root,spelling
-build,<build>
-source,<src>
-
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
@@ -29,36 +24,63 @@ build,build:2,compile,app,,build:CMakeFiles/app.dir/Unity/unity_0_c.c,build:CMak
 build,build:3,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
 build,build:4,link,app,,,build:app,0,<python> -S <launcher> <tmp>/sleep.json <cc> -Xlinker --dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/Unity/unity_1_c.c.o CMakeFiles/app.dir/Unity/unity_0_c.c.o CMakeFiles/app.dir/main.c.o -o app
 
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/Unity/unity_1_c.c.o | -MF | CMakeFiles/app.dir/Unity/unity_1_c.c.o.d | -o | CMakeFiles/app.dir/Unity/unity_1_c.c.o | -c | <build>/CMakeFiles/app.dir/Unity/unity_1_c.c
+build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/Unity/unity_0_c.c.o | -MF | CMakeFiles/app.dir/Unity/unity_0_c.c.o.d | -o | CMakeFiles/app.dir/Unity/unity_0_c.c.o | -c | <build>/CMakeFiles/app.dir/Unity/unity_0_c.c
+build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/main.c.o | -MF | CMakeFiles/app.dir/main.c.o.d | -o | CMakeFiles/app.dir/main.c.o | -c | <src>/main.c
+build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Xlinker | --dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/Unity/unity_1_c.c.o | CMakeFiles/app.dir/Unity/unity_0_c.c.o | CMakeFiles/app.dir/main.c.o | -o | app
+
 -- actions
-session,key,kind,targets,outcome,placement,commands
-build,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,compile,app,executed,local,build:2
-build,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,compile,app,executed,local,build:1
-build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:3
-build,link:app::@<hash>,link,app,executed,local,build:4
+session,key,kind,targets,outcome,placement,commands,plugin
+build,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,compile,app,executed,local,build:2,
+build,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,compile,app,executed,local,build:1,
+build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:3,
+build,link:app::@<hash>,link,app,executed,local,build:4,
+
+-- files
+key,generated,plugin
+file:build:CMakeFiles/app.dir/Unity/unity_0_c.c,0,
+file:build:CMakeFiles/app.dir/Unity/unity_0_c.c.o,1,
+file:build:CMakeFiles/app.dir/Unity/unity_1_c.c,0,
+file:build:CMakeFiles/app.dir/Unity/unity_1_c.c.o,1,
+file:build:CMakeFiles/app.dir/main.c.o,1,
+file:build:app,1,
+file:source:main.c,0,
+
+-- sources
+target,source,generated,language
+app,build:CMakeFiles/app.dir/Unity/unity_1_c.c,0,C
+app,build:CMakeFiles/app.dir/Unity/unity_0_c.c,0,C
+app,source:main.c,0,C
+app,source:a.c,0,
+app,source:b.c,0,
+app,source:c.c,0,
+app,source:d.c,0,
 
 -- edges
-type,source,target,origin,read_kind,reason,facts,at,plugin
-artifact_of,file:build:app,target:app::@<hash>,measured,,the File API lists app as an artifact of app,target:app,,
-belongs_to,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,target:app::@<hash>,measured,,build:2 names target app,command:build:2,,
-belongs_to,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,target:app::@<hash>,measured,,build:1 names target app,command:build:1,,
-belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,build:3 names target app,command:build:3,,
-belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,build:4 names target app,command:build:4,,
-reads,file:build:CMakeFiles/app.dir/Unity/unity_0_c.c,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,measured,explicit,build:2 compiled CMakeFiles/app.dir/Unity/unity_0_c.c,command:build:2,,
-reads,file:build:CMakeFiles/app.dir/Unity/unity_0_c.c.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:4,,
-reads,file:build:CMakeFiles/app.dir/Unity/unity_1_c.c,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,measured,explicit,build:1 compiled CMakeFiles/app.dir/Unity/unity_1_c.c,command:build:1,,
-reads,file:build:CMakeFiles/app.dir/Unity/unity_1_c.c.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:4,,
-reads,file:build:CMakeFiles/app.dir/main.c.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:4,,
-reads,file:source:main.c,compile:app::@<hash>:source:main.c,measured,explicit,build:3 compiled main.c,command:build:3,,
-writes,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,file:build:CMakeFiles/app.dir/Unity/unity_0_c.c.o,measured,,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c wrote CMakeFiles/app.dir/Unity/unity_0_c.c.o,command:build:2,,
-writes,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,file:build:CMakeFiles/app.dir/Unity/unity_1_c.c.o,measured,,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c wrote CMakeFiles/app.dir/Unity/unity_1_c.c.o,command:build:1,,
-writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o,measured,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/main.c.o,command:build:3,,
-writes,link:app::@<hash>,file:build:app,measured,,link:app::@<hash> wrote app,command:build:4,,
-
--- waits
-waiter,waited,cause,reason,facts,at
-link:app::@<hash>,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,data,"link app reads CMakeFiles/app.dir/Unity/unity_0_c.c.o, written by compile CMakeFiles/app.dir/Unity/unity_0_c.c",command:build:2; command:build:4,
-link:app::@<hash>,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,data,"link app reads CMakeFiles/app.dir/Unity/unity_1_c.c.o, written by compile CMakeFiles/app.dir/Unity/unity_1_c.c",command:build:1; command:build:4,
-link:app::@<hash>,compile:app::@<hash>:source:main.c,data,"link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c",command:build:3; command:build:4,
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+artifact_of,file:build:app,target:app::@<hash>,measured,,,the File API lists app as an artifact of app,target:app,,
+belongs_to,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,target:app::@<hash>,measured,,,build:2 names target app,command:build:2,,
+belongs_to,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,target:app::@<hash>,measured,,,build:1 names target app,command:build:1,,
+belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,,build:3 names target app,command:build:3,,
+belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,,build:4 names target app,command:build:4,,
+reads,file:build:CMakeFiles/app.dir/Unity/unity_0_c.c,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,measured,explicit,,build:2 compiled CMakeFiles/app.dir/Unity/unity_0_c.c,command:build:2,,
+reads,file:build:CMakeFiles/app.dir/Unity/unity_0_c.c.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:4,,
+reads,file:build:CMakeFiles/app.dir/Unity/unity_1_c.c,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,measured,explicit,,build:1 compiled CMakeFiles/app.dir/Unity/unity_1_c.c,command:build:1,,
+reads,file:build:CMakeFiles/app.dir/Unity/unity_1_c.c.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:4,,
+reads,file:build:CMakeFiles/app.dir/main.c.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:4,,
+reads,file:source:main.c,compile:app::@<hash>:source:main.c,measured,explicit,,build:3 compiled main.c,command:build:3,,
+waited_for,link:app::@<hash>,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,modeled,,data,"link app reads CMakeFiles/app.dir/Unity/unity_0_c.c.o, written by compile CMakeFiles/app.dir/Unity/unity_0_c.c",command:build:2; command:build:4,,
+waited_for,link:app::@<hash>,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,modeled,,data,"link app reads CMakeFiles/app.dir/Unity/unity_1_c.c.o, written by compile CMakeFiles/app.dir/Unity/unity_1_c.c",command:build:1; command:build:4,,
+waited_for,link:app::@<hash>,compile:app::@<hash>:source:main.c,modeled,,data,"link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c",command:build:3; command:build:4,,
+writes,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,file:build:CMakeFiles/app.dir/Unity/unity_0_c.c.o,measured,,,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c wrote CMakeFiles/app.dir/Unity/unity_0_c.c.o,command:build:2,,
+writes,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c,file:build:CMakeFiles/app.dir/Unity/unity_1_c.c.o,measured,,,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_1_c.c wrote CMakeFiles/app.dir/Unity/unity_1_c.c.o,command:build:1,,
+writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o,measured,,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/main.c.o,command:build:3,,
+writes,link:app::@<hash>,file:build:app,measured,,,link:app::@<hash> wrote app,command:build:4,,
 
 -- critical_path
 session,chain

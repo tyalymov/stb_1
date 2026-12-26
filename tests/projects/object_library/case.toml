@@ -1,14 +1,14 @@
 # The OBJECT library common compiles util.c for 1500 ms and log.c for
 # 900 ms. tool1.c and tool2.c compile for 300 and 600 ms, and tool1 and tool2
 # link for 300 and 600 ms. critical_path is util.c, then the link of tool2.
-# slowest_targets is common (2400 ms), tool2, tool1. link_waits pins that
-# each link waits for the objects of common with target_link_libraries as
-# the reason: longpole looks for a link's objects only among its own
-# target's compiles.
+# slowest_targets is common (2400 ms), tool2, tool1. The waited_for edges
+# pin that each link waits for the objects of common with
+# target_link_libraries as the reason: longpole looks for a link's objects
+# only among its own target's compiles.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
-           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
-           "artifacts", "unattributed", "tests", "warnings", "plugins", "link_waits"]
+queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
+           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
+           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins"]
 
 [sleep]
 "util.c.o" = 1500
@@ -17,18 +17,6 @@ queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges"
 "tool2.c.o" = 600
 "tool1" = 300
 "tool2" = 600
-
-[query.link_waits]
-sql = '''
-SELECT waiter.key AS waiter, waited.key AS waited, w.cause, e.reason_text AS reason
-FROM edges e
-JOIN edge_waits w ON w.edge_id = e.id
-JOIN nodes waiter ON waiter.id = e.source_id
-JOIN nodes waited ON waited.id = e.target_id
-JOIN actions a ON a.node_id = e.source_id
-WHERE a.kind = 'link'
-ORDER BY waiter.key, waited.key
-'''
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]

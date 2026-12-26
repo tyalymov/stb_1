@@ -7,9 +7,9 @@
 # sleep; good.c is 600 ms slower than the two compiles of app together,
 # which keeps good first in slowest_targets.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
-           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
-           "artifacts", "unattributed", "tests", "warnings", "plugins",
+queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
+           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
+           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
            "failed_actions", "links_never_run"]
 fails = ["build"]
 

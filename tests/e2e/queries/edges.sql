@@ -1,9 +1,8 @@
--- Every edge but the waits, by type and the keys of its ends: how it is known, why it
--- holds, the facts that make it true, the first frame of its backtrace, and the plugin
--- that made it. Commands come in their order and the other facts by name, since CMake
--- does not keep the order of the dependencies of a target.
-WITH fact (edge_id, fact_type, command_id, text) AS (
-  SELECT f.edge_id, f.fact_type, c.id,
+-- Every edge, by type and the keys of its ends: how it is known, the read kind of a read
+-- and the cause of a wait, why it holds, the facts that make it true in the order the
+-- edge keeps them, the first frame of its backtrace, and the plugin that made it.
+WITH fact (edge_id, position, text) AS (
+  SELECT f.edge_id, f.position,
          CASE f.fact_type
            WHEN 'command' THEN 'command:' || c.key
            WHEN 'target' THEN 'target:' || tf.name
@@ -21,8 +20,8 @@ WITH fact (edge_id, fact_type, command_id, text) AS (
   LEFT JOIN tests t ON t.id = f.test_id
   LEFT JOIN sessions s ON s.id = f.session_id)
 SELECT e.type, source.key AS source, target.key AS target, e.origin, r.kind AS read_kind,
-       e.reason_text AS reason,
-       (SELECT group_concat(fact.text, '; ' ORDER BY fact.fact_type, fact.command_id, fact.text)
+       w.cause, e.reason_text AS reason,
+       (SELECT group_concat(fact.text, '; ' ORDER BY fact.position)
         FROM fact WHERE fact.edge_id = e.id) AS facts,
        (SELECT p.path || ':' || fr.line || ' ' || fr.command
         FROM frames fr JOIN paths p ON p.id = fr.path_id
@@ -32,6 +31,6 @@ FROM edges e
 JOIN nodes source ON source.id = e.source_id
 JOIN nodes target ON target.id = e.target_id
 LEFT JOIN edge_reads r ON r.edge_id = e.id
+LEFT JOIN edge_waits w ON w.edge_id = e.id
 LEFT JOIN plugins plugin ON plugin.id = e.plugin_id
-WHERE e.type <> 'waited_for'
 ORDER BY e.type, source.key, target.key;

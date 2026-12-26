@@ -2,11 +2,6 @@
 generator,has_build
 Unix Makefiles,1
 
--- roots
-root,spelling
-build,<build>
-source,<src>
-
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
@@ -33,30 +28,49 @@ test,test:0,ctest,,,,,0,<cmake-bin>/ctest --test-dir <build> --parallel 1
 test,test:1,test,,hello_runs,,,0,<build>/hello 
 install,install:0,cmakeInstall,,,,,0,<cmake-bin>/cmake --install <build> --prefix <prefix>
 
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DINSTALL_SLEEP=0.3
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DINSTALL_SLEEP=0.3
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/hello.dir/hello.c.o | -MF | CMakeFiles/hello.dir/hello.c.o.d | -o | CMakeFiles/hello.dir/hello.c.o | -c | <src>/hello.c
+build:2,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/hello.dir/link.d | CMakeFiles/hello.dir/hello.c.o | -o | hello"
+test:0,<cmake-bin>/ctest | --test-dir | <build> | --parallel | 1
+test:1,<build>/hello
+install:0,<cmake-bin>/cmake | --install | <build> | --prefix | <prefix>
+
 -- actions
-session,key,kind,targets,outcome,placement,commands
-build,compile:hello::@<hash>:source:hello.c,compile,hello,executed,local,build:1
-build,link:hello::@<hash>,link,hello,executed,local,build:2
-test,test:hello_runs,test,hello,executed,local,test:1
-install,install,install,,executed,local,install:0
+session,key,kind,targets,outcome,placement,commands,plugin
+build,compile:hello::@<hash>:source:hello.c,compile,hello,executed,local,build:1,
+build,link:hello::@<hash>,link,hello,executed,local,build:2,
+test,test:hello_runs,test,hello,executed,local,test:1,
+install,install,install,,executed,local,install:0,
+
+-- files
+key,generated,plugin
+file:build:CMakeFiles/hello.dir/hello.c.o,1,
+file:build:hello,1,
+file:source:CMakeLists.txt,0,
+file:source:hello.c,0,
+
+-- sources
+target,source,generated,language
+hello,source:hello.c,0,C
 
 -- edges
-type,source,target,origin,read_kind,reason,facts,at,plugin
-artifact_of,file:build:hello,target:hello::@<hash>,measured,,the File API lists hello as an artifact of hello,target:hello,,
-belongs_to,compile:hello::@<hash>:source:hello.c,target:hello::@<hash>,measured,,build:1 names target hello,command:build:1,,
-belongs_to,link:hello::@<hash>,target:hello::@<hash>,measured,,build:2 names target hello,command:build:2,,
-belongs_to,test:hello_runs,target:hello::@<hash>,matched,,"test hello_runs runs hello, an artifact of hello::@<hash>",target:hello; test:hello_runs,CMakeLists.txt:10 add_test,
-defined_in,test:hello_runs,file:source:CMakeLists.txt,measured,,the test listing puts add_test at CMakeLists.txt:10,test:hello_runs,CMakeLists.txt:10 add_test,
-reads,file:build:CMakeFiles/hello.dir/hello.c.o,link:hello::@<hash>,matched,explicit,link:hello::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:2,,
-reads,file:build:hello,test:hello_runs,matched,explicit,test hello_runs runs hello,test:hello_runs,CMakeLists.txt:10 add_test,
-reads,file:source:hello.c,compile:hello::@<hash>:source:hello.c,measured,explicit,build:1 compiled hello.c,command:build:1,,
-writes,compile:hello::@<hash>:source:hello.c,file:build:CMakeFiles/hello.dir/hello.c.o,measured,,compile:hello::@<hash>:source:hello.c wrote CMakeFiles/hello.dir/hello.c.o,command:build:1,,
-writes,link:hello::@<hash>,file:build:hello,measured,,link:hello::@<hash> wrote hello,command:build:2,,
-
--- waits
-waiter,waited,cause,reason,facts,at
-link:hello::@<hash>,compile:hello::@<hash>:source:hello.c,data,"link hello reads CMakeFiles/hello.dir/hello.c.o, written by compile hello.c",command:build:1; command:build:2,
-test:hello_runs,link:hello::@<hash>,data,"test hello_runs reads hello, written by link hello",command:build:2; test:hello_runs,CMakeLists.txt:10 add_test
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+artifact_of,file:build:hello,target:hello::@<hash>,measured,,,the File API lists hello as an artifact of hello,target:hello,,
+belongs_to,compile:hello::@<hash>:source:hello.c,target:hello::@<hash>,measured,,,build:1 names target hello,command:build:1,,
+belongs_to,link:hello::@<hash>,target:hello::@<hash>,measured,,,build:2 names target hello,command:build:2,,
+belongs_to,test:hello_runs,target:hello::@<hash>,matched,,,"test hello_runs runs hello, an artifact of hello::@<hash>",test:hello_runs; target:hello,CMakeLists.txt:10 add_test,
+defined_in,test:hello_runs,file:source:CMakeLists.txt,measured,,,the test listing puts add_test at CMakeLists.txt:10,test:hello_runs,CMakeLists.txt:10 add_test,
+reads,file:build:CMakeFiles/hello.dir/hello.c.o,link:hello::@<hash>,matched,explicit,,link:hello::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:2,,
+reads,file:build:hello,test:hello_runs,matched,explicit,,test hello_runs runs hello,test:hello_runs,CMakeLists.txt:10 add_test,
+reads,file:source:hello.c,compile:hello::@<hash>:source:hello.c,measured,explicit,,build:1 compiled hello.c,command:build:1,,
+waited_for,link:hello::@<hash>,compile:hello::@<hash>:source:hello.c,modeled,,data,"link hello reads CMakeFiles/hello.dir/hello.c.o, written by compile hello.c",command:build:1; command:build:2,,
+waited_for,test:hello_runs,link:hello::@<hash>,modeled,,data,"test hello_runs reads hello, written by link hello",test:hello_runs; command:build:2,CMakeLists.txt:10 add_test,
+writes,compile:hello::@<hash>:source:hello.c,file:build:CMakeFiles/hello.dir/hello.c.o,measured,,,compile:hello::@<hash>:source:hello.c wrote CMakeFiles/hello.dir/hello.c.o,command:build:1,,
+writes,link:hello::@<hash>,file:build:hello,measured,,,link:hello::@<hash> wrote hello,command:build:2,,
 
 -- critical_path
 session,chain

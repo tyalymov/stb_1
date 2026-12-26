@@ -2,11 +2,6 @@
 generator,has_build
 Ninja,1
 
--- roots
-root,spelling
-build,<build>
-source,<src>
-
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
@@ -31,35 +26,58 @@ build,build:4,link,deep,,,build:libdeep.a,0,<ranlib> libdeep.a
 build,build:5,compile,app,,source:app.c,build:CMakeFiles/app.dir/app.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/app.c.o -MF CMakeFiles/app.dir/app.c.o.d -o CMakeFiles/app.dir/app.c.o -c <src>/app.c
 build,build:6,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/app.c.o -o app libdeep.a"
 
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/deep.dir/deep.c.o | -MF | CMakeFiles/deep.dir/deep.c.o.d | -o | CMakeFiles/deep.dir/deep.c.o | -c | <src>/deep.c
+build:2,<cmake-bin>/cmake | -E | rm | -f | libdeep.a
+build:3,<ar> | qc | libdeep.a | CMakeFiles/deep.dir/deep.c.o
+build:4,<ranlib> | libdeep.a
+build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/app.c.o | -MF | CMakeFiles/app.dir/app.c.o.d | -o | CMakeFiles/app.dir/app.c.o | -c | <src>/app.c
+build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/app.c.o | -o | app | libdeep.a"
+
 -- actions
-session,key,kind,targets,outcome,placement,commands
-build,compile:app::@<hash>:source:app.c,compile,app,executed,local,build:5
-build,compile:deep::@<hash>:source:deep.c,compile,deep,executed,local,build:1
-build,link:app::@<hash>,link,app,executed,local,build:6
-build,link:deep::@<hash>,link,deep,executed,local,build:2 build:3 build:4
+session,key,kind,targets,outcome,placement,commands,plugin
+build,compile:app::@<hash>:source:app.c,compile,app,executed,local,build:5,
+build,compile:deep::@<hash>:source:deep.c,compile,deep,executed,local,build:1,
+build,link:app::@<hash>,link,app,executed,local,build:6,
+build,link:deep::@<hash>,link,deep,executed,local,build:2 build:3 build:4,
+
+-- files
+key,generated,plugin
+file:build:CMakeFiles/app.dir/app.c.o,1,
+file:build:CMakeFiles/deep.dir/deep.c.o,1,
+file:build:app,1,
+file:build:libdeep.a,1,
+file:source:app.c,0,
+file:source:deep.c,0,
+
+-- sources
+target,source,generated,language
+app,source:app.c,0,C
+deep,source:deep.c,0,C
 
 -- edges
-type,source,target,origin,read_kind,reason,facts,at,plugin
-artifact_of,file:build:app,target:app::@<hash>,measured,,the File API lists app as an artifact of app,target:app,,
-artifact_of,file:build:libdeep.a,target:deep::@<hash>,measured,,the File API lists libdeep.a as an artifact of deep,target:deep,,
-belongs_to,compile:app::@<hash>:source:app.c,target:app::@<hash>,measured,,build:5 names target app,command:build:5,,
-belongs_to,compile:deep::@<hash>:source:deep.c,target:deep::@<hash>,measured,,build:1 names target deep,command:build:1,,
-belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,build:6 names target app,command:build:6,,
-belongs_to,link:deep::@<hash>,target:deep::@<hash>,measured,,build:2 names target deep,command:build:2,,
-reads,file:build:CMakeFiles/app.dir/app.c.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
-reads,file:build:CMakeFiles/deep.dir/deep.c.o,link:deep::@<hash>,matched,explicit,link:deep::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:2,,
-reads,file:source:app.c,compile:app::@<hash>:source:app.c,measured,explicit,build:5 compiled app.c,command:build:5,,
-reads,file:source:deep.c,compile:deep::@<hash>:source:deep.c,measured,explicit,build:1 compiled deep.c,command:build:1,,
-writes,compile:app::@<hash>:source:app.c,file:build:CMakeFiles/app.dir/app.c.o,measured,,compile:app::@<hash>:source:app.c wrote CMakeFiles/app.dir/app.c.o,command:build:5,,
-writes,compile:deep::@<hash>:source:deep.c,file:build:CMakeFiles/deep.dir/deep.c.o,measured,,compile:deep::@<hash>:source:deep.c wrote CMakeFiles/deep.dir/deep.c.o,command:build:1,,
-writes,link:app::@<hash>,file:build:app,measured,,link:app::@<hash> wrote app,command:build:6,,
-writes,link:deep::@<hash>,file:build:libdeep.a,measured,,link:deep::@<hash> wrote libdeep.a,command:build:2; command:build:3; command:build:4,,
-
--- waits
-waiter,waited,cause,reason,facts,at
-link:app::@<hash>,compile:app::@<hash>:source:app.c,data,"link app reads CMakeFiles/app.dir/app.c.o, written by compile app.c",command:build:5; command:build:6,
-link:app::@<hash>,link:deep::@<hash>,order,CMake orders app after deep,target_edge:app depends deep,
-link:deep::@<hash>,compile:deep::@<hash>:source:deep.c,data,"link libdeep.a reads CMakeFiles/deep.dir/deep.c.o, written by compile deep.c",command:build:1; command:build:2,
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+artifact_of,file:build:app,target:app::@<hash>,measured,,,the File API lists app as an artifact of app,target:app,,
+artifact_of,file:build:libdeep.a,target:deep::@<hash>,measured,,,the File API lists libdeep.a as an artifact of deep,target:deep,,
+belongs_to,compile:app::@<hash>:source:app.c,target:app::@<hash>,measured,,,build:5 names target app,command:build:5,,
+belongs_to,compile:deep::@<hash>:source:deep.c,target:deep::@<hash>,measured,,,build:1 names target deep,command:build:1,,
+belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,,build:6 names target app,command:build:6,,
+belongs_to,link:deep::@<hash>,target:deep::@<hash>,measured,,,build:2 names target deep,command:build:2,,
+reads,file:build:CMakeFiles/app.dir/app.c.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
+reads,file:build:CMakeFiles/deep.dir/deep.c.o,link:deep::@<hash>,matched,explicit,,link:deep::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:2,,
+reads,file:source:app.c,compile:app::@<hash>:source:app.c,measured,explicit,,build:5 compiled app.c,command:build:5,,
+reads,file:source:deep.c,compile:deep::@<hash>:source:deep.c,measured,explicit,,build:1 compiled deep.c,command:build:1,,
+waited_for,link:app::@<hash>,compile:app::@<hash>:source:app.c,modeled,,data,"link app reads CMakeFiles/app.dir/app.c.o, written by compile app.c",command:build:5; command:build:6,,
+waited_for,link:app::@<hash>,link:deep::@<hash>,modeled,,order,CMake orders app after deep,target_edge:app depends deep,,
+waited_for,link:deep::@<hash>,compile:deep::@<hash>:source:deep.c,modeled,,data,"link libdeep.a reads CMakeFiles/deep.dir/deep.c.o, written by compile deep.c",command:build:1; command:build:2,,
+writes,compile:app::@<hash>:source:app.c,file:build:CMakeFiles/app.dir/app.c.o,measured,,,compile:app::@<hash>:source:app.c wrote CMakeFiles/app.dir/app.c.o,command:build:5,,
+writes,compile:deep::@<hash>:source:deep.c,file:build:CMakeFiles/deep.dir/deep.c.o,measured,,,compile:deep::@<hash>:source:deep.c wrote CMakeFiles/deep.dir/deep.c.o,command:build:1,,
+writes,link:app::@<hash>,file:build:app,measured,,,link:app::@<hash> wrote app,command:build:6,,
+writes,link:deep::@<hash>,file:build:libdeep.a,measured,,,link:deep::@<hash> wrote libdeep.a,command:build:2; command:build:3; command:build:4,,
 
 -- critical_path
 session,chain

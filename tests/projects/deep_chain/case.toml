@@ -15,9 +15,9 @@
 # slowest_targets follows the compiles, l2, l4, l6, l1, l7, l8, l3, l5,
 # then app.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
-           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
-           "artifacts", "unattributed", "tests", "warnings", "plugins"]
+queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
+           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
+           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins"]
 
 [sleep]
 "l1.c.o" = 1800

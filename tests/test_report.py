@@ -317,6 +317,60 @@ def test_plugin_warnings_are_warnings_of_the_report_with_their_plugin(
     assert "acme.probe: saw" in normalize(err)
 
 
+_CAREFUL = """
+from longpole.errors import PluginError
+
+class Careful:
+    id = "acme.careful"
+    version = "1.0"
+    api_version = 1
+
+    def enrich(self, ctx):
+        ctx.add_resource("acme.kept", 2)
+        refused = []
+        for name, capacity in (("acme.kept", 1), ("acme.empty", 0)):
+            try:
+                ctx.add_resource(name, capacity)
+            except PluginError as exc:
+                refused.append(str(exc))
+        return tuple(refused)
+
+PLUGIN = Careful()
+"""
+
+
+def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A refused call leaves none of its rows; the plugin goes on, and returning makes it ok.
+
+    The empty pool is refused by its second statement, after its node row.
+    """
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.careful", source=_CAREFUL)
+    store = _store(tmp_path)
+    path = tmp_path / "report.db"
+    code, _, _ = _report(capsys, store.root, "--plugins=acme.careful", "--output", str(path))
+    assert code == 0
+    with _opened(path) as conn:
+        status = rows(conn, "SELECT status, message FROM plugins")
+        resources = rows(
+            conn,
+            "SELECT n.key, r.capacity FROM nodes n LEFT JOIN resources r ON r.node_id = n.id"
+            " WHERE n.type = 'resource'",
+        )
+        warnings = [
+            normalize(str(text))
+            for (text,) in rows(
+                conn, "SELECT text FROM warnings WHERE source = 'plugin' ORDER BY id"
+            )
+        ]
+    assert status == [("ok", None)]
+    assert resources == [("resource:acme.kept", 2)]
+    assert len(warnings) == 2
+    assert "add_resource('acme.kept', 1) was refused" in warnings[0]
+    assert "add_resource('acme.empty', 0) was refused" in warnings[1]
+
+
 def test_the_core_needs_no_plugin_and_none_runs_unless_chosen(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -4,15 +4,16 @@
 # the custom command, the compile of main.c, then the link.
 #
 # With GCC no trace says which headers a compile read. readers_of_hdr pins
-# that hdr.h has a writer and no reader, and waits that the compile waits
+# that hdr.h has a writer and no reader, and edges that the compile waits
 # for hdr.h only because of add_dependencies (CMakeLists.txt:20). With
 # Clang, -ftime-trace and the clang plugin, the trace shows that main.c
 # reads hdr.h, and the wait says so instead; those runs check the analyze
 # report alone until the plugin writes report.db.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
-           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
-           "artifacts", "unattributed", "tests", "warnings", "plugins", "readers_of_hdr"]
+queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
+           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
+           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
+           "readers_of_hdr"]
 
 [sleep]
 "main.c.o" = 600

@@ -1,0 +1,180 @@
+-- meta
+generator,has_build
+Ninja,1
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,10,0,
+
+-- phases
+role,commands
+configure,1
+generate,1
+compile,3
+link,3
+custom,3
+
+-- commands
+session,key,role,target,test,source,outputs,result,command_line
+configure,configure:0,configure,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure,configure:1,generate,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
+build,build:1,custom,,,,build:gen_a.c,0,<cmake-bin>/cmake -DSLEEP=0.6 -DINPUT=<src>/a.c.in -DOUTPUT=<build>/gen_a.c -P <src>/generate.cmake
+build,build:2,compile,a,,build:gen_a.c,build:CMakeFiles/a.dir/gen_a.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -Da_EXPORTS -fPIC -MD -MT CMakeFiles/a.dir/gen_a.c.o -MF CMakeFiles/a.dir/gen_a.c.o.d -o CMakeFiles/a.dir/gen_a.c.o -c <build>/gen_a.c
+build,build:3,link,a,,,build:liba.so,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -fPIC -shared -Xlinker --dependency-file=CMakeFiles/a.dir/link.d -Wl,-soname,liba.so -o liba.so CMakeFiles/a.dir/gen_a.c.o"
+build,build:4,custom,,,,build:gen_b.c,0,<cmake-bin>/cmake -DSLEEP=0.3 -DINPUT=<src>/b.c.in -DOUTPUT=<build>/gen_b.c -P <src>/generate.cmake
+build,build:5,compile,b,,build:gen_b.c,build:CMakeFiles/b.dir/gen_b.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -Db_EXPORTS -fPIC -MD -MT CMakeFiles/b.dir/gen_b.c.o -MF CMakeFiles/b.dir/gen_b.c.o.d -o CMakeFiles/b.dir/gen_b.c.o -c <build>/gen_b.c
+build,build:6,link,b,,,build:libb.so,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -fPIC -shared -Xlinker --dependency-file=CMakeFiles/b.dir/link.d -Wl,-soname,libb.so -o libb.so CMakeFiles/b.dir/gen_b.c.o -Wl,-rpath,<build> liba.so"
+build,build:7,custom,,,,build:gen_c.c,0,<cmake-bin>/cmake -DSLEEP=0.2 -DINPUT=<src>/c.c.in -DOUTPUT=<build>/gen_c.c -P <src>/generate.cmake
+build,build:8,compile,c,,build:gen_c.c,build:CMakeFiles/c.dir/gen_c.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/c.dir/gen_c.c.o -MF CMakeFiles/c.dir/gen_c.c.o.d -o CMakeFiles/c.dir/gen_c.c.o -c <build>/gen_c.c
+build,build:9,link,c,,,build:c,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Xlinker --dependency-file=CMakeFiles/c.dir/link.d CMakeFiles/c.dir/gen_c.c.o -o c -Wl,-rpath,<build>: libb.so liba.so"
+
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+build:1,<cmake-bin>/cmake | -DSLEEP=0.6 | -DINPUT=<src>/a.c.in | -DOUTPUT=<build>/gen_a.c | -P | <src>/generate.cmake
+build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Da_EXPORTS | -fPIC | -MD | -MT | CMakeFiles/a.dir/gen_a.c.o | -MF | CMakeFiles/a.dir/gen_a.c.o.d | -o | CMakeFiles/a.dir/gen_a.c.o | -c | <build>/gen_a.c
+build:3,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -fPIC | -shared | -Xlinker | --dependency-file=CMakeFiles/a.dir/link.d | -Wl,-soname,liba.so | -o | liba.so | CMakeFiles/a.dir/gen_a.c.o"
+build:4,<cmake-bin>/cmake | -DSLEEP=0.3 | -DINPUT=<src>/b.c.in | -DOUTPUT=<build>/gen_b.c | -P | <src>/generate.cmake
+build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Db_EXPORTS | -fPIC | -MD | -MT | CMakeFiles/b.dir/gen_b.c.o | -MF | CMakeFiles/b.dir/gen_b.c.o.d | -o | CMakeFiles/b.dir/gen_b.c.o | -c | <build>/gen_b.c
+build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -fPIC | -shared | -Xlinker | --dependency-file=CMakeFiles/b.dir/link.d | -Wl,-soname,libb.so | -o | libb.so | CMakeFiles/b.dir/gen_b.c.o | -Wl,-rpath,<build> | liba.so"
+build:7,<cmake-bin>/cmake | -DSLEEP=0.2 | -DINPUT=<src>/c.c.in | -DOUTPUT=<build>/gen_c.c | -P | <src>/generate.cmake
+build:8,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/c.dir/gen_c.c.o | -MF | CMakeFiles/c.dir/gen_c.c.o.d | -o | CMakeFiles/c.dir/gen_c.c.o | -c | <build>/gen_c.c
+build:9,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Xlinker | --dependency-file=CMakeFiles/c.dir/link.d | CMakeFiles/c.dir/gen_c.c.o | -o | c | -Wl,-rpath,<build>: | libb.so | liba.so"
+
+-- actions
+session,key,kind,targets,outcome,placement,commands,plugin
+build,compile:a::@<hash>:build:gen_a.c,compile,a,executed,local,build:2,
+build,compile:b::@<hash>:build:gen_b.c,compile,b,executed,local,build:5,
+build,compile:c::@<hash>:build:gen_c.c,compile,c,executed,local,build:8,
+build,custom:build:gen_a.c,custom,a,executed,local,build:1,
+build,custom:build:gen_b.c,custom,b,executed,local,build:4,
+build,custom:build:gen_c.c,custom,c,executed,local,build:7,
+build,link:a::@<hash>,link,a,executed,local,build:3,
+build,link:b::@<hash>,link,b,executed,local,build:6,
+build,link:c::@<hash>,link,c,executed,local,build:9,
+
+-- files
+key,generated,plugin
+file:build:CMakeFiles/a.dir/gen_a.c.o,1,
+file:build:CMakeFiles/b.dir/gen_b.c.o,1,
+file:build:CMakeFiles/c.dir/gen_c.c.o,1,
+file:build:c,1,
+file:build:gen_a.c,1,
+file:build:gen_b.c,1,
+file:build:gen_c.c,1,
+file:build:liba.so,1,
+file:build:libb.so,1,
+
+-- sources
+target,source,generated,language
+a,build:gen_a.c,1,C
+a,build:gen_a.c.rule,1,
+b,build:gen_b.c,1,C
+b,build:gen_b.c.rule,1,
+c,build:gen_c.c,1,C
+c,build:gen_c.c.rule,1,
+
+-- edges
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+artifact_of,file:build:c,target:c::@<hash>,measured,,,the File API lists c as an artifact of c,target:c,,
+artifact_of,file:build:liba.so,target:a::@<hash>,measured,,,the File API lists liba.so as an artifact of a,target:a,,
+artifact_of,file:build:libb.so,target:b::@<hash>,measured,,,the File API lists libb.so as an artifact of b,target:b,,
+belongs_to,compile:a::@<hash>:build:gen_a.c,target:a::@<hash>,measured,,,build:2 names target a,command:build:2,,
+belongs_to,compile:b::@<hash>:build:gen_b.c,target:b::@<hash>,measured,,,build:5 names target b,command:build:5,,
+belongs_to,compile:c::@<hash>:build:gen_c.c,target:c::@<hash>,measured,,,build:8 names target c,command:build:8,,
+belongs_to,custom:build:gen_a.c,target:a::@<hash>,matched,,,custom:build:gen_a.c makes a generated source of target a::@<hash>,command:build:1; target:a,,
+belongs_to,custom:build:gen_b.c,target:b::@<hash>,matched,,,custom:build:gen_b.c makes a generated source of target b::@<hash>,command:build:4; target:b,,
+belongs_to,custom:build:gen_c.c,target:c::@<hash>,matched,,,custom:build:gen_c.c makes a generated source of target c::@<hash>,command:build:7; target:c,,
+belongs_to,link:a::@<hash>,target:a::@<hash>,measured,,,build:3 names target a,command:build:3,,
+belongs_to,link:b::@<hash>,target:b::@<hash>,measured,,,build:6 names target b,command:build:6,,
+belongs_to,link:c::@<hash>,target:c::@<hash>,measured,,,build:9 names target c,command:build:9,,
+reads,file:build:CMakeFiles/a.dir/gen_a.c.o,link:a::@<hash>,matched,explicit,,link:a::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:3,,
+reads,file:build:CMakeFiles/b.dir/gen_b.c.o,link:b::@<hash>,matched,explicit,,link:b::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
+reads,file:build:CMakeFiles/c.dir/gen_c.c.o,link:c::@<hash>,matched,explicit,,link:c::@<hash> links the objects its target's compiles wrote,command:build:8; command:build:9,,
+reads,file:build:gen_a.c,compile:a::@<hash>:build:gen_a.c,measured,explicit,,build:2 compiled gen_a.c,command:build:2,,
+reads,file:build:gen_b.c,compile:b::@<hash>:build:gen_b.c,measured,explicit,,build:5 compiled gen_b.c,command:build:5,,
+reads,file:build:gen_c.c,compile:c::@<hash>:build:gen_c.c,measured,explicit,,build:8 compiled gen_c.c,command:build:8,,
+waited_for,compile:a::@<hash>:build:gen_a.c,custom:build:gen_a.c,modeled,,data,"compile gen_a.c reads gen_a.c, written by custom command gen_a.c",command:build:2; command:build:1,,
+waited_for,compile:b::@<hash>:build:gen_b.c,custom:build:gen_a.c,modeled,,order,b links a (CMakeLists.txt:40 target_link_libraries); custom command gen_a.c is a command of a,target_edge:b depends a; target_edge:b links a; command:build:1,CMakeLists.txt:40 target_link_libraries,
+waited_for,compile:b::@<hash>:build:gen_b.c,custom:build:gen_b.c,modeled,,data,"compile gen_b.c reads gen_b.c, written by custom command gen_b.c",command:build:5; command:build:4,,
+waited_for,compile:c::@<hash>:build:gen_c.c,custom:build:gen_a.c,modeled,,order,CMake orders c after a; custom command gen_a.c is a command of a,target_edge:c depends a; command:build:1,,
+waited_for,compile:c::@<hash>:build:gen_c.c,custom:build:gen_b.c,modeled,,order,c links b (CMakeLists.txt:50 target_link_libraries); custom command gen_b.c is a command of b,target_edge:c depends b; target_edge:c links b; command:build:4,CMakeLists.txt:50 target_link_libraries,
+waited_for,compile:c::@<hash>:build:gen_c.c,custom:build:gen_c.c,modeled,,data,"compile gen_c.c reads gen_c.c, written by custom command gen_c.c",command:build:8; command:build:7,,
+waited_for,custom:build:gen_b.c,link:a::@<hash>,modeled,,order,b links a (CMakeLists.txt:40 target_link_libraries); custom command gen_b.c is a command of b,target_edge:b depends a; target_edge:b links a; command:build:4,CMakeLists.txt:40 target_link_libraries,
+waited_for,custom:build:gen_c.c,link:a::@<hash>,modeled,,order,CMake orders c after a; custom command gen_c.c is a command of c,target_edge:c depends a; command:build:7,,
+waited_for,custom:build:gen_c.c,link:b::@<hash>,modeled,,order,c links b (CMakeLists.txt:50 target_link_libraries); custom command gen_c.c is a command of c,target_edge:c depends b; target_edge:c links b; command:build:7,CMakeLists.txt:50 target_link_libraries,
+waited_for,link:a::@<hash>,compile:a::@<hash>:build:gen_a.c,modeled,,data,"link liba.so reads CMakeFiles/a.dir/gen_a.c.o, written by compile gen_a.c",command:build:2; command:build:3,,
+waited_for,link:b::@<hash>,compile:b::@<hash>:build:gen_b.c,modeled,,data,"link libb.so reads CMakeFiles/b.dir/gen_b.c.o, written by compile gen_b.c",command:build:5; command:build:6,,
+waited_for,link:b::@<hash>,link:a::@<hash>,modeled,,order,b links a (CMakeLists.txt:40 target_link_libraries),target_edge:b depends a; target_edge:b links a,CMakeLists.txt:40 target_link_libraries,
+waited_for,link:c::@<hash>,compile:c::@<hash>:build:gen_c.c,modeled,,data,"link c reads CMakeFiles/c.dir/gen_c.c.o, written by compile gen_c.c",command:build:8; command:build:9,,
+waited_for,link:c::@<hash>,link:a::@<hash>,modeled,,order,CMake orders c after a,target_edge:c depends a,,
+waited_for,link:c::@<hash>,link:b::@<hash>,modeled,,order,c links b (CMakeLists.txt:50 target_link_libraries),target_edge:c depends b; target_edge:c links b,CMakeLists.txt:50 target_link_libraries,
+writes,compile:a::@<hash>:build:gen_a.c,file:build:CMakeFiles/a.dir/gen_a.c.o,measured,,,compile:a::@<hash>:build:gen_a.c wrote CMakeFiles/a.dir/gen_a.c.o,command:build:2,,
+writes,compile:b::@<hash>:build:gen_b.c,file:build:CMakeFiles/b.dir/gen_b.c.o,measured,,,compile:b::@<hash>:build:gen_b.c wrote CMakeFiles/b.dir/gen_b.c.o,command:build:5,,
+writes,compile:c::@<hash>:build:gen_c.c,file:build:CMakeFiles/c.dir/gen_c.c.o,measured,,,compile:c::@<hash>:build:gen_c.c wrote CMakeFiles/c.dir/gen_c.c.o,command:build:8,,
+writes,custom:build:gen_a.c,file:build:gen_a.c,measured,,,custom:build:gen_a.c wrote gen_a.c,command:build:1,,
+writes,custom:build:gen_b.c,file:build:gen_b.c,measured,,,custom:build:gen_b.c wrote gen_b.c,command:build:4,,
+writes,custom:build:gen_c.c,file:build:gen_c.c,measured,,,custom:build:gen_c.c wrote gen_c.c,command:build:7,,
+writes,link:a::@<hash>,file:build:liba.so,measured,,,link:a::@<hash> wrote liba.so,command:build:3,,
+writes,link:b::@<hash>,file:build:libb.so,measured,,,link:b::@<hash> wrote libb.so,command:build:6,,
+writes,link:c::@<hash>,file:build:c,measured,,,link:c::@<hash> wrote c,command:build:9,,
+
+-- critical_path
+session,chain
+build,custom:build:gen_a.c -> compile:a::@<hash>:build:gen_a.c -> link:a::@<hash> -> custom:build:gen_b.c -> compile:b::@<hash>:build:gen_b.c -> link:b::@<hash> -> custom:build:gen_c.c -> compile:c::@<hash>:build:gen_c.c -> link:c::@<hash>
+
+-- slowest_sources
+key,source,language
+compile:a::@<hash>:build:gen_a.c,build:gen_a.c,C
+compile:b::@<hash>:build:gen_b.c,build:gen_b.c,C
+compile:c::@<hash>:build:gen_c.c,build:gen_c.c,C
+
+-- slowest_targets
+target,type,compiles,links,customs
+a,SHARED_LIBRARY,1,1,1
+b,SHARED_LIBRARY,1,1,1
+c,EXECUTABLE,1,1,1
+
+-- slowest_custom
+key,targets,outcome
+custom:build:gen_a.c,a,executed
+custom:build:gen_b.c,b,executed
+custom:build:gen_c.c,c,executed
+
+-- artifacts
+target,type,imported,artifact
+a,SHARED_LIBRARY,0,build:liba.so
+b,SHARED_LIBRARY,0,build:libb.so
+c,EXECUTABLE,0,build:c
+
+-- unattributed
+key,kind
+
+-- tests
+name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+
+-- warnings
+source,plugin,session,text
+
+-- plugins
+name,status,message
+
+-- reads_generated
+file,writer,reader,read_kind
+gen_a.c,custom:build:gen_a.c,compile:a::@<hash>:build:gen_a.c,explicit
+gen_b.c,custom:build:gen_b.c,compile:b::@<hash>:build:gen_b.c,explicit
+gen_c.c,custom:build:gen_c.c,compile:c::@<hash>:build:gen_c.c,explicit
+
+-- metrics
+role,commands,with_metrics
+cmakeBuild,1,0
+compile,3,3
+configure,1,0
+custom,3,3
+generate,1,0
+link,3,3
+

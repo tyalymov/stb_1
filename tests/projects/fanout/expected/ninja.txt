@@ -2,11 +2,6 @@
 generator,has_build
 Ninja,1
 
--- roots
-root,spelling
-build,<build>
-source,<src>
-
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
@@ -44,168 +39,231 @@ build,build:16,compile,fanout,,build:part6.c,build:CMakeFiles/fanout.dir/part6.c
 build,build:17,compile,fanout,,build:part7.c,build:CMakeFiles/fanout.dir/part7.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part7.c.o -MF CMakeFiles/fanout.dir/part7.c.o.d -o CMakeFiles/fanout.dir/part7.c.o -c <build>/part7.c
 build,build:18,link,fanout,,,build:fanout,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/fanout.dir/link.d CMakeFiles/fanout.dir/main.c.o CMakeFiles/fanout.dir/part0.c.o CMakeFiles/fanout.dir/part1.c.o CMakeFiles/fanout.dir/part2.c.o CMakeFiles/fanout.dir/part3.c.o CMakeFiles/fanout.dir/part4.c.o CMakeFiles/fanout.dir/part5.c.o CMakeFiles/fanout.dir/part6.c.o CMakeFiles/fanout.dir/part7.c.o -o fanout"
 
+-- command_args
+key,args
+configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
+build:1,<cmake-bin>/cmake | -DSLEEP=0.1 | -DINPUT=<build>/part0.c.in | -DOUTPUT=<build>/part0.c | -P | <src>/generate.cmake
+build:2,<cmake-bin>/cmake | -DSLEEP=0.2 | -DINPUT=<build>/part1.c.in | -DOUTPUT=<build>/part1.c | -P | <src>/generate.cmake
+build:3,<cmake-bin>/cmake | -DSLEEP=0.3 | -DINPUT=<build>/part2.c.in | -DOUTPUT=<build>/part2.c | -P | <src>/generate.cmake
+build:4,<cmake-bin>/cmake | -DSLEEP=0.4 | -DINPUT=<build>/part3.c.in | -DOUTPUT=<build>/part3.c | -P | <src>/generate.cmake
+build:5,<cmake-bin>/cmake | -DSLEEP=0.5 | -DINPUT=<build>/part4.c.in | -DOUTPUT=<build>/part4.c | -P | <src>/generate.cmake
+build:6,<cmake-bin>/cmake | -DSLEEP=0.6 | -DINPUT=<build>/part5.c.in | -DOUTPUT=<build>/part5.c | -P | <src>/generate.cmake
+build:7,<cmake-bin>/cmake | -DSLEEP=0.7 | -DINPUT=<build>/part6.c.in | -DOUTPUT=<build>/part6.c | -P | <src>/generate.cmake
+build:8,<cmake-bin>/cmake | -DSLEEP=0.8 | -DINPUT=<build>/part7.c.in | -DOUTPUT=<build>/part7.c | -P | <src>/generate.cmake
+build:9,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/main.c.o | -MF | CMakeFiles/fanout.dir/main.c.o.d | -o | CMakeFiles/fanout.dir/main.c.o | -c | <src>/main.c
+build:10,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/part0.c.o | -MF | CMakeFiles/fanout.dir/part0.c.o.d | -o | CMakeFiles/fanout.dir/part0.c.o | -c | <build>/part0.c
+build:11,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/part1.c.o | -MF | CMakeFiles/fanout.dir/part1.c.o.d | -o | CMakeFiles/fanout.dir/part1.c.o | -c | <build>/part1.c
+build:12,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/part2.c.o | -MF | CMakeFiles/fanout.dir/part2.c.o.d | -o | CMakeFiles/fanout.dir/part2.c.o | -c | <build>/part2.c
+build:13,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/part3.c.o | -MF | CMakeFiles/fanout.dir/part3.c.o.d | -o | CMakeFiles/fanout.dir/part3.c.o | -c | <build>/part3.c
+build:14,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/part4.c.o | -MF | CMakeFiles/fanout.dir/part4.c.o.d | -o | CMakeFiles/fanout.dir/part4.c.o | -c | <build>/part4.c
+build:15,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/part5.c.o | -MF | CMakeFiles/fanout.dir/part5.c.o.d | -o | CMakeFiles/fanout.dir/part5.c.o | -c | <build>/part5.c
+build:16,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/part6.c.o | -MF | CMakeFiles/fanout.dir/part6.c.o.d | -o | CMakeFiles/fanout.dir/part6.c.o | -c | <build>/part6.c
+build:17,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/fanout.dir/part7.c.o | -MF | CMakeFiles/fanout.dir/part7.c.o.d | -o | CMakeFiles/fanout.dir/part7.c.o | -c | <build>/part7.c
+build:18,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/fanout.dir/link.d | CMakeFiles/fanout.dir/main.c.o | CMakeFiles/fanout.dir/part0.c.o | CMakeFiles/fanout.dir/part1.c.o | CMakeFiles/fanout.dir/part2.c.o | CMakeFiles/fanout.dir/part3.c.o | CMakeFiles/fanout.dir/part4.c.o | CMakeFiles/fanout.dir/part5.c.o | CMakeFiles/fanout.dir/part6.c.o | CMakeFiles/fanout.dir/part7.c.o | -o | fanout"
+
 -- actions
-session,key,kind,targets,outcome,placement,commands
-build,compile:fanout::@<hash>:build:part0.c,compile,fanout,executed,local,build:10
-build,compile:fanout::@<hash>:build:part1.c,compile,fanout,executed,local,build:11
-build,compile:fanout::@<hash>:build:part2.c,compile,fanout,executed,local,build:12
-build,compile:fanout::@<hash>:build:part3.c,compile,fanout,executed,local,build:13
-build,compile:fanout::@<hash>:build:part4.c,compile,fanout,executed,local,build:14
-build,compile:fanout::@<hash>:build:part5.c,compile,fanout,executed,local,build:15
-build,compile:fanout::@<hash>:build:part6.c,compile,fanout,executed,local,build:16
-build,compile:fanout::@<hash>:build:part7.c,compile,fanout,executed,local,build:17
-build,compile:fanout::@<hash>:source:main.c,compile,fanout,executed,local,build:9
-build,custom:build:part0.c,custom,fanout,executed,local,build:1
-build,custom:build:part1.c,custom,fanout,executed,local,build:2
-build,custom:build:part2.c,custom,fanout,executed,local,build:3
-build,custom:build:part3.c,custom,fanout,executed,local,build:4
-build,custom:build:part4.c,custom,fanout,executed,local,build:5
-build,custom:build:part5.c,custom,fanout,executed,local,build:6
-build,custom:build:part6.c,custom,fanout,executed,local,build:7
-build,custom:build:part7.c,custom,fanout,executed,local,build:8
-build,link:fanout::@<hash>,link,fanout,executed,local,build:18
+session,key,kind,targets,outcome,placement,commands,plugin
+build,compile:fanout::@<hash>:build:part0.c,compile,fanout,executed,local,build:10,
+build,compile:fanout::@<hash>:build:part1.c,compile,fanout,executed,local,build:11,
+build,compile:fanout::@<hash>:build:part2.c,compile,fanout,executed,local,build:12,
+build,compile:fanout::@<hash>:build:part3.c,compile,fanout,executed,local,build:13,
+build,compile:fanout::@<hash>:build:part4.c,compile,fanout,executed,local,build:14,
+build,compile:fanout::@<hash>:build:part5.c,compile,fanout,executed,local,build:15,
+build,compile:fanout::@<hash>:build:part6.c,compile,fanout,executed,local,build:16,
+build,compile:fanout::@<hash>:build:part7.c,compile,fanout,executed,local,build:17,
+build,compile:fanout::@<hash>:source:main.c,compile,fanout,executed,local,build:9,
+build,custom:build:part0.c,custom,fanout,executed,local,build:1,
+build,custom:build:part1.c,custom,fanout,executed,local,build:2,
+build,custom:build:part2.c,custom,fanout,executed,local,build:3,
+build,custom:build:part3.c,custom,fanout,executed,local,build:4,
+build,custom:build:part4.c,custom,fanout,executed,local,build:5,
+build,custom:build:part5.c,custom,fanout,executed,local,build:6,
+build,custom:build:part6.c,custom,fanout,executed,local,build:7,
+build,custom:build:part7.c,custom,fanout,executed,local,build:8,
+build,link:fanout::@<hash>,link,fanout,executed,local,build:18,
+
+-- files
+key,generated,plugin
+file:build:CMakeFiles/fanout.dir/main.c.o,1,
+file:build:CMakeFiles/fanout.dir/part0.c.o,1,
+file:build:CMakeFiles/fanout.dir/part1.c.o,1,
+file:build:CMakeFiles/fanout.dir/part2.c.o,1,
+file:build:CMakeFiles/fanout.dir/part3.c.o,1,
+file:build:CMakeFiles/fanout.dir/part4.c.o,1,
+file:build:CMakeFiles/fanout.dir/part5.c.o,1,
+file:build:CMakeFiles/fanout.dir/part6.c.o,1,
+file:build:CMakeFiles/fanout.dir/part7.c.o,1,
+file:build:fanout,1,
+file:build:part0.c,1,
+file:build:part1.c,1,
+file:build:part2.c,1,
+file:build:part3.c,1,
+file:build:part4.c,1,
+file:build:part5.c,1,
+file:build:part6.c,1,
+file:build:part7.c,1,
+file:source:main.c,0,
+
+-- sources
+target,source,generated,language
+fanout,source:main.c,0,C
+fanout,build:part0.c,1,C
+fanout,build:part1.c,1,C
+fanout,build:part2.c,1,C
+fanout,build:part3.c,1,C
+fanout,build:part4.c,1,C
+fanout,build:part5.c,1,C
+fanout,build:part6.c,1,C
+fanout,build:part7.c,1,C
+fanout,build:part0.c.rule,1,
+fanout,build:part1.c.rule,1,
+fanout,build:part2.c.rule,1,
+fanout,build:part3.c.rule,1,
+fanout,build:part4.c.rule,1,
+fanout,build:part5.c.rule,1,
+fanout,build:part6.c.rule,1,
+fanout,build:part7.c.rule,1,
 
 -- edges
-type,source,target,origin,read_kind,reason,facts,at,plugin
-artifact_of,file:build:fanout,target:fanout::@<hash>,measured,,the File API lists fanout as an artifact of fanout,target:fanout,,
-belongs_to,compile:fanout::@<hash>:build:part0.c,target:fanout::@<hash>,measured,,build:10 names target fanout,command:build:10,,
-belongs_to,compile:fanout::@<hash>:build:part1.c,target:fanout::@<hash>,measured,,build:11 names target fanout,command:build:11,,
-belongs_to,compile:fanout::@<hash>:build:part2.c,target:fanout::@<hash>,measured,,build:12 names target fanout,command:build:12,,
-belongs_to,compile:fanout::@<hash>:build:part3.c,target:fanout::@<hash>,measured,,build:13 names target fanout,command:build:13,,
-belongs_to,compile:fanout::@<hash>:build:part4.c,target:fanout::@<hash>,measured,,build:14 names target fanout,command:build:14,,
-belongs_to,compile:fanout::@<hash>:build:part5.c,target:fanout::@<hash>,measured,,build:15 names target fanout,command:build:15,,
-belongs_to,compile:fanout::@<hash>:build:part6.c,target:fanout::@<hash>,measured,,build:16 names target fanout,command:build:16,,
-belongs_to,compile:fanout::@<hash>:build:part7.c,target:fanout::@<hash>,measured,,build:17 names target fanout,command:build:17,,
-belongs_to,compile:fanout::@<hash>:source:main.c,target:fanout::@<hash>,measured,,build:9 names target fanout,command:build:9,,
-belongs_to,custom:build:part0.c,target:fanout::@<hash>,matched,,custom:build:part0.c makes a generated source of target fanout::@<hash>,command:build:1; target:fanout,,
-belongs_to,custom:build:part1.c,target:fanout::@<hash>,matched,,custom:build:part1.c makes a generated source of target fanout::@<hash>,command:build:2; target:fanout,,
-belongs_to,custom:build:part2.c,target:fanout::@<hash>,matched,,custom:build:part2.c makes a generated source of target fanout::@<hash>,command:build:3; target:fanout,,
-belongs_to,custom:build:part3.c,target:fanout::@<hash>,matched,,custom:build:part3.c makes a generated source of target fanout::@<hash>,command:build:4; target:fanout,,
-belongs_to,custom:build:part4.c,target:fanout::@<hash>,matched,,custom:build:part4.c makes a generated source of target fanout::@<hash>,command:build:5; target:fanout,,
-belongs_to,custom:build:part5.c,target:fanout::@<hash>,matched,,custom:build:part5.c makes a generated source of target fanout::@<hash>,command:build:6; target:fanout,,
-belongs_to,custom:build:part6.c,target:fanout::@<hash>,matched,,custom:build:part6.c makes a generated source of target fanout::@<hash>,command:build:7; target:fanout,,
-belongs_to,custom:build:part7.c,target:fanout::@<hash>,matched,,custom:build:part7.c makes a generated source of target fanout::@<hash>,command:build:8; target:fanout,,
-belongs_to,link:fanout::@<hash>,target:fanout::@<hash>,measured,,build:18 names target fanout,command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/main.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:9; command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/part0.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:10; command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/part1.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:11; command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/part2.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:12; command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/part3.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:13; command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/part4.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:14; command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/part5.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:15; command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/part6.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:16; command:build:18,,
-reads,file:build:CMakeFiles/fanout.dir/part7.c.o,link:fanout::@<hash>,matched,explicit,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:17; command:build:18,,
-reads,file:build:part0.c,compile:fanout::@<hash>:build:part0.c,measured,explicit,build:10 compiled part0.c,command:build:10,,
-reads,file:build:part1.c,compile:fanout::@<hash>:build:part1.c,measured,explicit,build:11 compiled part1.c,command:build:11,,
-reads,file:build:part2.c,compile:fanout::@<hash>:build:part2.c,measured,explicit,build:12 compiled part2.c,command:build:12,,
-reads,file:build:part3.c,compile:fanout::@<hash>:build:part3.c,measured,explicit,build:13 compiled part3.c,command:build:13,,
-reads,file:build:part4.c,compile:fanout::@<hash>:build:part4.c,measured,explicit,build:14 compiled part4.c,command:build:14,,
-reads,file:build:part5.c,compile:fanout::@<hash>:build:part5.c,measured,explicit,build:15 compiled part5.c,command:build:15,,
-reads,file:build:part6.c,compile:fanout::@<hash>:build:part6.c,measured,explicit,build:16 compiled part6.c,command:build:16,,
-reads,file:build:part7.c,compile:fanout::@<hash>:build:part7.c,measured,explicit,build:17 compiled part7.c,command:build:17,,
-reads,file:source:main.c,compile:fanout::@<hash>:source:main.c,measured,explicit,build:9 compiled main.c,command:build:9,,
-writes,compile:fanout::@<hash>:build:part0.c,file:build:CMakeFiles/fanout.dir/part0.c.o,measured,,compile:fanout::@<hash>:build:part0.c wrote CMakeFiles/fanout.dir/part0.c.o,command:build:10,,
-writes,compile:fanout::@<hash>:build:part1.c,file:build:CMakeFiles/fanout.dir/part1.c.o,measured,,compile:fanout::@<hash>:build:part1.c wrote CMakeFiles/fanout.dir/part1.c.o,command:build:11,,
-writes,compile:fanout::@<hash>:build:part2.c,file:build:CMakeFiles/fanout.dir/part2.c.o,measured,,compile:fanout::@<hash>:build:part2.c wrote CMakeFiles/fanout.dir/part2.c.o,command:build:12,,
-writes,compile:fanout::@<hash>:build:part3.c,file:build:CMakeFiles/fanout.dir/part3.c.o,measured,,compile:fanout::@<hash>:build:part3.c wrote CMakeFiles/fanout.dir/part3.c.o,command:build:13,,
-writes,compile:fanout::@<hash>:build:part4.c,file:build:CMakeFiles/fanout.dir/part4.c.o,measured,,compile:fanout::@<hash>:build:part4.c wrote CMakeFiles/fanout.dir/part4.c.o,command:build:14,,
-writes,compile:fanout::@<hash>:build:part5.c,file:build:CMakeFiles/fanout.dir/part5.c.o,measured,,compile:fanout::@<hash>:build:part5.c wrote CMakeFiles/fanout.dir/part5.c.o,command:build:15,,
-writes,compile:fanout::@<hash>:build:part6.c,file:build:CMakeFiles/fanout.dir/part6.c.o,measured,,compile:fanout::@<hash>:build:part6.c wrote CMakeFiles/fanout.dir/part6.c.o,command:build:16,,
-writes,compile:fanout::@<hash>:build:part7.c,file:build:CMakeFiles/fanout.dir/part7.c.o,measured,,compile:fanout::@<hash>:build:part7.c wrote CMakeFiles/fanout.dir/part7.c.o,command:build:17,,
-writes,compile:fanout::@<hash>:source:main.c,file:build:CMakeFiles/fanout.dir/main.c.o,measured,,compile:fanout::@<hash>:source:main.c wrote CMakeFiles/fanout.dir/main.c.o,command:build:9,,
-writes,custom:build:part0.c,file:build:part0.c,measured,,custom:build:part0.c wrote part0.c,command:build:1,,
-writes,custom:build:part1.c,file:build:part1.c,measured,,custom:build:part1.c wrote part1.c,command:build:2,,
-writes,custom:build:part2.c,file:build:part2.c,measured,,custom:build:part2.c wrote part2.c,command:build:3,,
-writes,custom:build:part3.c,file:build:part3.c,measured,,custom:build:part3.c wrote part3.c,command:build:4,,
-writes,custom:build:part4.c,file:build:part4.c,measured,,custom:build:part4.c wrote part4.c,command:build:5,,
-writes,custom:build:part5.c,file:build:part5.c,measured,,custom:build:part5.c wrote part5.c,command:build:6,,
-writes,custom:build:part6.c,file:build:part6.c,measured,,custom:build:part6.c wrote part6.c,command:build:7,,
-writes,custom:build:part7.c,file:build:part7.c,measured,,custom:build:part7.c wrote part7.c,command:build:8,,
-writes,link:fanout::@<hash>,file:build:fanout,measured,,link:fanout::@<hash> wrote fanout,command:build:18,,
-
--- waits
-waiter,waited,cause,reason,facts,at
-compile:fanout::@<hash>:build:part0.c,custom:build:part0.c,data,"compile part0.c reads part0.c, written by custom command part0.c",command:build:1; command:build:10,
-compile:fanout::@<hash>:build:part0.c,custom:build:part1.c,order,"compile part0.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,
-compile:fanout::@<hash>:build:part0.c,custom:build:part2.c,order,"compile part0.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,
-compile:fanout::@<hash>:build:part0.c,custom:build:part3.c,order,"compile part0.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,
-compile:fanout::@<hash>:build:part0.c,custom:build:part4.c,order,"compile part0.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,
-compile:fanout::@<hash>:build:part0.c,custom:build:part5.c,order,"compile part0.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,
-compile:fanout::@<hash>:build:part0.c,custom:build:part6.c,order,"compile part0.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,
-compile:fanout::@<hash>:build:part0.c,custom:build:part7.c,order,"compile part0.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,
-compile:fanout::@<hash>:build:part1.c,custom:build:part0.c,order,"compile part1.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,
-compile:fanout::@<hash>:build:part1.c,custom:build:part1.c,data,"compile part1.c reads part1.c, written by custom command part1.c",command:build:2; command:build:11,
-compile:fanout::@<hash>:build:part1.c,custom:build:part2.c,order,"compile part1.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,
-compile:fanout::@<hash>:build:part1.c,custom:build:part3.c,order,"compile part1.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,
-compile:fanout::@<hash>:build:part1.c,custom:build:part4.c,order,"compile part1.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,
-compile:fanout::@<hash>:build:part1.c,custom:build:part5.c,order,"compile part1.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,
-compile:fanout::@<hash>:build:part1.c,custom:build:part6.c,order,"compile part1.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,
-compile:fanout::@<hash>:build:part1.c,custom:build:part7.c,order,"compile part1.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,
-compile:fanout::@<hash>:build:part2.c,custom:build:part0.c,order,"compile part2.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,
-compile:fanout::@<hash>:build:part2.c,custom:build:part1.c,order,"compile part2.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,
-compile:fanout::@<hash>:build:part2.c,custom:build:part2.c,data,"compile part2.c reads part2.c, written by custom command part2.c",command:build:3; command:build:12,
-compile:fanout::@<hash>:build:part2.c,custom:build:part3.c,order,"compile part2.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,
-compile:fanout::@<hash>:build:part2.c,custom:build:part4.c,order,"compile part2.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,
-compile:fanout::@<hash>:build:part2.c,custom:build:part5.c,order,"compile part2.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,
-compile:fanout::@<hash>:build:part2.c,custom:build:part6.c,order,"compile part2.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,
-compile:fanout::@<hash>:build:part2.c,custom:build:part7.c,order,"compile part2.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,
-compile:fanout::@<hash>:build:part3.c,custom:build:part0.c,order,"compile part3.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,
-compile:fanout::@<hash>:build:part3.c,custom:build:part1.c,order,"compile part3.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,
-compile:fanout::@<hash>:build:part3.c,custom:build:part2.c,order,"compile part3.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,
-compile:fanout::@<hash>:build:part3.c,custom:build:part3.c,data,"compile part3.c reads part3.c, written by custom command part3.c",command:build:4; command:build:13,
-compile:fanout::@<hash>:build:part3.c,custom:build:part4.c,order,"compile part3.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,
-compile:fanout::@<hash>:build:part3.c,custom:build:part5.c,order,"compile part3.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,
-compile:fanout::@<hash>:build:part3.c,custom:build:part6.c,order,"compile part3.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,
-compile:fanout::@<hash>:build:part3.c,custom:build:part7.c,order,"compile part3.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,
-compile:fanout::@<hash>:build:part4.c,custom:build:part0.c,order,"compile part4.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,
-compile:fanout::@<hash>:build:part4.c,custom:build:part1.c,order,"compile part4.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,
-compile:fanout::@<hash>:build:part4.c,custom:build:part2.c,order,"compile part4.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,
-compile:fanout::@<hash>:build:part4.c,custom:build:part3.c,order,"compile part4.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,
-compile:fanout::@<hash>:build:part4.c,custom:build:part4.c,data,"compile part4.c reads part4.c, written by custom command part4.c",command:build:5; command:build:14,
-compile:fanout::@<hash>:build:part4.c,custom:build:part5.c,order,"compile part4.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,
-compile:fanout::@<hash>:build:part4.c,custom:build:part6.c,order,"compile part4.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,
-compile:fanout::@<hash>:build:part4.c,custom:build:part7.c,order,"compile part4.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,
-compile:fanout::@<hash>:build:part5.c,custom:build:part0.c,order,"compile part5.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,
-compile:fanout::@<hash>:build:part5.c,custom:build:part1.c,order,"compile part5.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,
-compile:fanout::@<hash>:build:part5.c,custom:build:part2.c,order,"compile part5.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,
-compile:fanout::@<hash>:build:part5.c,custom:build:part3.c,order,"compile part5.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,
-compile:fanout::@<hash>:build:part5.c,custom:build:part4.c,order,"compile part5.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,
-compile:fanout::@<hash>:build:part5.c,custom:build:part5.c,data,"compile part5.c reads part5.c, written by custom command part5.c",command:build:6; command:build:15,
-compile:fanout::@<hash>:build:part5.c,custom:build:part6.c,order,"compile part5.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,
-compile:fanout::@<hash>:build:part5.c,custom:build:part7.c,order,"compile part5.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,
-compile:fanout::@<hash>:build:part6.c,custom:build:part0.c,order,"compile part6.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,
-compile:fanout::@<hash>:build:part6.c,custom:build:part1.c,order,"compile part6.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,
-compile:fanout::@<hash>:build:part6.c,custom:build:part2.c,order,"compile part6.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,
-compile:fanout::@<hash>:build:part6.c,custom:build:part3.c,order,"compile part6.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,
-compile:fanout::@<hash>:build:part6.c,custom:build:part4.c,order,"compile part6.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,
-compile:fanout::@<hash>:build:part6.c,custom:build:part5.c,order,"compile part6.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,
-compile:fanout::@<hash>:build:part6.c,custom:build:part6.c,data,"compile part6.c reads part6.c, written by custom command part6.c",command:build:7; command:build:16,
-compile:fanout::@<hash>:build:part6.c,custom:build:part7.c,order,"compile part6.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,
-compile:fanout::@<hash>:build:part7.c,custom:build:part0.c,order,"compile part7.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,
-compile:fanout::@<hash>:build:part7.c,custom:build:part1.c,order,"compile part7.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,
-compile:fanout::@<hash>:build:part7.c,custom:build:part2.c,order,"compile part7.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,
-compile:fanout::@<hash>:build:part7.c,custom:build:part3.c,order,"compile part7.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,
-compile:fanout::@<hash>:build:part7.c,custom:build:part4.c,order,"compile part7.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,
-compile:fanout::@<hash>:build:part7.c,custom:build:part5.c,order,"compile part7.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,
-compile:fanout::@<hash>:build:part7.c,custom:build:part6.c,order,"compile part7.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,
-compile:fanout::@<hash>:build:part7.c,custom:build:part7.c,data,"compile part7.c reads part7.c, written by custom command part7.c",command:build:8; command:build:17,
-compile:fanout::@<hash>:source:main.c,custom:build:part0.c,order,"compile main.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,
-compile:fanout::@<hash>:source:main.c,custom:build:part1.c,order,"compile main.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,
-compile:fanout::@<hash>:source:main.c,custom:build:part2.c,order,"compile main.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,
-compile:fanout::@<hash>:source:main.c,custom:build:part3.c,order,"compile main.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,
-compile:fanout::@<hash>:source:main.c,custom:build:part4.c,order,"compile main.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,
-compile:fanout::@<hash>:source:main.c,custom:build:part5.c,order,"compile main.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,
-compile:fanout::@<hash>:source:main.c,custom:build:part6.c,order,"compile main.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,
-compile:fanout::@<hash>:source:main.c,custom:build:part7.c,order,"compile main.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,
-link:fanout::@<hash>,compile:fanout::@<hash>:build:part0.c,data,"link fanout reads CMakeFiles/fanout.dir/part0.c.o, written by compile part0.c",command:build:10; command:build:18,
-link:fanout::@<hash>,compile:fanout::@<hash>:build:part1.c,data,"link fanout reads CMakeFiles/fanout.dir/part1.c.o, written by compile part1.c",command:build:11; command:build:18,
-link:fanout::@<hash>,compile:fanout::@<hash>:build:part2.c,data,"link fanout reads CMakeFiles/fanout.dir/part2.c.o, written by compile part2.c",command:build:12; command:build:18,
-link:fanout::@<hash>,compile:fanout::@<hash>:build:part3.c,data,"link fanout reads CMakeFiles/fanout.dir/part3.c.o, written by compile part3.c",command:build:13; command:build:18,
-link:fanout::@<hash>,compile:fanout::@<hash>:build:part4.c,data,"link fanout reads CMakeFiles/fanout.dir/part4.c.o, written by compile part4.c",command:build:14; command:build:18,
-link:fanout::@<hash>,compile:fanout::@<hash>:build:part5.c,data,"link fanout reads CMakeFiles/fanout.dir/part5.c.o, written by compile part5.c",command:build:15; command:build:18,
-link:fanout::@<hash>,compile:fanout::@<hash>:build:part6.c,data,"link fanout reads CMakeFiles/fanout.dir/part6.c.o, written by compile part6.c",command:build:16; command:build:18,
-link:fanout::@<hash>,compile:fanout::@<hash>:build:part7.c,data,"link fanout reads CMakeFiles/fanout.dir/part7.c.o, written by compile part7.c",command:build:17; command:build:18,
-link:fanout::@<hash>,compile:fanout::@<hash>:source:main.c,data,"link fanout reads CMakeFiles/fanout.dir/main.c.o, written by compile main.c",command:build:9; command:build:18,
+type,source,target,origin,read_kind,cause,reason,facts,at,plugin
+artifact_of,file:build:fanout,target:fanout::@<hash>,measured,,,the File API lists fanout as an artifact of fanout,target:fanout,,
+belongs_to,compile:fanout::@<hash>:build:part0.c,target:fanout::@<hash>,measured,,,build:10 names target fanout,command:build:10,,
+belongs_to,compile:fanout::@<hash>:build:part1.c,target:fanout::@<hash>,measured,,,build:11 names target fanout,command:build:11,,
+belongs_to,compile:fanout::@<hash>:build:part2.c,target:fanout::@<hash>,measured,,,build:12 names target fanout,command:build:12,,
+belongs_to,compile:fanout::@<hash>:build:part3.c,target:fanout::@<hash>,measured,,,build:13 names target fanout,command:build:13,,
+belongs_to,compile:fanout::@<hash>:build:part4.c,target:fanout::@<hash>,measured,,,build:14 names target fanout,command:build:14,,
+belongs_to,compile:fanout::@<hash>:build:part5.c,target:fanout::@<hash>,measured,,,build:15 names target fanout,command:build:15,,
+belongs_to,compile:fanout::@<hash>:build:part6.c,target:fanout::@<hash>,measured,,,build:16 names target fanout,command:build:16,,
+belongs_to,compile:fanout::@<hash>:build:part7.c,target:fanout::@<hash>,measured,,,build:17 names target fanout,command:build:17,,
+belongs_to,compile:fanout::@<hash>:source:main.c,target:fanout::@<hash>,measured,,,build:9 names target fanout,command:build:9,,
+belongs_to,custom:build:part0.c,target:fanout::@<hash>,matched,,,custom:build:part0.c makes a generated source of target fanout::@<hash>,command:build:1; target:fanout,,
+belongs_to,custom:build:part1.c,target:fanout::@<hash>,matched,,,custom:build:part1.c makes a generated source of target fanout::@<hash>,command:build:2; target:fanout,,
+belongs_to,custom:build:part2.c,target:fanout::@<hash>,matched,,,custom:build:part2.c makes a generated source of target fanout::@<hash>,command:build:3; target:fanout,,
+belongs_to,custom:build:part3.c,target:fanout::@<hash>,matched,,,custom:build:part3.c makes a generated source of target fanout::@<hash>,command:build:4; target:fanout,,
+belongs_to,custom:build:part4.c,target:fanout::@<hash>,matched,,,custom:build:part4.c makes a generated source of target fanout::@<hash>,command:build:5; target:fanout,,
+belongs_to,custom:build:part5.c,target:fanout::@<hash>,matched,,,custom:build:part5.c makes a generated source of target fanout::@<hash>,command:build:6; target:fanout,,
+belongs_to,custom:build:part6.c,target:fanout::@<hash>,matched,,,custom:build:part6.c makes a generated source of target fanout::@<hash>,command:build:7; target:fanout,,
+belongs_to,custom:build:part7.c,target:fanout::@<hash>,matched,,,custom:build:part7.c makes a generated source of target fanout::@<hash>,command:build:8; target:fanout,,
+belongs_to,link:fanout::@<hash>,target:fanout::@<hash>,measured,,,build:18 names target fanout,command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/main.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:9; command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/part0.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:10; command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/part1.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:11; command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/part2.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:12; command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/part3.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:13; command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/part4.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:14; command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/part5.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:15; command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/part6.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:16; command:build:18,,
+reads,file:build:CMakeFiles/fanout.dir/part7.c.o,link:fanout::@<hash>,matched,explicit,,link:fanout::@<hash> links the objects its target's compiles wrote,command:build:17; command:build:18,,
+reads,file:build:part0.c,compile:fanout::@<hash>:build:part0.c,measured,explicit,,build:10 compiled part0.c,command:build:10,,
+reads,file:build:part1.c,compile:fanout::@<hash>:build:part1.c,measured,explicit,,build:11 compiled part1.c,command:build:11,,
+reads,file:build:part2.c,compile:fanout::@<hash>:build:part2.c,measured,explicit,,build:12 compiled part2.c,command:build:12,,
+reads,file:build:part3.c,compile:fanout::@<hash>:build:part3.c,measured,explicit,,build:13 compiled part3.c,command:build:13,,
+reads,file:build:part4.c,compile:fanout::@<hash>:build:part4.c,measured,explicit,,build:14 compiled part4.c,command:build:14,,
+reads,file:build:part5.c,compile:fanout::@<hash>:build:part5.c,measured,explicit,,build:15 compiled part5.c,command:build:15,,
+reads,file:build:part6.c,compile:fanout::@<hash>:build:part6.c,measured,explicit,,build:16 compiled part6.c,command:build:16,,
+reads,file:build:part7.c,compile:fanout::@<hash>:build:part7.c,measured,explicit,,build:17 compiled part7.c,command:build:17,,
+reads,file:source:main.c,compile:fanout::@<hash>:source:main.c,measured,explicit,,build:9 compiled main.c,command:build:9,,
+waited_for,compile:fanout::@<hash>:build:part0.c,custom:build:part0.c,modeled,,data,"compile part0.c reads part0.c, written by custom command part0.c",command:build:10; command:build:1,,
+waited_for,compile:fanout::@<hash>:build:part0.c,custom:build:part1.c,modeled,,order,"compile part0.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part0.c,custom:build:part2.c,modeled,,order,"compile part0.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part0.c,custom:build:part3.c,modeled,,order,"compile part0.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part0.c,custom:build:part4.c,modeled,,order,"compile part0.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part0.c,custom:build:part5.c,modeled,,order,"compile part0.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part0.c,custom:build:part6.c,modeled,,order,"compile part0.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part0.c,custom:build:part7.c,modeled,,order,"compile part0.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part1.c,custom:build:part0.c,modeled,,order,"compile part1.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part1.c,custom:build:part1.c,modeled,,data,"compile part1.c reads part1.c, written by custom command part1.c",command:build:11; command:build:2,,
+waited_for,compile:fanout::@<hash>:build:part1.c,custom:build:part2.c,modeled,,order,"compile part1.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part1.c,custom:build:part3.c,modeled,,order,"compile part1.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part1.c,custom:build:part4.c,modeled,,order,"compile part1.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part1.c,custom:build:part5.c,modeled,,order,"compile part1.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part1.c,custom:build:part6.c,modeled,,order,"compile part1.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part1.c,custom:build:part7.c,modeled,,order,"compile part1.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part2.c,custom:build:part0.c,modeled,,order,"compile part2.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part2.c,custom:build:part1.c,modeled,,order,"compile part2.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part2.c,custom:build:part2.c,modeled,,data,"compile part2.c reads part2.c, written by custom command part2.c",command:build:12; command:build:3,,
+waited_for,compile:fanout::@<hash>:build:part2.c,custom:build:part3.c,modeled,,order,"compile part2.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part2.c,custom:build:part4.c,modeled,,order,"compile part2.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part2.c,custom:build:part5.c,modeled,,order,"compile part2.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part2.c,custom:build:part6.c,modeled,,order,"compile part2.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part2.c,custom:build:part7.c,modeled,,order,"compile part2.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part3.c,custom:build:part0.c,modeled,,order,"compile part3.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part3.c,custom:build:part1.c,modeled,,order,"compile part3.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part3.c,custom:build:part2.c,modeled,,order,"compile part3.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part3.c,custom:build:part3.c,modeled,,data,"compile part3.c reads part3.c, written by custom command part3.c",command:build:13; command:build:4,,
+waited_for,compile:fanout::@<hash>:build:part3.c,custom:build:part4.c,modeled,,order,"compile part3.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part3.c,custom:build:part5.c,modeled,,order,"compile part3.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part3.c,custom:build:part6.c,modeled,,order,"compile part3.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part3.c,custom:build:part7.c,modeled,,order,"compile part3.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part4.c,custom:build:part0.c,modeled,,order,"compile part4.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part4.c,custom:build:part1.c,modeled,,order,"compile part4.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part4.c,custom:build:part2.c,modeled,,order,"compile part4.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part4.c,custom:build:part3.c,modeled,,order,"compile part4.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part4.c,custom:build:part4.c,modeled,,data,"compile part4.c reads part4.c, written by custom command part4.c",command:build:14; command:build:5,,
+waited_for,compile:fanout::@<hash>:build:part4.c,custom:build:part5.c,modeled,,order,"compile part4.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part4.c,custom:build:part6.c,modeled,,order,"compile part4.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part4.c,custom:build:part7.c,modeled,,order,"compile part4.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part5.c,custom:build:part0.c,modeled,,order,"compile part5.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part5.c,custom:build:part1.c,modeled,,order,"compile part5.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part5.c,custom:build:part2.c,modeled,,order,"compile part5.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part5.c,custom:build:part3.c,modeled,,order,"compile part5.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part5.c,custom:build:part4.c,modeled,,order,"compile part5.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part5.c,custom:build:part5.c,modeled,,data,"compile part5.c reads part5.c, written by custom command part5.c",command:build:15; command:build:6,,
+waited_for,compile:fanout::@<hash>:build:part5.c,custom:build:part6.c,modeled,,order,"compile part5.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part5.c,custom:build:part7.c,modeled,,order,"compile part5.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part6.c,custom:build:part0.c,modeled,,order,"compile part6.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part6.c,custom:build:part1.c,modeled,,order,"compile part6.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part6.c,custom:build:part2.c,modeled,,order,"compile part6.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part6.c,custom:build:part3.c,modeled,,order,"compile part6.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part6.c,custom:build:part4.c,modeled,,order,"compile part6.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part6.c,custom:build:part5.c,modeled,,order,"compile part6.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part6.c,custom:build:part6.c,modeled,,data,"compile part6.c reads part6.c, written by custom command part6.c",command:build:16; command:build:7,,
+waited_for,compile:fanout::@<hash>:build:part6.c,custom:build:part7.c,modeled,,order,"compile part6.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part7.c,custom:build:part0.c,modeled,,order,"compile part7.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part7.c,custom:build:part1.c,modeled,,order,"compile part7.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part7.c,custom:build:part2.c,modeled,,order,"compile part7.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part7.c,custom:build:part3.c,modeled,,order,"compile part7.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part7.c,custom:build:part4.c,modeled,,order,"compile part7.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part7.c,custom:build:part5.c,modeled,,order,"compile part7.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part7.c,custom:build:part6.c,modeled,,order,"compile part7.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,,
+waited_for,compile:fanout::@<hash>:build:part7.c,custom:build:part7.c,modeled,,data,"compile part7.c reads part7.c, written by custom command part7.c",command:build:17; command:build:8,,
+waited_for,compile:fanout::@<hash>:source:main.c,custom:build:part0.c,modeled,,order,"compile main.c waits for custom command part0.c, a command of its own target",command:build:1; target:fanout,,
+waited_for,compile:fanout::@<hash>:source:main.c,custom:build:part1.c,modeled,,order,"compile main.c waits for custom command part1.c, a command of its own target",command:build:2; target:fanout,,
+waited_for,compile:fanout::@<hash>:source:main.c,custom:build:part2.c,modeled,,order,"compile main.c waits for custom command part2.c, a command of its own target",command:build:3; target:fanout,,
+waited_for,compile:fanout::@<hash>:source:main.c,custom:build:part3.c,modeled,,order,"compile main.c waits for custom command part3.c, a command of its own target",command:build:4; target:fanout,,
+waited_for,compile:fanout::@<hash>:source:main.c,custom:build:part4.c,modeled,,order,"compile main.c waits for custom command part4.c, a command of its own target",command:build:5; target:fanout,,
+waited_for,compile:fanout::@<hash>:source:main.c,custom:build:part5.c,modeled,,order,"compile main.c waits for custom command part5.c, a command of its own target",command:build:6; target:fanout,,
+waited_for,compile:fanout::@<hash>:source:main.c,custom:build:part6.c,modeled,,order,"compile main.c waits for custom command part6.c, a command of its own target",command:build:7; target:fanout,,
+waited_for,compile:fanout::@<hash>:source:main.c,custom:build:part7.c,modeled,,order,"compile main.c waits for custom command part7.c, a command of its own target",command:build:8; target:fanout,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:build:part0.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/part0.c.o, written by compile part0.c",command:build:10; command:build:18,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:build:part1.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/part1.c.o, written by compile part1.c",command:build:11; command:build:18,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:build:part2.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/part2.c.o, written by compile part2.c",command:build:12; command:build:18,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:build:part3.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/part3.c.o, written by compile part3.c",command:build:13; command:build:18,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:build:part4.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/part4.c.o, written by compile part4.c",command:build:14; command:build:18,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:build:part5.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/part5.c.o, written by compile part5.c",command:build:15; command:build:18,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:build:part6.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/part6.c.o, written by compile part6.c",command:build:16; command:build:18,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:build:part7.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/part7.c.o, written by compile part7.c",command:build:17; command:build:18,,
+waited_for,link:fanout::@<hash>,compile:fanout::@<hash>:source:main.c,modeled,,data,"link fanout reads CMakeFiles/fanout.dir/main.c.o, written by compile main.c",command:build:9; command:build:18,,
+writes,compile:fanout::@<hash>:build:part0.c,file:build:CMakeFiles/fanout.dir/part0.c.o,measured,,,compile:fanout::@<hash>:build:part0.c wrote CMakeFiles/fanout.dir/part0.c.o,command:build:10,,
+writes,compile:fanout::@<hash>:build:part1.c,file:build:CMakeFiles/fanout.dir/part1.c.o,measured,,,compile:fanout::@<hash>:build:part1.c wrote CMakeFiles/fanout.dir/part1.c.o,command:build:11,,
+writes,compile:fanout::@<hash>:build:part2.c,file:build:CMakeFiles/fanout.dir/part2.c.o,measured,,,compile:fanout::@<hash>:build:part2.c wrote CMakeFiles/fanout.dir/part2.c.o,command:build:12,,
+writes,compile:fanout::@<hash>:build:part3.c,file:build:CMakeFiles/fanout.dir/part3.c.o,measured,,,compile:fanout::@<hash>:build:part3.c wrote CMakeFiles/fanout.dir/part3.c.o,command:build:13,,
+writes,compile:fanout::@<hash>:build:part4.c,file:build:CMakeFiles/fanout.dir/part4.c.o,measured,,,compile:fanout::@<hash>:build:part4.c wrote CMakeFiles/fanout.dir/part4.c.o,command:build:14,,
+writes,compile:fanout::@<hash>:build:part5.c,file:build:CMakeFiles/fanout.dir/part5.c.o,measured,,,compile:fanout::@<hash>:build:part5.c wrote CMakeFiles/fanout.dir/part5.c.o,command:build:15,,
+writes,compile:fanout::@<hash>:build:part6.c,file:build:CMakeFiles/fanout.dir/part6.c.o,measured,,,compile:fanout::@<hash>:build:part6.c wrote CMakeFiles/fanout.dir/part6.c.o,command:build:16,,
+writes,compile:fanout::@<hash>:build:part7.c,file:build:CMakeFiles/fanout.dir/part7.c.o,measured,,,compile:fanout::@<hash>:build:part7.c wrote CMakeFiles/fanout.dir/part7.c.o,command:build:17,,
+writes,compile:fanout::@<hash>:source:main.c,file:build:CMakeFiles/fanout.dir/main.c.o,measured,,,compile:fanout::@<hash>:source:main.c wrote CMakeFiles/fanout.dir/main.c.o,command:build:9,,
+writes,custom:build:part0.c,file:build:part0.c,measured,,,custom:build:part0.c wrote part0.c,command:build:1,,
+writes,custom:build:part1.c,file:build:part1.c,measured,,,custom:build:part1.c wrote part1.c,command:build:2,,
+writes,custom:build:part2.c,file:build:part2.c,measured,,,custom:build:part2.c wrote part2.c,command:build:3,,
+writes,custom:build:part3.c,file:build:part3.c,measured,,,custom:build:part3.c wrote part3.c,command:build:4,,
+writes,custom:build:part4.c,file:build:part4.c,measured,,,custom:build:part4.c wrote part4.c,command:build:5,,
+writes,custom:build:part5.c,file:build:part5.c,measured,,,custom:build:part5.c wrote part5.c,command:build:6,,
+writes,custom:build:part6.c,file:build:part6.c,measured,,,custom:build:part6.c wrote part6.c,command:build:7,,
+writes,custom:build:part7.c,file:build:part7.c,measured,,,custom:build:part7.c wrote part7.c,command:build:8,,
+writes,link:fanout::@<hash>,file:build:fanout,measured,,,link:fanout::@<hash> wrote fanout,command:build:18,,
 
 -- critical_path
 session,chain
