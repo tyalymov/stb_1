@@ -120,6 +120,23 @@ def test_no_rows_print_the_header_alone(
     assert out == expected
 
 
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        ("SELECT NULL AS value", "value\n\n"),
+        ("SELECT 'a' AS value UNION ALL SELECT NULL", "value\na\n\n"),
+        ("SELECT 'abc  ' AS value", "value\nabc  \n"),
+    ],
+)
+def test_the_table_keeps_empty_rows_and_trailing_spaces(
+    report: Path, capsys: pytest.CaptureFixture[str], sql: str, expected: str
+) -> None:
+    """The last column is written as it is, and every row ends in a newline."""
+    code, out, _ = run(capsys, "query", str(report), sql)
+    assert code == 0
+    assert out == expected
+
+
 @pytest.mark.parametrize("output_format", ["table", "csv"])
 def test_a_blob_is_lowercase_hex(
     report: Path, capsys: pytest.CaptureFixture[str], output_format: str

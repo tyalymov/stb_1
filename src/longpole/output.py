@@ -79,12 +79,9 @@ def rows(found: Result, output_format: RowsFormat) -> None:
         stdout(buffer.getvalue())
         return
     widths = [max(map(len, column)) for column in zip(*lines, strict=True)]
-    stdout(
-        "\n".join(
-            "  ".join(cell.ljust(width) for cell, width in zip(line, widths, strict=True)).rstrip()
-            for line in lines
-        )
-    )
+    for line in lines:
+        padded = [cell.ljust(width) for cell, width in zip(line[:-1], widths, strict=False)]
+        sys.stdout.write("  ".join([*padded, line[-1]]) + "\n")
 
 
 def _plain(value: Value) -> object:
