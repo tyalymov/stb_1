@@ -6,9 +6,10 @@
 # target_link_libraries as the reason: longpole looks for a link's objects
 # only among its own target's compiles.
 steps = ["configure", "build"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins"]
 
 [sleep]
 "util.c.o" = 1500

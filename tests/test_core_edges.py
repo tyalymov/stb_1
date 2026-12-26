@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 from longpole import core
@@ -399,15 +400,25 @@ def test_one_target_with_two_thousand_compiles_is_built_in_seconds(tmp_path: Pat
 
 
 def test_edge_ids_of_a_rule_follow_the_actions(tmp_path: Path) -> None:
-    """Ids go action by action, whatever plan the query takes; the waits read them in key order."""
-    with built(tmp_path, sample_run()) as conn:
-        writers = rows(conn, "SELECT source_id FROM edges WHERE type = 'writes' ORDER BY id")
-        compiles = rows(
+    """Ids go action by action, whatever plan the query takes; the waits read them in key order.
+
+    The commands are written in reverse, so the command ids, and with them the order a
+    plan meets the actions in, run against the action ids. An edge goes by its action end,
+    and artifact_of, which has none, by its target.
+    """
+    run = sample_run()
+    with built(tmp_path, replace(run, commands=run.commands[::-1])) as conn:
+        found = rows(
             conn,
-            "SELECT target_id FROM edges WHERE type = 'reads' AND origin = 'measured' ORDER BY id",
+            "SELECT e.type, e.origin,"
+            " CASE WHEN s.type = 'action' THEN e.source_id ELSE e.target_id END"
+            " FROM edges e JOIN nodes s ON s.id = e.source_id ORDER BY e.id",
         )
-    assert len(writers) > 3 and writers == sorted(writers, key=lambda row: int(str(row[0])))
-    assert len(compiles) == 3 and compiles == sorted(compiles, key=lambda row: int(str(row[0])))
+    by_rule: dict[tuple[str, str], list[int]] = {}
+    for type_, origin, node_id in found:
+        by_rule.setdefault((str(type_), str(origin)), []).append(int(str(node_id)))
+    assert len(by_rule[("belongs_to", "measured")]) == 6
+    assert {rule: ids for rule, ids in by_rule.items() if ids != sorted(ids)} == {}
 
 
 def test_every_reads_edge_has_a_kind_and_every_edge_a_fact(tmp_path: Path) -> None:

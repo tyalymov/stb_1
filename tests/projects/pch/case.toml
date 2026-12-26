@@ -14,10 +14,10 @@
 # GCC and Clang name the precompiled header differently, so each compiler
 # has its own file.
 steps = ["configure", "build"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
-           "pch_readers"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "pch_readers"]
 
 [sleep]
 "cmake_pch.hxx.gch" = 1500

@@ -9,10 +9,10 @@
 # GCC and Clang make the same answers apart from the commands. Clang links
 # pass -Xlinker where GCC passes -Wl.
 steps = ["configure", "build"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
-           "unity_sources"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "unity_sources"]
 
 [sleep]
 "unity_0_c.c.o" = 900

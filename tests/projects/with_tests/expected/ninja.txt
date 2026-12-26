@@ -1,12 +1,23 @@
 -- meta
-generator,has_build
-Ninja,1
+generator,has_build,has_cmake_version
+Ninja,1,1
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
 
 -- sessions
 kind,commands,failed,labels
 configure,2,0,
 build,1,0,
 test,5,1,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+test,1,1
 
 -- phases
 role,commands

@@ -9,9 +9,10 @@
 # them in listing order and each waits for the one before, so
 # critical_path is fast, medium, slow, failing.
 steps = ["configure", "build", "test"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins"]
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]

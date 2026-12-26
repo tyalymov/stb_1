@@ -11,10 +11,10 @@
 # shows only the plugin's status; those runs check it alone until the
 # plugin writes report.db.
 steps = ["configure", "build"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
-           "readers_of_common"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "readers_of_common"]
 
 [sleep]
 "a.cpp.o" = 1200

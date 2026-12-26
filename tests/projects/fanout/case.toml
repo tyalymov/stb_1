@@ -7,9 +7,10 @@
 # pins that every compile of fanout waits for every generator, a command
 # of its own target, and reads the part its own generator wrote.
 steps = ["configure", "build"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins"]
 
 [sleep]
 "part0.c.o" = 300

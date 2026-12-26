@@ -21,10 +21,10 @@
 # replaces it with <clang-resource-dir>, so every Clang shares one file.
 # CMake finds clang-scan-deps-N by itself.
 steps = ["configure", "build"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
-           "compile_commands"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "compile_commands"]
 
 [sleep]
 "units.cppm.o" = 900

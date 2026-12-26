@@ -21,10 +21,10 @@
 # show them as slice args. Clang links pass -Xlinker where GCC passes -Wl,
 # so Clang has its own files.
 steps = ["configure", "build"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
-           "reads_generated", "metrics"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "reads_generated", "metrics"]
 
 [sleep]
 "gen_a.c.o" = 1200

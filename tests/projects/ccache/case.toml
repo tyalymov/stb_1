@@ -12,10 +12,10 @@
 # no time, and longpole does not know whether ccache took an object from
 # the cache or compiled it.
 steps = ["configure", "build", "clean", "build"]
-queries = ["meta", "sessions", "phases", "commands", "command_args", "actions", "files",
-           "sources", "edges", "critical_path", "slowest_sources", "slowest_targets",
-           "slowest_custom", "artifacts", "unattributed", "tests", "warnings", "plugins",
-           "compiles_through_ccache"]
+queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
+           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
+           "warnings", "plugins", "compiles_through_ccache"]
 launcher = "ccache"
 
 [sleep]
