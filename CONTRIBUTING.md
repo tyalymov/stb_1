@@ -113,18 +113,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     except Exception as exc:
         log.error("%s", exc, exc_info=log.isEnabledFor(logging.DEBUG))
         return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
 ```
 
 This is `longpole/cli.py` verbatim, minus the full docstring.
 
 The rules behind that shape:
 
-- `argv` never contains the program name. `__main__` passes `sys.argv[1:]`
-  explicitly; tests pass a list. The `None` branch exists only for the
+- `argv` never contains the program name. Tests pass a list. The `None` branch exists only for the
   console script entry point, which calls `main()` without arguments.
 - The command line is parsed by [cyclopts](https://cyclopts.readthedocs.io/).
   One option comes before the command word, `--log-level`, because it is

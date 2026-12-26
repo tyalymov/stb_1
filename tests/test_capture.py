@@ -7,7 +7,6 @@ import json
 import os
 import re
 import shutil
-import sys
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -32,6 +31,7 @@ from tests.support.captures import (
 )
 from tests.support.cmake import (
     EVERY_HOOK,
+    LONGPOLE,
     CMakeProject,
     InstrumentationQuery,
     clang_with_traces,
@@ -45,7 +45,7 @@ KEY = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d{4}_([0-9a-f]{6})$")
 
 def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | None = None) -> None:
     """Point a test project at the real callback and at a store of the test's own."""
-    callback = f"{sys.executable} -m longpole capture"
+    callback = f"{LONGPOLE} capture"
     if label is not None:
         callback += f" --label {label}"
     callback += f' "{store}"'
