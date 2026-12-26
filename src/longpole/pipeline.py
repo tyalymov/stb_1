@@ -87,6 +87,15 @@ def write_report(run: Run, plugins: Sequence[EnrichHook], output: Path) -> tuple
     return statuses
 
 
+def add_plugin_row(conn: Connection, plugin_id: str, version: str) -> None:
+    """Write the ``plugins`` row of a plugin about to run, ``failed`` until it ends well."""
+    conn.execute(
+        "INSERT INTO plugins (name, version, status, elapsed_ms, message)"
+        " VALUES (?, ?, 'failed', 0, 'did not finish')",
+        (plugin_id, version),
+    )
+
+
 def _run_plugin(
     conn: Connection, plugin: EnrichHook, roots: PathRoots, traces: dict[str, Path]
 ) -> PluginStatus:
@@ -95,11 +104,7 @@ def _run_plugin(
     The ``plugins`` row is written first, since the nodes and edges the
     plugin makes point at it as their author.
     """
-    conn.execute(
-        "INSERT INTO plugins (name, version, status, elapsed_ms, message)"
-        " VALUES (?, ?, 'failed', 0, 'did not finish')",
-        (plugin.id, plugin.version),
-    )
+    add_plugin_row(conn, plugin.id, plugin.version)
     # EnrichHook is typed on the GraphContext of analyze until the plugins move to the
     # database, and a plugin written for it says so with graph_context.
     enrich = cast("Callable[[EnrichContext], object]", plugin.enrich)

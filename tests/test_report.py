@@ -179,7 +179,7 @@ def test_an_unknown_build_is_an_error(tmp_path: Path, capsys: pytest.CaptureFixt
 def test_a_failed_core_step_leaves_no_report_and_keeps_the_old_one(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The core is not a plugin: its error is a bug of longpole, not a status in a report."""
+    """An error of the core is a bug of longpole: the command fails and writes no report."""
 
     def boom(conn: Connection) -> None:
         raise RuntimeError("no schedule")

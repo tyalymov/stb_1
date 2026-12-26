@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Generator
-from contextlib import closing, contextmanager
+from contextlib import closing
 from pathlib import Path
 
 from longpole import core
 from longpole.database import Connection
-from longpole.run import Run
-from tests.support.database import report_db, rows, with_sessions
+from tests.support.database import built, edge_facts, report_db, rows
 from tests.support.reports import sample_run
 from tests.support.runs import command, links, listed_test, run_of, target
 from tests.support.text import normalize
@@ -20,31 +18,13 @@ APP = target("app::@1", "app", type_="EXECUTABLE", artifacts=("app",))
 
 Edges = dict[tuple[str, str], tuple[str, tuple[str, ...]]]
 
-_FACTS = """
-SELECT ef.edge_id, ef.fact_type || ':' || COALESCE(c.key, tf.fileapi_id, t.name)
-FROM edge_facts ef LEFT JOIN commands c ON c.id = ef.command_id
-LEFT JOIN target_facts tf ON tf.id = ef.target_fact_id LEFT JOIN tests t ON t.id = ef.test_id
-ORDER BY ef.edge_id, ef.position
-"""
-"""Each fact of each edge as ``<type>:<command key, File API id or test name>``, in order."""
-
-
-@contextmanager
-def _built(tmp_path: Path, run: Run) -> Generator[Connection]:
-    """A report of the run, with sessions for its commands, after the core built its graph."""
-    with closing(report_db(tmp_path, with_sessions(run))) as conn:
-        core.build(conn)
-        yield conn
-
 
 def _edges(conn: Connection, type_: str, kind: str = "") -> Edges:
     """Origin and facts of the edges of one type, by source and target key.
 
     With ``kind``, only edges with an action of that kind at either end.
     """
-    facts: dict[int, tuple[str, ...]] = {}
-    for edge_id, fact in rows(conn, _FACTS):
-        facts[int(str(edge_id))] = (*facts.get(int(str(edge_id)), ()), str(fact))
+    facts = edge_facts(conn)
     found: Edges = {}
     for edge_id, source, target_, origin in rows(
         conn,
@@ -82,7 +62,7 @@ def test_a_compile_belongs_to_its_target_reads_its_source_and_writes_its_object(
         targets=[LIB],
     )
     action = "compile:a::@1:source:a.c"
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to") == {
             (action, "target:a::@1"): ("measured", ("command:build:1",))
         }
@@ -106,7 +86,7 @@ def test_a_compile_belongs_to_its_target_reads_its_source_and_writes_its_object(
 def test_the_link_output_and_the_artifact_are_one_node(tmp_path: Path) -> None:
     """The File API's artifact and the link's output name the same path."""
     run = run_of(command("build:1", "link", target="a", outputs=("liba.a",)), targets=[LIB])
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "writes") == {
             ("link:a::@1", "file:build:liba.a"): ("measured", ("command:build:1",))
         }
@@ -124,7 +104,7 @@ def test_every_command_that_wrote_a_file_is_a_fact_of_its_edge(tmp_path: Path) -
         command("build:1", "link", start=0, target="a", outputs=("liba.a",)),
         targets=[LIB],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "writes")[("link:a::@1", "file:build:liba.a")][1] == (
             "command:build:1",
             "command:build:2",
@@ -136,7 +116,7 @@ def test_a_file_written_by_two_actions_warns_and_keeps_both_sizes(tmp_path: Path
     """Two custom commands with different outputs list one file; each writer's size stays."""
     first = command("build:1", "custom", start=0, outputs=("g.c", "shared.h"))
     second = command("build:2", "custom", start=50, outputs=("h.c", "shared.h"))
-    with _built(tmp_path, run_of(first, second)) as conn:
+    with built(tmp_path, run_of(first, second)) as conn:
         assert len(_edges(conn, "writes")) == 4
         [warning] = _warnings(conn)
         assert (
@@ -156,14 +136,14 @@ def test_an_imported_target_has_no_artifact_edge_and_a_test_listing_adds_nothing
 ) -> None:
     """Imported artifacts are outside the build; a listed test that did not run adds nothing."""
     imported = target("i::@2", "i", imported=True, artifacts=("libi.a",))
-    with _built(tmp_path, run_of(targets=[imported], tests=[listed_test("t")])) as conn:
+    with built(tmp_path, run_of(targets=[imported], tests=[listed_test("t")])) as conn:
         assert rows(conn, "SELECT count(*) FROM edges") == [(0,)]
         assert rows(conn, "SELECT type, key FROM nodes") == [("target", "target:i::@2")]
         assert _warnings(conn) == []
 
 
 def test_a_link_reads_the_objects_its_own_target_compiled(tmp_path: Path) -> None:
-    """Matched from the target of each command, not from the link's command line; explicit."""
+    """Matched from the target named by each command; the link's command line is never read."""
     run = run_of(
         command("build:1", "compile", target="a", source="x.c", outputs=("x.o",)),
         command("build:2", "compile", target="a", source="y.c", outputs=("y.o",)),
@@ -175,7 +155,7 @@ def test_a_link_reads_the_objects_its_own_target_compiled(tmp_path: Path) -> Non
         "file:build:x.o": ("command:build:1", "command:build:3"),
         "file:build:y.o": ("command:build:2", "command:build:3"),
     }
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "reads", "link") == {
             (file, link): ("matched", fact) for file, fact in facts.items()
         }
@@ -193,7 +173,7 @@ def test_objects_of_another_target_are_not_guessed(tmp_path: Path) -> None:
         command("build:2", "link", start=50, target="a", outputs=("a.out",)),
         targets=[target("o::@1", "obj"), target("a::@2", "a")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "reads", "link") == {}
 
 
@@ -204,7 +184,7 @@ def test_a_target_the_run_does_not_know_or_shares_ties_no_command(tmp_path: Path
         command("build:2", "link", target="a"),
         targets=[LIB, target("a::@2", "a")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to") == {}
 
 
@@ -215,7 +195,7 @@ def test_a_link_between_targets_is_no_edge(tmp_path: Path) -> None:
         targets=[LIB, target("b::@1", "b")],
         edges=[links("a::@1", "b::@1")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert rows(conn, "SELECT type FROM edges ORDER BY type") == [
             ("artifact_of",),
             ("belongs_to",),
@@ -228,7 +208,7 @@ def test_a_custom_command_naming_its_target_is_measured(tmp_path: Path) -> None:
         command("build:1", "custom", target="a", outputs=("post.txt",)),
         targets=[target("a::@1", "a")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to", "custom") == {
             ("custom:build:post.txt", "target:a::@1"): ("measured", ("command:build:1",))
         }
@@ -240,7 +220,7 @@ def test_a_custom_command_making_a_generated_source_is_matched(tmp_path: Path) -
         command("build:1", "custom", outputs=("gen.c",)),
         targets=[target("a::@1", "a", generated=("gen.c",))],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to", "custom") == {
             ("custom:build:gen.c", "target:a::@1"): (
                 "matched",
@@ -262,7 +242,7 @@ def test_a_custom_command_shared_by_two_targets_belongs_to_both(tmp_path: Path) 
             target("b::@2", "b", generated=("gen.h",)),
         ],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert {t for _, t in _edges(conn, "belongs_to", "custom")} == {
             "target:a::@1",
             "target:b::@2",
@@ -276,7 +256,7 @@ def test_an_unmatched_custom_command_has_no_edge(tmp_path: Path) -> None:
         command("build:2", "custom"),
         targets=[target("a::@1", "a", generated=("gen.c",))],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to", "custom") == {}
 
 
@@ -291,7 +271,7 @@ def test_a_custom_command_behind_a_custom_target_is_matched_through_its_rule_fil
             target("o::@2", "other", generated=("hdr.h.rule",)),
         ],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to", "custom") == {
             ("custom:build:sub/hdr.h", "target:h::@1"): (
                 "matched",
@@ -308,7 +288,7 @@ def test_a_target_listing_both_the_output_and_its_rule_gets_one_edge(tmp_path: P
         command("build:1", "custom", outputs=("gen.h",)),
         targets=[target("a::@1", "a", generated=("gen.h", "gen.h.rule"))],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert list(_edges(conn, "belongs_to", "custom").values()) == [
             ("matched", ("command:build:1", "target:a::@1"))
         ]
@@ -321,7 +301,7 @@ def test_a_command_naming_an_unknown_or_shared_target_is_warned_about(tmp_path: 
         command("build:2", "custom", target="twin", outputs=("y.txt",)),
         targets=[target("t1::@1", "twin"), target("t2::@2", "twin")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to", "custom") == {}
         by_actions, ghost, by_custom = _warnings(conn)
         # Both steps warn about twin in the same words, but only the actions step adds the suffix.
@@ -340,7 +320,7 @@ def test_a_test_running_a_built_program_belongs_to_its_target_and_reads_it(
         targets=[APP],
         tests=[listed_test("smoke", "app", line=12)],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to", "test") == {
             ("test:smoke", "target:app::@1"): ("matched", ("test:smoke", "target:app::@1"))
         }
@@ -358,7 +338,7 @@ def test_a_script_test_belongs_to_no_target_and_reads_no_program(tmp_path: Path)
         targets=[APP],
         tests=[listed_test("script", "check.sh", line=13), listed_test("bare")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to", "test") == {}
         assert _edges(conn, "reads", "test") == {}
 
@@ -369,7 +349,7 @@ def test_defined_in_points_at_the_add_test_frame(tmp_path: Path) -> None:
         command("test:1", "test", session="test", test_name="smoke"),
         tests=[listed_test("smoke", line=12)],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _edges(conn, "defined_in") == {
             ("test:smoke", "file:source:CMakeLists.txt"): ("measured", ("test:smoke",))
         }
@@ -388,7 +368,7 @@ def test_defined_in_points_at_the_add_test_frame(tmp_path: Path) -> None:
 def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge(tmp_path: Path) -> None:
     """Only the listing says where a test is defined."""
     run = run_of(command("test:1", "test", session="test", test_name="ghost"))
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert rows(conn, "SELECT count(*) FROM edges") == [(0,)]
         [warning] = _warnings(conn)
         assert "test ghost ran but is not in the test listing" in warning
@@ -397,7 +377,7 @@ def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge(tmp_path
 def test_a_listed_test_that_did_not_run_makes_no_node_and_no_warning(tmp_path: Path) -> None:
     """The listing alone adds no action and no edge to the test."""
     run = run_of(targets=[APP], tests=[listed_test("later", "app", line=14)])
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert rows(conn, "SELECT count(*) FROM actions") == [(0,)]
         assert _warnings(conn) == []
 
@@ -412,7 +392,7 @@ def test_one_target_with_two_thousand_compiles_is_built_in_seconds(tmp_path: Pat
     link = command("build:link", "link", start=100, target="big", outputs=("libbig.a",))
     run = run_of(*compiles, link, targets=[target("big::@1", "big", artifacts=("libbig.a",))])
     started = time.monotonic()
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         elapsed = time.monotonic() - started
         assert len(_edges(conn, "reads", "link")) == count
     assert elapsed < 10, f"the report took {elapsed:.1f} s"
@@ -420,7 +400,7 @@ def test_one_target_with_two_thousand_compiles_is_built_in_seconds(tmp_path: Pat
 
 def test_edge_ids_of_a_rule_follow_the_actions(tmp_path: Path) -> None:
     """Ids go action by action, whatever plan the query takes; the waits read them in key order."""
-    with _built(tmp_path, sample_run()) as conn:
+    with built(tmp_path, sample_run()) as conn:
         writers = rows(conn, "SELECT source_id FROM edges WHERE type = 'writes' ORDER BY id")
         compiles = rows(
             conn,

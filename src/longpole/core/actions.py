@@ -63,6 +63,27 @@ _INSTALL_KEY: Final = "install"
 """Key of the install action; a session has at most one."""
 
 
+TARGETS_BY_NAME: Final = """
+SELECT name, MIN(id) AS target_fact_id FROM target_facts WHERE imported = 0
+GROUP BY name HAVING COUNT(*) = 1
+"""
+"""The target fact of each name that one non-imported target has. A command names its
+target by name, so only such a name ties the command to a target."""
+
+
+def first_commands(condition: str = "TRUE") -> str:
+    """A ``SELECT`` of the first command of each action, by start time and then key.
+
+    Only the commands that meet ``condition``, over ``commands c``, count. The
+    rows have every column of ``commands``.
+    """
+    return (
+        "SELECT * FROM (SELECT c.*, ROW_NUMBER() OVER"
+        " (PARTITION BY c.action_id ORDER BY c.start_ms, c.key) AS place FROM commands c"
+        f" WHERE c.action_id IS NOT NULL AND {condition}) ordered WHERE place = 1"
+    )
+
+
 @dataclass(frozen=True, kw_only=True)
 class _Command:
     """The facts of a command that decide its action."""
@@ -70,7 +91,7 @@ class _Command:
     id: int
     key: str
     session_id: int
-    session: str
+    session_kind: str
     start_ms: int
     role: str
     result: int | None
@@ -81,18 +102,11 @@ class _Command:
 
 
 @dataclass(frozen=True, kw_only=True)
-class _Label:
-    """What a command is an action of: the key and kind its facts give."""
+class _Group:
+    """The commands of one action in start order, with the key and kind their facts give."""
 
     key: str
     kind: str
-
-
-@dataclass(frozen=True, kw_only=True)
-class _Group:
-    """The commands of one action in start order, under the key its label gives."""
-
-    label: _Label
     commands: tuple[_Command, ...]
 
 
@@ -106,7 +120,7 @@ def add_actions(conn: Connection) -> None:
     taken: dict[str, str] = {}
     actions: list[tuple[str, _Group]] = []
     for group in _groups(_commands(conn), ids, warnings):
-        key, session = group.label.key, group.commands[0].session
+        key, session = group.key, group.commands[0].session_kind
         if key in taken:
             # The same key in a later session is not the same action; rare, so only say so.
             warnings.append(f"{key} is in sessions {taken[key]} and {session}")
@@ -151,7 +165,7 @@ def _commands(conn: Connection) -> list[_Command]:
             id=command_id,
             key=key,
             session_id=session_id,
-            session=session,
+            session_kind=session_kind,
             start_ms=start_ms,
             role=role,
             result=result,
@@ -164,7 +178,7 @@ def _commands(conn: Connection) -> list[_Command]:
             command_id,
             key,
             session_id,
-            session,
+            session_kind,
             start_ms,
             role,
             result,
@@ -177,15 +191,17 @@ def _commands(conn: Connection) -> list[_Command]:
 
 def _ids_of_targets(conn: Connection, warnings: list[str]) -> dict[str, str]:
     """File API ids by target name, for the names that one non-imported target has."""
-    found: dict[str, list[str]] = {}
-    for name, fileapi_id in conn.execute(
-        "SELECT name, fileapi_id FROM target_facts WHERE imported = 0 ORDER BY id"
+    for (name,) in conn.execute(
+        "SELECT name FROM target_facts WHERE imported = 0"
+        " GROUP BY name HAVING COUNT(*) > 1 ORDER BY MIN(id)"
     ):
-        found.setdefault(name, []).append(fileapi_id)
-    for name, ids in found.items():
-        if len(ids) > 1:
-            warnings.append(f"target name {name} belongs to several targets; commands not tied")
-    return {name: ids[0] for name, ids in found.items() if len(ids) == 1}
+        warnings.append(f"target name {name} belongs to several targets; commands not tied")
+    return dict(
+        conn.execute(
+            f"SELECT u.name, tf.fileapi_id FROM ({TARGETS_BY_NAME}) u"
+            " JOIN target_facts tf ON tf.id = u.target_fact_id"
+        )
+    )
 
 
 def _groups(commands: Iterable[_Command], ids: dict[str, str], warnings: list[str]) -> list[_Group]:
@@ -194,22 +210,28 @@ def _groups(commands: Iterable[_Command], ids: dict[str, str], warnings: list[st
     A ``cmakeInstall`` command joins a group only when no session has an
     ``install`` command, so the per-script commands win over their wrapper.
     """
-    groups: dict[tuple[int, str], tuple[_Label, list[_Command]]] = {}
-    stand_ins: dict[tuple[int, str], tuple[_Label, list[_Command]]] = {}
+    groups: dict[tuple[int, str], tuple[str, list[_Command]]] = {}
+    stand_ins: dict[tuple[int, str], tuple[str, list[_Command]]] = {}
     for command in commands:
-        label = _label(command, ids, warnings)
-        if label is None:
+        found = _key_and_kind(command, ids, warnings)
+        if found is None:
             continue
+        key, kind = found
         where = stand_ins if command.role == "cmakeInstall" else groups
-        where.setdefault((command.session_id, label.key), (label, []))[1].append(command)
-    if not any(label.kind == "install" for label, _ in groups.values()):
+        where.setdefault((command.session_id, key), (kind, []))[1].append(command)
+    if not any(kind == "install" for kind, _ in groups.values()):
         groups.update(stand_ins)
-    found = [_Group(label=label, commands=tuple(group)) for label, group in groups.values()]
-    return sorted(found, key=lambda g: (g.commands[0].start_ms, g.commands[0].key))
+    made = [
+        _Group(key=key, kind=kind, commands=tuple(group))
+        for (_, key), (kind, group) in groups.items()
+    ]
+    return sorted(made, key=lambda g: (g.commands[0].start_ms, g.commands[0].key))
 
 
-def _label(command: _Command, ids: dict[str, str], warnings: list[str]) -> _Label | None:
-    """The action a command belongs to, or ``None`` when it makes none."""
+def _key_and_kind(
+    command: _Command, ids: dict[str, str], warnings: list[str]
+) -> tuple[str, str] | None:
+    """The key and kind of the action a command belongs to, or ``None`` when it makes none."""
     role = command.role
     if role in ("compile", "link"):
         name = command.target_name
@@ -222,19 +244,19 @@ def _label(command: _Command, ids: dict[str, str], warnings: list[str]) -> _Labe
             warnings.append(message)
         target = fileapi_id or name
         if role == "compile":
-            return _Label(key=f"compile:{target}:{command.source}", kind="compile")
-        return _Label(key=f"link:{target}", kind="link")
+            return f"compile:{target}:{command.source}", "compile"
+        return f"link:{target}", "link"
     if role == "custom":
         if not command.outputs:
-            return _Label(key=f"custom:#{command.key}", kind="custom")
-        return _Label(key="custom:" + ",".join(sorted(set(command.outputs))), kind="custom")
+            return f"custom:#{command.key}", "custom"
+        return "custom:" + ",".join(sorted(set(command.outputs))), "custom"
     if role == "test":
         if command.test_name is None:
             warnings.append(f"{command.key}: a test command without a test name; no action")
             return None
-        return _Label(key=f"test:{command.test_name}", kind="test")
+        return f"test:{command.test_name}", "test"
     if role in ("install", "cmakeInstall"):
-        return _Label(key=_INSTALL_KEY, kind="install")
+        return _INSTALL_KEY, "install"
     if role not in _WRAPPERS:
         message = f"commands with role {role!r} make no action"
         if message not in warnings:
@@ -251,8 +273,9 @@ def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
     # the first of them in the listing, whose ids follow the listing.
     conn.executemany(
         "INSERT INTO actions (node_id, kind, session_id, outcome, test_id, passed)"
-        " SELECT id, ?, ?, ?, (SELECT MIN(id) FROM tests WHERE name = ?), ?"
-        " FROM nodes WHERE key = ?",
+        " SELECT id, :kind, :session_id, :outcome,"
+        " (SELECT MIN(id) FROM tests WHERE name = :test_name), :passed"
+        " FROM nodes WHERE key = :key",
         [_action_row(key, group) for key, group in actions],
     )
     conn.executemany(
@@ -261,10 +284,15 @@ def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
     )
 
 
-def _action_row(key: str, group: _Group) -> tuple[str, int, str, str | None, int | None, str]:
-    """The columns of an action: kind, session, outcome, test name, passed, and its key."""
-    kind, first, last = group.label.kind, group.commands[0], group.commands[-1]
-    is_test = kind == "test"
-    passed = None if not is_test or last.result is None else int(last.result == 0)
-    outcome = "failed" if last.result not in (0, None) else "executed"
-    return (kind, first.session_id, outcome, first.test_name if is_test else None, passed, key)
+def _action_row(key: str, group: _Group) -> dict[str, str | int | None]:
+    """The parameters of the ``actions`` row of a group, by name."""
+    first, last = group.commands[0], group.commands[-1]
+    is_test = group.kind == "test"
+    return {
+        "key": key,
+        "kind": group.kind,
+        "session_id": first.session_id,
+        "outcome": "failed" if last.result not in (0, None) else "executed",
+        "test_name": first.test_name if is_test else None,
+        "passed": None if not is_test or last.result is None else int(last.result == 0),
+    }

@@ -2,35 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
-from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from longpole import core
 from longpole.core.schedule import add_waits
 from longpole.database import Connection
 from longpole.run import Command, Run
-from tests.support.database import report_db, rows, with_sessions
+from tests.support.database import built, edge_facts, rows
 from tests.support.runs import build_file, command, listed_test, run_of, target, target_edge
 from tests.support.text import normalize
-
-_FACTS = """
-SELECT ef.edge_id, ef.fact_type || ':' || COALESCE(
-    c.key, tf.fileapi_id,
-    te.kind || ' ' || tt.fileapi_id || ' -> ' || td.fileapi_id,
-    t.name, s.kind)
-FROM edge_facts ef LEFT JOIN commands c ON c.id = ef.command_id
-LEFT JOIN target_facts tf ON tf.id = ef.target_fact_id
-LEFT JOIN target_edges te ON te.id = ef.target_edge_id
-LEFT JOIN target_facts tt ON tt.id = te.target_fact_id
-LEFT JOIN target_facts td ON td.id = te.dependency_fact_id
-LEFT JOIN tests t ON t.id = ef.test_id LEFT JOIN sessions s ON s.id = ef.session_id
-JOIN edges e ON e.id = ef.edge_id WHERE e.type = 'waited_for'
-ORDER BY ef.edge_id, ef.position
-"""
-"""Each fact of each wait by its key: a command key, a File API id, a test name, a session
-kind, or a target edge as ``<kind> <dependent> -> <dependency>``."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -44,26 +24,15 @@ class _Wait:
     at: tuple[int | None, str | None] | None
 
 
-@contextmanager
-def _built(tmp_path: Path, run: Run) -> Generator[Connection]:
-    """A report of the run in ``tmp_path`` after the core built its graph, before the schedule."""
-    tmp_path.mkdir(exist_ok=True)
-    with closing(report_db(tmp_path, with_sessions(run))) as conn:
-        core.build(conn)
-        yield conn
-
-
 def _scheduled(tmp_path: Path, run: Run) -> tuple[dict[tuple[str, str], _Wait], list[str]]:
     """The waits of the run by waiter and waited key, and the schedule warnings."""
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         add_waits(conn)
         return _waits(conn), _warnings(conn)
 
 
 def _waits(conn: Connection) -> dict[tuple[str, str], _Wait]:
-    facts: dict[int, tuple[str, ...]] = {}
-    for edge_id, fact in rows(conn, _FACTS):
-        facts[int(str(edge_id))] = (*facts.get(int(str(edge_id)), ()), str(fact))
+    facts = edge_facts(conn)
     found: dict[tuple[str, str], _Wait] = {}
     for edge_id, waiter, waited, origin, cause, text, line, call, has_at in rows(
         conn,
@@ -74,14 +43,17 @@ def _waits(conn: Connection) -> dict[tuple[str, str], _Wait]:
         " LEFT JOIN frames f ON f.backtrace_id = e.reason_backtrace_id AND f.position = 0"
         " WHERE e.type = 'waited_for'",
     ):
+        at = None
+        if has_at:
+            frame_line = int(str(line)) if line is not None else None
+            frame_call = str(call) if call is not None else None
+            at = (frame_line, frame_call)
         found[(str(waiter), str(waited))] = _Wait(
             origin=str(origin),
             cause=str(cause),
             text=normalize(str(text)),
             facts=facts[int(str(edge_id))],
-            at=(None if line is None else int(line), None if call is None else str(call))
-            if has_at
-            else None,
+            at=at,
         )
     return found
 
@@ -454,7 +426,7 @@ def test_a_cycle_is_broken_with_a_warning(tmp_path: Path) -> None:
 
 def test_every_wait_is_modeled_with_a_cause_and_facts(tmp_path: Path) -> None:
     """Each edge has its ``edge_waits`` row and at least one fact, and no author."""
-    with _built(tmp_path, _chain()) as conn:
+    with built(tmp_path, _chain()) as conn:
         add_waits(conn)
         assert rows(
             conn,
@@ -477,7 +449,7 @@ def test_a_compile_waits_for_the_writer_of_a_header_a_plugin_found(tmp_path: Pat
     alone, _ = _scheduled(tmp_path / "alone", run)
     assert alone[pair].cause == "order"
 
-    with _built(tmp_path / "read", run) as conn:
+    with built(tmp_path / "read", run) as conn:
         _discover(conn, "gen.h", pair[0], "build:2")
         add_waits(conn)
         wait = _waits(conn)[pair]
@@ -492,7 +464,7 @@ def test_a_compile_that_reads_a_file_it_writes_does_not_wait_for_itself(tmp_path
         command("build:1", "compile", target="a", source="a.c", outputs=("gen.h",)),
         targets=[target("a::@1", "a")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         _discover(conn, "gen.h", "compile:a::@1:source:a.c", "build:1")
         add_waits(conn)
         assert _waits(conn) == {}

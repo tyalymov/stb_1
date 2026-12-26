@@ -48,133 +48,166 @@ from __future__ import annotations
 
 from typing import Final
 
+from longpole.core.actions import TARGETS_BY_NAME, first_commands
 from longpole.database import Connection
 
-_WITH: Final = """
-WITH first_commands AS (
-    SELECT * FROM (
-        SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.action_id ORDER BY c.start_ms, c.key) AS n
-        FROM commands c WHERE c.action_id IS NOT NULL
-    ) numbered WHERE n = 1
-),
-unique_names AS (
-    SELECT name, MIN(id) AS target_fact_id FROM target_facts WHERE imported = 0
-    GROUP BY name HAVING COUNT(*) = 1
-),
-tied AS (
+FACT_COLUMNS: Final = {
+    "command": "command_id",
+    "target": "target_fact_id",
+    "target_edge": "target_edge_id",
+    "test": "test_id",
+    "session": "session_id",
+}
+"""The column of ``edge_facts`` that points at the fact, for each fact type."""
+
+GENERATED: Final = (
+    "CASE WHEN EXISTS (SELECT 1 FROM command_outputs o WHERE o.path_id = p.id)"
+    " OR EXISTS (SELECT 1 FROM target_sources s WHERE s.path_id = p.id AND s.generated = 1)"
+    " THEN 1 ELSE 0 END"
+)
+"""``files.generated`` of the path ``p``: 1 when a command wrote it or a target lists it as a
+generated source."""
+
+
+def insert_edge_facts(facts: str) -> str:
+    """An ``INSERT`` of the rows of ``facts`` into ``edge_facts``, by edge and position.
+
+    ``facts`` is a ``SELECT`` with the columns edge_id, position, fact_type and
+    fact_id, the id of the row the fact points at; the ``INSERT`` puts that id
+    in the column :data:`FACT_COLUMNS` names for the type.
+    """
+    columns = ", ".join(FACT_COLUMNS.values())
+    ids = ", ".join(f"CASE WHEN f.fact_type = '{t}' THEN f.fact_id END" for t in FACT_COLUMNS)
+    return (
+        f"INSERT INTO edge_facts (edge_id, position, fact_type, {columns})"
+        f" SELECT f.edge_id, f.position, f.fact_type, {ids} FROM ({facts}) f"
+        " ORDER BY f.edge_id, f.position"
+    )
+
+
+_SHARED_CTES: Final = f"""
+WITH first_commands AS ({first_commands()}),
+targets_by_name AS ({TARGETS_BY_NAME}),
+compiles_and_links AS (
     SELECT a.node_id AS action_id, a.kind, f.id AS first_id, f.key AS first_key,
-        f.target_name, u.target_fact_id
+        f.target_name, t.target_fact_id
     FROM actions a JOIN first_commands f ON f.action_id = a.node_id
-    JOIN unique_names u ON u.name = f.target_name
+    JOIN targets_by_name t ON t.name = f.target_name
     WHERE a.kind IN ('compile', 'link')
 ),
-named AS (
-    SELECT * FROM (
-        SELECT c.action_id, c.id, c.key, c.target_name,
-            ROW_NUMBER() OVER (PARTITION BY c.action_id ORDER BY c.start_ms, c.key) AS n
-        FROM commands c JOIN actions a ON a.node_id = c.action_id
-        WHERE a.kind = 'custom' AND c.target_name IS NOT NULL
-    ) numbered WHERE n = 1
+customs_naming_a_target AS (
+    SELECT f.action_id, f.id, f.key, f.target_name
+    FROM ({first_commands("c.target_name IS NOT NULL")}) f
+    JOIN actions a ON a.node_id = f.action_id WHERE a.kind = 'custom'
 ),
-unnamed AS (
+customs_naming_none AS (
     SELECT a.node_id AS action_id, n.key AS action_key, f.id AS first_id
     FROM actions a JOIN nodes n ON n.id = a.node_id
     JOIN first_commands f ON f.action_id = a.node_id
-    WHERE a.kind = 'custom' AND a.node_id NOT IN (SELECT action_id FROM named)
+    WHERE a.kind = 'custom' AND a.node_id NOT IN (SELECT action_id FROM customs_naming_a_target)
 ),
-owners AS (
+action_outputs AS (
+    SELECT DISTINCT c.action_id, o.path_id
+    FROM command_outputs o JOIN commands c ON c.id = o.command_id
+    WHERE c.action_id IS NOT NULL
+),
+built_artifacts AS (
     SELECT ta.path_id, tf.id AS target_fact_id FROM target_artifacts ta
     JOIN target_facts tf ON tf.id = ta.target_fact_id WHERE tf.imported = 0
 ),
-two (position) AS (VALUES (0), (1))
+fact_positions (position) AS (VALUES (0), (1))
 """
-"""Views every rule may use. ``first_commands`` is the first command of each action;
-``tied`` the compiles and links whose target name one target has; ``named`` the first
-command of each custom action that names a target, and ``unnamed`` the custom actions
-with none; ``owners`` the artifacts of non-imported targets; ``two`` the positions of an
-edge with two facts."""
+"""Common table expressions every rule may use:
+
+    first_commands               the first command of each action
+    targets_by_name              the target of each name one non-imported target has
+    compiles_and_links           the compiles and links whose first command names such a name
+    customs_naming_a_target      the first command of each custom action that names a target
+    customs_naming_none          the custom actions whose commands name no target
+    action_outputs               each action with each file its commands wrote
+    built_artifacts              the artifacts of the non-imported targets
+    fact_positions               the positions of an edge with two facts
+"""
 
 _COMPILE_AND_LINK_TARGETS: Final = """
-SELECT 'belongs_to' AS type, t.action_id AS source_id, tg.node_id AS target_id,
-    'measured' AS origin, t.first_key || ' names target ' || t.target_name AS reason_text,
-    NULL AS read_kind, NULL AS backtrace_id, 0 AS position, 'command' AS fact_type,
-    t.first_id AS command_id, NULL AS target_fact_id, NULL AS test_id
-FROM tied t JOIN targets tg ON tg.target_fact_id = t.target_fact_id
+SELECT 'belongs_to' AS type, cl.action_id AS source_id, tg.node_id AS target_id,
+    'measured' AS origin, cl.first_key || ' names target ' || cl.target_name AS reason_text,
+    NULL AS read_kind, NULL AS backtrace_id, 0 AS position,
+    'command' AS fact_type, cl.first_id AS fact_id
+FROM compiles_and_links cl JOIN targets tg ON tg.target_fact_id = cl.target_fact_id
 """
 
 _NAMED_CUSTOM_TARGETS: Final = """
-SELECT 'belongs_to' AS type, nm.action_id AS source_id, tg.node_id AS target_id,
-    'measured' AS origin, nm.key || ' names target ' || nm.target_name AS reason_text,
-    NULL AS read_kind, NULL AS backtrace_id, 0 AS position, 'command' AS fact_type,
-    nm.id AS command_id, NULL AS target_fact_id, NULL AS test_id
-FROM named nm JOIN unique_names u ON u.name = nm.target_name
-JOIN targets tg ON tg.target_fact_id = u.target_fact_id
+SELECT 'belongs_to' AS type, cn.action_id AS source_id, tg.node_id AS target_id,
+    'measured' AS origin, cn.key || ' names target ' || cn.target_name AS reason_text,
+    NULL AS read_kind, NULL AS backtrace_id, 0 AS position,
+    'command' AS fact_type, cn.id AS fact_id
+FROM customs_naming_a_target cn JOIN targets_by_name t ON t.name = cn.target_name
+JOIN targets tg ON tg.target_fact_id = t.target_fact_id
 """
 
 # All commands of a custom action wrote the same files, so the first one's outputs are the
 # action's, in their order.
 _GENERATED_CUSTOM_TARGETS: Final = """
-SELECT 'belongs_to' AS type, un.action_id AS source_id, tg.node_id AS target_id,
+SELECT 'belongs_to' AS type, cu.action_id AS source_id, tg.node_id AS target_id,
     'matched' AS origin,
-    un.action_key || ' makes a generated source of target ' || tf.fileapi_id AS reason_text,
-    NULL AS read_kind, NULL AS backtrace_id, two.position,
-    CASE two.position WHEN 0 THEN 'command' ELSE 'target' END AS fact_type,
-    CASE two.position WHEN 0 THEN un.first_id END AS command_id,
-    CASE two.position WHEN 1 THEN tf.id END AS target_fact_id, NULL AS test_id
-FROM unnamed un JOIN command_outputs o ON o.command_id = un.first_id
+    cu.action_key || ' makes a generated source of target ' || tf.fileapi_id AS reason_text,
+    NULL AS read_kind, NULL AS backtrace_id, fp.position,
+    CASE fp.position WHEN 0 THEN 'command' ELSE 'target' END AS fact_type,
+    CASE fp.position WHEN 0 THEN cu.first_id ELSE tf.id END AS fact_id
+FROM customs_naming_none cu JOIN command_outputs o ON o.command_id = cu.first_id
 JOIN target_sources s ON s.path_id = o.path_id AND s.generated = 1
 JOIN target_facts tf ON tf.id = s.target_fact_id AND tf.imported = 0
 JOIN targets tg ON tg.target_fact_id = tf.id
-CROSS JOIN two
+CROSS JOIN fact_positions fp
 """
 
 # A target that lists an output as a generated source has its edge already; the rule file
 # adds nothing to it. Of several outputs with a rule file, the first names the reason.
 _RULE_CUSTOM_TARGETS: Final = """
 , ruled AS (
-    SELECT un.action_id, un.action_key, un.first_id, tf.id AS target_fact_id,
+    SELECT cu.action_id, cu.action_key, cu.first_id, tf.id AS target_fact_id,
         MIN(o.position) AS output_position
-    FROM unnamed un JOIN command_outputs o ON o.command_id = un.first_id
+    FROM customs_naming_none cu JOIN command_outputs o ON o.command_id = cu.first_id
     JOIN paths p ON p.id = o.path_id
     JOIN paths rp ON rp.root = p.root AND rp.path = p.path || '.rule'
     JOIN target_sources s ON s.path_id = rp.id
     JOIN target_facts tf ON tf.id = s.target_fact_id AND tf.imported = 0
     WHERE NOT EXISTS (
         SELECT 1 FROM command_outputs o2 JOIN target_sources s2 ON s2.path_id = o2.path_id
-        WHERE o2.command_id = un.first_id AND s2.target_fact_id = tf.id AND s2.generated = 1
+        WHERE o2.command_id = cu.first_id AND s2.target_fact_id = tf.id AND s2.generated = 1
     )
-    GROUP BY un.action_id, un.action_key, un.first_id, tf.id
+    GROUP BY cu.action_id, cu.action_key, cu.first_id, tf.id
 )
 SELECT 'belongs_to' AS type, r.action_id AS source_id, tg.node_id AS target_id,
     'matched' AS origin,
     r.action_key || ' makes ' || p.path || ', and target ' || tf.fileapi_id || ' lists '
         || p.path || '.rule as a source' AS reason_text,
-    NULL AS read_kind, NULL AS backtrace_id, two.position,
-    CASE two.position WHEN 0 THEN 'command' ELSE 'target' END AS fact_type,
-    CASE two.position WHEN 0 THEN r.first_id END AS command_id,
-    CASE two.position WHEN 1 THEN tf.id END AS target_fact_id, NULL AS test_id
+    NULL AS read_kind, NULL AS backtrace_id, fp.position,
+    CASE fp.position WHEN 0 THEN 'command' ELSE 'target' END AS fact_type,
+    CASE fp.position WHEN 0 THEN r.first_id ELSE tf.id END AS fact_id
 FROM ruled r
 JOIN command_outputs o ON o.command_id = r.first_id AND o.position = r.output_position
 JOIN paths p ON p.id = o.path_id
 JOIN target_facts tf ON tf.id = r.target_fact_id
 JOIN targets tg ON tg.target_fact_id = tf.id
-CROSS JOIN two
+CROSS JOIN fact_positions fp
 """
 
 _FILE_PATHS: Final = """
-SELECT o.path_id FROM command_outputs o JOIN commands c ON c.id = o.command_id
-WHERE c.action_id IS NOT NULL
+SELECT path_id FROM action_outputs
 UNION
 SELECT c.source_path_id FROM commands c JOIN actions a ON a.node_id = c.action_id
 WHERE a.kind = 'compile'
 UNION
-SELECT path_id FROM owners
+SELECT path_id FROM built_artifacts
 UNION
 SELECT fr.path_id FROM actions a JOIN tests t ON t.id = a.test_id
 JOIN frames fr ON fr.backtrace_id = t.defined_at_backtrace_id AND fr.position = 0
 """
 """The paths that get a file node."""
 
+# Unlike action_outputs, each command that wrote the file is a row, since each is a fact.
 _WRITES: Final = """
 , writers AS (
     SELECT DISTINCT c.action_id, o.path_id, c.id AS command_id, c.start_ms, c.key
@@ -186,7 +219,7 @@ SELECT 'writes' AS type, w.action_id AS source_id, fl.node_id AS target_id,
     NULL AS read_kind, NULL AS backtrace_id,
     ROW_NUMBER() OVER (PARTITION BY w.action_id, w.path_id ORDER BY w.start_ms, w.key) - 1
         AS position,
-    'command' AS fact_type, w.command_id, NULL AS target_fact_id, NULL AS test_id
+    'command' AS fact_type, w.command_id AS fact_id
 FROM writers w JOIN nodes n ON n.id = w.action_id JOIN paths p ON p.id = w.path_id
 JOIN files fl ON fl.path_id = w.path_id
 """
@@ -194,8 +227,8 @@ JOIN files fl ON fl.path_id = w.path_id
 _COMPILE_SOURCES: Final = """
 SELECT 'reads' AS type, fl.node_id AS source_id, a.node_id AS target_id,
     'measured' AS origin, f.key || ' compiled ' || p.path AS reason_text,
-    'explicit' AS read_kind, NULL AS backtrace_id, 0 AS position, 'command' AS fact_type,
-    f.id AS command_id, NULL AS target_fact_id, NULL AS test_id
+    'explicit' AS read_kind, NULL AS backtrace_id, 0 AS position,
+    'command' AS fact_type, f.id AS fact_id
 FROM actions a JOIN first_commands f ON f.action_id = a.node_id
 JOIN paths p ON p.id = f.source_path_id JOIN files fl ON fl.path_id = p.id
 WHERE a.kind = 'compile'
@@ -205,35 +238,32 @@ _ARTIFACTS: Final = """
 SELECT 'artifact_of' AS type, fl.node_id AS source_id, tg.node_id AS target_id,
     'measured' AS origin,
     'the File API lists ' || p.path || ' as an artifact of ' || tf.name AS reason_text,
-    NULL AS read_kind, NULL AS backtrace_id, 0 AS position, 'target' AS fact_type,
-    NULL AS command_id, tf.id AS target_fact_id, NULL AS test_id
-FROM owners ow JOIN target_facts tf ON tf.id = ow.target_fact_id
+    NULL AS read_kind, NULL AS backtrace_id, 0 AS position,
+    'target' AS fact_type, tf.id AS fact_id
+FROM built_artifacts ba JOIN target_facts tf ON tf.id = ba.target_fact_id
 JOIN targets tg ON tg.target_fact_id = tf.id
-JOIN paths p ON p.id = ow.path_id JOIN files fl ON fl.path_id = ow.path_id
+JOIN paths p ON p.id = ba.path_id JOIN files fl ON fl.path_id = ba.path_id
 """
 
 # An object two compiles of the target wrote is read once, with the first compile as fact.
 _LINK_INPUTS: Final = """
-, objects AS (
-    SELECT DISTINCT c.action_id, o.path_id
-    FROM command_outputs o JOIN commands c ON c.id = o.command_id
-),
-inputs AS (
+, inputs AS (
     SELECT l.action_id AS link_id, o.path_id, MIN(k.action_id) AS compile_id
-    FROM tied l JOIN tied k ON k.target_fact_id = l.target_fact_id AND k.kind = 'compile'
-    JOIN objects o ON o.action_id = k.action_id
+    FROM compiles_and_links l
+    JOIN compiles_and_links k ON k.target_fact_id = l.target_fact_id AND k.kind = 'compile'
+    JOIN action_outputs o ON o.action_id = k.action_id
     WHERE l.kind = 'link'
     GROUP BY l.action_id, o.path_id
 )
 SELECT 'reads' AS type, fl.node_id AS source_id, i.link_id AS target_id,
     'matched' AS origin,
     n.key || ' links the objects its target''s compiles wrote' AS reason_text,
-    'explicit' AS read_kind, NULL AS backtrace_id, two.position, 'command' AS fact_type,
-    CASE two.position WHEN 0 THEN k.first_id ELSE l.first_id END AS command_id,
-    NULL AS target_fact_id, NULL AS test_id
-FROM inputs i JOIN tied k ON k.action_id = i.compile_id JOIN tied l ON l.action_id = i.link_id
+    'explicit' AS read_kind, NULL AS backtrace_id, fp.position, 'command' AS fact_type,
+    CASE fp.position WHEN 0 THEN k.first_id ELSE l.first_id END AS fact_id
+FROM inputs i JOIN compiles_and_links k ON k.action_id = i.compile_id
+JOIN compiles_and_links l ON l.action_id = i.link_id
 JOIN nodes n ON n.id = i.link_id JOIN files fl ON fl.path_id = i.path_id
-CROSS JOIN two
+CROSS JOIN fact_positions fp
 """
 
 _TEST_DEFINITIONS: Final = """
@@ -242,7 +272,7 @@ SELECT 'defined_in' AS type, a.node_id AS source_id, fl.node_id AS target_id,
     'the test listing puts add_test at ' || p.path || COALESCE(':' || CAST(fr.line AS TEXT), '')
         AS reason_text,
     NULL AS read_kind, t.defined_at_backtrace_id AS backtrace_id, 0 AS position,
-    'test' AS fact_type, NULL AS command_id, NULL AS target_fact_id, t.id AS test_id
+    'test' AS fact_type, t.id AS fact_id
 FROM actions a JOIN tests t ON t.id = a.test_id
 JOIN frames fr ON fr.backtrace_id = t.defined_at_backtrace_id AND fr.position = 0
 JOIN paths p ON p.id = fr.path_id JOIN files fl ON fl.path_id = fr.path_id
@@ -252,10 +282,10 @@ _TEST_PROGRAMS: Final = """
 SELECT 'reads' AS type, fl.node_id AS source_id, a.node_id AS target_id,
     'matched' AS origin, 'test ' || t.name || ' runs ' || p.path AS reason_text,
     'explicit' AS read_kind, t.defined_at_backtrace_id AS backtrace_id, 0 AS position,
-    'test' AS fact_type, NULL AS command_id, NULL AS target_fact_id, t.id AS test_id
+    'test' AS fact_type, t.id AS fact_id
 FROM actions a JOIN tests t ON t.id = a.test_id
 JOIN paths p ON p.id = t.program_path_id JOIN files fl ON fl.path_id = p.id
-WHERE t.program_path_id IN (SELECT path_id FROM owners)
+WHERE t.program_path_id IN (SELECT path_id FROM built_artifacts)
 """
 
 _TEST_TARGETS: Final = """
@@ -263,25 +293,24 @@ SELECT 'belongs_to' AS type, a.node_id AS source_id, tg.node_id AS target_id,
     'matched' AS origin,
     'test ' || t.name || ' runs ' || p.path || ', an artifact of ' || tf.fileapi_id
         AS reason_text,
-    NULL AS read_kind, t.defined_at_backtrace_id AS backtrace_id, two.position,
-    CASE two.position WHEN 0 THEN 'test' ELSE 'target' END AS fact_type,
-    NULL AS command_id, CASE two.position WHEN 1 THEN tf.id END AS target_fact_id,
-    CASE two.position WHEN 0 THEN t.id END AS test_id
+    NULL AS read_kind, t.defined_at_backtrace_id AS backtrace_id, fp.position,
+    CASE fp.position WHEN 0 THEN 'test' ELSE 'target' END AS fact_type,
+    CASE fp.position WHEN 0 THEN t.id ELSE tf.id END AS fact_id
 FROM actions a JOIN tests t ON t.id = a.test_id
-JOIN owners ow ON ow.path_id = t.program_path_id
-JOIN target_facts tf ON tf.id = ow.target_fact_id JOIN targets tg ON tg.target_fact_id = tf.id
+JOIN built_artifacts ba ON ba.path_id = t.program_path_id
+JOIN target_facts tf ON tf.id = ba.target_fact_id JOIN targets tg ON tg.target_fact_id = tf.id
 JOIN paths p ON p.id = t.program_path_id
-CROSS JOIN two
+CROSS JOIN fact_positions fp
 """
 
 _CUSTOM_WARNINGS: Final = """
 , found AS (
-    SELECT nm.action_id, nm.key, nm.target_name,
-        (SELECT COUNT(*) FROM target_facts tf WHERE tf.imported = 0 AND tf.name = nm.target_name)
+    SELECT cn.action_id, cn.key, cn.target_name,
+        (SELECT COUNT(*) FROM target_facts tf WHERE tf.imported = 0 AND tf.name = cn.target_name)
             AS targets
-    FROM named nm
+    FROM customs_naming_a_target cn
 )
-SELECT MIN(action_id) AS n, text FROM (
+SELECT MIN(action_id) AS first_action_id, text FROM (
     SELECT action_id, CASE WHEN targets = 0
         THEN key || ' names target ' || target_name || ', which the run lacks'
         ELSE 'target name ' || target_name || ' belongs to several targets' END AS text
@@ -291,21 +320,16 @@ SELECT MIN(action_id) AS n, text FROM (
 """Each warning once, in the order of the first action that gives it."""
 
 _UNLISTED_TESTS: Final = """
-SELECT a.node_id AS n, 'test ' || f.test_name || ' ran but is not in the test listing' AS text
+SELECT a.node_id AS first_action_id,
+    'test ' || f.test_name || ' ran but is not in the test listing' AS text
 FROM actions a JOIN first_commands f ON f.action_id = a.node_id
 WHERE a.kind = 'test' AND a.test_id IS NULL
 """
 
 _SHARED_OUTPUTS: Final = """
-SELECT p.root || ':' || p.path, n.key FROM (
-    SELECT DISTINCT c.action_id, o.path_id
-    FROM command_outputs o JOIN commands c ON c.id = o.command_id
-    WHERE c.action_id IS NOT NULL
-) w JOIN nodes n ON n.id = w.action_id JOIN paths p ON p.id = w.path_id
-WHERE w.path_id IN (
-    SELECT o.path_id FROM command_outputs o JOIN commands c ON c.id = o.command_id
-    GROUP BY o.path_id HAVING COUNT(DISTINCT c.action_id) > 1
-)
+SELECT p.root || ':' || p.path, n.key FROM action_outputs w
+JOIN nodes n ON n.id = w.action_id JOIN paths p ON p.id = w.path_id
+WHERE w.path_id IN (SELECT path_id FROM action_outputs GROUP BY path_id HAVING COUNT(*) > 1)
 ORDER BY p.root, p.path, n.id
 """
 
@@ -335,12 +359,12 @@ def add_edges(conn: Connection) -> None:
 def _add_edges(conn: Connection, rule: str) -> None:
     """Write the edges of a rule with their read kinds and facts.
 
-    ``rule`` follows :data:`_WITH`: a ``SELECT``, or more views and then one, whose
-    rows have the columns type, source_id, target_id, origin, reason_text,
-    read_kind, backtrace_id, position, fact_type, command_id, target_fact_id and
-    test_id. Every row of one edge carries the same edge columns.
+    ``rule`` follows :data:`_SHARED_CTES`: a ``SELECT``, or more common table
+    expressions and then one, whose rows have the columns type, source_id,
+    target_id, origin, reason_text, read_kind, backtrace_id, position,
+    fact_type and fact_id. Every row of one edge carries the same edge columns.
     """
-    rows = f"({_WITH}{rule}) r"
+    rows = f"({_SHARED_CTES}{rule}) r"
     same_edge = "e.type = r.type AND e.source_id = r.source_id AND e.target_id = r.target_id"
     # Without ORDER BY the ids would follow the query plan. They follow the actions, as the
     # old graph added its edges action by action; artifact_of has no action end and goes by
@@ -359,10 +383,10 @@ def _add_edges(conn: Connection, rule: str) -> None:
         f" FROM {rows} JOIN edges e ON {same_edge} WHERE r.read_kind IS NOT NULL"
     )
     conn.execute(
-        "INSERT INTO edge_facts (edge_id, position, fact_type, command_id, target_fact_id,"
-        " test_id) SELECT * FROM (SELECT DISTINCT e.id, r.position, r.fact_type, r.command_id,"
-        f" r.target_fact_id, r.test_id FROM {rows} JOIN edges e ON {same_edge}) d"
-        " ORDER BY d.id, d.position"
+        insert_edge_facts(
+            "SELECT DISTINCT e.id AS edge_id, r.position, r.fact_type, r.fact_id"
+            f" FROM {rows} JOIN edges e ON {same_edge}"
+        )
     )
 
 
@@ -370,23 +394,20 @@ def _add_files(conn: Connection) -> None:
     """Write a file node for each path of :data:`_FILE_PATHS`, keyed ``file:<root>:<path>``."""
     conn.execute(
         "INSERT INTO nodes (type, key) SELECT 'file', 'file:' || p.root || ':' || p.path"
-        f" FROM paths p WHERE p.id IN ({_WITH}{_FILE_PATHS}) ORDER BY p.id"
+        f" FROM paths p WHERE p.id IN ({_SHARED_CTES}{_FILE_PATHS}) ORDER BY p.id"
     )
     conn.execute(
-        "INSERT INTO files (node_id, path_id, generated)"
-        " SELECT n.id, p.id, CASE WHEN EXISTS (SELECT 1 FROM command_outputs o"
-        " WHERE o.path_id = p.id) OR EXISTS (SELECT 1 FROM target_sources s"
-        " WHERE s.path_id = p.id AND s.generated = 1) THEN 1 ELSE 0 END"
+        f"INSERT INTO files (node_id, path_id, generated) SELECT n.id, p.id, {GENERATED}"
         " FROM paths p JOIN nodes n ON n.key = 'file:' || p.root || ':' || p.path"
         " WHERE n.type = 'file'"
     )
 
 
 def _add_warnings(conn: Connection, rule: str) -> None:
-    """Write the warnings of a rule whose rows are an order ``n`` and a ``text``."""
+    """Write the warnings of a rule whose rows are a ``first_action_id`` and a ``text``."""
     conn.execute(
-        f"INSERT INTO warnings (source, text) SELECT 'graph', r.text FROM ({_WITH}{rule}) r"
-        " ORDER BY r.n"
+        "INSERT INTO warnings (source, text) SELECT 'graph', r.text"
+        f" FROM ({_SHARED_CTES}{rule}) r ORDER BY r.first_action_id"
     )
 
 
@@ -396,7 +417,7 @@ def _add_shared_output_warnings(conn: Connection) -> None:
     Python joins the names, since a portable ``group_concat`` cannot be ordered.
     """
     writers: dict[str, list[str]] = {}
-    for path, action in conn.execute(_SHARED_OUTPUTS):
+    for path, action in conn.execute(f"{_SHARED_CTES}{_SHARED_OUTPUTS}"):
         writers.setdefault(path, []).append(action)
     conn.executemany(
         "INSERT INTO warnings (source, text) VALUES ('graph', ?)",

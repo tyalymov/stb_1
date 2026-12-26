@@ -36,7 +36,7 @@ that this longpole does not know:
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import Final
 
@@ -55,7 +55,34 @@ _COLUMN_FIELDS: Final = ("stdout", "stderr")
 _DROPPED_FIELDS: Final = frozenset({"cmakeContent", "targetLabels", "traceFile"})
 """Snippet fields of ``extra`` whose content the run holds elsewhere already."""
 
-Row = tuple[Value, ...]
+_TABLES: Final = (
+    "root_spellings",
+    "paths",
+    "hosts",
+    "sessions",
+    "session_labels",
+    "backtraces",
+    "frames",
+    "target_facts",
+    "target_labels",
+    "target_sources",
+    "target_artifacts",
+    "target_edges",
+    "tests",
+    "test_args",
+    "test_properties",
+    "commands",
+    "command_args",
+    "command_outputs",
+    "command_metrics",
+    "command_host_load",
+    "command_extra",
+    "warnings",
+)
+"""The fact tables, each after the tables it refers to."""
+
+Row = dict[str, Value]
+"""A row by column name."""
 
 
 def write_facts(conn: Connection, run: Run) -> None:
@@ -75,7 +102,8 @@ def write_facts(conn: Connection, run: Run) -> None:
             *_add_unknown(conn, "roles", "snippet role", (c.role for c in run.commands)),
             *_add_unknown(conn, "target_types", "target type", (t.type for t in run.targets.nodes)),
         ]
-        tables.warnings.extend(("store", None, warning) for warning in new_values)
+        for warning in new_values:
+            tables.add("warnings", source="store", session_id=None, text=warning)
         tree = run.header.tree
         conn.execute(
             "UPDATE meta SET build = ?, key = ?, cmake_version = ?, generator = ?",
@@ -105,58 +133,68 @@ class _Tables:
     """The rows of every fact table, built in memory with the ids they will have.
 
     The report is new, so its ids start at 1 and each row can name another before
-    either is written. Paths and hosts are interned as the rows ask for them.
+    either is written. Paths and hosts are interned as the rows ask for them. A
+    row is a dict by column name, so each column is named where its value is made.
     """
 
     def __init__(self, run: Run) -> None:
         """Build every row of the run."""
         self.paths: dict[RootedPath, int] = {}
         self.hosts: dict[SystemInfo, int] = {}
-        self.sessions: list[Row] = []
-        self.session_labels: list[Row] = []
-        self.backtraces: list[Row] = []
-        self.frames: list[Row] = []
-        self.target_facts: list[Row] = []
-        self.target_labels: list[Row] = []
-        self.target_sources: list[Row] = []
-        self.target_artifacts: list[Row] = []
-        self.target_edges: list[Row] = []
-        self.tests: list[Row] = []
-        self.test_args: list[Row] = []
-        self.test_properties: list[Row] = []
-        self.commands: list[Row] = []
-        self.command_args: list[Row] = []
-        self.command_outputs: list[Row] = []
-        self.command_metrics: list[Row] = []
-        self.command_host_load: list[Row] = []
-        self.command_extra: list[Row] = []
-        self.warnings: list[Row] = []
-        self.root_spellings = _root_spellings(run)
+        self.rows: dict[str, list[Row]] = {table: [] for table in _TABLES}
+        self._root_spellings(run)
         session_ids = self._sessions(run)
         self._targets(run)
         self._tests(run)
         for command_id, command in enumerate(run.commands, start=1):
             self._command(command_id, session_ids[command.session], command)
-        self.warnings.extend(("store", None, warning) for warning in run.warnings)
+        for warning in run.warnings:
+            self.add("warnings", source="store", session_id=None, text=warning)
+
+    def add(self, table: str, **columns: Value) -> None:
+        """Add a row to ``table``; every row of a table names the same columns."""
+        self.rows[table].append(columns)
+
+    def _listed(
+        self, table: str, owner: str, owner_id: int, item: str, items: Iterable[Value]
+    ) -> None:
+        """Add the rows of a list table: the owner, the position and the item."""
+        for position, value in enumerate(items):
+            self.add(table, **{owner: owner_id, "position": position, item: value})
+
+    def _root_spellings(self, run: Run) -> None:
+        """Add each root's spellings; position 0 is the resolved one that paths are relative to.
+
+        A root whose resolved path the header does not know gets no rows, since a
+        client could not tell which spelling to join a path to.
+        """
+        trees = (
+            ("source", run.header.source_root, run.roots.source),
+            ("build", run.header.build_dir, run.roots.build),
+        )
+        for root, resolved, spellings in trees:
+            if resolved is not None:
+                ordered = dict.fromkeys((resolved, *spellings))
+                for position, spelling in enumerate(ordered):
+                    self.add("root_spellings", root=root, position=position, spelling=spelling)
 
     def _sessions(self, run: Run) -> dict[str, int]:
         """Add the sessions, their labels and capture warnings; return their ids by kind."""
         ids: dict[str, int] = {}
         for session_id, session in enumerate(run.sessions, start=1):
             ids[session.kind] = session_id
-            host_id = self._host(session.host) if session.host is not None else None
-            self.sessions.append(
-                (
-                    session_id,
-                    session.kind,
-                    session.operation,
-                    session.start_ms,
-                    session.duration_ms,
-                    host_id,
-                )
+            self.add(
+                "sessions",
+                id=session_id,
+                kind=session.kind,
+                operation=session.operation,
+                start_ms=session.start_ms,
+                duration_ms=session.duration_ms,
+                host_id=self._host(session.host) if session.host is not None else None,
             )
-            self.session_labels.extend(_listed(session_id, session.labels))
-            self.warnings.extend(("capture", session_id, text) for text in session.warnings)
+            self._listed("session_labels", "session_id", session_id, "label", session.labels)
+            for text in session.warnings:
+                self.add("warnings", source="capture", session_id=session_id, text=text)
         return ids
 
     def _targets(self, run: Run) -> None:
@@ -164,52 +202,54 @@ class _Tables:
         ids: dict[str, int] = {}
         for fact_id, target in enumerate(run.targets.nodes, start=1):
             ids[target.id] = fact_id
-            self.target_facts.append(
-                (
-                    fact_id,
-                    target.id,
-                    target.name,
-                    target.type,
-                    int(target.imported),
-                    self._backtrace(target.defined_at),
+            self.add(
+                "target_facts",
+                id=fact_id,
+                fileapi_id=target.id,
+                name=target.name,
+                type=target.type,
+                imported=int(target.imported),
+                defined_at_backtrace_id=self._backtrace(target.defined_at),
+            )
+            self._listed("target_labels", "target_fact_id", fact_id, "label", target.labels)
+            for position, source in enumerate(target.sources):
+                self.add(
+                    "target_sources",
+                    target_fact_id=fact_id,
+                    position=position,
+                    path_id=self._path(source.path),
+                    generated=int(source.generated),
+                    language=source.language,
                 )
+            artifacts = [self._path(path) for path in target.artifacts]
+            self._listed("target_artifacts", "target_fact_id", fact_id, "path_id", artifacts)
+        for edge in run.targets.edges:
+            self.add(
+                "target_edges",
+                kind=edge.kind,
+                target_fact_id=ids[edge.target],
+                dependency_fact_id=ids[edge.dependency] if edge.dependency is not None else None,
+                fragment=edge.fragment,
+                backtrace_id=self._backtrace(edge.backtrace),
             )
-            self.target_labels.extend(_listed(fact_id, target.labels))
-            self.target_sources.extend(
-                (fact_id, position, self._path(s.path), int(s.generated), s.language)
-                for position, s in enumerate(target.sources)
-            )
-            self.target_artifacts.extend(
-                _listed(fact_id, [self._path(path) for path in target.artifacts])
-            )
-        self.target_edges.extend(
-            (
-                edge.kind,
-                ids[edge.target],
-                ids[edge.dependency] if edge.dependency is not None else None,
-                edge.fragment,
-                self._backtrace(edge.backtrace),
-            )
-            for edge in run.targets.edges
-        )
 
     def _tests(self, run: Run) -> None:
         """Add the tests of the listing with their commands and properties."""
         for test_id, test in enumerate(run.tests, start=1):
-            self.tests.append(
-                (
-                    test_id,
-                    test.name,
-                    test.config or None,
-                    self._optional_path(test.program),
-                    self._optional_path(test.working_dir),
-                    self._backtrace(test.defined_at),
+            self.add(
+                "tests",
+                id=test_id,
+                name=test.name,
+                config=test.config or None,
+                program_path_id=self._optional_path(test.program),
+                working_dir_path_id=self._optional_path(test.working_dir),
+                defined_at_backtrace_id=self._backtrace(test.defined_at),
+            )
+            self._listed("test_args", "test_id", test_id, "arg", test.argv or ())
+            for name, value in test.properties.items():
+                self.add(
+                    "test_properties", test_id=test_id, name=name, value_json=json.dumps(value)
                 )
-            )
-            self.test_args.extend(_listed(test_id, test.argv or ()))
-            self.test_properties.extend(
-                (test_id, name, json.dumps(value)) for name, value in test.properties.items()
-            )
 
     def _command(self, command_id: int, session_id: int, command: Command) -> None:
         """Add one command with its arguments, outputs, measurements and unknown fields."""
@@ -218,52 +258,58 @@ class _Tables:
             for name in _COLUMN_FIELDS
             if isinstance(value := command.extra.get(name), str)
         }
-        self.commands.append(
-            (
-                command_id,
-                command.id,
-                session_id,
-                command.role,
-                command.command_line,
-                self._path(command.working_dir),
-                command.result,
-                command.start_ms,
-                command.duration_ms,
-                command.target,
-                self._optional_path(command.source),
-                command.language,
-                command.config,
-                command.test_name,
-                columns.get("stdout"),
-                columns.get("stderr"),
+        self.add(
+            "commands",
+            id=command_id,
+            key=command.id,
+            session_id=session_id,
+            role=command.role,
+            command_line=command.command_line,
+            working_dir_path_id=self._path(command.working_dir),
+            result=command.result,
+            start_ms=command.start_ms,
+            duration_ms=command.duration_ms,
+            target_name=command.target,
+            source_path_id=self._optional_path(command.source),
+            language=command.language,
+            config=command.config,
+            test_name=command.test_name,
+            stdout=columns.get("stdout"),
+            stderr=columns.get("stderr"),
+        )
+        self._listed("command_args", "command_id", command_id, "arg", command.argv or ())
+        for position, output in enumerate(command.outputs):
+            self.add(
+                "command_outputs",
+                command_id=command_id,
+                position=position,
+                path_id=self._path(output.path),
+                size_bytes=output.size,
             )
-        )
-        self.command_args.extend(_listed(command_id, command.argv or ()))
-        self.command_outputs.extend(
-            (command_id, position, self._path(output.path), output.size)
-            for position, output in enumerate(command.outputs)
-        )
         if command.metrics is not None:
             metrics = command.metrics
-            self.command_metrics.append(
-                (command_id, metrics.max_rss_kib, metrics.user_time_us, metrics.system_time_us)
+            self.add(
+                "command_metrics",
+                command_id=command_id,
+                max_rss_kib=metrics.max_rss_kib,
+                user_time_us=metrics.user_time_us,
+                system_time_us=metrics.system_time_us,
             )
         if command.host_load is not None:
             load = command.host_load
-            self.command_host_load.append(
-                (
-                    command_id,
-                    load.memory_used_before_kib,
-                    load.memory_used_after_kib,
-                    load.load_average_before,
-                    load.load_average_after,
-                )
+            self.add(
+                "command_host_load",
+                command_id=command_id,
+                memory_used_before_kib=load.memory_used_before_kib,
+                memory_used_after_kib=load.memory_used_after_kib,
+                load_average_before=load.load_average_before,
+                load_average_after=load.load_average_after,
             )
-        self.command_extra.extend(
-            (command_id, name, json.dumps(value))
-            for name, value in command.extra.items()
-            if name not in columns and name not in _DROPPED_FIELDS
-        )
+        for name, value in command.extra.items():
+            if name not in columns and name not in _DROPPED_FIELDS:
+                self.add(
+                    "command_extra", command_id=command_id, name=name, value_json=json.dumps(value)
+                )
 
     def _path(self, path: RootedPath) -> int:
         """The id of the path, interning it on first use."""
@@ -290,154 +336,44 @@ class _Tables:
         """Add the backtrace with its frames and return its id; ``None`` for no frames."""
         if not backtrace:
             return None
-        backtrace_id = len(self.backtraces) + 1
-        self.backtraces.append((backtrace_id,))
-        self.frames.extend(
-            (backtrace_id, position, self._path(frame.file), frame.line, frame.command)
-            for position, frame in enumerate(backtrace)
-        )
+        backtrace_id = len(self.rows["backtraces"]) + 1
+        self.add("backtraces", id=backtrace_id)
+        for position, frame in enumerate(backtrace):
+            self.add(
+                "frames",
+                backtrace_id=backtrace_id,
+                position=position,
+                path_id=self._path(frame.file),
+                line=frame.line,
+                command=frame.command,
+            )
         return backtrace_id
 
     def insert(self, conn: Connection) -> None:
         """Write every row, each table after the tables it refers to."""
-        statements: list[tuple[str, Sequence[Row]]] = [
-            (
-                "INSERT INTO root_spellings (root, position, spelling) VALUES (?, ?, ?)",
-                self.root_spellings,
-            ),
-            (
-                "INSERT INTO paths (id, root, path) VALUES (?, ?, ?)",
-                [(i, p.root, p.path) for p, i in self.paths.items()],
-            ),
-            (
-                "INSERT INTO hosts (id, os_name, os_version, hostname, processor_name,"
-                " logical_cpus, physical_cpus, total_memory_mib) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    (
-                        i,
-                        h.os_name,
-                        h.os_version,
-                        h.hostname,
-                        h.processor_name,
-                        h.logical_cpus,
-                        h.physical_cpus,
-                        h.total_memory_mib,
-                    )
-                    for h, i in self.hosts.items()
-                ],
-            ),
-            (
-                "INSERT INTO sessions (id, kind, operation, start_ms, duration_ms, host_id)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                self.sessions,
-            ),
-            (
-                "INSERT INTO session_labels (session_id, position, label) VALUES (?, ?, ?)",
-                self.session_labels,
-            ),
-            ("INSERT INTO backtraces (id) VALUES (?)", self.backtraces),
-            (
-                "INSERT INTO frames (backtrace_id, position, path_id, line, command)"
-                " VALUES (?, ?, ?, ?, ?)",
-                self.frames,
-            ),
-            (
-                "INSERT INTO target_facts (id, fileapi_id, name, type, imported,"
-                " defined_at_backtrace_id) VALUES (?, ?, ?, ?, ?, ?)",
-                self.target_facts,
-            ),
-            (
-                "INSERT INTO target_labels (target_fact_id, position, label) VALUES (?, ?, ?)",
-                self.target_labels,
-            ),
-            (
-                "INSERT INTO target_sources (target_fact_id, position, path_id, generated,"
-                " language) VALUES (?, ?, ?, ?, ?)",
-                self.target_sources,
-            ),
-            (
-                "INSERT INTO target_artifacts (target_fact_id, position, path_id) VALUES (?, ?, ?)",
-                self.target_artifacts,
-            ),
-            (
-                "INSERT INTO target_edges (kind, target_fact_id, dependency_fact_id, fragment,"
-                " backtrace_id) VALUES (?, ?, ?, ?, ?)",
-                self.target_edges,
-            ),
-            (
-                "INSERT INTO tests (id, name, config, program_path_id, working_dir_path_id,"
-                " defined_at_backtrace_id) VALUES (?, ?, ?, ?, ?, ?)",
-                self.tests,
-            ),
-            (
-                "INSERT INTO test_args (test_id, position, arg) VALUES (?, ?, ?)",
-                self.test_args,
-            ),
-            (
-                "INSERT INTO test_properties (test_id, name, value_json) VALUES (?, ?, ?)",
-                self.test_properties,
-            ),
-            (
-                "INSERT INTO commands (id, key, session_id, role, command_line,"
-                " working_dir_path_id, result, start_ms, duration_ms, target_name,"
-                " source_path_id, language, config, test_name, stdout, stderr)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                self.commands,
-            ),
-            (
-                "INSERT INTO command_args (command_id, position, arg) VALUES (?, ?, ?)",
-                self.command_args,
-            ),
-            (
-                "INSERT INTO command_outputs (command_id, position, path_id, size_bytes)"
-                " VALUES (?, ?, ?, ?)",
-                self.command_outputs,
-            ),
-            (
-                "INSERT INTO command_metrics (command_id, max_rss_kib, user_time_us,"
-                " system_time_us) VALUES (?, ?, ?, ?)",
-                self.command_metrics,
-            ),
-            (
-                "INSERT INTO command_host_load (command_id, memory_used_before_kib,"
-                " memory_used_after_kib, load_average_before, load_average_after)"
-                " VALUES (?, ?, ?, ?, ?)",
-                self.command_host_load,
-            ),
-            (
-                "INSERT INTO command_extra (command_id, name, value_json) VALUES (?, ?, ?)",
-                self.command_extra,
-            ),
-            (
-                "INSERT INTO warnings (source, session_id, text) VALUES (?, ?, ?)",
-                self.warnings,
-            ),
-        ]
-        for sql, rows in statements:
-            conn.executemany(sql, rows)
-
-
-def _root_spellings(run: Run) -> list[Row]:
-    """Each root's spellings; position 0 is the resolved one that paths are relative to.
-
-    A root whose resolved path the header does not know gets no rows, since a
-    client could not tell which spelling to join a path to.
-    """
-    rows: list[Row] = []
-    trees = (
-        ("source", run.header.source_root, run.roots.source),
-        ("build", run.header.build_dir, run.roots.build),
-    )
-    for root, resolved, spellings in trees:
-        if resolved is not None:
-            ordered = dict.fromkeys((resolved, *spellings))
-            rows.extend((root, position, spelling) for position, spelling in enumerate(ordered))
-    return rows
-
-
-def _listed(owner_id: int, items: Iterable[Value]) -> list[Row]:
-    """The rows of a list table: the owner, the position and the item."""
-    return [(owner_id, position, item) for position, item in enumerate(items)]
+        for path, path_id in self.paths.items():
+            self.add("paths", id=path_id, root=path.root, path=path.path)
+        for host, host_id in self.hosts.items():
+            self.add(
+                "hosts",
+                id=host_id,
+                os_name=host.os_name,
+                os_version=host.os_version,
+                hostname=host.hostname,
+                processor_name=host.processor_name,
+                logical_cpus=host.logical_cpus,
+                physical_cpus=host.physical_cpus,
+                total_memory_mib=host.total_memory_mib,
+            )
+        for table, rows in self.rows.items():
+            if rows:
+                # The table names come from _TABLES, never from the run.
+                columns = list(rows[0])
+                conn.executemany(
+                    f"INSERT INTO {table} ({', '.join(columns)})"
+                    f" VALUES ({', '.join(f':{column}' for column in columns)})",
+                    rows,
+                )
 
 
 def _count(cores: int | None) -> int | None:

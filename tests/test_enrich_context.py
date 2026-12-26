@@ -4,18 +4,17 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Generator
-from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from longpole import core
 from longpole.database import Connection, Value
 from longpole.errors import PluginError, QueryError
 from longpole.paths import PathRoots, RootedPath
+from longpole.pipeline import add_plugin_row
 from longpole.plugins.api import EnrichContext, Reason
-from tests.support.database import report_db, rows, with_sessions
+from tests.support.database import built, rows
 from tests.support.runs import command, links, listed_test, run_of, target
 from tests.support.text import normalize
 
@@ -51,13 +50,9 @@ def conn(tmp_path: Path) -> Generator[Connection]:
             listed_test("v", "b/v"),
         ],
     )
-    with closing(report_db(tmp_path, with_sessions(run))) as db:
-        core.build(db)
-        db.executemany(
-            "INSERT INTO plugins (name, version, status, elapsed_ms, message)"
-            " VALUES (?, '1', 'failed', 0, 'did not finish')",
-            [("acme",), ("other",)],
-        )
+    with built(tmp_path, run) as db:
+        add_plugin_row(db, "acme", "1")
+        add_plugin_row(db, "other", "1")
         yield db
 
 
@@ -560,7 +555,7 @@ def test_a_refused_write_names_the_call_and_changes_nothing(
 
 
 def test_a_refused_write_inside_a_savepoint_keeps_what_came_before(conn: Connection) -> None:
-    """The pipeline runs a plugin in a savepoint; a refusal undoes the call, not the plugin."""
+    """Inside the pipeline's savepoint a refusal undoes only that call; earlier writes stay."""
     ctx = _context(conn)
     conn.execute("SAVEPOINT plugin")
     pool = ctx.add_resource("pool")

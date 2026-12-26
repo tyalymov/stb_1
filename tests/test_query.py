@@ -49,6 +49,16 @@ def test_the_table_aligns_columns_under_a_header(
     )
 
 
+def test_a_statement_that_starts_with_a_comment_runs_after_a_double_dash(
+    report: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without ``--`` the parser takes the leading ``-- note`` for an option, as the help says."""
+    statement = "-- note\nSELECT 1 AS one"
+    code, _, err = run(capsys, "query", str(report), statement)
+    assert code == 1 and "unknown option" in normalize(err).lower()
+    assert run(capsys, "query", str(report), "--", statement)[:2] == (0, "one\n1\n")
+
+
 def test_the_table_keeps_a_value_wider_than_the_terminal(
     report: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

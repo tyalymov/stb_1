@@ -12,10 +12,12 @@ Each action is measured by its span, from the start of its first command to
 the end of its last. These rules propose waits, strongest reason first:
 
 - file: an action that reads a file waits for the action that wrote it;
-- target: a compile waits for the custom commands of its target and of the
-  generated sources and utility commands of every target CMake orders it
-  after; a link and a custom command wait for what those targets end with; a
-  build event runs before or after its target's link, whichever its times say;
+- target, in four parts: a compile waits for the custom commands of its own
+  target that are not build events, since Ninja runs those inside the link;
+  a compile also waits for the generated sources and utility commands of
+  every target CMake orders its target after; a link and a custom command
+  wait for what those targets end with; a build event runs before or after
+  its target's link, whichever its times say;
 - session: tests that ran one after another, as ``ctest`` does without
   ``-j``, each waited for the one before.
 
@@ -70,6 +72,8 @@ from itertools import pairwise
 from typing import Final, Literal
 
 from longpole import database
+from longpole.core.actions import first_commands
+from longpole.core.edges import FACT_COLUMNS, insert_edge_facts
 from longpole.database import Connection
 
 _SLACK_MS: Final = 2
@@ -96,9 +100,6 @@ _PHRASE: Final = {
     "depends": "depends on",
 }
 
-_FACT_TYPES: Final = ("command", "target", "target_edge", "test", "session")
-"""Fact types in the order of their columns in ``edge_facts``."""
-
 _Fact = tuple[str, int]
 """A fact as its type and the id of its row, such as ``("command", 4)``."""
 
@@ -119,7 +120,7 @@ class _Action:
 
 @dataclass(frozen=True, kw_only=True)
 class _Edge:
-    """An edge of the graph the rules read, with its facts in order."""
+    """An edge of the graph the rules read, its ends as node ids, with its facts in order."""
 
     source: int
     target: int
@@ -130,11 +131,14 @@ class _Edge:
 
 @dataclass(frozen=True, kw_only=True)
 class _TargetEdge:
-    """A row of ``target_edges``; ``where`` is `` (<file>:<line> <command>)`` or empty."""
+    """A row of ``target_edges``, its ends as target fact ids.
+
+    ``where`` is `` (<file>:<line> <command>)`` or empty.
+    """
 
     id: int
     kind: str
-    target: int
+    dependent: int
     dependency: int | None
     backtrace: int | None
     where: str
@@ -165,9 +169,10 @@ class _Members:
 
     compiles: list[int] = field(default_factory=list[int])
     links: list[int] = field(default_factory=list[int])
-    measured: list[int] = field(default_factory=list[int])
+    build_events: list[int] = field(default_factory=list[int])
+    """The custom actions that name the target, as only build events do."""
     customs: list[int] = field(default_factory=list[int])
-    """Every custom action of the target, measured ones included."""
+    """Every custom action of the target, build events included."""
 
     def gating(self, *, utility: bool) -> list[int]:
         """The custom commands a compile of this target, or of one ordered after it, waits for.
@@ -177,11 +182,13 @@ class _Members:
         """
         if utility:
             return self.customs
-        return [c for c in self.customs if c not in self.measured]
+        return [c for c in self.customs if c not in self.build_events]
 
     def ended(self) -> list[int]:
         """What the target ends with: links and build events, else compiles and commands."""
-        return list(dict.fromkeys([*self.links, *self.measured] or [*self.compiles, *self.customs]))
+        return list(
+            dict.fromkeys([*self.links, *self.build_events] or [*self.compiles, *self.customs])
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -190,7 +197,7 @@ class _Targets:
 
     names: dict[int, str]
     utilities: frozenset[int]
-    nodes: dict[int, int]
+    fact_of_node: dict[int, int]
     """The target fact of each target node."""
     edges: list[_TargetEdge]
 
@@ -239,9 +246,7 @@ def _actions(conn: Connection) -> dict[int, _Action]:
         " JOIN (SELECT action_id, MIN(start_ms) AS start_ms,"
         "  MAX(start_ms + duration_ms) AS end_ms FROM commands GROUP BY action_id) s"
         "  ON s.action_id = a.node_id"
-        " JOIN (SELECT c.*, ROW_NUMBER() OVER"
-        "  (PARTITION BY c.action_id ORDER BY c.start_ms, c.key) AS n FROM commands c) f"
-        "  ON f.action_id = a.node_id AND f.n = 1"
+        f" JOIN ({first_commands()}) f ON f.action_id = a.node_id"
         " LEFT JOIN paths sp ON sp.id = f.source_path_id ORDER BY n.id"
     )
     return {
@@ -254,14 +259,11 @@ def _actions(conn: Connection) -> dict[int, _Action]:
             end_ms=end_ms,
             label=_label(
                 kind,
-                _describe(
-                    kind,
-                    key=key,
-                    source=source,
-                    test=test,
-                    outputs=list(outputs.get(node_id, {}).values()),
-                    command_line=command_line,
-                ),
+                key=key,
+                source=source,
+                test=test,
+                outputs=list(outputs.get(node_id, {}).values()),
+                command_line=command_line,
             ),
         )
         for (
@@ -279,7 +281,7 @@ def _actions(conn: Connection) -> dict[int, _Action]:
     }
 
 
-def _describe(
+def _label(
     kind: str,
     *,
     key: str,
@@ -288,20 +290,22 @@ def _describe(
     outputs: list[str],
     command_line: str | None,
 ) -> str:
-    """What an action is called: its source, test name, outputs or command line."""
+    """What an action is called in a reason, such as ``compile main.c``.
+
+    A compile, link, custom command or test gets its kind before the name:
+    its source, test name, outputs or command line. Another action is its
+    outputs, or else its kind.
+    """
     if kind == "compile" and source is not None:
-        return source
-    if kind == "test":
-        return test or key
-    if outputs:
-        return ", ".join(outputs)
-    if kind == "custom":
-        return command_line or "(custom command)"
-    return kind
-
-
-def _label(kind: str, name: str) -> str:
-    """What an action is called in a reason: its kind and its name."""
+        name = source
+    elif kind == "test":
+        name = test or key
+    elif outputs:
+        name = ", ".join(outputs)
+    elif kind == "custom":
+        name = command_line or "(custom command)"
+    else:
+        name = kind
     if kind in ("compile", "link", "custom", "test"):
         return f"{'custom command' if kind == 'custom' else kind} {name}"
     return name
@@ -314,10 +318,11 @@ def _edges(conn: Connection) -> dict[str, list[_Edge]]:
     reasons for one wait is kept, and where a cycle is broken on a tie; keys,
     unlike edge ids, do not depend on how a step or a plugin wrote the edges.
     """
+    # The schema sets exactly one of the columns, so their order does not matter.
+    fact_id = ", ".join(f"f.{column}" for column in FACT_COLUMNS.values())
     facts: dict[int, list[_Fact]] = {}
     for edge_id, fact_type, row in conn.execute(
-        "SELECT f.edge_id, f.fact_type,"
-        " COALESCE(f.command_id, f.target_fact_id, f.target_edge_id, f.test_id, f.session_id)"
+        f"SELECT f.edge_id, f.fact_type, COALESCE({fact_id})"
         " FROM edge_facts f JOIN edges e ON e.id = f.edge_id"
         " WHERE e.type IN ('reads', 'writes', 'belongs_to') ORDER BY f.edge_id, f.position"
     ):
@@ -384,12 +389,12 @@ def _targets(conn: Connection) -> _Targets:
         _TargetEdge(
             id=edge_id,
             kind=kind,
-            target=target,
+            dependent=dependent,
             dependency=dependency,
             backtrace=backtrace,
             where="" if line is None else f" ({path}:{line}{f' {call}' if call else ''})",
         )
-        for edge_id, kind, target, dependency, backtrace, path, line, call in conn.execute(
+        for edge_id, kind, dependent, dependency, backtrace, path, line, call in conn.execute(
             "SELECT e.id, e.kind, e.target_fact_id, e.dependency_fact_id, e.backtrace_id,"
             " p.path, f.line, f.command FROM target_edges e"
             " LEFT JOIN frames f ON f.backtrace_id = e.backtrace_id AND f.position = 0"
@@ -399,7 +404,7 @@ def _targets(conn: Connection) -> _Targets:
     return _Targets(
         names=names,
         utilities=frozenset(utilities),
-        nodes=dict(conn.execute("SELECT node_id, target_fact_id FROM targets")),
+        fact_of_node=dict(conn.execute("SELECT node_id, target_fact_id FROM targets")),
         edges=edges,
     )
 
@@ -407,62 +412,134 @@ def _targets(conn: Connection) -> _Targets:
 def _target_waits(
     targets: _Targets, belongs_to: list[_Edge], actions: dict[int, _Action]
 ) -> list[_Wait]:
-    """The waits that follow from the target graph, as Ninja orders them.
+    """The waits that follow from the target graph, as Ninja orders them, target by target.
 
-    Ninja puts a compile after the generated sources and utility commands of
-    its own target and of every target it is ordered after, but not after build events,
-    which run inside their link. A link, and a custom command of the target,
-    wait for the outputs of all those targets. The ``depends`` edges are the
-    build order CMake itself computed, so they decide who waits; the other
-    target edges only say why.
+    The ``depends`` edges are the build order CMake itself computed, so they
+    decide who waits; the other target edges only say why.
     """
-    members = _members(targets, belongs_to, actions)
-    names = targets.names
+    rule = _TargetRule(
+        targets=targets, members=_members(targets, belongs_to, actions), actions=actions
+    )
     ordered_after: dict[int, list[_TargetEdge]] = {}
     direct: dict[tuple[int, int], _TargetEdge] = {}
     for edge in targets.edges:
         if edge.dependency is None:
             continue
         if edge.kind == "depends":
-            ordered_after.setdefault(edge.target, []).append(edge)
+            ordered_after.setdefault(edge.dependent, []).append(edge)
         elif edge.kind in _DIRECT:
-            direct.setdefault((edge.target, edge.dependency), edge)
-
-    def command_of(custom: int, owner: int) -> tuple[str, _Fact]:
-        """The note and the fact a wait on the order of targets adds for a custom command."""
-        note = f"{actions[custom].label} is a command of {names[owner]}"
-        return note, ("command", actions[custom].first_command)
-
+            direct.setdefault((edge.dependent, edge.dependency), edge)
     waits: list[_Wait] = []
-    for owner, own in members.items():
-        reasons = {
-            dep: _reason(hops, names, direct)
-            for dep, hops in _closure(owner, ordered_after).items()
+    for owner in rule.members:
+        after = {
+            dependency: _reason(hops, targets.names, direct)
+            for dependency, hops in _closure(owner, ordered_after).items()
         }
+        waits += rule.own_commands(owner)
+        waits += rule.ordered_commands(owner, after)
+        waits += rule.ordered_ends(owner, after)
+        waits += rule.build_events(owner)
+    return waits
+
+
+@dataclass(frozen=True, kw_only=True)
+class _TargetRule:
+    """The parts of the target rule, one method each, in the order the module lists them.
+
+    ``owner`` is the target fact whose actions wait; ``after`` holds each target
+    it is ordered after, with why.
+    """
+
+    targets: _Targets
+    members: dict[int, _Members]
+    actions: dict[int, _Action]
+
+    def own_commands(self, owner: int) -> list[_Wait]:
+        """A compile waits for the custom commands of its own target that are not build events."""
+        own = self.members[owner]
+        waits: list[_Wait] = []
         for compile_ in own.compiles:
-            for custom in own.gating(utility=owner in targets.utilities):
-                waits.append(_own_custom_wait(compile_, custom, owner, actions))
-            for dep, why in reasons.items():
-                gating = members.get(dep, _Members()).gating(utility=dep in targets.utilities)
-                waits.extend(
-                    _ordered_wait(compile_, custom, why, command_of(custom, dep))
-                    for custom in gating
+            for custom in self._gating(owner):
+                label = self.actions[compile_].label
+                text = (
+                    f"{label} waits for {self.actions[custom].label}, a command of its own target"
                 )
-        for dep, why in reasons.items():
-            ended = members.get(dep, _Members()).ended()
+                facts = (("command", self.actions[custom].first_command), ("target", owner))
+                waits.append(
+                    _Wait(
+                        waiter=compile_,
+                        waited=custom,
+                        rule="target",
+                        reason=_Reason(text=text, facts=facts),
+                    )
+                )
+        return waits
+
+    def ordered_commands(self, owner: int, after: dict[int, _Reason]) -> list[_Wait]:
+        """A compile waits for the generated sources and utility commands of targets before it."""
+        waits: list[_Wait] = []
+        for compile_ in self.members[owner].compiles:
+            for dependency, why in after.items():
+                waits.extend(
+                    _ordered_wait(compile_, custom, why, self._command_of(custom, dependency))
+                    for custom in self._gating(dependency)
+                )
+        return waits
+
+    def ordered_ends(self, owner: int, after: dict[int, _Reason]) -> list[_Wait]:
+        """A link and a custom command wait for what each target before theirs ends with."""
+        own = self.members[owner]
+        waits: list[_Wait] = []
+        for dependency, why in after.items():
+            ended = self.members.get(dependency, _Members()).ended()
             for link in own.links:
                 waits.extend(_ordered_wait(link, action, why) for action in ended)
             for custom in own.customs:
-                note = command_of(custom, owner)
+                note = self._command_of(custom, owner)
                 waits.extend(_ordered_wait(custom, action, why, note) for action in ended)
-        # Which side of the link a build event is on is not in the facts; the times say.
-        for custom in own.measured:
+        return waits
+
+    def build_events(self, owner: int) -> list[_Wait]:
+        """A build event runs before or after the link of its target, whichever the times allow.
+
+        Which side of the link it is on is not in the facts, so the times decide.
+        """
+        own = self.members[owner]
+        waits: list[_Wait] = []
+        for event in own.build_events:
             for link in own.links:
-                if _could_wait(actions, custom, link):
-                    waits.append(_event_wait(custom, link, owner, names, actions, before=False))
-                elif _could_wait(actions, link, custom):
-                    waits.append(_event_wait(link, custom, owner, names, actions, before=True))
-    return waits
+                if _could_wait(self.actions, event, link):
+                    side, waiter, waited = "after", event, link
+                elif _could_wait(self.actions, link, event):
+                    side, waiter, waited = "before", link, event
+                else:
+                    continue
+                label, name = self.actions[event].label, self.targets.names[owner]
+                waits.append(
+                    _Wait(
+                        waiter=waiter,
+                        waited=waited,
+                        rule="target",
+                        reason=_Reason(
+                            text=f"{label} is a build event of {name}, run {side} its link",
+                            facts=(
+                                ("command", self.actions[event].first_command),
+                                ("target", owner),
+                            ),
+                        ),
+                    )
+                )
+        return waits
+
+    def _gating(self, target: int) -> list[int]:
+        """The custom commands of the target that a compile waits for."""
+        members = self.members.get(target, _Members())
+        return members.gating(utility=target in self.targets.utilities)
+
+    def _command_of(self, custom: int, owner: int) -> tuple[str, _Fact]:
+        """The note and the fact a wait on the order of targets adds for a custom command."""
+        note = f"{self.actions[custom].label} is a command of {self.targets.names[owner]}"
+        return note, ("command", self.actions[custom].first_command)
 
 
 def _members(
@@ -472,7 +549,7 @@ def _members(
     found: dict[int, _Members] = {}
     for edge in belongs_to:
         action = actions[edge.source]
-        own = found.setdefault(targets.nodes[edge.target], _Members())
+        own = found.setdefault(targets.fact_of_node[edge.target], _Members())
         if action.kind == "compile":
             own.compiles.append(edge.source)
         elif action.kind == "link":
@@ -480,7 +557,7 @@ def _members(
         elif action.kind == "custom":
             own.customs.append(edge.source)
             if edge.origin == "measured":
-                own.measured.append(edge.source)
+                own.build_events.append(edge.source)
     return found
 
 
@@ -501,21 +578,6 @@ def _closure(
     return paths
 
 
-def _own_custom_wait(compile_: int, custom: int, owner: int, actions: dict[int, _Action]) -> _Wait:
-    """A compile waits for a custom command of its own target."""
-    text = (
-        f"{actions[compile_].label} waits for {actions[custom].label}, a command of its own target"
-    )
-    return _Wait(
-        waiter=compile_,
-        waited=custom,
-        rule="target",
-        reason=_Reason(
-            text=text, facts=(("command", actions[custom].first_command), ("target", owner))
-        ),
-    )
-
-
 def _ordered_wait(
     waiter: int, waited: int, why: _Reason, note: tuple[str, _Fact] | None = None
 ) -> _Wait:
@@ -524,29 +586,6 @@ def _ordered_wait(
         text, fact = note
         why = _Reason(text=f"{why.text}; {text}", facts=(*why.facts, fact), backtrace=why.backtrace)
     return _Wait(waiter=waiter, waited=waited, rule="target", reason=why)
-
-
-def _event_wait(
-    waiter: int,
-    waited: int,
-    owner: int,
-    names: dict[int, str],
-    actions: dict[int, _Action],
-    *,
-    before: bool,
-) -> _Wait:
-    """A build event of a target and its link; ``before`` means the link waits for the event."""
-    custom = waited if before else waiter
-    side = "before" if before else "after"
-    return _Wait(
-        waiter=waiter,
-        waited=waited,
-        rule="target",
-        reason=_Reason(
-            text=f"{actions[custom].label} is a build event of {names[owner]}, run {side} its link",
-            facts=(("command", actions[custom].first_command), ("target", owner)),
-        ),
-    )
 
 
 def _could_wait(actions: dict[int, _Action], waiter: int, waited: int) -> bool:
@@ -565,8 +604,8 @@ def _reason(
     """
     first, last = hops[0], hops[-1]
     assert first.dependency is not None and last.dependency is not None  # chained edges have one
-    nearest = first if first.kind in _DIRECT else direct.get((first.target, first.dependency))
-    name, end = names[first.target], names[last.dependency]
+    nearest = first if first.kind in _DIRECT else direct.get((first.dependent, first.dependency))
+    name, end = names[first.dependent], names[last.dependency]
     if len(hops) == 1 and nearest is not None:
         text = f"{name} {_PHRASE[nearest.kind]} {end}{nearest.where}"
     else:
@@ -656,16 +695,11 @@ def _write(
         [(_CAUSES[w.rule], w.waiter, w.waited) for w in waits],
     )
     conn.executemany(
-        "INSERT INTO edge_facts (edge_id, position, fact_type, command_id, target_fact_id,"
-        f" target_edge_id, test_id, session_id) SELECT id, ?, ?, ?, ?, ?, ?, ? {this_edge}",
+        insert_edge_facts(
+            f"SELECT id AS edge_id, ? AS position, ? AS fact_type, ? AS fact_id {this_edge}"
+        ),
         [
-            (
-                position,
-                fact_type,
-                *(row if fact_type == name else None for name in _FACT_TYPES),
-                w.waiter,
-                w.waited,
-            )
+            (position, fact_type, row, w.waiter, w.waited)
             for w in waits
             for position, (fact_type, row) in enumerate(w.reason.facts)
         ],

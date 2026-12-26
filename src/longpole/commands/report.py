@@ -35,13 +35,14 @@ def report(
 ) -> int:
     """Build the report database of a build and print its path.
 
-    Take the newest build in the store, the configure of its configure key and
-    the test run and install that followed it, and write the facts, the
-    execution graph of the core and of the selected plugins, and the waits
-    into one SQLite file. An existing file is replaced; a failure of the core
-    leaves it as it was. A plugin that fails leaves nothing in the report but
-    its status, gets one line on standard error, and makes the exit code 1. A
-    store without a build gives a report that says so, and exit code 0.
+    Take the build that --build names, the newest by default, with the
+    configure of its configure key and the test run and install that followed
+    it, and write the facts, the execution graph of the core and of the
+    selected plugins, and the waits into one SQLite file. An existing file is
+    replaced; a failure of the core leaves it as it was. A plugin that fails
+    leaves nothing in the report but its status, gets one line on standard
+    error, and makes the exit code 1. A store without a build gives a report
+    that says so, and exit code 0.
 
     Args:
         store: Store to read the build from.

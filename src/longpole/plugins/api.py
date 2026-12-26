@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final, Literal, Protocol, cast, runtime_checkable
 
 from longpole import database
+from longpole.core.edges import GENERATED, insert_edge_facts
 from longpole.database import Connection, Value
 from longpole.errors import PluginError
 from longpole.graph import GraphContext
@@ -60,15 +61,14 @@ ENTRY_POINT_GROUP = "longpole.plugins"
 Stage = Literal["enrich", "export"]
 """The stages plugins take part in, in the order they run."""
 
-_FACTS: Final = {
-    "command": ("commands", "key", "command_id"),
-    "target": ("target_facts", "fileapi_id", "target_fact_id"),
-    "target_edge": ("target_edges", "CAST(id AS TEXT)", "target_edge_id"),
-    "test": ("tests", "name", "test_id"),
-    "session": ("sessions", "kind", "session_id"),
+_POINTERS: Final = {
+    "command": ("commands", "key"),
+    "target": ("target_facts", "fileapi_id"),
+    "target_edge": ("target_edges", "CAST(id AS TEXT)"),
+    "test": ("tests", "name"),
+    "session": ("sessions", "kind"),
 }
-"""For each kind of fact pointer: the table of the fact, what the pointer gives of its row,
-and the column of ``edge_facts`` that points at the row."""
+"""For each fact type: the table of the fact, and what a pointer gives of its row."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -150,8 +150,9 @@ class EnrichContext:
 
         A command belongs to one action at most, so a command that the core or
         a plugin already put in an action is refused. The commands are those
-        the core leaves out, such as wrappers, or none. The key starts with the
-        kind, as ``compile:<...>``, and the commands ran in one session.
+        the core leaves out, such as wrappers; there is at least one. The key
+        starts with the kind, as ``compile:<...>``, and the commands ran in one
+        session.
         """
         call = f"add_action({key!r}, {kind!r}, {list(commands)!r})"
         with self._write(call):
@@ -222,11 +223,9 @@ class EnrichContext:
             path_id = path_row[0]
             node = self._add_node("file", f"file:{path.root}:{path.path}")
             self._conn.execute(
-                "INSERT INTO files (node_id, path_id, generated) SELECT ?, ?, CASE WHEN"
-                " EXISTS (SELECT 1 FROM command_outputs WHERE path_id = ?) OR EXISTS"
-                " (SELECT 1 FROM target_sources WHERE path_id = ? AND generated = 1)"
-                " THEN 1 ELSE 0 END",
-                (node, path_id, path_id, path_id),
+                "INSERT INTO files (node_id, path_id, generated)"
+                f" SELECT ?, p.id, {GENERATED} FROM paths p WHERE p.id = ?",
+                (node, path_id),
             )
         return node
 
@@ -292,12 +291,12 @@ class EnrichContext:
                 self._conn.execute(
                     "INSERT INTO edge_reads (edge_id, kind) VALUES (?, ?)", (edge, kind)
                 )
-            for position, (column, fact_type, row) in enumerate(facts):
-                self._conn.execute(
-                    f"INSERT INTO edge_facts (edge_id, position, fact_type, {column})"
-                    " VALUES (?, ?, ?, ?)",
-                    (edge, position, fact_type, row),
-                )
+            self._conn.executemany(
+                insert_edge_facts(
+                    "SELECT ? AS edge_id, ? AS position, ? AS fact_type, ? AS fact_id"
+                ),
+                [(edge, position, *fact) for position, fact in enumerate(facts)],
+            )
         return cast(int, edge)
 
     def set_action(
@@ -374,8 +373,8 @@ class EnrichContext:
         ).fetchone()
         return cast(int, node)
 
-    def _fact(self, call: str, fact: str) -> tuple[str, str, Value]:
-        """The ``edge_facts`` column, fact type and row id a fact pointer leads to.
+    def _fact(self, call: str, fact: str) -> tuple[str, Value]:
+        """The fact type and the row id a fact pointer leads to.
 
         Raises:
             PluginError: The pointer leads to no row, or to several.
@@ -384,13 +383,13 @@ class EnrichContext:
         if not isinstance(cast("object", fact), str):
             raise self._refused(call, f"fact {fact!r} is not text")
         kind, _, value = fact.partition(":")
-        if kind not in _FACTS:
-            raise self._refused(call, f"fact {fact!r} is not <{'|'.join(_FACTS)}>:<value>")
-        table, by, column = _FACTS[kind]
+        if kind not in _POINTERS:
+            raise self._refused(call, f"fact {fact!r} is not <{'|'.join(_POINTERS)}>:<value>")
+        table, by = _POINTERS[kind]
         found = self._conn.execute(f"SELECT id FROM {table} WHERE {by} = ?", (value,)).fetchall()
         if len(found) != 1:
             raise self._refused(call, f"fact {fact!r} leads to {len(found)} rows of {table}")
-        return column, kind, found[0][0]
+        return kind, found[0][0]
 
     def _set_note(self, table: str, element: int, note: str | None, call: str) -> None:
         with self._write(call):

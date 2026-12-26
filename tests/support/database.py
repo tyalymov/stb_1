@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import get_args
 
-from longpole import database
+from longpole import core, database
 from longpole.database import Connection, Value
 from longpole.facts import write_facts
 from longpole.run import Run, Session, SessionKind
@@ -17,6 +19,43 @@ def report_db(tmp_path: Path, run: Run) -> Connection:
     conn = database.create(tmp_path / "report.db")
     write_facts(conn, run)
     return conn
+
+
+@contextmanager
+def built(tmp_path: Path, run: Run) -> Generator[Connection]:
+    """A report of the run in ``tmp_path``, with sessions for its commands, after the core."""
+    tmp_path.mkdir(exist_ok=True)
+    with closing(report_db(tmp_path, with_sessions(run))) as conn:
+        core.build(conn)
+        yield conn
+
+
+_FACTS = """
+SELECT ef.edge_id, ef.fact_type || ':' || COALESCE(
+    c.key, tf.fileapi_id,
+    te.kind || ' ' || tt.fileapi_id || ' -> ' || td.fileapi_id,
+    t.name, s.kind)
+FROM edge_facts ef LEFT JOIN commands c ON c.id = ef.command_id
+LEFT JOIN target_facts tf ON tf.id = ef.target_fact_id
+LEFT JOIN target_edges te ON te.id = ef.target_edge_id
+LEFT JOIN target_facts tt ON tt.id = te.target_fact_id
+LEFT JOIN target_facts td ON td.id = te.dependency_fact_id
+LEFT JOIN tests t ON t.id = ef.test_id LEFT JOIN sessions s ON s.id = ef.session_id
+ORDER BY ef.edge_id, ef.position
+"""
+
+
+def edge_facts(conn: Connection) -> dict[int, tuple[str, ...]]:
+    """The facts of each edge by edge id, in order, each as ``<type>:<what it points at>``.
+
+    A fact points at a command key, a File API id, a test name, a session kind,
+    or a target edge as ``<kind> <dependent> -> <dependency>``, as in
+    ``target_edge:links c::@1 -> b::@1``.
+    """
+    found: dict[int, tuple[str, ...]] = {}
+    for edge_id, fact in rows(conn, _FACTS):
+        found[int(str(edge_id))] = (*found.get(int(str(edge_id)), ()), str(fact))
+    return found
 
 
 def rows(conn: Connection, sql: str) -> list[tuple[Value, ...]]:
