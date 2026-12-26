@@ -186,16 +186,6 @@ def test_prune_deletes_old_operations_and_keeps_the_configure(
     assert [op.id for op in store.operations()] == [old["configure"], new["build"]]
 
 
-def test_prune_prints_json_for_a_program(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The JSON form is the list of deleted store paths."""
-    store, first, second = _store(tmp_path)
-    arguments = ["--older-than", "0m", "--output-format", "json"]
-    assert main(["store", "prune", str(store.root), *arguments]) == 0
-    assert json.loads(capsys.readouterr().out) == [_key(first["build"]), _key(second["build"])]
-
-
 def test_nothing_to_delete_prints_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

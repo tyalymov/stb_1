@@ -6,18 +6,18 @@ with its operations. ``prune`` deletes what is older than an age.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from dataclasses import asdict, dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from cyclopts import App, Parameter, Token
 
 from longpole import output
 from longpole.model import Manifest, Tree
-from longpole.output import OutputFormat
 from longpole.store import Operation, Store
 
 log = logging.getLogger(__name__)
@@ -59,12 +59,6 @@ def _age(_type: type, tokens: list[Token]) -> timedelta:
 Age = Annotated[timedelta, Parameter(converter=_age, metavar="AGE")]
 """``--older-than AGE``."""
 
-Output = Annotated[
-    OutputFormat,
-    Parameter(name="--output-format", help="text (the default) for a terminal, json for a program"),
-]
-"""``--output-format FORMAT``, which the listing and ``prune`` share."""
-
 app = App(
     name="store",
     help="List the store; 'store prune' deletes from it.",
@@ -81,7 +75,7 @@ class _Key:
 
 
 @app.default
-def list_store(store: Path, /, *, output_format: Output = "text") -> int:
+def list_store(store: Path, /, *, output_format: Literal["text", "json"] = "text") -> int:
     """List the configure keys in the store, oldest first, with their operations.
 
     Args:
@@ -104,12 +98,10 @@ def list_store(store: Path, /, *, output_format: Output = "text") -> int:
         )
         for key in opened.keys()  # noqa: SIM118 -- a Store, not a dict
     ]
-    output.result(
-        listing,
-        output_format,
-        text=lambda entries: "\n".join(map(_key_lines, entries)),
-        data=lambda entries: [_key_document(entry) for entry in entries],
-    )
+    if output_format == "json":
+        output.stdout(json.dumps([_key_document(entry) for entry in listing], indent=2))
+    elif listing:
+        output.stdout("\n".join(map(_key_lines, listing)))
     return 0
 
 
@@ -119,7 +111,6 @@ def prune(
     /,
     *,
     older_than: Age = timedelta(days=30),
-    output_format: Output = "text",
 ) -> int:
     """Delete what is older than an age.
 
@@ -134,16 +125,15 @@ def prune(
         store: Store to prune.
         older_than: Delete what is older than AGE, such as 90d, 12h or 30m, up to 36500d
             (default: 30d).
-        output_format: text, or json for a program.
     """
     opened = Store(store)
     if not opened.keys():
         log.warning("nothing in %s", opened.root)
     pruned = opened.prune(older_than)
-    output.result(list(pruned.deleted), output_format, text="\n".join)
+    for deleted in pruned.deleted:
+        output.stdout(deleted)
     for failure in pruned.failed:
         log.error("not deleted: %s", failure)
-    log.info("deleted %d item(s) from %s", len(pruned.deleted), store)
     return 1 if pruned.failed else 0
 
 

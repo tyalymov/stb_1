@@ -208,8 +208,7 @@ its own. A configure stays while its key holds something newer, because the
 newer operations ran on it. A key with nothing newer goes as a whole. The
 time of the key itself counts as an operation.
 
-Prune prints each deleted item as a path in the store, one per line, or a
-JSON list with `--output-format json`. It deletes key by key, oldest first.
+Prune prints each deleted item as a path in the store, one per line. It deletes key by key, oldest first.
 When a key it would touch holds a `.staging-*` folder, prune leaves the key
 alone, because it cannot tell a running capture from a killed one. It names
 the folder on standard error, and the exit code is 1. Remove the folder

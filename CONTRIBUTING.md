@@ -143,10 +143,7 @@ The rules behind that shape:
   `Args:` section of its docstring is the help text, and the docstring's
   first paragraphs are the command's description. A command with actions of
   its own (`store prune`) is a cyclopts `App` whose default
-  function handles the bare command. Several actions of one command can
-  share an option, such as `--output-format` of `store` and `store prune`.
-  Such an option is an `Annotated` alias in that command's file, so its
-  name and help text are written once. There is no shared configuration
+  function handles the bare command. There is no shared configuration
   object and no implicit input. A command gets everything it needs as
   parameters. It does not read environment variables or the working
   directory to fill one in. Every command that reads a store takes

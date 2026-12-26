@@ -5,10 +5,7 @@ it, so nothing else may end up there. Standard error carries messages for a
 person: the one-line status of a callback. Log records also go to standard
 error, through :mod:`logging`, which ``longpole.cli`` configures.
 
-A command hands its result to :func:`result` together with the
-``--output-format`` the user chose; the choice of representation is made
-here, once, and a new format is one more branch in this file. The rows of a
-query go to :func:`rows`, which has a format of its own for spreadsheets.
+The rows of a query go to :func:`rows`.
 
 Everything looks up the stream when called rather than at import time, so
 output lands in whatever ``sys.stdout`` and ``sys.stderr`` are at that
@@ -21,36 +18,13 @@ import csv
 import io
 import json
 import sys
-from collections.abc import Callable
-from typing import Literal, TypeVar
+from typing import Literal
 
 from longpole.database import Result, Value
 from longpole.errors import QueryError
 
-OutputFormat = Literal["text", "json"]
-"""What a command prints: ``text`` for people, ``json`` for other programs."""
-
 RowsFormat = Literal["table", "json", "csv"]
 """How :func:`rows` prints a query: aligned columns, objects by column name, or CSV."""
-
-T = TypeVar("T")
-
-
-def result(
-    value: T,
-    output_format: OutputFormat,
-    *,
-    text: Callable[[T], str],
-    data: Callable[[T], object] | None = None,
-) -> None:
-    """Print a command's result in the format the user asked for."""
-    if output_format == "json":
-        document = value if data is None else data(value)
-        stdout(json.dumps(document, indent=2))
-    else:
-        rendered = text(value)
-        if rendered:
-            stdout(rendered)
 
 
 def rows(found: Result, output_format: RowsFormat) -> None:
