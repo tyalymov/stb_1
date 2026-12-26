@@ -1,6 +1,8 @@
 # Four tests run one at a time: fast, medium, slow and failing take 0.1,
-# 0.3, 0.5 and 0.2 s, and failing then fails. Nothing compiles, so there is
-# no compiler axis. The build step builds nothing, but a test run belongs to
+# 0.6, 0.9 and 0.3 s, and failing then fails. The gaps are at least
+# 200 ms, so slowest_tests is always slow, medium, failing, fast; the
+# second cmake that failing starts only adds to its lead over fast.
+# Nothing compiles, so there is no compiler axis. The build step builds nothing, but a test run belongs to
 # the build before it: without one, the store holds no build to report.
 # The failing test is part of the expected answers: here ctest's exit code
 # is data. tests pins the four tests of the listing with their add_test
@@ -12,7 +14,18 @@ steps = ["configure", "build", "test"]
 queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
            "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
-           "warnings", "plugins"]
+           "slowest_tests", "warnings", "plugins"]
+
+[query.slowest_tests]
+sql = '''
+SELECT n.key, a.outcome
+FROM actions a
+JOIN nodes n ON n.id = a.node_id
+JOIN commands c ON c.action_id = a.node_id
+WHERE a.kind = 'test'
+GROUP BY a.node_id
+ORDER BY sum(c.duration_ms) DESC, n.key
+'''
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]

@@ -7,6 +7,6 @@ project(with_tests NONE)
 
 enable_testing()
 add_test(NAME fast COMMAND ${CMAKE_COMMAND} -E sleep 0.1)
-add_test(NAME medium COMMAND ${CMAKE_COMMAND} -E sleep 0.3)
-add_test(NAME slow COMMAND ${CMAKE_COMMAND} -E sleep 0.5)
+add_test(NAME medium COMMAND ${CMAKE_COMMAND} -E sleep 0.6)
+add_test(NAME slow COMMAND ${CMAKE_COMMAND} -E sleep 0.9)
 add_test(NAME failing COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/fail.cmake)

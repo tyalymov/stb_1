@@ -394,10 +394,10 @@ runs the real command. So the order of the steps and the critical path
 do not depend on how fast the machine compiles. If a list in the report
 sorts compiles and links by time, their `[sleep]` values differ by at
 least 300 ms. Under load a 100 ms gap let two sources swap places. Some
-projects also sleep in their own commands, and some of those sleeps are
-only 100 ms apart. The tests of `with_tests` sleep 0.1, 0.3, 0.5 and
-0.2 s, and some custom commands of `chain` and `fanout` are 0.1 s apart.
-They held in every measured run. If one of them flakes, make the gaps
+projects also sleep in their own commands. The tests of `with_tests`
+sleep 0.1, 0.6, 0.9 and 0.3 s, at least 200 ms apart. Some custom
+commands of `chain` and `fanout` are only 100 ms apart, and they held in
+every measured run. If one of them flakes, make the gaps
 wider or mask the value. Never lower the number of workers.
 
 The queries select no times, sizes or versions. Two things still change from

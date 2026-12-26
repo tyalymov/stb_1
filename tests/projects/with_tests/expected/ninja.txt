@@ -32,8 +32,8 @@ configure,configure:1,generate,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ni
 build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
 test,test:0,ctest,,,,,8,<cmake-bin>/ctest --test-dir <build> --parallel 1
 test,test:1,test,,fast,,,0,<cmake-bin>/cmake -E sleep 0.1
-test,test:2,test,,medium,,,0,<cmake-bin>/cmake -E sleep 0.3
-test,test:3,test,,slow,,,0,<cmake-bin>/cmake -E sleep 0.5
+test,test:2,test,,medium,,,0,<cmake-bin>/cmake -E sleep 0.6
+test,test:3,test,,slow,,,0,<cmake-bin>/cmake -E sleep 0.9
 test,test:4,test,,failing,,,1,<cmake-bin>/cmake -P <src>/fail.cmake
 
 -- command_args
@@ -43,8 +43,8 @@ configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE
 build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
 test:0,<cmake-bin>/ctest | --test-dir | <build> | --parallel | 1
 test:1,<cmake-bin>/cmake | -E | sleep | 0.1
-test:2,<cmake-bin>/cmake | -E | sleep | 0.3
-test:3,<cmake-bin>/cmake | -E | sleep | 0.5
+test:2,<cmake-bin>/cmake | -E | sleep | 0.6
+test:3,<cmake-bin>/cmake | -E | sleep | 0.9
 test:4,<cmake-bin>/cmake | -P | <src>/fail.cmake
 
 -- actions
@@ -100,6 +100,13 @@ failing,,1,CMakeLists.txt:12 add_test,test:failing,1,1,failed,0,
 fast,,1,CMakeLists.txt:9 add_test,test:fast,1,0,executed,1,
 medium,,1,CMakeLists.txt:10 add_test,test:medium,1,0,executed,1,
 slow,,1,CMakeLists.txt:11 add_test,test:slow,1,0,executed,1,
+
+-- slowest_tests
+key,outcome
+test:slow,executed
+test:medium,executed
+test:failing,failed
+test:fast,executed
 
 -- warnings
 source,plugin,session,text
