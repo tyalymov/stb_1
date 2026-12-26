@@ -8,8 +8,8 @@ tree. Under it lie ``tree.json``, the configure's ``content/`` file, the one
 by its UTC start. This module is the only one that knows the layout: the
 callback writes through it and every reader finds operations through it.
 
-Every command gets the store's path explicitly through ``--store``; nothing
-looks for it in the environment or the working directory.
+Every command gets the store's path as its first argument; nothing looks for
+it in the environment or the working directory.
 
 Operations are addressed by references: ``latest``, ``latest~N``,
 ``label:<name>``, an operation's id or a prefix of a name. Names are

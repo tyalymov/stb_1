@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import logging
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 from cyclopts import App
 
 from longpole import output
-from longpole.commands.options import DEFAULT_STORE, Age, Output, StorePath
+from longpole.commands.options import Age, Output
 from longpole.errors import UsageError
 from longpole.model import Manifest, Tree
 from longpole.store import Operation, Store
@@ -39,17 +40,12 @@ class _Key:
 
 
 @app.default
-def list_store(
-    *,
-    store: StorePath = DEFAULT_STORE,
-    label: str | None = None,
-    output_format: Output = "text",
-) -> int:
+def list_store(store: Path, /, *, output_format: Output = "text") -> int:
     """List the configure keys in the store, oldest first, with their operations.
 
     Args:
-        store: Store to list.
-        label: Only operations carrying this label.
+        store: Store to list; a store at the path prune is given as ./prune, since
+            'store prune' is the action.
         output_format: text, or json for a program.
 
     Raises:
@@ -58,9 +54,6 @@ def list_store(
     opened = Store(store)
     found = [(op, opened.manifest(op)) for op in opened.operations()]
     keys = opened.keys()
-    if label is not None:
-        found = [(op, manifest) for op, manifest in found if label in manifest.labels]
-        keys = [key for key in keys if any(op.key == key for op, _ in found)]
     listing = [
         _Key(
             key=key,
@@ -80,8 +73,9 @@ def list_store(
 
 @app.command
 def prune(
+    store: Path,
+    /,
     *,
-    store: StorePath = DEFAULT_STORE,
     build: tuple[str, ...] = (),
     key: tuple[str, ...] = (),
     keep: int | None = None,

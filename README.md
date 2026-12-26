@@ -70,7 +70,7 @@ CMake prints where the store is:
 ```
 
 **The store is inside the build tree, not in the current directory.** Pass
-it to every later command, or they look in `./.longpole` and find nothing:
+it to every later command as the first argument:
 
 ```sh
 longpole report build/.longpole
@@ -237,10 +237,10 @@ it. [docs/plugins.md](docs/plugins.md) says how to write one.
 ## Other commands
 
 ```sh
-longpole store                         # every configure key with its operations
-longpole store prune --keep 5          # drop all but the 5 newest configure keys
-longpole store prune --build latest~1  # drop one build, its tests and installs
-longpole report build/.longpole --build latest~1  # the report of the build before the last
+longpole store build/.longpole                         # every configure key with its operations
+longpole store prune build/.longpole --keep 5          # drop all but the 5 newest configure keys
+longpole store prune build/.longpole --build latest~1  # drop one build, its tests and installs
+longpole report build/.longpole --build latest~1       # the report of the build before the last
 ```
 
 An operation is named by `latest`, `latest~N`, `label:<name>`, its id

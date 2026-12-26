@@ -4,21 +4,11 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
-from pathlib import Path
 from typing import Annotated
 
 from cyclopts import Parameter, Token
 
 from longpole.output import OutputFormat
-
-DEFAULT_STORE = Path(".longpole")
-"""The store for local work when ``--store`` is not given; CI passes the path explicitly."""
-
-StorePath = Annotated[
-    Path,
-    Parameter(name="--store", help="store to read from and write to (default: ./.longpole)"),
-]
-"""``--store PATH``; the commands default it to :data:`DEFAULT_STORE`, nothing else is guessed."""
 
 Output = Annotated[
     OutputFormat,

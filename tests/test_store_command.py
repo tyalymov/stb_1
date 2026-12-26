@@ -44,7 +44,7 @@ def test_listing_shows_each_key_with_its_tree_and_operations(
 ) -> None:
     """Keys come oldest first; operations follow their key, one indented line each."""
     store, first, second = _store(tmp_path)
-    assert main(["store", "--store", str(store.root)]) == 0
+    assert main(["store", str(store.root)]) == 0
     lines = capsys.readouterr().out.splitlines()
     tree = str((tmp_path / "one").resolve())
     assert lines[0].split() == [_key(first["build"]), tree, "Ninja", "4.5.0"]
@@ -61,7 +61,7 @@ def test_listing_says_one_snippet_and_keeps_the_labels_in_line(
     """The install of the sample pass has one snippet; its labels start where the others do."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "one", kinds=("build", "install"), labels=("ci:42",))
-    assert main(["store", "--store", str(store.root)]) == 0
+    assert main(["store", str(store.root)]) == 0
     build, install = capsys.readouterr().out.splitlines()[1:]
     assert install.split()[2:] == ["1", "snippet", "ci:42"]
     # The labels column lines up across rows, so the raw lines are compared by position.
@@ -73,7 +73,7 @@ def test_listing_as_json_names_every_operation(
 ) -> None:
     """The JSON form is a list of keys with their tree and operations."""
     store, first, second = _store(tmp_path)
-    assert main(["store", "--store", str(store.root), "--output-format", "json"]) == 0
+    assert main(["store", str(store.root), "--output-format", "json"]) == 0
     listed = json.loads(capsys.readouterr().out)
     assert [entry["key"] for entry in listed] == [_key(first["build"]), _key(second["build"])]
     assert listed[0]["tree"]["generator"] == "Ninja"
@@ -89,27 +89,28 @@ def test_listing_as_json_names_every_operation(
     assert [op["id"] for op in listed[1]["operations"]] == [second["configure"], second["build"]]
 
 
-def test_a_label_keeps_only_the_operations_that_carry_it(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """--label leaves out operations without the label, and keys left empty by it."""
-    store, first, _ = _store(tmp_path)
-    root = str(store.root)
-    assert main(["store", "--store", root, "--label", "ci:42", "--output-format", "json"]) == 0
-    listed = json.loads(capsys.readouterr().out)
-    assert [op["id"] for entry in listed for op in entry["operations"]] == list(first.values())
-
-
 def test_an_empty_store_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A store with nothing in it, or none at all, is reported and is not an error."""
-    assert main(["store", "--store", str(tmp_path / "none")]) == 0
+    assert main(["store", str(tmp_path / "none")]) == 0
     assert normalize(capsys.readouterr().out) == f"nothing in {tmp_path / 'none'}"
+
+
+def test_a_store_named_prune_is_listed_as_dot_slash_prune(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The bare word is the action, so the help says to write ./prune for such a store."""
+    monkeypatch.chdir(tmp_path)
+    sample_pass(Store(tmp_path / "prune"), tmp_path / "one", kinds=("configure",))
+    assert main(["store", "./prune"]) == 0
+    assert "configure" in normalize(capsys.readouterr().out)
+    assert main(["store", "prune"]) == 1
+    assert "STORE requires an argument" in normalize(capsys.readouterr().err)
 
 
 def test_prune_keeps_the_newest_keys(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """--keep N deletes whole keys beyond the N newest and prints them."""
     store, first, second = _store(tmp_path)
-    assert main(["store", "prune", "--keep", "1", "--store", str(store.root)]) == 0
+    assert main(["store", "prune", str(store.root), "--keep", "1"]) == 0
     # Prune prints one removed id per line for scripts: the lines are the contract.
     assert capsys.readouterr().out.splitlines() == [_key(first["build"])]
     assert store.keys() == [_key(second["build"])]
@@ -129,9 +130,9 @@ def test_prune_by_key_and_by_age(tmp_path: Path, capsys: pytest.CaptureFixture[s
     )
     (fresh,) = set(store.keys()) - {_key(first["build"]), _key(second["build"])}
     # Prune prints one removed id per line for scripts: the lines are the contract.
-    assert main(["store", "prune", "--key", "latest~1", "--store", root]) == 0
+    assert main(["store", "prune", root, "--key", "latest~1"]) == 0
     assert capsys.readouterr().out.splitlines() == [_key(second["build"])]
-    assert main(["store", "prune", "--older-than", "1d", "--store", root]) == 0
+    assert main(["store", "prune", root, "--older-than", "1d"]) == 0
     assert capsys.readouterr().out.splitlines() == [_key(first["build"])]
     assert store.keys() == [fresh]
 
@@ -141,7 +142,7 @@ def test_prune_a_build_with_its_tests(tmp_path: Path, capsys: pytest.CaptureFixt
     store, first, _ = _store(tmp_path)
     build = store.resolve(first["build"].split("/")[-1])
     root = str(store.root)
-    assert main(["store", "prune", "--build", "label:ci:42", "--store", root]) == 0
+    assert main(["store", "prune", root, "--build", "label:ci:42"]) == 0
     assert capsys.readouterr().out.splitlines() == [
         first["build"],
         first["test"],
@@ -159,7 +160,7 @@ def test_prune_resolves_every_reference_before_deleting(
     store, _, _ = _store(tmp_path)
     before = store.operations()
     root = str(store.root)
-    assert main(["store", "prune", "--build", "latest", "--key", "nosuch", "--store", root]) == 1
+    assert main(["store", "prune", root, "--build", "latest", "--key", "nosuch"]) == 1
     assert "no configure key matches 'nosuch'" in normalize(capsys.readouterr().err)
     assert store.operations() == before
 
@@ -177,6 +178,6 @@ def test_prune_refuses_to_guess(
     """With no selector, or a negative count, nothing is deleted and the exit code is 1."""
     store, _, _ = _store(tmp_path)
     before = store.operations()
-    assert main(["store", "prune", *arguments, "--store", str(store.root)]) == 1
+    assert main(["store", "prune", str(store.root), *arguments]) == 1
     assert message in normalize(capsys.readouterr().err)
     assert store.operations() == before

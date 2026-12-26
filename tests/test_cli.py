@@ -63,7 +63,7 @@ def test_a_command_with_actions_lists_them(capsys: pytest.CaptureFixture[str]) -
     out = normalize(capsys.readouterr().out)
     assert "Usage: longpole store" in out
     assert "prune Delete whole configure keys" in out
-    assert "--label STR" in out
+    assert "STORE" in out
 
 
 def test_version_prints_the_package_version(capsys: pytest.CaptureFixture[str]) -> None:

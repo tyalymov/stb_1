@@ -1,9 +1,8 @@
 # Store format, version 1
 
 The store is where `longpole capture` puts what CMake records, and where
-`longpole report` reads it. It is a directory: `--store`, which defaults to
-`.longpole` in the current directory (the CMake module puts it in the build
-directory). Every configure of a build tree gets a folder of its own, the
+`longpole report` reads it. It is a directory that every command takes as its
+first argument (the CMake module puts it in the build directory). Every configure of a build tree gets a folder of its own, the
 configure key. The builds, test runs and installs that ran on what that
 configure generated lie under it.
 

@@ -142,15 +142,13 @@ The rules behind that shape:
   first paragraphs as the command's description. A command with actions of
   its own (`store prune`) is a cyclopts `App` whose default
   function handles the bare command. Options several commands share, such
-  as `--store` and `--output-format`, are `Annotated` aliases in
+  as `--output-format`, are `Annotated` aliases in
   `commands/options.py`, so their names and help text are written once and
   each command that takes one says so in its signature. There is no shared
   configuration object and no implicit input: a command gets everything it
   needs as parameters, and does not read environment variables or the
-  working directory to fill one in. `--store` defaults to a fixed relative
-  path, `.longpole`, for local work; a CI action passes it explicitly.
-  `capture` takes the store as its first argument instead, since the
-  callback always names it. `cli.py` registers the commands on the
+  working directory to fill one in. Every command that reads a store takes
+  it as its first argument. `cli.py` registers the commands on the
   module-level `app`.
 - Errors are a small hierarchy under `LongpoleError`. Low-level exceptions
   are wrapped at the layer boundary with a message a user can act on. `main`
