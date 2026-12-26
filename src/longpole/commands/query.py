@@ -25,7 +25,7 @@ from longpole.output import RowsFormat
 
 def query(
     report: Path,
-    sql: str,
+    sql: Annotated[str, Parameter(allow_leading_hyphen=True)],
     /,
     *,
     output_format: Annotated[RowsFormat, Parameter(name="--output-format")] = "table",
@@ -38,8 +38,6 @@ def query(
     Args:
         report: Report file to read.
         sql: One statement, such as SELECT or WITH; a write or a second statement is refused.
-            A statement that starts with -, such as one that opens with a -- comment, needs
-            -- before it, or it reads as an option.
         output_format: table (the default) for a terminal, json for a list of objects
             keyed by column name, csv for a spreadsheet.
 

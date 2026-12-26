@@ -264,8 +264,7 @@ def _answers(combination: Combination, layout: Layout, capsys: pytest.CaptureFix
 def _query(report: Path, sql: str, capsys: pytest.CaptureFixture[str]) -> str:
     """The rows of one query as CSV with a header, or a failure with longpole's message."""
     capsys.readouterr()
-    # After --, since a query that starts with a comment would read as an option.
-    code = main(["query", "--output-format", "csv", "--", str(report), sql])
+    code = main(["query", "--output-format", "csv", str(report), sql])
     captured = capsys.readouterr()
     if code != 0:
         pytest.fail(f"query failed: {captured.err}\n{sql}", pytrace=False)

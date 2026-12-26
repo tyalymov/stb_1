@@ -57,13 +57,7 @@ build      2026-12-26_09-29-15.0031_58af42/build/2026-12-26_09-29-15.142
 test       2026-12-26_09-29-15.0031_58af42/test/2026-12-26_09-29-15.456
 ```
 
-`--output-format` is `table` (the default), `json` or `csv`. A statement
-that starts with `-`, such as one that opens with a `--` comment, needs `--`
-before it, or it reads as an option:
-
-```console
-$ longpole query report.db -- "$(cat tests/e2e/queries/critical_path.sql)"
-```
+`--output-format` is `table` (the default), `json` or `csv`.
 
 `query` opens the report read-only, so it can never change it. SQLite
 refuses every write to the file, and the connection may attach no other
