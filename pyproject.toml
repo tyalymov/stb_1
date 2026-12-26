@@ -73,12 +73,13 @@ select = [
     "RET",      # return consistency
     "ARG",      # unused arguments
     "PTH",      # pathlib over os.path
-    "D",        # docstrings: every public and private function and class has one
+    "D",        # docstrings: the form of those that exist
     "N",        # naming
     "RUF",      # ruff's own checks
     "T20",      # print(): stdout belongs to the output layer only
 ]
 ignore = [
+    "D1",    # a missing docstring: one is written only when it adds to the name and the types
     "D203",  # "one blank line before class docstring" fights D211; Google style wants no blank line
     "D213",  # "summary on second line" fights D212; Google style starts the summary on the first line
 ]

@@ -52,8 +52,7 @@ directory, or a name on `PATH`. For example, in `make shell`:
 LONGPOLE_CMAKE=cmake-4.3.6 uv run pytest -m cmake
 ```
 
-Optional: `pre-commit install` adds a git hook that runs ruff, pydoclint
-and pyright. The hook runs on the host, so it needs `uv sync` there.
+Optional: `pre-commit install` adds a git hook that runs ruff and pyright. The hook runs on the host, so it needs `uv sync` there.
 
 ## Types everywhere
 
@@ -64,37 +63,40 @@ comment that says why nothing narrower works. Interfaces are
 `typing.Protocol`; configuration and model objects are
 `dataclass(frozen=True, kw_only=True)`.
 
-## Docstrings with a contract
+## Docstrings add, they do not retell
 
-Every function and class has a docstring, public or private. It covers three
-things:
+A docstring says what the name, the parameters and the types leave unsaid:
+a unit, a guarantee, what has already happened when a call fails, the reason
+for a surprising choice. When nothing is left to say, there is no docstring,
+in public code too. No check demands one.
 
-1. What the function does, in one or two sentences.
-2. The contract: what is guaranteed on success, and under which conditions
-   which exception is raised and what has already happened by then (for
-   example whether anything was written to disk).
-3. The exceptions it raises, in a `Raises:` section.
-
-Arguments and the return value are not listed: names and type hints carry
-them, and anything they do not say goes into the description. The one
-exception is a command function, whose `Args:` section is the `--help` text
-of its options. ruff checks that every docstring is there and well formed.
+One or two sentences is the normal size. A docstring as long as its function
+retells the code, so cut it. There are no `Args:`, `Returns:`, `Raises:` or
+`Attributes:` sections. Name an exception in the text only when a caller has
+to act on it and could not guess it. A field that needs a word gets a comment
+on its own line. The one exception is a command function, whose `Args:`
+section is the `--help` text of its options.
 
 ```python
 def read_index(path: Path) -> Index:
-    """Read a CMake instrumentation index file.
+    """Read a v1 index file.
 
-    Succeeds only if the file is a well-formed v1 index; nothing is cached or
-    modified on disk. Snippet paths inside are returned as written, relative
-    to ``index.data_dir``.
-
-    Raises:
-        IndexFormatError: The file is not JSON, or its ``version`` is not a
-            supported v1 minor.
-        FileNotFoundError: ``path`` does not exist. CMake deletes the index
-            after callbacks finish, so a late read is a real failure.
+    CMake deletes the index after its callbacks finish, so a missing file is
+    a real failure and not an empty index.
     """
 ```
+
+## Simple code
+
+- A value used once stays where it is used. A module-level constant is for a
+  value that several places must agree on or whose name explains it, such as
+  a compiled regular expression.
+- No layer that only passes its arguments on, and no helper, alias or module
+  that says no more than its one use.
+- One path of execution: a condition chooses a value, then one call uses it.
+  Defaults live in the command's signature or in the CMake cache variable.
+- No option, field or check for a case nobody has. A change deletes what it
+  leaves unused.
 
 ## Command-line programs
 
