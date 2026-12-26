@@ -211,10 +211,10 @@ names.
 
 | Option | Default | Deletes |
 |--------|---------|---------|
-| `--older-than AGE` | `30d` | Every key whose newest operation is older than AGE, as a whole. The time of the key itself counts as an operation. |
+| `--older-than AGE` | `30d` | Every key whose newest operation is older than AGE, as a whole. AGE is a number and a unit: `30m`, `12h` or `90d`, up to `36500d`. The time of the key itself counts as an operation. |
 | `--keep-builds N` | `20` | In every other key, the builds beyond the N newest. |
-| `--build REF` | none | The builds named, in a key that stays. |
-| `--key REF` | none | The keys named, as a whole. |
+| `--build REF` | none | The build named, in a key that stays. REF is `latest`, `latest~N`, `label:<name>`, the build's id or a prefix of its UTC start. The option may be repeated. |
+| `--key REF` | none | The key named, as a whole. REF is `latest`, `latest~N` or a prefix of the key. The option may be repeated. |
 
 So `store prune STORE --build X` deletes build X and also what the two
 default rules hit. A build goes with the test runs and installs of its

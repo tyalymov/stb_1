@@ -123,11 +123,11 @@ longpole capture --module-protocol 1 --label=sha:abc STORE INDEX
 ```
 
 CMake appends `INDEX`, the index file of the hook, and you never run the
-command yourself. The module and longpole must speak the same protocol.
-Without `--module-protocol`, `capture` takes the protocol of the installed
-longpole, so it always compares the two. When they differ, `capture` stores
-nothing at the first hook and names the module file to copy again. Copy the
-module again after you upgrade longpole.
+command yourself. The module and longpole must speak the same protocol. At
+every hook `capture` compares the protocol of the module with its own. When
+they differ, it stores nothing and names the module file to copy again.
+Without `--module-protocol` it assumes its own protocol. Copy the module
+again after you upgrade longpole.
 
 Each configure and build prints one line on standard error when it is
 stored:

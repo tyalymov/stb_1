@@ -40,9 +40,8 @@ The report covers one build, the newest in the store unless `--build` names
 one: `latest`, `latest~N`, `label:<name>`, its id or a prefix of its UTC
 start. With it come the configure of its key and the newest test run and install
 of the key in the window of the build. The window opens when the build
-starts and closes when the next build of the key starts. It opens at the
-start of the build, because the snippet of a plain `ninja` build ends after
-the next command has started. A `ctest -N` run lists tests and runs none,
+starts, because the snippet of a plain `ninja` build ends after the next
+command has started, and closes when the next build of the key starts. A `ctest -N` run lists tests and runs none,
 so it is passed over. Each operation becomes a session of the report.
 
 A snippet that cannot be read stops `report`, which names the file and

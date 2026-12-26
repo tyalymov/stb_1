@@ -420,8 +420,8 @@ code --diff tests/projects/chain/expected/ninja.txt \
 ```
 
 When the change is right, `make update-expected` rewrites every expected
-file from a new run. That takes about 9 minutes. It runs `pytest -m e2e --update-expected`, which
-writes the expected files instead of comparing them. It runs the matrix on
+file from a new run. That takes about 9 minutes. It runs
+`pytest -m e2e --update-expected`, which writes the expected files instead of comparing them. It runs the matrix on
 one worker, and `--update-expected` refuses `-n`, so it can see two
 combinations that share a file but disagree. To rewrite the files of one
 project, run `uv run pytest -m e2e --update-expected -k <project>` in
