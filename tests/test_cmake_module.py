@@ -188,9 +188,14 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     assert (reply_index.parent / toolchains["jsonFile"]).is_file()
 
 
-def _disabled(project: CMakeProject, *args: str, executable: Path | None = LONGPOLE) -> str:
+def _disabled(
+    project: CMakeProject,
+    *args: str,
+    executable: Path | None = LONGPOLE,
+    path_first: Path | None = None,
+) -> str:
     """Configure with the module unable to record; assert nothing was registered."""
-    said = _configure(project, *args, executable=executable)
+    said = _configure(project, *args, executable=executable, path_first=path_first)
     assert not (project.instrumentation_dir / "query" / "generated").exists(), NO_QUERY
     assert not (project.build_dir / ".cmake" / "api").exists(), NO_QUERY
     return said
@@ -219,19 +224,32 @@ def _without_longpole(project: CMakeProject, *args: str) -> str:
 
 @pytest.mark.cmake
 @pytest.mark.slow
+@pytest.mark.parametrize("required", [False, True], ids=["optional", "find-required"])
 def test_module_warns_when_longpole_is_not_on_the_path(
-    module_project: CMakeProject,
+    module_project: CMakeProject, required: bool
 ) -> None:
     """With find_program failing every time, the module says what to set."""
-    assert "longpole not found" in _without_longpole(module_project)
+    args = ["-DCMAKE_FIND_REQUIRED=ON"] if required else []
+    assert "longpole not found" in _without_longpole(module_project, *args)
 
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_module_warns_about_a_longpole_that_is_gone(module_project: CMakeProject) -> None:
-    """A cached path that no longer exists is dropped and searched for again, and not found."""
-    said = _without_longpole(module_project, "-DLONGPOLE_EXECUTABLE=/nonexistent/longpole")
-    assert "longpole not found" in said
+@pytest.mark.parametrize("kind", ["missing", "directory", "not-executable"])
+def test_module_refuses_an_executable_that_cannot_run(
+    module_project: CMakeProject, tmp_path: Path, kind: str
+) -> None:
+    """A path the user set is never replaced by the one on PATH, and is not registered."""
+    if kind == "missing":
+        bad = tmp_path / "typo" / "longpole"
+    elif kind == "directory":
+        bad = tmp_path
+    else:
+        bad = tmp_path / "longpole"
+        bad.write_text("#!/bin/sh\n", encoding="utf-8")
+        bad.chmod(0o644)
+    said = _disabled(module_project, executable=bad, path_first=LONGPOLE.parent)
+    assert f"{bad} is not an executable file" in said
 
 
 @pytest.mark.cmake
@@ -290,9 +308,9 @@ def test_module_refuses_an_executable_with_a_semicolon(
     home = tmp_path / "a;b"
     home.mkdir()
     said = _disabled(module_project, executable=_stub(home, "exit 0"))
-    # Not the path itself: CMake makes each list item of a -D path absolute, so the
-    # refused value is the stub path cut at the semicolon with the cwd put in front of the rest.
-    assert "has a quote, a backslash, a semicolon" in said
+    # CMake makes each list item of a -D path absolute, so the module sees the path cut at
+    # the semicolon, and that is no executable file.
+    assert "is not an executable file" in said
 
 
 @pytest.mark.cmake
@@ -323,24 +341,6 @@ def test_module_resolves_the_store_against_the_build_directory(
     wanted = module_project.build_dir / (value or ".longpole")
     # A command line: the store is its last argument, since CMake appends the index after it.
     assert _callback(module_project).endswith(f" {wanted}")
-
-
-@pytest.mark.cmake
-@pytest.mark.slow
-def test_module_finds_a_longpole_that_moved(module_project: CMakeProject, tmp_path: Path) -> None:
-    """The cached path is dropped when the program is gone, and PATH is searched again."""
-    old = tmp_path / "old"
-    new = tmp_path / "new"
-    old.mkdir()
-    new.mkdir()
-    stub = _stub(old, "exit 0")
-    assert "recording into" in _configure(module_project, executable=stub)
-
-    stub.rename(new / "longpole")
-    said = _configure(module_project, executable=None, path_first=new)
-    assert "recording into" in said
-    # A command line: the program path comes first, compared as written.
-    assert _callback(module_project).startswith(str(new / "longpole"))
 
 
 @pytest.mark.cmake

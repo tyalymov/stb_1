@@ -108,13 +108,13 @@ The module never breaks the build. When it cannot record, it gives one
 warning and registers nothing:
 
 ```
-CMake Warning at cmake/longpole.cmake:69 (message):
+CMake Warning at cmake/longpole.cmake:66 (message):
   longpole: disabled: longpole not found; install it or set
   LONGPOLE_EXECUTABLE
 ```
 
-The other reasons are CMake older than 4.3 and the Visual Studio or Xcode
-generators.
+The other reasons are a `LONGPOLE_EXECUTABLE` that is not an executable file,
+CMake older than 4.3 and the Visual Studio or Xcode generators.
 
 The module registers this callback, with one `--label` for each label:
 

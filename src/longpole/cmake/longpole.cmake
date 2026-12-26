@@ -60,13 +60,15 @@ function(_longpole_register)
     message(WARNING "longpole: disabled: the ${CMAKE_GENERATOR} generator records no build steps; use Ninja or Makefiles")
     return()
   endif()
-  # find_program keeps a cached path forever, even after the program moved.
-  if(LONGPOLE_EXECUTABLE AND NOT EXISTS "${LONGPOLE_EXECUTABLE}")
-    unset(LONGPOLE_EXECUTABLE CACHE)
-  endif()
-  find_program(LONGPOLE_EXECUTABLE longpole DOC "The longpole program")
+  # OPTIONAL: CMAKE_FIND_REQUIRED (CMake 4.1) would make a missing program fatal before the warning.
+  find_program(LONGPOLE_EXECUTABLE longpole OPTIONAL DOC "The longpole program")
   if(NOT LONGPOLE_EXECUTABLE)
     message(WARNING "longpole: disabled: longpole not found; install it or set LONGPOLE_EXECUTABLE")
+    return()
+  endif()
+  # find_program trusts a value that is already set, so a typo or a directory gets here.
+  if(IS_DIRECTORY "${LONGPOLE_EXECUTABLE}" OR NOT IS_EXECUTABLE "${LONGPOLE_EXECUTABLE}")
+    message(WARNING "longpole: disabled: ${LONGPOLE_EXECUTABLE} is not an executable file; fix LONGPOLE_EXECUTABLE")
     return()
   endif()
   # cmake_path(SET), since file(TO_CMAKE_PATH) reads a colon as a list separator.
