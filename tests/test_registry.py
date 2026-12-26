@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -27,8 +28,8 @@ def _install(
     )
 
 
-def _ids(masks: str) -> list[str]:
-    return [plugin.id for plugin in registry.select(masks)]
+def _ids(*ids: str) -> list[str]:
+    return [plugin.id for plugin in registry.select(ids)]
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(
@@ -37,48 +38,24 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
     """A broken package cannot hurt a run that does not select it."""
     module = _install(tmp_path, monkeypatch, "acme.probe", "raise RuntimeError('imported')\n")
     assert "acme.probe" in registry.available()
-    assert _ids("") == []
+    assert _ids() == []
     assert module not in sys.modules
 
 
 def test_a_selected_plugin_loads_in_id_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The chosen plugins load ordered by id, whatever the order of the masks."""
+    """The chosen plugins load ordered by id, whatever the order of the ids."""
     _install(tmp_path, monkeypatch, "acme.probe")
     _install(tmp_path, monkeypatch, "acme.first")
-    assert _ids("acme.probe,acme.first") == ["acme.first", "acme.probe"]
-    assert _ids("acme.probe,nothing.like.this") == ["acme.probe"]
+    assert _ids("acme.probe", "acme.first", "acme.probe") == ["acme.first", "acme.probe"]
 
 
-@pytest.mark.parametrize(
-    "masks",
-    [
-        "core.*",
-        "acme.*,core.graph",
-        "-core.schedule",
-        "core",
-        "core.sizes",
-        "core*",
-        "?ore",
-        "[c]ore",
-        "-core*",
-    ],
-)
-def test_a_mask_that_names_the_core_is_a_usage_error(masks: str) -> None:
-    """The core always runs; a core mask or glob would look as if it changed something."""
-    with pytest.raises(
-        UsageError, match=r"matches only ids reserved for the core \(core, core\.\*\);"
-    ):
-        _ids(masks)
-
-
-@pytest.mark.parametrize(("masks", "chosen"), [("*", ["clang"]), ("c*", ["clang"]), ("*,-c*", [])])
-def test_a_glob_that_also_matches_plugins_outside_the_core_chooses_only_those(
-    masks: str, chosen: list[str]
-) -> None:
-    """``*`` chooses every plugin outside the core, as it cannot mean the core."""
-    assert _ids(masks) == chosen
+@pytest.mark.parametrize("plugin_id", ["acme.later", "core.schedule", "core", "cla*"])
+def test_an_id_that_is_not_an_installed_plugin_is_a_usage_error(plugin_id: str) -> None:
+    """The message names the id and lists what is installed; nothing is guessed or globbed."""
+    with pytest.raises(UsageError, match=rf"--plugin {re.escape(plugin_id)}: .*installed: clang"):
+        _ids("clang", plugin_id)
 
 
 def test_an_id_that_differs_from_the_entry_point_name_is_refused(
@@ -121,7 +98,7 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
     second.mkdir()
     (second / "METADATA").write_text("Metadata-Version: 2.1\nName: two\nVersion: 1.0\n")
     (second / "entry_points.txt").write_text(f"[longpole.plugins]\nacme.probe = {module}:PLUGIN\n")
-    assert _ids("") == []
+    assert _ids() == []
     with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
         _ids("acme.probe")
 
@@ -178,15 +155,6 @@ def test_a_plugin_module_that_exits_on_import_is_refused(
     _install(tmp_path, monkeypatch, "acme.probe", "raise SystemExit(2)\n")
     with pytest.raises(PluginError, match=r"acme\.probe.*cannot be imported.*SystemExit"):
         _ids("acme.probe")
-
-
-def test_a_mask_that_matches_nothing_gets_a_debug_line(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """Not an error, since one mask may serve several longpole versions; but visible."""
-    with caplog.at_level(logging.DEBUG, logger="longpole"):
-        assert _ids("acme.later") == []
-    assert "--plugins acme.later matches no known plugin" in normalize(caplog.text)
 
 
 @pytest.mark.parametrize(

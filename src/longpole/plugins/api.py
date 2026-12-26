@@ -406,7 +406,7 @@ class EnrichContext:
 
 
 class Plugin(Protocol):
-    """A part of longpole that a ``--plugins`` value can choose.
+    """A part of longpole that ``--plugin`` can choose.
 
     ``id`` names the plugin. ``api_version`` is the plugin API the plugin was
     written for. ``report`` calls ``enrich`` after the graph of the core and

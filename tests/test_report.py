@@ -302,7 +302,16 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
         install_plugin(site, monkeypatch, plugin_id=plugin_id, source=source)
     store = _store(tmp_path)
     path = tmp_path / "report.db"
-    code, out, err = _report(capsys, store.root, "--plugins=acme.*", "--output", str(path))
+    code, out, err = _report(
+        capsys,
+        store.root,
+        "--plugin=acme.probe",
+        "--plugin=acme.boom",
+        "--plugin=acme.exits",
+        "--plugin=acme.sloppy",
+        "--output",
+        str(path),
+    )
     assert (code, out) == (1, f"{path}\n")
     err = normalize(err)
     assert "longpole: acme.boom failed: RuntimeError: boom" in err
@@ -365,7 +374,14 @@ def test_a_chosen_plugin_without_an_enrich_method_stops_the_report(
     install_plugin(site, monkeypatch, plugin_id="acme.bare", source=bare + "PLUGIN = Bare()\n")
     store = _store(tmp_path)
     path = tmp_path / "report.db"
-    code, out, err = _report(capsys, store.root, "--plugins=acme.*", "--output", str(path))
+    code, out, err = _report(
+        capsys,
+        store.root,
+        "--plugin=acme.probe",
+        "--plugin=acme.bare",
+        "--output",
+        str(path),
+    )
     assert (code, out) == (1, "")
     assert "plugin acme.bare has no enrich method" in normalize(err)
     assert not path.exists()
@@ -378,7 +394,7 @@ def test_plugin_warnings_are_warnings_of_the_report_with_their_plugin(
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=_PROBE)
     store = _store(tmp_path)
     path = tmp_path / "report.db"
-    code, _, err = _report(capsys, store.root, "--plugins=acme.probe", "--output", str(path))
+    code, _, err = _report(capsys, store.root, "--plugin=acme.probe", "--output", str(path))
     assert code == 0
     found = _one(
         path,
@@ -420,7 +436,7 @@ def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.careful", source=_CAREFUL)
     store = _store(tmp_path)
     path = tmp_path / "report.db"
-    code, _, _ = _report(capsys, store.root, "--plugins=acme.careful", "--output", str(path))
+    code, _, _ = _report(capsys, store.root, "--plugin=acme.careful", "--output", str(path))
     assert code == 0
     with _opened(path) as conn:
         status = rows(conn, "SELECT status, message FROM plugins")
@@ -445,20 +461,30 @@ def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
 def test_the_core_needs_no_plugin_and_none_runs_unless_chosen(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """--plugins is empty by default: an installed plugin waits to be chosen, the core runs whole.
+    """No plugin is chosen by default: an installed plugin waits to be chosen, the core runs whole.
 
     The installed plugin fails, so had it run, the exit code would be 1.
     """
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.loud", source=_LOUD)
     store = _store(tmp_path)
     path = tmp_path / "report.db"
-    for args in ((), ("--plugins=acme.none",)):
-        code, _, err = _report(capsys, store.root, *args, "--output", str(path))
-        assert code == 0, err
-        with _opened(path) as conn:
-            assert rows(conn, "SELECT COUNT(*) FROM plugins") == [(0,)]
-            edge_types = rows(conn, "SELECT DISTINCT type FROM edges ORDER BY type")
-        assert ("waited_for",) in edge_types and ("reads",) in edge_types
+    code, _, err = _report(capsys, store.root, "--output", str(path))
+    assert code == 0, err
+    with _opened(path) as conn:
+        assert rows(conn, "SELECT COUNT(*) FROM plugins") == [(0,)]
+        edge_types = rows(conn, "SELECT DISTINCT type FROM edges ORDER BY type")
+    assert ("waited_for",) in edge_types and ("reads",) in edge_types
+
+
+def test_an_unknown_plugin_id_stops_report_before_it_writes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A typo is an error that lists the installed plugins, not a report without the plugin."""
+    path = tmp_path / "report.db"
+    store = _store(tmp_path)
+    code, out, err = _report(capsys, store.root, "--plugin", "clnag", "--output", str(path))
+    assert (code, out, path.exists()) == (1, "", False)
+    assert "--plugin clnag: not an installed plugin; installed: clang" in normalize(err)
 
 
 def test_clang_runs_in_report_and_says_how_to_get_traces(
@@ -467,7 +493,7 @@ def test_clang_runs_in_report_and_says_how_to_get_traces(
     """The sample pass has no compile traces, so clang ends ok with its hint."""
     store = _store(tmp_path)
     path = tmp_path / "report.db"
-    code, _, err = _report(capsys, store.root, "--plugins", "clang", "--output", str(path))
+    code, _, err = _report(capsys, store.root, "--plugin", "clang", "--output", str(path))
     assert code == 0, err
     assert "clang: no compile traces: pass -ftime-trace to Clang" in normalize(err)
     assert _one(path, "SELECT status, message FROM plugins WHERE name = 'clang'") == ("ok", None)
@@ -513,7 +539,7 @@ def test_a_report_keeps_the_rules_its_writers_guarantee(
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=_PROBE)
     store = _store(tmp_path)
     path = tmp_path / "report.db"
-    assert _report(capsys, store.root, "--plugins=acme.probe", "--output", str(path))[0] == 0
+    assert _report(capsys, store.root, "--plugin=acme.probe", "--output", str(path))[0] == 0
     with _opened(path) as conn:
         present = rows(
             conn,

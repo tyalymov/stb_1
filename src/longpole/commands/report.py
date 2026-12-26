@@ -15,9 +15,6 @@ A store without a build still gets a report: ``meta.build`` is NULL and a
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
-
-from cyclopts import Parameter
 
 from longpole import records
 from longpole.output import stderr, stdout
@@ -25,25 +22,13 @@ from longpole.pipeline import write_report
 from longpole.plugins import registry
 from longpole.store import Store
 
-PluginMasks = Annotated[
-    str,
-    Parameter(
-        name="--plugins",
-        help=(
-            "plugins to run besides the core, comma-separated glob masks; -mask excludes "
-            "(default: none); write --plugins=MASKS when the list starts with -"
-        ),
-    ),
-]
-"""``--plugins MASKS``; see :mod:`longpole.plugins.masks` for how the masks are read."""
-
 
 def report(
     store: Path,
     /,
     *,
     build: str = "latest",
-    plugins: PluginMasks = "",
+    plugin: tuple[str, ...] = (),
     output: Path = Path("report.db"),
 ) -> int:
     """Build the report database of a build and print its path.
@@ -61,11 +46,11 @@ def report(
         store: Store to read the build from.
         build: Build to report: latest (the default), latest~N, label:<name>, its id
             or a prefix of its UTC start.
-        plugins: Plugins to run besides the core, as comma-separated glob masks.
+        plugin: Plugin to run besides the core; may be repeated.
         output: Report file to write, replaced if it exists (default: ./report.db).
 
     Raises:
-        UsageError: A mask is malformed or names the core.
+        UsageError: ``--plugin`` names a plugin that is not installed.
         UnknownReferenceError: ``--build`` names no single build.
         PluginError: A selected plugin cannot be loaded; nothing is written.
         SnippetFormatError: A snippet of the build's operations cannot be read;
@@ -73,7 +58,7 @@ def report(
         StoreFormatError: A manifest of the build's operations is malformed.
         OSError: The report cannot be written.
     """
-    chosen = registry.select(plugins)
+    chosen = registry.select(plugin)
     where = Store(store)
     run = records.load(where, where.find_build(build))
     statuses = write_report(run, chosen, output)

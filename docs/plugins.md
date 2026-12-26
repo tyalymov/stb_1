@@ -54,7 +54,7 @@ Rules:
   is ignored, with a warning.
 - An entry point whose name is not a valid id is ignored, with a warning.
 - If two packages claim one id, longpole refuses to load it. This matters
-  only when a mask selects that id.
+  only when `--plugin` selects that id.
 - A plugin must not import another plugin.
 
 Install the package into the environment that holds longpole. For example:
@@ -66,13 +66,9 @@ $ pipx inject longpole acme-longpole
 
 ## Select plugins
 
-`report` takes `--plugins`, a list of glob masks. The README says how
-longpole reads the masks and which masks it refuses
-([README.md](../README.md#plugins)). The default selects no plugin. Masks
-choose only among plugins outside the core.
-
-A mask that matches no installed plugin is not an error. longpole imports
-only the plugins that a mask selects. A package that is installed and not
+`report` takes `--plugin ID`, once for each plugin to run
+([README.md](../README.md#plugins)). The default selects no plugin. longpole
+imports only the selected plugins, so a package that is installed and not
 selected costs nothing.
 
 ## When a plugin runs
@@ -202,7 +198,7 @@ Here the plugin `acme.bad` adds a `reads` edge from `hdr.h` to the compile of
 `main.c` in the `codegen` test project, with no facts in its reason:
 
 ```console
-$ longpole report build/.longpole --plugins acme.bad
+$ longpole report build/.longpole --plugin acme.bad
 report.db
 longpole: acme.bad failed: PluginError: plugin acme.bad: add_edge('reads', 8, 2) was refused: its reason is a Reason with at least one fact
 ```
@@ -229,7 +225,7 @@ stops, leaves no report and exits with 1.
 
 These errors stop the whole command before any plugin runs:
 
-- a mask that names the core ([README.md](../README.md#plugins));
+- an id that is not an installed plugin;
 - a plugin that cannot be imported;
 - a wrong `api_version` or a missing attribute;
 - no `enrich` method;
@@ -285,7 +281,7 @@ Register it as `"acme.slow" = "acme_longpole:PLUGIN"`, install the package, and
 select it:
 
 ```console
-$ longpole report build/.longpole --plugins acme.slow
+$ longpole report build/.longpole --plugin acme.slow
 ```
 
 The test `tests/test_plugin_guide.py` runs this code, so the example stays

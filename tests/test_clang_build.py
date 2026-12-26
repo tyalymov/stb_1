@@ -91,7 +91,7 @@ def _build(
     project.build()
     report = tmp_path / "report.db"
     capsys.readouterr()
-    code = main(["report", str(store), "--plugins=clang", "--output", str(report)])
+    code = main(["report", str(store), "--plugin=clang", "--output", str(report)])
     assert code == 0, capsys.readouterr().err
     return Built(report=report)
 

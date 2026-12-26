@@ -2,8 +2,7 @@
 
 The example in ``docs/plugins.md`` installs, runs through ``report``, and
 writes its ``ext`` and notes. Every message the guide quotes is the one
-longpole gives, and so is the message for a mask that names the core, which
-the README quotes.
+longpole gives,.
 """
 
 from __future__ import annotations
@@ -30,8 +29,7 @@ from tests.support.text import normalize
 
 DOCS = Path(__file__).parent.parent / "docs"
 GUIDE = DOCS / "plugins.md"
-README = DOCS.parent / "README.md"
-SELECTION = "--plugins=acme.slow"
+SELECTION = "--plugin=acme.slow"
 
 
 def _quoted(message: str, page: Path = GUIDE) -> str:
@@ -91,7 +89,7 @@ def test_the_guides_example_writes_ext_and_a_note(
 ) -> None:
     """Every compile gets its time in ext; only the one over the limit gets a note."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
-    plugins = registry.select("acme.slow")
+    plugins = registry.select(["acme.slow"])
     run = run_of(
         command("build:1", "compile", duration=30, target="a", source="a.c", outputs=("a.o",)),
         command("build:2", "compile", duration=5, target="a", source="b.c", outputs=("b.o",)),
@@ -104,19 +102,6 @@ def test_the_guides_example_writes_ext_and_a_note(
         "SELECT group_concat(n.key || ' ' || COALESCE(n.note, '-') || ' ' || x.data, '; ')"
         " FROM nodes n JOIN ext x ON x.node_id = n.id",
     ) == ('compile:a::@1:source:a.c over 20 ms {"ms": 30}; compile:a::@1:source:b.c - {"ms": 5}',)
-
-
-def test_a_mask_that_names_the_core_is_refused_with_the_readmes_message(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """``core.*`` chooses nothing outside the core, so report stops before it reads the store."""
-    store = _store(tmp_path)
-    assert main(["report", str(store.root), "--plugins", "core.*,clang"]) == 1
-    message = (
-        "--plugins 'core.*,clang': mask 'core.*' matches only ids reserved for the core "
-        "(core, core.*); --plugins chooses only plugins outside the core"
-    )
-    assert f"ERROR: {_quoted(message, README)}" in normalize(capsys.readouterr().err)
 
 
 def test_a_wait_from_a_plugin_is_refused_with_the_guides_message(tmp_path: Path) -> None:

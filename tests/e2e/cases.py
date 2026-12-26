@@ -11,7 +11,7 @@ The other keys are single values:
     build = ["--config", "Release"]      # extra `cmake --build` arguments for build, not clean
     launcher = "ccache"                  # a tool on PATH run after the sleep
     label = "clang-plugin"               # tells apart runs with the same axes
-    plugins = "clang"                    # `longpole report --plugins`
+    plugins = "clang"                    # `longpole report --plugin`
     queries = ["meta", "readers"]        # what the run asks report.db, in this order
     expected = "expected/{generator}.txt"  # the expected answers to the queries
     [sleep]                              # top level only: ms per output file name
@@ -108,7 +108,7 @@ class Combination:
         build: Extra arguments for the build step.
         launcher: A compiler launcher found on ``PATH``, such as ``ccache``,
             that runs the compiles after the sleeping launcher; ``None`` for none.
-        plugins: The ``--plugins`` value of ``longpole report``; empty for none.
+        plugins: The ``--plugin`` value of ``longpole report``; empty for none.
         sleep: Milliseconds the launcher sleeps per output file name.
         queries: What the run asks ``report.db``, in order; never empty.
         expected: Expected normalized answers to the queries.

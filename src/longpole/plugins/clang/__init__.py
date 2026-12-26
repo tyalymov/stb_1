@@ -1,6 +1,6 @@
 """The ``clang`` plugin: where Clang spends its compile time, from ``-ftime-trace``.
 
-It is off by default: select it with ``longpole report --plugins clang``.
+It is off by default: select it with ``longpole report --plugin clang``.
 CMake stores the trace of a compile only when the project passes
 ``-ftime-trace`` to Clang and CMake is 4.4 or newer; see
 ``docs/cmake-behaviors.md``.
@@ -32,7 +32,7 @@ configured in /tmp/lp-g0/build with clang-19 and ``-ftime-trace
 -ftime-trace-granularity=0`` in ``CMAKE_C_FLAGS``, so that the trace keeps
 every event, built, then reported with:
 
-    longpole report store --plugins clang
+    longpole report store --plugin clang
 
 The core makes the compile ``build:3`` the action
 ``compile:uses_hdr::@6890427a1f51a3e7e1df:source:main.c`` (``compile:...main.c``

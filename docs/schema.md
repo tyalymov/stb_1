@@ -423,7 +423,7 @@ The examples ran on the report of a small project. Its library `util`
 compiles `util.cpp`, its program `app` compiles `main.cpp` and links `util`,
 both sources include `include/common.hpp`, and the test `app_runs` runs
 `app`. The build used Clang with `-ftime-trace -ftime-trace-granularity=0`,
-and the report ran with `--plugins clang`. The directory
+and the report ran with `--plugin clang`. The directory
 [`tests/e2e/queries`](../tests/e2e/queries) has more queries, and the
 expected files of the test projects hold their answers.
 

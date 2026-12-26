@@ -165,7 +165,7 @@ file. The options:
 | Option | Meaning | Default |
 |--------|---------|---------|
 | `--build` | The build to report: `latest`, `latest~N`, `label:<name>`, its id or a prefix of its UTC start, such as `2026-12-20_19-46`. | `latest` |
-| `--plugins` | Plugins to run besides the core, as comma-separated glob masks (see [Plugins](#plugins)). | none |
+| `--plugin` | A plugin to run besides the core, by id; repeat it for several (see [Plugins](#plugins)). | none |
 | `--output` | The report file. An existing file is replaced. | `./report.db` |
 
 The report is written under a temporary name and renamed into place when it
@@ -252,29 +252,18 @@ of the core and before the waits. What ships with longpole:
 | Part | What it does | How it runs |
 |------|--------------|-------------|
 | core | write the facts and the execution graph, then add the waits | always, in `report` |
-| `clang` | adds the headers each compile read, from Clang's `-ftime-trace` | when selected: `--plugins clang` |
+| `clang` | adds the headers each compile read, from Clang's `-ftime-trace` | when selected: `--plugin clang` |
 
-`report` takes `--plugins`, a comma-separated list of glob masks. The
-default is empty: no plugin runs, only the core. The masks are read left to
-right: a mask adds the plugins it matches, and `-mask` removes the ones it
-matches from what was added so far. Write `--plugins=MASKS` when the list
-starts with `-`. `report` runs the `enrich` hook of each selected plugin.
-When a plugin fails, the report is still written without what the plugin
-added, its row in the `plugins` table says why, and the command exits with
-1 ([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
+`report` takes `--plugin ID`, once for each plugin to run. With none, only the
+core runs. longpole refuses an id that is not installed, and it runs the
+`enrich` hook of each selected plugin. When a plugin fails, the report is
+still written without what the plugin added, its row in the `plugins` table
+says why, and the command exits with 1
+([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
 
 ```sh
-longpole report build/.longpole --plugins clang                 # the core and clang
-longpole report build/.longpole --plugins "acme.*,-acme.slow"   # every acme plugin but one
-```
-
-longpole refuses an empty mask (`a,,b`, a trailing comma or a lone `-`) and
-a mask with a `"` or a space inside it. Masks choose only among plugins
-outside the core, so a mask that names the core is refused too:
-
-```
-$ longpole report build/.longpole --plugins "core.*,clang"
-ERROR: --plugins 'core.*,clang': mask 'core.*' matches only ids reserved for the core (core, core.*); --plugins chooses only plugins outside the core
+longpole report build/.longpole --plugin clang                       # the core and clang
+longpole report build/.longpole --plugin clang --plugin acme.slow    # and a plugin of a package
 ```
 
 The `clang` plugin needs CMake 4.4 or newer and
@@ -282,7 +271,7 @@ The `clang` plugin needs CMake 4.4 or newer and
 describes it.
 
 A package can add plugins. It registers them in the entry point group
-`longpole.plugins`, and longpole imports a plugin only when a mask selects
+`longpole.plugins`, and longpole imports a plugin only when `--plugin` selects
 it. [docs/plugins.md](docs/plugins.md) says how to write one.
 
 ## The store

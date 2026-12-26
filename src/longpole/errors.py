@@ -14,7 +14,7 @@ class LongpoleError(Exception):
 
 
 class UsageError(LongpoleError):
-    """The arguments parsed but make no sense together, e.g. an empty mask in ``--plugins``."""
+    """The arguments parsed but make no sense together, e.g. an unknown ``--plugin``."""
 
 
 class IndexFormatError(LongpoleError):

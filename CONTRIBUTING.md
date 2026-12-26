@@ -226,12 +226,12 @@ These are the rules for plugins in this repository.
   When a core step changes what it adds, change its rows in the tables of
   `docs/graph.md` too.
 - No plugin runs by default. `clang` ships with longpole and runs only
-  when a mask selects it. The ids `core` and `core.*` are reserved for
+  when `--plugin` selects it. The ids `core` and `core.*` are reserved for
   longpole itself; the registry ignores an installed package that claims
   one.
 - A plugin in this repository, like `clang`, is a package
   under `src/longpole/plugins/`. It is registered in the entry points of
-  `pyproject.toml` and chosen by a mask.
+  `pyproject.toml` and chosen by `--plugin`.
 - A plugin talks to longpole only through its `EnrichContext`
   (`src/longpole/plugins/api.py`). It reads with SQL through `rows` and
   writes through the methods of the context, which record it as the author
@@ -240,7 +240,7 @@ These are the rules for plugins in this repository.
   plugin never imports another plugin.
 - A plugin runs inside a savepoint. When it fails, everything it wrote is
   rolled back, and its row in `plugins` says why.
-- longpole imports a plugin only when a mask selects it, so an installed
+- longpole imports a plugin only when `--plugin` selects it, so an installed
   package that is broken cannot hurt a report that does not select it.
   Keep it that way: nothing outside `plugins/registry.py` imports a plugin
   module. `tests/test_registry.py` and `tests/test_clang_plugin.py` check

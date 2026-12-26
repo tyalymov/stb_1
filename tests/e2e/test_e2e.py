@@ -246,7 +246,7 @@ def _compiler_options(tools: Tools, layout: Layout, launcher: str | None) -> lis
 
 def _answers(combination: Combination, layout: Layout, capsys: pytest.CaptureFixture[str]) -> str:
     """Write ``report.db`` and ask it the case's queries: one ``-- <name>`` block of CSV each."""
-    plugins = ["--plugins", combination.plugins] if combination.plugins else []
+    plugins = ["--plugin", combination.plugins] if combination.plugins else []
     capsys.readouterr()
     code = main(["report", str(layout.store), "--output", str(layout.report), *plugins])
     if code != 0:

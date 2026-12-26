@@ -19,7 +19,7 @@ you select it.
 3. Select `clang` in `report`:
 
    ```console
-   $ longpole report build/.longpole --plugins clang
+   $ longpole report build/.longpole --plugin clang
    ```
 
 `report` calls its `enrich` hook

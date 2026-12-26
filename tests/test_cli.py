@@ -54,7 +54,7 @@ def test_command_help_lists_its_own_arguments(capsys: pytest.CaptureFixture[str]
     out = normalize(capsys.readouterr().out)
     assert "Usage: longpole report" in out
     assert "--build STR" in out
-    assert "--plugins STR" in out
+    assert "--plugin STR" in out
 
 
 def test_a_command_with_actions_lists_them(capsys: pytest.CaptureFixture[str]) -> None:
