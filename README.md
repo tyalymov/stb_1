@@ -3,13 +3,14 @@
 Find the long pole in your CMake build.
 
 CMake 4.3 and later can record every step of a build: each configure,
-compile, link, custom command and test. For each step it records the command
-line, the duration, the exit status and the size of what it wrote. longpole turns that recording on
-with a CMake module and stores what CMake delivers. Then it writes a report
-of one build: a SQLite file with the facts CMake recorded and the graph of
-what waited for what. You ask the report with SQL: the chain of steps that
-gated the build, the slowest translation units and targets, who reads a
-header. Your build does not change. There is no wrapper around it.
+compile, link, custom command and test. For each step it records the
+command line, the duration, the exit status and the size of what it wrote.
+The longpole CMake module turns that recording on, and longpole stores what
+CMake delivers. Then it writes a report of one build: a SQLite file with the
+facts CMake recorded and the graph of what waited for what. You ask the
+report with SQL: the chain of steps that gated the build, the slowest
+translation units and targets, who reads a header. Your build does not
+change. There is no wrapper around it.
 
 It works through CMake's instrumentation API. CMake calls `longpole capture`
 after each configure, build, install and test run. The callback copies what
@@ -154,11 +155,12 @@ $ longpole report build/.longpole
 report.db
 ```
 
-`report` takes the newest build in the store, the configure that generated
-its build system, which supplies the target graph, and the test run and
-install that followed the build. It writes the facts, the execution graph,
-what the selected plugins add and the waits into one SQLite file. The
-options:
+`report` takes the newest build in the store. It also takes the configure
+that generated its build system, which supplies the target graph, and the
+test run and install that followed the build
+([docs/graph.md](docs/graph.md#which-operations)). It writes the facts, the
+execution graph, what the selected plugins add and the waits into one SQLite
+file. The options:
 
 | Option | Meaning | Default |
 |--------|---------|---------|
@@ -243,9 +245,8 @@ use of the cores and every other total are queries over the graph.
 
 ## Plugins
 
-The core of longpole always runs. In `longpole report` it writes the facts
-of a build and the execution graph into `report.db`, and adds the waits.
-Plugins add to the graph in between. What ships with longpole:
+Plugins add to the graph that `report` builds. They run after the graph
+of the core and before the waits. What ships with longpole:
 
 | Part | What it does | How it runs |
 |------|--------------|-------------|
@@ -275,11 +276,9 @@ $ longpole report build/.longpole --plugins "core.*,clang"
 ERROR: --plugins 'core.*,clang': mask 'core.*' matches only ids reserved for the core (core, core.*); --plugins chooses only plugins outside the core
 ```
 
-The `clang` plugin is installed with longpole and off by default. It reads
-the `-ftime-trace` files of Clang and adds the headers each compile read to
-the graph in `report.db`. So a compile waits for the command that wrote a
-header it read. It needs CMake 4.4 or newer and `-DCMAKE_CXX_FLAGS=-ftime-trace`. See
-[docs/plugins/clang.md](docs/plugins/clang.md).
+The `clang` plugin needs CMake 4.4 or newer and
+`-DCMAKE_CXX_FLAGS=-ftime-trace`; [docs/plugins/clang.md](docs/plugins/clang.md)
+describes it.
 
 A package can add plugins. It registers them in the entry point group
 `longpole.plugins`, and longpole imports a plugin only when a mask selects
@@ -300,48 +299,29 @@ $ longpole store build/.longpole
 Labels follow the snippet count. `--output-format json` gives the same
 listing to a program, which can filter it by label.
 
-The store grows with every build, and only `longpole store prune` deletes
-from it. Nothing prunes on its own. Without options, prune keeps the store
-at a sane size. It deletes the keys that had no operation for 30 days, and
-in every other key it keeps the 20 newest builds. A key is one build tree
-with one configuration. A CI runner that rebuilds one tree adds builds to
-one key, and a developer who switches branches adds keys; the two rules
-cover both.
-
-| Option | Meaning | Default |
-|--------|---------|---------|
-| `--keep-builds N` | In every key, keep the N newest builds. | `20` |
-| `--older-than AGE` | Delete the keys whose newest operation is older than AGE, such as `90d`, `12h` or `30m`. | `30d` |
-| `--build REF` | Delete this build: `latest`, `latest~N`, `label:<name>`, its id or a prefix of its UTC start; may be repeated. | none |
-| `--key REF` | Delete this whole key: `latest`, `latest~N` or a prefix of it; may be repeated. | none |
-| `--output-format` | `text`, or `json` for a program. | `text` |
-
-The rules add up: prune deletes everything that any rule names. So
-`--build X` alone deletes build X and also applies the default age and count
-rules. A build goes with the test runs and installs that started after it
-and before the next build of its key. Configures stay. Prune prints each
-path it deleted:
+Only `longpole store prune` deletes from the store. Without options it
+deletes the keys with no operation in the last 30 days (`--older-than`),
+and in every other key it keeps the 20 newest builds (`--keep-builds`).
+`--build` and `--key` delete what they name. The rules add up, so
+`--build X` also applies the defaults. Prune prints each path it deleted:
 
 ```console
 $ longpole store prune build/.longpole --build latest
 2026-12-26_09-35-19.0631_182231/build/2026-12-26_09-35-19.740
 ```
 
-A folder that cannot be deleted, or a key with a `.staging-*` folder, is
-named on standard error and makes the exit code 1. A capture writes into
-that folder, and a killed one leaves it behind: remove it when no capture
-runs.
+[docs/store-format.md](docs/store-format.md#pruning) describes every rule
+and what goes with a build.
 
 The store holds the files CMake wrote, unchanged and sorted by configure.
 These are the snippets of each configure, build, test run and install, and
 the compile traces CMake 4.4 and later copy. A configure adds its content
-file and the File API reply the target graph comes from. Next to
-them are the list of the tree's tests (from `ctest`) and a manifest per
-operation. The manifest holds what is only knowable at capture time: the
-hook, the machine, your labels and warnings about files that could not be
-copied. The callback
-copies and stops. Parsing happens later, in `report`, which puts the
-warnings of `capture` into the report. The layout is described in
+file and the File API reply the target graph comes from. Next to them are
+the list of the tree's tests (from `ctest`) and a manifest per operation.
+The manifest holds what is only knowable at capture time: the hook, the
+machine, your labels and warnings about files that could not be copied.
+The callback copies and stops. Parsing happens later, in `report`, which
+puts the warnings of `capture` into the report. The layout is described in
 [docs/store-format.md](docs/store-format.md), and
 [docs/graph.md](docs/graph.md) describes the graph the core builds.
 

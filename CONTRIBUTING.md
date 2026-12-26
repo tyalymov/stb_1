@@ -141,13 +141,13 @@ The rules behind that shape:
   `Args:` section of its docstring is the help text, and the docstring's
   first paragraphs are the command's description. A command with actions of
   its own (`store prune`) is a cyclopts `App` whose default
-  function handles the bare command. An option that several actions of
-  one command share, such as `--output-format` of `store` and
-  `store prune`, is an `Annotated` alias in that command's file, so its
-  name and help text are written once. There is no shared
-  configuration object and no implicit input: a command gets everything it
-  needs as parameters, and does not read environment variables or the
-  working directory to fill one in. Every command that reads a store takes
+  function handles the bare command. Several actions of one command can
+  share an option, such as `--output-format` of `store` and `store prune`.
+  Such an option is an `Annotated` alias in that command's file, so its
+  name and help text are written once. There is no shared configuration
+  object and no implicit input. A command gets everything it needs as
+  parameters. It does not read environment variables or the working
+  directory to fill one in. Every command that reads a store takes
   it as its first argument. `cli.py` registers the commands on the
   module-level `app`.
 - A value the user must give is a positional argument without a default.
@@ -163,7 +163,7 @@ The rules behind that shape:
   command that wants another code returns it.
 - The module docstring of an entry module is the `--help` output, verbatim.
   A test compares the two, with the help rendered at a fixed width so the
-  text does not depend on the terminal; `scripts/sync-cli-help.py`
+  text does not depend on the terminal. `scripts/sync-cli-help.py`
   regenerates the docstring after a help string changes. When a command or
   an option changes, update `README.md` too.
 
@@ -171,7 +171,7 @@ The rules behind that shape:
 
 Use the standard `logging` module with one logger per module
 (`log = logging.getLogger(__name__)`). `main` puts one stderr handler on the
-`longpole` logger and the launcher sets its level from `--log-level`; all
+`longpole` logger and the launcher sets its level from `--log-level`. All
 log output goes to stderr. Standard output carries only
 the result of the command (tables, JSON) because tests and pipes parse it.
 The output layer is `longpole/output.py`: `output.stdout(text)` for
@@ -304,7 +304,8 @@ Helpers in `tests/support/`:
 - `tools.py`: `require_tool`, which finds a tool on `PATH` and skips or fails
   the test when it is missing.
 - `captures.py`: a fake build tree and the CMake files of an index, stored
-  through the real callback code; `sample_pass` records a whole pass.
+  through the real callback code. `sample_pass` records one index of each
+  kind it is given, ten seconds apart.
 - `runs.py`: hand-made runs for tests of the facts, the core and the
   plugins, and `sample_run`, a small chain build with its sessions.
 - `database.py`: a report database made from a run, with the facts
@@ -377,7 +378,7 @@ expected = "expected/{generator}.txt"
 Keys at the top level are defaults for every `[[run]]`. In a run,
 `cmake`, `generator` and `compiler` are axes. An axis with a list expands
 to one combination per value. `queries` names what each combination asks
-`report.db`, and `expected` names the file of its expected answers, as a
+`report.db`. `expected` names the file of its expected answers, as a
 template relative to the project. A name in `queries` is the project's own
 `[query.<name>]`, or else `tests/e2e/queries/<name>.sql`. Several combinations
 may share one file. The docstring of `tests/e2e/cases.py` lists every key.
@@ -398,10 +399,11 @@ only 100 ms apart. The tests of `with_tests` sleep 0.1, 0.3, 0.5 and
 0.2 s, and some custom commands of `chain` and `fanout` are 0.1 s apart.
 They held in every measured run. If one of them flakes, make the gaps
 wider or mask the value. Never lower the number of workers.
-The queries select no times, sizes or versions. `tests/e2e/normalize.py`
-then replaces the two things that still change from run to run with
-placeholders: the paths of the temp directory and the tools, and the File
-API hashes in action keys. Its docstring lists the rules and why they are
+
+The queries select no times, sizes or versions. Two things still change from
+run to run, and `tests/e2e/normalize.py` replaces them with placeholders.
+They are the paths of the temp directory and the tools, and the File API
+hashes in action keys. Its docstring lists the rules and why they are
 there.
 
 ### Updating expected files

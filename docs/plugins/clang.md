@@ -42,8 +42,8 @@ The plugin opens the trace the store keeps for each compile command
   is the compile's own source gets no edge, because the core already has that
   read as `explicit`. When a plugin that ran before has already added a
   `reads` edge for the pair, that edge stays as it is, without clang's times.
-- the `ext` entry `clang` on each of those edges: `us`, `self_us` and `count`.
-- the `ext` entry `clang` on each compile action: `compiler_us`, `frontend_us`,
+- The `ext` entry `clang` on each of those edges: `us`, `self_us` and `count`.
+- The `ext` entry `clang` on each compile action: `compiler_us`, `frontend_us`,
   `backend_us`, `headers_us`, the number of `headers`, and every phase
   (`phases`: `name`, `us`, `count`). A total the trace lacks is `null`.
 
@@ -53,11 +53,11 @@ compile because of include guards.
 
 longpole treats the `ext` entries of `clang` as opaque JSON
 ([../plugins.md](../plugins.md#ext)); a client reads them with
-`json_extract`. All times in it are
-integer microseconds, as in the trace. `us` of a header is inclusive: it holds
-the time of the headers it includes, so the `us` of different headers must not
-be added up. `self_us` leaves out the headers a header includes directly, and
-does add up. `headers_us` is Clang's own total for includes (`Total Source`).
+`json_extract`. All times in them are integer microseconds, as in the trace.
+The `us` of a header is inclusive: it holds the time of the headers it
+includes, so the `us` of different headers must not be added up. The
+`self_us` of a header leaves out the headers it includes directly, and does
+add up. `headers_us` is Clang's own total for includes (`Total Source`).
 Clang leaves some includes out of it, so it need not equal the sum over the
 edges. The time of a header also varies from one trace to the next, so compare
 ranks and ratios, not exact numbers.
@@ -92,7 +92,7 @@ the default leaves no include of `hdr.h`, which takes a few microseconds.
 The wait then stays on the target rule, and the plugin warns that the
 traces hold no include events. Lower the value to see more headers.
 
-The hint needs include time in the traces. Some traces of a small project
+The warning needs include time in the traces. Some traces of a small project
 have no include total at all, and then the plugin adds no header and gives
 no warning. If a build with `-ftime-trace` shows no `discovered` reads,
 lower the value anyway.

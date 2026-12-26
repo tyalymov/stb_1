@@ -15,11 +15,12 @@ action wait for another, and so change the critical path. The `clang` plugin
 is a worked example that lives in this repository: see
 [plugins/clang.md](plugins/clang.md).
 
-The project is pre-alpha. The only API this page promises is what
-`longpole.plugins.api` defines (`EnrichContext`, `Reason`,
-`PLUGIN_API_VERSION`), the types it names (`RootedPath` and `PathRoots` in
-`longpole.paths`, `PluginError` and `QueryError` in `longpole.errors`), and
-the tables of `report.db` that a plugin reads. Everything else may change.
+The project is pre-alpha, and this page promises a small API. It promises
+what `longpole.plugins.api` defines: `EnrichContext`, `Reason` and
+`PLUGIN_API_VERSION`. It promises the types that module names: `RootedPath`
+and `PathRoots` in `longpole.paths`, `PluginError` and `QueryError` in
+`longpole.errors`. It also promises the tables of `report.db` that a plugin
+reads. Everything else may change.
 
 ## What a plugin is
 
@@ -54,6 +55,7 @@ Rules:
 - An entry point whose name is not a valid id is ignored, with a warning.
 - If two packages claim one id, longpole refuses to load it. This matters
   only when a mask selects that id.
+- A plugin must not import another plugin.
 
 Install the package into the environment that holds longpole. For example:
 
@@ -81,9 +83,10 @@ CMake calls `longpole capture` after each configure, build, install, workflow
 and ctest run, and it copies what CMake wrote into the store. That is core
 code, and no plugin runs there. Reading the stored files of a build and
 writing its facts into `report.db` is core code as well, so a plugin starts
-from the report. When a plugin needs to store something CMake does not write,
-such as Ninja's `.ninja_log` or the statistics of a distributed build, a
-capture hook may be added to the plugin API.
+from the report.
+
+Planned: a capture hook, for a plugin that needs to store what CMake does not
+write, such as Ninja's `.ninja_log`.
 
 ### Enrich
 
@@ -94,12 +97,9 @@ adds its own part. The waits come after the last plugin. So a plugin sees no
 `waited_for` edges, and the schedule takes the edges of every plugin into
 account when it adds them.
 
-Before the hook runs, `report` writes the row of the plugin in the table
-`plugins`, because the nodes and edges the plugin makes refer to it as
-their author. Until the hook ends, the row says `failed` with the message
-"did not finish". Then the row gets the real status, the time the hook
-took in `elapsed_ms` and, for a failure, the error. The report is renamed
-into place only when it is complete, so no reader sees the placeholder.
+The row of the plugin in the table `plugins` is written before the hook runs
+and gets its status when the hook ends
+([schema.md](schema.md#plugins-and-warnings)).
 
 The context reads the report:
 
@@ -148,9 +148,9 @@ one the context checks, the savepoint rolls back. The call then raises
 `PluginError` that names the call, and the report is as it was before the
 call. For example:
 
-- `add_action`: no commands, a command the report does not have or that an
-  action already has, commands of two sessions, a key that does not start
-  with the kind, or a kind or a key the schema refuses.
+- `add_action`: no commands, or a command the report does not have. A
+  command that an action already has, or commands of two sessions. A key
+  that does not start with the kind, or a kind or a key the schema refuses.
 - `add_resource`: a name that is taken, or a capacity under 1.
 - `file`: the path is not a `RootedPath`, or an `external` path is relative.
 - `target`: the report has no target with the File API id.
@@ -202,7 +202,7 @@ Here the plugin `acme.bad` adds a `reads` edge from `hdr.h` to the compile of
 `main.c` in the `codegen` test project, with no facts in its reason:
 
 ```console
-$ longpole report store --plugins acme.bad
+$ longpole report build/.longpole --plugins acme.bad
 report.db
 longpole: acme.bad failed: PluginError: plugin acme.bad: add_edge('reads', 8, 2) was refused: its reason is a Reason with at least one fact
 ```
@@ -235,10 +235,6 @@ These errors stop the whole command before any plugin runs:
 - no `enrich` method;
 - a class where an object belongs;
 - an `id` that is not the entry point name.
-
-## Imports
-
-A plugin must not import another plugin.
 
 ## A complete example
 

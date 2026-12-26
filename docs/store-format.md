@@ -29,8 +29,9 @@ lies in the store. Only `longpole store prune` deletes from the store
 Nothing is normalised at capture time. The callback runs while CMake is
 about to delete its data, so it sorts the snippets into operations, copies
 them unchanged and stops. `longpole report` parses them when it reads a
-build; [graph.md](graph.md) describes how it reads them and the graph the
-core builds.
+build. [graph.md](graph.md#which-operations) says which operations it reads
+with a build, and the rest of that page describes the graph the core
+builds.
 
 ## Names
 
@@ -77,11 +78,11 @@ the right key.
 
 These are left out, with a warning on standard error:
 
-- a snippet that no build, test run or install holds, such as the steps that
-  finished before an interrupted `cmake --build` on CMake 4.3 and 4.4, or the
-  steps of a plain `ninja` run when the next hook fires within about 50 ms
-  of ninja returning, before its `build` snippet is written
-  (`docs/cmake-behaviors.md`, row 22);
+- a snippet that no build, test run or install holds. Examples are the
+  steps that finished before an interrupted `cmake --build` on CMake 4.3
+  and 4.4. Others are the steps of a plain `ninja` run when the next hook
+  fires within about 50 ms of ninja returning, before its `build` snippet
+  is written (`docs/cmake-behaviors.md`, row 22);
 - every snippet of a tree that was configured before recording started: it
   names no content file, so there is no key. Configure the tree once more;
 - a configure whose generate step failed. CMake fires no hook for it, and its
@@ -131,7 +132,7 @@ One per operation, written last.
 | `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`, ...). A plain `ninja` build arrives with the next hook. |
 | `labels` | array of strings | What `LONGPOLE_LABELS` gave the callback. |
 | `host` | object or null | The index's `staticSystemInformation` as CMake wrote it: OS, host name, processor, `numberOfLogicalCPU`, memory. |
-| `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. In `other/`, also the roles this longpole does not know. In a build of a plain `ninja` or `make` run without a `compile`, `link` or `custom` snippet, a note that either nothing was out of date or the steps reached an earlier hook before the run's `build` snippet and were dropped there (`docs/cmake-behaviors.md`, row 22). `report` copies the warnings of the operations it reads into the report. |
+| `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. In `other/`, also the roles this longpole does not know. A build of a plain `ninja` or `make` run without a `compile`, `link` or `custom` snippet gets a note. Either nothing was out of date, or the steps reached an earlier hook before the run's `build` snippet and were dropped there (`docs/cmake-behaviors.md`, row 22). `report` copies the warnings of the operations it reads into the report. |
 
 ## The files of an operation
 
@@ -182,36 +183,26 @@ listing, so the build's is the complete one. When `ctest` cannot be found or
 fails, the file is absent and the manifest's `warnings` say why.
 
 A plain `ninja` or `make` build arrives with the hook of the next command, so
-it has no listing of its own. A reader takes the newest listing of the key
-taken at or before the build: the build's own, else that of the newest earlier
-build, else the configure's.
+it has no listing of its own. [graph.md](graph.md#targets-and-tests) says
+which listing `report` reads then.
 
 ## Order
 
 `longpole store` lists operations by start, and `latest` and `latest~N` count
-builds in that order. The configure is the exception: it comes first in its key. Its
-time is the end of its generate step, and a `cmake --build` that re-runs CMake
-starts before that, so by start alone the build would come before the
-configure it ran on. For this order, the configure takes the start of the first
-operation of its key.
-
-## Reading a pass
-
-`longpole report` reads one pass: a build and the `configure/` of its key.
-With them come the newest test run and install of the key that started after
-the build started and before the next build of the key started. The window
-opens at the build's start, not its end: a plain `ninja` build's snippet ends
-after the next command has started. A `ctest -N` run lists tests and runs
-none; it is passed over.
+builds in that order. The configure is the exception: it comes first in its
+key. Its time is the end of its generate step. A `cmake --build` that re-runs
+CMake starts before that, so by start alone the build would come before the
+configure it ran on. For this order, the configure takes the start of the
+first operation of its key.
 
 ## Pruning
 
 The store grows with every build. Nothing deletes from it on its own:
 deleting data is something a person or a script asks for, with
-`longpole store prune`. Without options, prune keeps the store at a sane
-size. It deletes the keys with no operation in the last 30 days, and in
-every other key it keeps the 20 newest builds. A key is one build tree
-with one configuration. A CI runner that rebuilds one tree adds builds to
+`longpole store prune`. Without options, prune keeps the store small. It
+deletes the keys with no operation in the last 30 days, and in every other
+key it keeps the 20 newest builds. A key is one build tree with one
+configuration. A CI runner that rebuilds one tree adds builds to
 one key, and a developer who switches branches adds keys, so prune needs
 both rules.
 

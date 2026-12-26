@@ -18,9 +18,9 @@ can learn the schema from the report itself (see
 
 ## Why SQLite
 
-A report used to be a JSON file. A graph of a large build has a million
-edges, and a client that wants one path through it had to read all of it.
-SQLite was chosen for these reasons:
+A graph of a large build has a million edges, and a client that wants one
+path should not have to read all of them. SQLite was chosen for these
+reasons:
 
 - Python has it in the standard library, and the `sqlite3` command line
   program is on almost every machine.
@@ -33,16 +33,15 @@ The other formats considered were JSON (node-link and JSON Lines), GraphML
 and GEXF, DOT, JSON Graph Format, Parquet and Arrow, MessagePack and
 Protocol Buffers.
 
-Everything in longpole writes the report through the Python DB-API with
-SQL that avoids what only SQLite has. The code that needs SQLite is in one module,
-[`database.py`](../src/longpole/database.py). It switches on foreign keys
-for each connection, opens transactions and savepoints, opens a report
-read-only and holds the authorizer that lets a query only read. A change of
-engine is a change of that module. The command line has no option to choose an engine,
-because two engines would be two public formats. When the schema has
-settled, a benchmark will compare SQLite with DuckDB on the usual queries
-over a large real build, such as LLVM. If DuckDB is much faster, the report
-moves to it whole.
+longpole writes the report with SQL that avoids what only SQLite has, so
+another engine would change one module,
+[`database.py`](../src/longpole/database.py). The command line has no
+option to choose an engine, because two engines would be two public
+formats.
+
+Planned: once the schema has settled, a benchmark will compare SQLite with
+DuckDB on the usual queries over a large real build, such as LLVM. If
+DuckDB is much faster, the report moves to it whole.
 
 ## Reading a report
 
@@ -185,32 +184,14 @@ lookups                  the vocabulary of the model, one table per enumeration
 
 ## Conventions
 
-- Every row has an integer surrogate key. Most tables have their own `id`
-  column. A table that adds one row to a row of another table takes the id
-  of that row as its primary key: `command_metrics`, `command_host_load`,
-  the node subtypes, `edge_reads` and `edge_waits`.
-- Nodes and commands also have a stable text key in a unique `key` column,
-  so a client can compare two reports of one build. Examples are
-  `compile:app::@6890427a1f51a3e7e1df:source:main.cpp` in `nodes.key` and
-  `build:3` in `commands.key`.
-- A list is a table with a `position` column that counts from 0, unique
-  together with the row the list belongs to.
-- A column that holds a value of an enumeration is `TEXT` and refers to the
-  `name` of a lookup table. A query reads `kind = 'compile'` with no join.
+The [principles](#principles) give most rules of the schema. Three more:
+
 - A boolean is an `INTEGER` that is 0 or 1.
-- A time is integer milliseconds since the Unix epoch. A column with a unit
-  carries it in its name: `_ms`, `_us`, `_kib`, `_mib`, `_bytes`.
-- A whole number is a `BIGINT`, because a time in milliseconds or a size in
-  bytes can need more than 32 bits on some engines. An id and a reference to
-  one stay `INTEGER`. A `BIGINT` or `REAL` column has a `CHECK` that the
-  value equals its `CAST` to the type, because the column itself accepts
-  text, a blob or a fraction.
-- A path is a row of `paths`: a root (`source`, `build` or `external`) and
-  a path under it. A `source` or `build` path is relative, with `/` between
-  parts and `.` for the root itself. An `external` path is absolute and
-  resolved through symlinks on the machine of the build. To make a path
-  absolute again, join it to the spelling of its root at position 0 in
-  `root_spellings`.
+- A path is a root (`source`, `build` or `external`) and a path under it.
+  A `source` or `build` path is relative, with `/` between parts and `.`
+  for the root itself. An `external` path is absolute and resolved through
+  symlinks on the machine of the build. To make a path absolute again,
+  join it to the spelling of its root at position 0 in `root_spellings`.
 - `NULL` means that the value is not known or does not apply.
 
 ## Tables
@@ -289,7 +270,7 @@ The facts hold what CMake recorded and nothing derived from it.
 | `hosts` | One machine, from the `staticSystemInformation` of an index. `logical_cpus` is the number of cores the build could use at once. |
 | `sessions` | One stored operation, at most one of each kind. `start_ms` and `duration_ms` span its commands. |
 | `session_labels` | One label the operation was stored with, such as `sha:<commit>`. |
-| `commands` | One command CMake launched and timed, from one instrumentation snippet. Its `key` is `<session kind>:<n>`, with n counting the commands of the session in start order. Its `command_line` is the line as CMake wrote it, and `stdout` and `stderr` hold what it printed when CMake kept it. Its `action_id` names its action, and is `NULL` for a wrapper such as `cmakeBuild`. |
+| `commands` | One command CMake launched and timed, from one instrumentation snippet. Its `key` is `<session kind>:<n>`, with n counting the commands of the session in start order. Its `command_line` is the line as CMake wrote it, and `stdout` and `stderr` hold what it printed when CMake kept it, so a client can see why a command failed. Its `action_id` names its action, and is `NULL` for a wrapper such as `cmakeBuild`. |
 | `command_args` | One word of the command line. The split is a guess for display, because CMake does not quote the line. |
 | `command_outputs` | One file a command wrote, with its size when the command ended. |
 | `command_metrics` | The resource usage of a command's child processes: peak memory and CPU time. |
@@ -322,23 +303,8 @@ The facts hold what CMake recorded and nothing derived from it.
 | `edge_facts` | One fact that makes an edge true, in the column that its `fact_type` names. |
 | `ext` | The data one plugin keeps on one node or one edge, a JSON object in the plugin's own shape. |
 
-These are the forms of node keys:
-
-```text
-compile:<target>:<root>:<source path>
-link:<target>
-custom:<root>:<output>,...
-custom:#<command key>
-test:<name>
-install
-target:<File API id>
-file:<root>:<path>
-resource:<name>
-```
-
-`<target>` is the File API id of the target, or its name when no single
-target has that name. The same action key in a later session gets
-`@<session kind>` after it.
+`nodes.key` is the stable key of a node, such as `file:source:main.cpp`.
+[graph.md](graph.md#keys) lists the forms of the keys.
 
 ### Plugins and warnings
 
@@ -370,23 +336,31 @@ SQL can, and the writers of the report hold the rest.
    target from `target_artifacts`. The labels of a build are the rows of
    `session_labels`. No table has a column for these copies, so a writer
    cannot fill one.
-2. Every row has an integer surrogate key. A stable text key, such as
-   `compile:<target>:source:a.c`, is a separate unique `key` column. Two
-   reports of one build give the same thing the same key, so a client can
-   compare them. A test of longpole checks that every table has a one-column
-   `INTEGER` primary key, and `UNIQUE` holds the keys.
+2. Every row has an integer surrogate key. Most tables have their own `id`
+   column. A table that adds one row to a row of another table takes the id
+   of that row as its primary key: `command_metrics`, `command_host_load`,
+   the node subtypes, `edge_reads` and `edge_waits`. Nodes and commands
+   also have a stable text key in a unique `key` column, such as
+   `build:3` in `commands.key`. Two reports of one build give the same
+   thing the same key, so a client can compare them. A test of longpole
+   checks that every table has a one-column `INTEGER` primary key, and
+   `UNIQUE` holds the keys.
 3. No lists and no JSON inside a column. Each list is a table with a
-   position: the words of a command line, labels, phases, the frames of a
-   backtrace and the facts of an edge. A `UNIQUE` constraint on the owner and the
-   position keeps the order unambiguous. Three columns hold JSON on purpose.
-   `ext.data` holds what a plugin keeps, in its own shape. The writer
-   serializes it from an object. A `CHECK` refuses text that is not wrapped
-   in braces. `command_extra.value_json` and `test_properties.value_json`
-   hold CMake values of any shape that no step of longpole reads. SQLite reads all three with `json_extract`.
+   `position` column that counts from 0. Such lists are the words of a
+   command line, labels, phases, the frames of a backtrace and the facts of
+   an edge. A
+   `UNIQUE` constraint on the owner and the position keeps the order
+   unambiguous. Three columns hold JSON on purpose. `ext.data` holds what a
+   plugin keeps, in its own shape. The writer serializes it from an object,
+   and a `CHECK` refuses text that is not wrapped in braces.
+   `command_extra.value_json` and `test_properties.value_json` hold CMake
+   values of any shape that no step of longpole reads. SQLite reads all
+   three with `json_extract`.
 4. Every enumeration is a lookup table with a description. A foreign key
    refuses a value the lookup does not list, and a client reads the
-   vocabulary of the model from the report. A column refers to the `name` of
-   the lookup, so a query or a `CHECK` compares with the text.
+   vocabulary of the model from the report. A column that holds a value of
+   an enumeration is `TEXT` and refers to the `name` of the lookup. So a
+   query or a `CHECK` reads `kind = 'compile'` with no join.
 5. Nodes are a supertype with subtypes. `nodes` has the columns all
    nodes share. The attributes of each type are in `actions`, `files`,
    `targets` or `resources`, so no table has a column that only some types
@@ -398,21 +372,25 @@ SQL can, and the writers of the report hold the rest.
    through `edges`. The attributes of one edge type are in a side table:
    the read kind in `edge_reads` and the wait cause in `edge_waits`. Each
    side table has a fixed `edge_type` column and a foreign key to
-   `edges (id, type)`, the same pattern as the node subtypes. An edge copies
-   the types of its two nodes. A foreign key from
+   `edges (id, type)`, the same pattern as the node subtypes. An edge
+   copies the types of its two nodes. A foreign key from
    `(type, source_type, target_type)` to `edge_ends` then refuses an edge
    between the wrong types of node. The constraint
-   `UNIQUE (type, source_id, target_id)` allows one edge of a type between two nodes, and a `CHECK` refuses an
-   edge from a node to itself.
+   `UNIQUE (type, source_id, target_id)` allows one edge of a type between
+   two nodes, and a `CHECK` refuses an edge from a node to itself.
 7. Each path is one row of `paths`. File nodes, working directories,
-   sources, artifacts, test programs and the CMake files of backtraces refer
-   to it. The constraint `UNIQUE (root, path)` keeps one row per path, and a `CHECK` makes
-   an `external` path absolute and every other path relative.
-8. Times are integer milliseconds. A time is milliseconds since the
-   epoch and a duration is milliseconds, and every unit is in the column
-   name. The `CAST` checks of the conventions refuse a fraction or text in
-   a whole-number column, and other checks refuse a negative duration or
-   size.
+   sources, artifacts, test programs and the CMake files of backtraces
+   refer to it. The constraint `UNIQUE (root, path)` keeps one row per
+   path, and a `CHECK` makes an `external` path absolute and every other
+   path relative.
+8. Times are integer milliseconds. A time is milliseconds since the Unix
+   epoch and a duration is milliseconds. A column with a unit carries it in
+   its name: `_ms`, `_us`, `_kib`, `_mib`, `_bytes`. A whole number is a
+   `BIGINT`, because a time in milliseconds or a size in bytes can need more
+   than 32 bits on some engines. An id and a reference to one stay
+   `INTEGER`. The column itself accepts text, a blob or a fraction. So a
+   `BIGINT` or `REAL` column has a `CHECK` that the value equals its `CAST`
+   to the type, and other checks refuse a negative duration or size.
 9. The schema enforces what it can. Foreign keys, `CHECK` and `UNIQUE`
    constraints and the `edge_ends` table hold the rules above. A write that
    breaks one of them fails and leaves no wrong row. SQLite checks foreign
@@ -573,13 +551,6 @@ build    compile:util::@6890427a1f51a3e7e1df:source:util.cpp -> link:util::@6890
 test     test:app_runs
 ```
 
-The query only reads, and `longpole query` opens the report read-only. The
-file starts with a comment, so pass it after `--`:
-
-```console
-$ longpole query report.db -- "$(cat tests/e2e/queries/critical_path.sql)"
-```
-
 ### What a plugin measured
 
 ```sql
@@ -616,10 +587,11 @@ them from the raw commands. They say why an action waited.
 Advice for a person, such as a hint on what to fix, is no part of the
 report. A program that shows the report adds it.
 
-Two things are planned on top of the database. When it is clear what
-clients ask, longpole will add views or similar ready queries for the usual
-analyses. An export will write one HTML file with the database inside. It
-will show the graph in a browser through sql.js, with tabs for the analyses
-and filters such as "only the critical path". A browser cannot draw a
-million edges, so it will show the graph of targets or a filtered part. The
-export is for videos and talks; daily work uses queries.
+Planned: views or similar ready queries for the usual analyses, once it is
+clear what clients ask.
+
+Planned: an export to one HTML file with the database inside, for videos
+and talks. It will show the graph in a browser through sql.js, with tabs
+for the analyses and filters such as "only the critical path". A browser
+cannot draw a million edges, so it will show the graph of targets or a
+filtered part.

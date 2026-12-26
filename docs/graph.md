@@ -40,7 +40,9 @@ The report covers one build, the newest in the store unless `--build` names
 one: `latest`, `latest~N`, `label:<name>`, its id or a prefix of its UTC
 start. With it come the configure of its key and the newest test run and install
 of the key in the window of the build. The window opens when the build
-starts and closes when the next build of the key starts. A `ctest -N` run lists tests and runs none,
+starts and closes when the next build of the key starts. It opens at the
+start of the build, because the snippet of a plain `ninja` build ends after
+the next command has started. A `ctest -N` run lists tests and runs none,
 so it is passed over. Each operation becomes a session of the report.
 
 A snippet that cannot be read stops `report`, which names the file and
@@ -309,11 +311,11 @@ The rules of the edges, in the order they run:
 | `belongs_to` | test to target | matched | The target whose artifact the test runs. |
 
 Every `reads` edge of the core has the kind `explicit`. A file gets a node
-before the `writes` rule runs. It gets one when an action wrote it, a
-compile read it, a non-imported target lists it as an artifact, or a test
-that ran was defined in it. `generated` is 1 when a command wrote the file or a target
-lists it as a generated source. The size of a file stays in
-`command_outputs`, once per writer.
+before the `writes` rule runs. It gets one when an action wrote it or a
+compile read it. It also gets one when a non-imported target lists it as an
+artifact, or when a test that ran was defined in it. `generated` is 1 when a
+command wrote the file or a target lists it as a generated source. The size
+of a file stays in `command_outputs`, once per writer.
 
 The rules add edges only for the actions the core made. A plugin that
 adds actions of its own adds their files and edges itself.

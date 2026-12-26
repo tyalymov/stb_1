@@ -5,8 +5,8 @@ open. This page records what CMake actually does, as pinned by
 `tests/test_cmake_behaviors.py`. When a new release changes one of these,
 the test fails and this table gets a new row.
 
-The rows were first observed on macOS 26 (arm64) with the Ninja generator;
-the tests now run on Linux in the dev image, and rows that differ there say
+The rows were first observed on macOS 26 (arm64) with the Ninja generator.
+The tests run on Linux in the dev image, and rows that differ there say
 so. Every row held on every version listed unless it says otherwise:
 
 - Rows 1 to 13, 2026-10-31: CMake 4.3.6, 4.4.4, 4.4.5, 4.5.0-rc2; the
@@ -30,7 +30,7 @@ so. Every row held on every version listed unless it says otherwise:
 | 10 | Where does the `install` role come from? | Not from `cmake --install`: that fires `postCMakeInstall` with a single `cmakeInstall` snippet and no `install` snippet. The `install` role is the install script run as a build step. `cmake --build --target install` writes one `install` snippet that starts inside the `cmakeBuild` interval, and no `cmakeInstall`. `ninja install` does the same inside its `build` snippet (checked by hand on 4.4.4). | An `install` snippet joins the build or the install whose interval holds its start, so it is stored with the build that ran it. |
 | 11 | What does `postGenerate` carry? | Exactly two snippets: `configure` and `generate`. | Use it for configure-time reporting. |
 | 12 | Which data version does each line write? | 4.3 writes 1.0, 4.4 writes 1.1, 4.5 writes 1.2 (4.5.0-rc2 and 4.5.1). The index carries the same version as the snippets. | The reader keys its handling on the snippet version, not on the CMake version string. |
-| 13 | Which file marks the last generate? | `CMakeCache.txt` is left untouched by a reconfigure that changes nothing; `CMakeFiles/cmake.check_cache` is rewritten by every generate. | Nothing since 2026-11-11: longpole no longer compares timestamps. Kept as a fact for anyone who needs the generate time. |
+| 13 | Which file marks the last generate? | `CMakeCache.txt` is left untouched by a reconfigure that changes nothing; `CMakeFiles/cmake.check_cache` is rewritten by every generate. | Nothing: longpole compares no timestamps. Kept as a fact for anyone who needs the generate time. |
 | 14 | What happens with an option or minor CMake does not know? | An unknown option under a minor the CMake knows stops the configure with "Not a valid option". A query for a minor newer than the CMake knows is ignored whole: no hook fires. Which options are valid depends on the CMake version (`captureOutput` and `compileTrace` from 4.4, `processMetrics` from 4.5). `compileTrace` does not add `-ftime-trace`; `traceFile` is null unless the project passes the flag. | The CMake module asks for the minor its CMake writes and lists every option that minor accepts, never the CDash ones. |
 | 15 | Can a callback run `ctest` on the tree it was called for? | No. `ctest --show-only` started from a callback never returns, on 4.3, 4.4 and 4.5: with `postCTest` registered it waits on `.cmake/instrumentation/v1/.index.lock`, which the running indexing holds. | The callback copies every `CTestTestfile.cmake` into a temporary tree with the same layout, lists that with `ctest --show-only=json-v1`, and puts the build tree's path back into the answer. |
 | 16 | Does `ctest --show-only` give a test's command before the build? | No. A test whose program does not exist yet has no `command` in the listing; after the build it has. | `capture` lists the tests at `postGenerate` into the configure's `ctest.json` and again at `postCMakeBuild` into the build's; the build's listing is the complete one. A plain `ninja` or `make` build has no listing, so `report` takes the newest one of the key taken at or before it, and the configure's only when no build before it has one. |
