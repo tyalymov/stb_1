@@ -119,7 +119,7 @@ function(_longpole_register)
   cmake_instrumentation(
     API_VERSION 1
     DATA_VERSION ${data_version}
-    HOOKS postGenerate postCMakeBuild postCMakeInstall postCMakeWorkflow postCTest
+    HOOKS postGenerate postCMakeBuild postCMakeInstall postCTest
     OPTIONS ${options}
     CALLBACK ${callback})
   cmake_file_api(QUERY API_VERSION 1 CODEMODEL 2)

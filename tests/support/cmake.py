@@ -31,7 +31,6 @@ EVERY_HOOK = (
     "postGenerate",
     "postCMakeBuild",
     "postCMakeInstall",
-    "postCMakeWorkflow",
     "postCTest",
 )
 """Every hook the CMake module registers."""

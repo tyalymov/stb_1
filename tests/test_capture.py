@@ -308,14 +308,12 @@ def test_an_install_through_the_build_is_stored_with_its_build(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_a_workflow_stores_its_steps_and_not_the_empty_workflow_index(
-    tmp_path: Path, cmake_binary: Path
-) -> None:
-    """`cmake --workflow` fires the per-step hooks; its own index is empty and stores nothing."""
+def test_a_workflow_stores_its_steps(tmp_path: Path, cmake_binary: Path) -> None:
+    """`cmake --workflow` stores each step from its own hook."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
     _instrument(project, store_dir, *EVERY_HOOK)
-    said = project.workflow("all")
+    project.workflow("all")
 
     store = Store(store_dir)
     assert _kinds(store) == ["configure", "build", "test"]
@@ -324,7 +322,6 @@ def test_a_workflow_stores_its_steps_and_not_the_empty_workflow_index(
         "postCMakeBuild",
         "postCTest",
     ]
-    assert "postCMakeWorkflow: empty index, nothing recorded" in normalize(said.stderr)
 
 
 @pytest.mark.cmake

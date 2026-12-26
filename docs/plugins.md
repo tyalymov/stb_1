@@ -75,7 +75,7 @@ selected costs nothing.
 
 ### No capture hook
 
-CMake calls `longpole capture` after each configure, build, install, workflow
+CMake calls `longpole capture` after each configure, build, install
 and ctest run, and it copies what CMake wrote into the store. That is core
 code, and no plugin runs there. Reading the stored files of a build and
 writing its facts into `report.db` is core code as well, so a plugin starts
