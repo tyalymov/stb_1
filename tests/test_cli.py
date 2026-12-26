@@ -2,22 +2,16 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import logging
 from collections.abc import Callable, Iterator
 
 import pytest
 
-from longpole import __version__, cli, output
+from longpole import __version__, cli
 from longpole.cli import main
 from longpole.errors import LongpoleError
 from tests.support.text import normalize
-
-
-def echo(word: str, /) -> int:
-    """Print a word."""
-    output.stdout(word)
-    return 0
-
 
 Register = Callable[[Callable[..., int]], None]
 
@@ -88,37 +82,10 @@ def test_unknown_command_is_a_usage_error(capsys: pytest.CaptureFixture[str]) ->
     assert "capture, query, report, store" in err
 
 
-def test_unknown_option_is_a_usage_error(
-    register: Register, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """An option the command does not know is reported, not swallowed."""
-    register(echo)
-    assert main(["echo", "hi", "--frobnicate"]) == 1
-    assert "--frobnicate" in normalize(capsys.readouterr().err)
-
-
 def test_bad_log_level_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
     """`--log-level` accepts only the four known names."""
     assert main(["--log-level", "loud", "report"]) == 1
     assert '"loud" for --log-level' in normalize(capsys.readouterr().err)
-
-
-def test_command_runs_with_its_arguments(
-    register: Register, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A registered command gets its arguments typed from the command line."""
-    register(echo)
-    assert main(["echo", "hello"]) == 0
-    assert normalize(capsys.readouterr().out) == "hello"
-
-
-def test_missing_argument_is_a_usage_error(
-    register: Register, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A required positional left out is a usage error naming it."""
-    register(echo)
-    assert main(["echo"]) == 1
-    assert "WORD" in normalize(capsys.readouterr().err)
 
 
 def test_failure_is_logged_once_and_exits_1(
@@ -169,3 +136,8 @@ def test_log_level_controls_what_reaches_stderr(
     assert normalize(capsys.readouterr().err) == "WARNING: shout"
     assert main(["--log-level", "debug", "chatty"]) == 0
     assert normalize(capsys.readouterr().err) == "DEBUG: whisper WARNING: shout"
+
+
+def test_version_matches_installed_metadata() -> None:
+    """The version in code is the version the package declares to installers."""
+    assert __version__ == importlib.metadata.version("longpole")

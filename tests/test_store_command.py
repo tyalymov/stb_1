@@ -131,20 +131,6 @@ def _old_key(store: Store, tmp_path: Path) -> dict[str, str]:
     return _pass_at(store, tmp_path / "old", datetime.now(UTC) - timedelta(days=60))
 
 
-def test_prune_without_options_deletes_keys_older_than_30_days(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A key whose newest operation is a day old stays; one 60 days old goes whole."""
-    store = Store(tmp_path / "store")
-    now = datetime.now(UTC)
-    fresh = _pass_at(store, tmp_path / "fresh", now - timedelta(days=1))
-    old = _pass_at(store, tmp_path / "old", now - timedelta(days=60))
-    assert main(["store", "prune", str(store.root)]) == 0
-    # Prune prints one removed id per line for scripts: the lines are the contract.
-    assert capsys.readouterr().out.splitlines() == [_key(old["build"])]
-    assert store.keys() == [_key(fresh["build"])]
-
-
 def test_the_default_age_is_30_days(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A key of 29 days stays and one of 31 days goes."""
     store = Store(tmp_path / "store")

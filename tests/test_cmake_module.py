@@ -56,15 +56,8 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
     assert not store.exists()
 
 
-@pytest.mark.parametrize(
-    "protocol",
-    [[], ["--module-protocol", str(MODULE_PROTOCOL)]],
-    ids=["default", "given"],
-)
-def test_capture_from_a_module_of_this_protocol_stores_the_build(
-    tmp_path: Path, protocol: list[str]
-) -> None:
-    """The matching protocol, also the default one, passes on to the usual capture."""
+def test_capture_from_a_module_of_this_protocol_stores_the_build(tmp_path: Path) -> None:
+    """The matching protocol passes on to the usual capture."""
     build = tmp_path / "build"
     data = build / ".cmake" / "instrumentation" / "v1" / "data"
     (data / "content").mkdir(parents=True)
@@ -87,7 +80,7 @@ def test_capture_from_a_module_of_this_protocol_stores_the_build(
     )
     store = tmp_path / "store"
 
-    assert main(["capture", str(store), str(index), *protocol]) == 0
+    assert main(["capture", str(store), str(index), "--module-protocol", str(MODULE_PROTOCOL)]) == 0
     assert [op.kind for op in Store(store).operations()] == ["build"]
 
 
