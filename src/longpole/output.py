@@ -25,6 +25,7 @@ from collections.abc import Callable
 from typing import Literal, TypeVar
 
 from longpole.database import Result, Value
+from longpole.errors import QueryError
 
 OutputFormat = Literal["text", "json"]
 """What a command prints: ``text`` for people, ``json`` for other programs."""
@@ -61,6 +62,10 @@ def rows(found: Result, output_format: RowsFormat) -> None:
     in every format, since none of them can hold bytes.
     """
     if output_format == "json":
+        if len(set(found.columns)) < len(found.columns):
+            raise QueryError(
+                "JSON output needs distinct column names; give the columns distinct aliases with AS"
+            )
         objects = [
             {column: _plain(value) for column, value in zip(found.columns, row, strict=True)}
             for row in found.rows

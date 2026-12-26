@@ -46,7 +46,7 @@ def query(
     Raises:
         ReportFormatError: The report is missing, is not a report, or has another schema version.
         QueryError: The statement is not valid SQL, is more than one statement, or would
-            do more than read.
+            do more than read, or json is asked for and two columns have the same name.
     """
     conn = database.open_read_only(report)
     try:

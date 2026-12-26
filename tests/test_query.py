@@ -81,6 +81,20 @@ def test_json_is_a_list_of_objects_by_column_name(
     ]
 
 
+def test_json_refuses_duplicate_column_names_until_they_are_aliased(
+    report: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A second ``id`` would silently replace the first in an object."""
+    args = ("--output-format", "json")
+    code, out, err = run(capsys, "query", str(report), "SELECT 1 AS id, 2 AS id", *args)
+    assert code == 1
+    assert out == ""
+    assert "distinct aliases" in normalize(err)
+    code, out, _ = run(capsys, "query", str(report), "SELECT 1 AS id, 2 AS other", *args)
+    assert code == 0
+    assert json.loads(out) == [{"id": 1, "other": 2}]
+
+
 def test_csv_quotes_what_needs_it(report: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A header line, then one line per row, each ended by a bare newline."""
     code, out, _ = run(capsys, "query", str(report), WARNINGS, "--output-format", "csv")
