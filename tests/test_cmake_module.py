@@ -327,13 +327,17 @@ def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-@pytest.mark.parametrize("value", ["relative/store", ""], ids=["relative", "empty"])
+@pytest.mark.parametrize(
+    ("args", "relative"),
+    [(["-DLONGPOLE_STORE=relative/store"], "relative/store"), ([], ".longpole")],
+    ids=["relative", "omitted"],
+)
 def test_module_resolves_the_store_against_the_build_directory(
-    module_project: CMakeProject, value: str
+    module_project: CMakeProject, args: list[str], relative: str
 ) -> None:
-    """A relative path or an empty value lands under the build directory, never in the cwd."""
-    _configure(module_project, f"-DLONGPOLE_STORE={value}")
-    wanted = module_project.build_dir / (value or ".longpole")
+    """A relative path or no value lands under the build directory, never in the cwd."""
+    _configure(module_project, *args)
+    wanted = module_project.build_dir / relative
     # A command line: the store is its last argument, since CMake appends the index after it.
     assert _callback(module_project).endswith(f" {wanted}")
 

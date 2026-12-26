@@ -14,8 +14,8 @@
 # the include, a build overrides them with -D:
 #
 #   LONGPOLE             record this tree (ON)
-#   LONGPOLE_STORE       the store; a relative path is taken from the build
-#                        directory, empty means .longpole there
+#   LONGPOLE_STORE       the store (.longpole in the build directory); a relative
+#                        path is taken from the build directory
 #   LONGPOLE_LABELS      labels for everything recorded, a list ("sha:abc;ci:42")
 #   LONGPOLE_EXECUTABLE  the longpole program (found on PATH)
 #
@@ -35,7 +35,7 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 endif()
 
 option(LONGPOLE "Record this build tree with longpole" ON)
-set(LONGPOLE_STORE "" CACHE STRING "Store longpole writes to; relative to the build directory")
+set(LONGPOLE_STORE "${CMAKE_BINARY_DIR}/.longpole" CACHE STRING "Store longpole writes to; relative to the build directory")
 set(LONGPOLE_LABELS "" CACHE STRING "Labels for everything recorded, a list")
 
 function(_longpole_register)
@@ -74,12 +74,7 @@ function(_longpole_register)
   # cmake_path(SET), since file(TO_CMAKE_PATH) reads a colon as a list separator.
   cmake_path(SET executable "${LONGPOLE_EXECUTABLE}")
 
-  if(LONGPOLE_STORE STREQUAL "")
-    set(store .longpole)
-  else()
-    set(store "${LONGPOLE_STORE}")
-  endif()
-  cmake_path(SET store "${store}")
+  cmake_path(SET store "${LONGPOLE_STORE}")
   cmake_path(ABSOLUTE_PATH store BASE_DIRECTORY "${CMAKE_BINARY_DIR}" NORMALIZE)
 
   # CMake quotes an argument with a space in it; a quote inside one would end that early,
