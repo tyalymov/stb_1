@@ -3,22 +3,27 @@
 # They take 900, 600 and 300 ms; app links for 300 ms. The scans have no
 # launcher and take a few ms.
 #
-# Each compile action holds the scan and the compile of its source, and its
-# weight runs from the scan to the end of the compile. No wait links a module
-# to its importer. So the critical path is main.cpp, whose action spans
-# nearly the whole build, then the link.
+# Each compile action holds the scan and the compile of its source, as
+# compile_commands pins, and its span runs from the scan to the end of the
+# compile. No wait links a module to its importer. So critical_path, which
+# adds up spans, is main.cpp, whose action spans nearly the whole build,
+# then the link. slowest_sources adds up the commands instead, so it is
+# units.cppm, shapes.cppm, main.cpp.
 #
 # CMake 4.5 makes import std available to every C++20 target. With Clang,
 # and with GCC 15, it adds the target @cmake_cxx_std@synth_0, which scans
 # std.cc and std.compat.cc of libstdc++ 15. Nothing imports std, so they
 # are only scanned. Their scan times are real, about 37 and 8 ms, and order
-# them last in the slowest sources, std.cc first. The two differ by about
+# them last in slowest_sources, std.cc first. The two differ by about
 # 25 ms, the thinnest margin of the matrix.
 #
 # The scans pass -resource-dir, which names the Clang version; the runner
 # replaces it with <clang-resource-dir>, so every Clang shares one file.
 # CMake finds clang-scan-deps-N by itself.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins", "compile_commands"]
 
 [sleep]
 "units.cppm.o" = 900
@@ -26,26 +31,43 @@ steps = ["configure", "build"]
 "main.cpp.o" = 300
 "app" = 300
 
+# A scan runs the compiler with -E, or clang-scan-deps.
+[query.compile_commands]
+sql = '''
+SELECT n.key AS action, c.key AS command,
+       CASE WHEN c.command_line LIKE '% -E %' OR c.command_line LIKE '%clang-scan-deps%'
+            THEN 'scan' ELSE 'compile' END AS step
+FROM actions a
+JOIN nodes n ON n.id = a.node_id
+JOIN commands c ON c.action_id = a.node_id
+WHERE a.kind = 'compile'
+ORDER BY n.key, c.id
+'''
+
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
+expected = "expected/{generator}-clang.txt"
 report = "expected/{generator}-clang.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["gcc-14", "gcc-15"]
+expected = "expected/{generator}-{compiler}.txt"
 report = "expected/{generator}-{compiler}.json"
 
 [[run]]
 cmake = ["4.3.6", "4.4.5"]
 generator = "Ninja"
 compiler = "clang-19"
+expected = "expected/cmake{cmake}-{generator}-{compiler}.txt"
 report = "expected/cmake{cmake}-{generator}-{compiler}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja Multi-Config"
 compiler = "clang-19"
+expected = "expected/{generator}-{compiler}.txt"
 report = "expected/{generator}-{compiler}.json"

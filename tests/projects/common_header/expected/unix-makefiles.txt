@@ -1,0 +1,106 @@
+-- meta
+generator,has_build
+Unix Makefiles,1
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,6,0,
+
+-- phases
+role,commands
+configure,1
+generate,1
+compile,4
+link,1
+
+-- commands
+session,key,role,target,test,source,outputs,result,command_line
+configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
+build,build:1,compile,app,,source:main.cpp,build:CMakeFiles/app.dir/main.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -I<src>/include -MD -MT CMakeFiles/app.dir/main.cpp.o -MF CMakeFiles/app.dir/main.cpp.o.d -o CMakeFiles/app.dir/main.cpp.o -c <src>/main.cpp
+build,build:2,compile,app,,source:a.cpp,build:CMakeFiles/app.dir/a.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -I<src>/include -MD -MT CMakeFiles/app.dir/a.cpp.o -MF CMakeFiles/app.dir/a.cpp.o.d -o CMakeFiles/app.dir/a.cpp.o -c <src>/a.cpp
+build,build:3,compile,app,,source:b.cpp,build:CMakeFiles/app.dir/b.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -I<src>/include -MD -MT CMakeFiles/app.dir/b.cpp.o -MF CMakeFiles/app.dir/b.cpp.o.d -o CMakeFiles/app.dir/b.cpp.o -c <src>/b.cpp
+build,build:4,compile,app,,source:c.cpp,build:CMakeFiles/app.dir/c.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -I<src>/include -MD -MT CMakeFiles/app.dir/c.cpp.o -MF CMakeFiles/app.dir/c.cpp.o.d -o CMakeFiles/app.dir/c.cpp.o -c <src>/c.cpp
+build,build:5,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cxx> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.cpp.o CMakeFiles/app.dir/a.cpp.o CMakeFiles/app.dir/b.cpp.o CMakeFiles/app.dir/c.cpp.o -o app"
+
+-- actions
+session,key,kind,targets,outcome,placement,commands
+build,compile:app::@<hash>:source:a.cpp,compile,app,executed,local,build:2
+build,compile:app::@<hash>:source:b.cpp,compile,app,executed,local,build:3
+build,compile:app::@<hash>:source:c.cpp,compile,app,executed,local,build:4
+build,compile:app::@<hash>:source:main.cpp,compile,app,executed,local,build:1
+build,link:app::@<hash>,link,app,executed,local,build:5
+
+-- edges
+type,source,target,origin,read_kind,reason,facts,at,plugin
+artifact_of,file:build:app,target:app::@<hash>,measured,,the File API lists app as an artifact of app,target:app,,
+belongs_to,compile:app::@<hash>:source:a.cpp,target:app::@<hash>,measured,,build:2 names target app,command:build:2,,
+belongs_to,compile:app::@<hash>:source:b.cpp,target:app::@<hash>,measured,,build:3 names target app,command:build:3,,
+belongs_to,compile:app::@<hash>:source:c.cpp,target:app::@<hash>,measured,,build:4 names target app,command:build:4,,
+belongs_to,compile:app::@<hash>:source:main.cpp,target:app::@<hash>,measured,,build:1 names target app,command:build:1,,
+belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,build:5 names target app,command:build:5,,
+reads,file:build:CMakeFiles/app.dir/a.cpp.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:5,,
+reads,file:build:CMakeFiles/app.dir/b.cpp.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:5,,
+reads,file:build:CMakeFiles/app.dir/c.cpp.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:4; command:build:5,,
+reads,file:build:CMakeFiles/app.dir/main.cpp.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:5,,
+reads,file:source:a.cpp,compile:app::@<hash>:source:a.cpp,measured,explicit,build:2 compiled a.cpp,command:build:2,,
+reads,file:source:b.cpp,compile:app::@<hash>:source:b.cpp,measured,explicit,build:3 compiled b.cpp,command:build:3,,
+reads,file:source:c.cpp,compile:app::@<hash>:source:c.cpp,measured,explicit,build:4 compiled c.cpp,command:build:4,,
+reads,file:source:main.cpp,compile:app::@<hash>:source:main.cpp,measured,explicit,build:1 compiled main.cpp,command:build:1,,
+writes,compile:app::@<hash>:source:a.cpp,file:build:CMakeFiles/app.dir/a.cpp.o,measured,,compile:app::@<hash>:source:a.cpp wrote CMakeFiles/app.dir/a.cpp.o,command:build:2,,
+writes,compile:app::@<hash>:source:b.cpp,file:build:CMakeFiles/app.dir/b.cpp.o,measured,,compile:app::@<hash>:source:b.cpp wrote CMakeFiles/app.dir/b.cpp.o,command:build:3,,
+writes,compile:app::@<hash>:source:c.cpp,file:build:CMakeFiles/app.dir/c.cpp.o,measured,,compile:app::@<hash>:source:c.cpp wrote CMakeFiles/app.dir/c.cpp.o,command:build:4,,
+writes,compile:app::@<hash>:source:main.cpp,file:build:CMakeFiles/app.dir/main.cpp.o,measured,,compile:app::@<hash>:source:main.cpp wrote CMakeFiles/app.dir/main.cpp.o,command:build:1,,
+writes,link:app::@<hash>,file:build:app,measured,,link:app::@<hash> wrote app,command:build:5,,
+
+-- waits
+waiter,waited,cause,reason,facts,at
+link:app::@<hash>,compile:app::@<hash>:source:a.cpp,data,"link app reads CMakeFiles/app.dir/a.cpp.o, written by compile a.cpp",command:build:2; command:build:5,
+link:app::@<hash>,compile:app::@<hash>:source:b.cpp,data,"link app reads CMakeFiles/app.dir/b.cpp.o, written by compile b.cpp",command:build:3; command:build:5,
+link:app::@<hash>,compile:app::@<hash>:source:c.cpp,data,"link app reads CMakeFiles/app.dir/c.cpp.o, written by compile c.cpp",command:build:4; command:build:5,
+link:app::@<hash>,compile:app::@<hash>:source:main.cpp,data,"link app reads CMakeFiles/app.dir/main.cpp.o, written by compile main.cpp",command:build:1; command:build:5,
+
+-- critical_path
+session,chain
+build,compile:app::@<hash>:source:a.cpp -> link:app::@<hash>
+
+-- slowest_sources
+key,source,language
+compile:app::@<hash>:source:a.cpp,source:a.cpp,C++
+compile:app::@<hash>:source:b.cpp,source:b.cpp,C++
+compile:app::@<hash>:source:c.cpp,source:c.cpp,C++
+compile:app::@<hash>:source:main.cpp,source:main.cpp,C++
+
+-- slowest_targets
+target,type,compiles,links,customs
+app,EXECUTABLE,4,1,0
+
+-- slowest_custom
+key,targets,outcome
+
+-- artifacts
+target,type,imported,artifact
+app,EXECUTABLE,0,build:app
+
+-- unattributed
+key,kind
+
+-- tests
+name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+
+-- warnings
+source,plugin,session,text
+
+-- plugins
+name,status,message
+
+-- readers_of_common
+reader,read_kind
+

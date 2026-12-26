@@ -2,12 +2,16 @@
 # for Release only. core.c compiles for 1500 ms and main.c for 600 ms, and
 # app links for 300 ms. The archive of core has no sleep. core.c alone is
 # 600 ms slower than main.c and the link together, which keeps core first
-# among the targets.
+# in slowest_targets.
 #
 # The codemodel holds all three configurations, and longpole reads the
-# first one, Debug, although the build is Release. The report warns that
-# it read the Debug codemodel.
+# first one, Debug, although the build is Release. warnings pins the store
+# warning that says so, and artifacts the Debug paths it read. critical_path
+# is core.c, the archive of core, then the link of app.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins"]
 build = ["--config", "Release"]
 
 [sleep]
@@ -19,4 +23,5 @@ build = ["--config", "Release"]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = "Ninja Multi-Config"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"

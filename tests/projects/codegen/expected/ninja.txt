@@ -1,0 +1,93 @@
+-- meta
+generator,has_build
+Ninja,1
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,5,0,
+
+-- phases
+role,commands
+configure,1
+generate,1
+compile,1
+link,1
+custom,2
+
+-- commands
+session,key,role,target,test,source,outputs,result,command_line
+configure,configure:0,configure,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure,configure:1,generate,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
+build,build:1,custom,,,,build:hdr.h,0,<cmake-bin>/cmake -E sleep 0.3
+build,build:2,custom,,,,build:hdr.h,0,<cmake-bin>/cmake -E copy <src>/hdr.h.in <build>/hdr.h
+build,build:3,compile,uses_hdr,,source:main.c,build:CMakeFiles/uses_hdr.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -I<build> -MD -MT CMakeFiles/uses_hdr.dir/main.c.o -MF CMakeFiles/uses_hdr.dir/main.c.o.d -o CMakeFiles/uses_hdr.dir/main.c.o -c <src>/main.c
+build,build:4,link,uses_hdr,,,build:uses_hdr,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/uses_hdr.dir/link.d CMakeFiles/uses_hdr.dir/main.c.o -o uses_hdr"
+
+-- actions
+session,key,kind,targets,outcome,placement,commands
+build,compile:uses_hdr::@<hash>:source:main.c,compile,uses_hdr,executed,local,build:3
+build,custom:build:hdr.h,custom,headers,executed,local,build:1 build:2
+build,link:uses_hdr::@<hash>,link,uses_hdr,executed,local,build:4
+
+-- edges
+type,source,target,origin,read_kind,reason,facts,at,plugin
+artifact_of,file:build:uses_hdr,target:uses_hdr::@<hash>,measured,,the File API lists uses_hdr as an artifact of uses_hdr,target:uses_hdr,,
+belongs_to,compile:uses_hdr::@<hash>:source:main.c,target:uses_hdr::@<hash>,measured,,build:3 names target uses_hdr,command:build:3,,
+belongs_to,custom:build:hdr.h,target:headers::@<hash>,matched,,"custom:build:hdr.h makes hdr.h, and target headers::@<hash> lists hdr.h.rule as a source",command:build:1; target:headers,,
+belongs_to,link:uses_hdr::@<hash>,target:uses_hdr::@<hash>,measured,,build:4 names target uses_hdr,command:build:4,,
+reads,file:build:CMakeFiles/uses_hdr.dir/main.c.o,link:uses_hdr::@<hash>,matched,explicit,link:uses_hdr::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:4,,
+reads,file:source:main.c,compile:uses_hdr::@<hash>:source:main.c,measured,explicit,build:3 compiled main.c,command:build:3,,
+writes,compile:uses_hdr::@<hash>:source:main.c,file:build:CMakeFiles/uses_hdr.dir/main.c.o,measured,,compile:uses_hdr::@<hash>:source:main.c wrote CMakeFiles/uses_hdr.dir/main.c.o,command:build:3,,
+writes,custom:build:hdr.h,file:build:hdr.h,measured,,custom:build:hdr.h wrote hdr.h,command:build:1; command:build:2,,
+writes,link:uses_hdr::@<hash>,file:build:uses_hdr,measured,,link:uses_hdr::@<hash> wrote uses_hdr,command:build:4,,
+
+-- waits
+waiter,waited,cause,reason,facts,at
+compile:uses_hdr::@<hash>:source:main.c,custom:build:hdr.h,order,uses_hdr is ordered after headers (CMakeLists.txt:20 add_dependencies); custom command hdr.h is a command of headers,command:build:1; target_edge:uses_hdr depends headers; target_edge:uses_hdr orders headers,CMakeLists.txt:20 add_dependencies
+link:uses_hdr::@<hash>,compile:uses_hdr::@<hash>:source:main.c,data,"link uses_hdr reads CMakeFiles/uses_hdr.dir/main.c.o, written by compile main.c",command:build:3; command:build:4,
+link:uses_hdr::@<hash>,custom:build:hdr.h,order,uses_hdr is ordered after headers (CMakeLists.txt:20 add_dependencies),target_edge:uses_hdr depends headers; target_edge:uses_hdr orders headers,CMakeLists.txt:20 add_dependencies
+
+-- critical_path
+session,chain
+build,custom:build:hdr.h -> compile:uses_hdr::@<hash>:source:main.c -> link:uses_hdr::@<hash>
+
+-- slowest_sources
+key,source,language
+compile:uses_hdr::@<hash>:source:main.c,source:main.c,C
+
+-- slowest_targets
+target,type,compiles,links,customs
+uses_hdr,EXECUTABLE,1,1,0
+headers,UTILITY,0,0,1
+
+-- slowest_custom
+key,targets,outcome
+custom:build:hdr.h,headers,executed
+
+-- artifacts
+target,type,imported,artifact
+uses_hdr,EXECUTABLE,0,build:uses_hdr
+
+-- unattributed
+key,kind
+
+-- tests
+name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+
+-- warnings
+source,plugin,session,text
+
+-- plugins
+name,status,message
+
+-- readers_of_hdr
+writer,reader,read_kind
+custom:build:hdr.h,,
+

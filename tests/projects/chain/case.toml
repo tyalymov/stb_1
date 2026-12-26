@@ -1,15 +1,28 @@
-# Three targets in a strict chain. The custom commands sleep 0.6, 0.3 and
-# 0.2 s themselves; the launcher adds 1200, 900 and 300 ms to the compiles
-# and 300 ms to the link of c, so the slowest-source and slowest-target
-# lists have one order. The link of c sleeps because it ends the build: it
-# must start well before the recorded end of the build, or longpole drops it.
+# Three targets in a strict chain, a <- b <- c, each built from a source a
+# custom command generates. The custom commands sleep 0.6, 0.3 and 0.2 s
+# themselves; the launcher adds 1200, 900 and 300 ms to the compiles and
+# 300 ms to the link of c, so slowest_sources, slowest_targets and
+# slowest_custom each have one order: a, b, c. The link of c sleeps because
+# it ends the build: it must start well before the recorded end of the
+# build, or longpole drops it.
 #
-# The runs are grouped by what their outputs share. The reports mask process
-# metrics, which CMake 4.5 records and older versions write as null. The
-# Perfetto traces show them as slice args, so 4.5 has its own traces, which
-# also pin that it records metrics. Clang links pass -Xlinker where GCC
-# passes -Wl.
+# Nothing can run in parallel, so critical_path is every action of the
+# build: generator, compile and link of a, then of b, then of c. waits says
+# why each step waits: a compile reads its generated source, and a
+# generator is ordered after the target before it with the
+# target_link_libraries lines of CMakeLists.txt (40 and 50) as the reason.
+# reads_generated pins that each compile reads the source its own custom
+# command wrote.
+#
+# The runs are grouped by what their outputs share. The analyze reports mask
+# process metrics, which CMake 4.5 records and older versions write as null.
+# The Perfetto traces show them as slice args, so 4.5 has its own traces,
+# which also pin that it records metrics. Clang links pass -Xlinker where GCC
+# passes -Wl, so Clang has its own files.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins", "reads_generated"]
 
 [sleep]
 "gen_a.c.o" = 1200
@@ -17,10 +30,25 @@ steps = ["configure", "build"]
 "gen_c.c.o" = 300
 "c" = 300
 
+[query.reads_generated]
+sql = '''
+SELECT p.path AS file, writer.key AS writer, reader.key AS reader, r.kind AS read_kind
+FROM files f
+JOIN paths p ON p.id = f.path_id
+JOIN edges w ON w.target_id = f.node_id AND w.type = 'writes'
+JOIN nodes writer ON writer.id = w.source_id
+LEFT JOIN edges rd ON rd.source_id = f.node_id AND rd.type = 'reads'
+LEFT JOIN edge_reads r ON r.edge_id = rd.id
+LEFT JOIN nodes reader ON reader.id = rd.target_id
+WHERE p.root = 'build' AND p.path GLOB 'gen_*.c'
+ORDER BY p.path, reader.key
+'''
+
 [[run]]
 cmake = ["4.3.6", "4.4.5"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 perfetto = "expected/{generator}.perfetto.json"
 
@@ -28,6 +56,7 @@ perfetto = "expected/{generator}.perfetto.json"
 cmake = "4.5.1"
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 perfetto = "expected/{generator}-cmake4.5.perfetto.json"
 
@@ -35,6 +64,7 @@ perfetto = "expected/{generator}-cmake4.5.perfetto.json"
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["gcc-12", "gcc-13", "gcc-15"]
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 perfetto = "expected/{generator}-cmake4.5.perfetto.json"
 
@@ -42,5 +72,6 @@ perfetto = "expected/{generator}-cmake4.5.perfetto.json"
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
+expected = "expected/{generator}-clang.txt"
 report = "expected/{generator}-clang.json"
 perfetto = "expected/{generator}-cmake4.5-clang.perfetto.json"

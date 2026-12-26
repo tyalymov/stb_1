@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import PROJECTS
-from tests.e2e.cases import CaseError, load_case, load_cases
+from tests.e2e.cases import SHARED_QUERIES, CaseError, load_case, load_cases
 from tests.support.text import normalize
 
 MINIMAL = """
@@ -43,6 +43,7 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     assert (combination.build, combination.launcher) == ((), None)
     assert combination.report == tmp_path / "chain" / "expected" / "report.json"
     assert (combination.perfetto, combination.label) == (None, None)
+    assert (combination.expected, combination.queries, combination.plugins) == (None, (), "")
 
 
 def test_a_run_is_the_product_of_its_axes_and_fills_the_templates(tmp_path: Path) -> None:
@@ -89,6 +90,43 @@ report = "expected/{label}.json"
     assert plugin.analyze == ("--plugins", "clang")
     assert plugin.report == expected / "clang-plugin.json"
     assert plugin.perfetto is None
+
+
+def test_a_run_asks_its_queries_and_names_the_plugins_of_the_report(tmp_path: Path) -> None:
+    """A project's own query wins over a shared one of the same name; a run may skip analyze."""
+    path = _write(
+        tmp_path,
+        "chain",
+        """
+steps = ["configure", "build"]
+queries = ["meta", "critical_path", "readers"]
+[query.readers]
+sql = "SELECT 1"
+[query.meta]
+sql = "SELECT generator FROM meta"
+[[run]]
+cmake = "4.4.5"
+generator = "Ninja"
+compiler = "clang-19"
+plugins = "clang"
+expected = "expected/{generator}.txt"
+[[run]]
+cmake = "4.5.1"
+generator = "Ninja"
+compiler = "clang-19"
+queries = []
+report = "expected/{cmake}.json"
+""",
+    )
+    queried, analyzed = load_case(path)
+    assert [query.name for query in queried.queries] == ["meta", "critical_path", "readers"]
+    meta, critical_path, readers = (query.sql for query in queried.queries)
+    assert (meta, readers) == ("SELECT generator FROM meta", "SELECT 1")
+    assert critical_path == (SHARED_QUERIES / "critical_path.sql").read_text(encoding="utf-8")
+    assert queried.expected == tmp_path / "chain" / "expected" / "ninja.txt"
+    assert (queried.plugins, queried.report) == ("clang", None)
+    assert (analyzed.queries, analyzed.expected, analyzed.plugins) == ((), None, "")
+    assert analyzed.report == tmp_path / "chain" / "expected" / "4.5.1.json"
 
 
 def test_a_run_names_the_steps_that_fail(tmp_path: Path) -> None:
@@ -142,7 +180,35 @@ report = "expected/report.json"
         pytest.param(('"Ninja"', '"Xcode"'), r"bad generator \['Xcode'\]", id="generator"),
         pytest.param(('"gcc-14"', '"gcc14"'), r"bad compiler \['gcc14'\]", id="compiler"),
         pytest.param(('"build"]', '"bulid"]'), r"unknown steps \['bulid'\]", id="step"),
-        pytest.param(('report = "expected/report.json"\n', ""), r"report is required", id="report"),
+        pytest.param(
+            ('report = "expected/report.json"\n', ""),
+            r"needs expected, report or both",
+            id="output",
+        ),
+        pytest.param(
+            ("report", "expected"), r"expected and a non-empty queries go together", id="no-queries"
+        ),
+        pytest.param(
+            ("", 'queries = ["meta"]\n'), r"expected and a non-empty queries", id="no-expected"
+        ),
+        pytest.param(("", 'queries = ["mtea"]\n'), r"unknown query 'mtea'; known: \[", id="query"),
+        pytest.param(
+            ("", 'queries = ["meta", "meta"]\n'), r"queries names \['meta'\] more", id="twice"
+        ),
+        pytest.param(
+            ("[[run]]", "[query.x]\nsql = ''\n[[run]]"), r"query\.x needs sql", id="no-sql"
+        ),
+        pytest.param(
+            ("[[run]]", "[query.x]\nsq = 'SELECT 1'\n[[run]]"),
+            r"unknown keys \['sq'\] at query\.x",
+            id="sql",
+        ),
+        pytest.param(("", "query = 1\n"), r"query must be a table of", id="query-table"),
+        pytest.param(
+            ("report =", 'expected = "e.txt"\nqueries = ["meta"]\nperfetto ='),
+            r"perfetto needs report",
+            id="perfetto",
+        ),
         pytest.param(("", '[sleep]\n"a.o" = 0.5\n'), r"whole milliseconds", id="sleep"),
         pytest.param(("", 'fails = ["test"]\n'), r"fails names \['test'\], which", id="fails"),
         pytest.param(

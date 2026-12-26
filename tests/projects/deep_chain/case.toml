@@ -1,5 +1,5 @@
 # Eight static libraries in a line, then app. The sources compile for times
-# that do not follow the line, so the slowest-source list has to sort them:
+# that do not follow the line, so slowest_sources has to sort them:
 # l1.c 1800, l2.c 2700, l3.c 900, l4.c 2400, l5.c 600, l6.c 2100, l7.c 1500,
 # l8.c 1200 ms. main.c has no sleep and compiles in tens of ms, and app
 # links for 300 ms, so app is the shortest target. ar and ranlib have no
@@ -7,12 +7,17 @@
 # build: it must start well before the recorded end of the build, or
 # longpole drops it.
 #
-# The critical path lets each compile start at once and chains only the
-# archives, so it is l2.c, then the archives of l2 to l8, then app. Every
+# No wait holds a compile back, and only the archives wait for each other,
+# so critical_path is l2.c, then the archives of l2 to l8, then app. Every
 # chain from a later library starts with a compile at least 300 ms shorter,
 # which more archives cannot make up. main.c is the shortest compile, so the
 # path through it never competes: the archives would decide that race.
+# slowest_targets follows the compiles, l2, l4, l6, l1, l7, l8, l3, l5,
+# then app.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins"]
 
 [sleep]
 "l1.c.o" = 1800
@@ -29,10 +34,12 @@ steps = ["configure", "build"]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = "Ninja"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Unix Makefiles"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"

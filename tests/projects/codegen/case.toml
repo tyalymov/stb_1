@@ -1,18 +1,42 @@
-# A custom command sleeps 0.3 s and writes hdr.h; main.c includes it and
-# compiles for 600 ms, and uses_hdr links for 1200 ms, so the targets sort as
-# uses_hdr, then headers. With GCC the compile waits for the header because
-# of add_dependencies. With Clang, -ftime-trace and the clang plugin, the
-# trace shows that main.c reads hdr.h, and the wait says so instead.
+# A custom command of the target headers sleeps 0.3 s and writes hdr.h;
+# main.c of uses_hdr includes it and compiles for 600 ms, and uses_hdr links
+# for 1200 ms, so slowest_targets is uses_hdr, then headers. critical_path is
+# the custom command, the compile of main.c, then the link.
+#
+# With GCC no trace says which headers a compile read. readers_of_hdr pins
+# that hdr.h has a writer and no reader, and waits that the compile waits
+# for hdr.h only because of add_dependencies (CMakeLists.txt:20). With
+# Clang, -ftime-trace and the clang plugin, the trace shows that main.c
+# reads hdr.h, and the wait says so instead; those runs check the analyze
+# report alone until the plugin writes report.db.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins", "readers_of_hdr"]
 
 [sleep]
 "main.c.o" = 600
 "uses_hdr" = 1200
 
+[query.readers_of_hdr]
+sql = '''
+SELECT writer.key AS writer, reader.key AS reader, r.kind AS read_kind
+FROM files f
+JOIN paths p ON p.id = f.path_id
+JOIN edges w ON w.target_id = f.node_id AND w.type = 'writes'
+JOIN nodes writer ON writer.id = w.source_id
+LEFT JOIN edges rd ON rd.source_id = f.node_id AND rd.type = 'reads'
+LEFT JOIN edge_reads r ON r.edge_id = rd.id
+LEFT JOIN nodes reader ON reader.id = rd.target_id
+WHERE p.root = 'build' AND p.path = 'hdr.h'
+ORDER BY reader.key
+'''
+
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 
 # CMake records compile traces from 4.4 on.
@@ -22,5 +46,6 @@ generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
 configure = ["-DCMAKE_C_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 analyze = ["--plugins", "clang"]
+queries = []
 label = "clang-plugin"
 report = "expected/{generator}-{label}.json"

@@ -1,8 +1,18 @@
-"""Turn a report or a Perfetto trace into text that is the same on every run of one combination.
+"""Turn the outputs of one combination into text that is the same on every run of it.
 
 The e2e test compares this text with the expected file. Each rule below
 removes something that changes from run to run while the build is the same;
-everything else stays, including the order of lists. The rules:
+everything else stays, including the order of lists and rows.
+
+``normalize_text`` takes the answers of the queries on ``report.db``. The
+queries select no times, sizes or versions, so it only applies the rules
+for paths and File API hashes:
+
+    build,compile:app::@6890427a1f51a3e7e1df:source:a.c,/tmp/x/src/a.c
+    build,compile:app::@<hash>:source:a.c,<src>/a.c
+
+``normalize`` takes a parsed ``report.json`` or Perfetto trace and applies
+every rule. The rules:
 
 - Paths. Every spelling of a path the caller names becomes its placeholder,
   such as ``<src>`` or ``<build>``, longest first so a nested path wins. A
@@ -10,7 +20,9 @@ everything else stays, including the order of lists. The rules:
   and the other way round, because macOS reports both. A match must end at a
   path boundary, so ``<build>`` never eats the start of ``build2``. It
   starts at a boundary too, or right after a one-letter option at the start
-  of an argument, as in ``-I<build>``. The caller passes the resolved
+  of an argument, as in ``-I<build>``. An argument starts a string, or
+  follows a space, a quote, a comma or a semicolon, since a query joins the
+  words of a command line into one value. The caller passes the resolved
   spelling of a symlinked tool as a second path.
 - Masked by key, wherever the key is, unless the value is null: every
   ``*_ms`` (durations and wall-clock times), ``ts`` and ``dur`` (Perfetto
@@ -84,6 +96,12 @@ NUMBER = re.compile(r"\d+(\.\d+)?")
 SORTED_SIZE_LISTS = ("by_target", "largest")
 
 
+def normalize_text(text: str, paths: Mapping[Path, str]) -> str:
+    """``text`` with its paths placed and its File API hashes masked; the rest stays."""
+    spellings = _spellings(paths)
+    return _place_text(text, _path_pattern(spellings), spellings)
+
+
 def normalize(document: object, paths: Mapping[Path, str]) -> str:
     """The stable text of a parsed report or trace; ``paths`` maps each path to its placeholder."""
     spellings = _spellings(paths)
@@ -91,6 +109,13 @@ def normalize(document: object, paths: Mapping[Path, str]) -> str:
     _sort_sizes(normal)
     _mask_plugin_versions(normal)
     return json.dumps(normal, sort_keys=True, indent=2) + "\n"
+
+
+def _place_text(text: str, pattern: re.Pattern[str] | None, spellings: Mapping[str, str]) -> str:
+    """Apply the path and File API hash rules to one string."""
+    if pattern is not None:
+        text = pattern.sub(lambda match: spellings[match.group()], text)
+    return FILE_API_HASH.sub("::@<hash>", text)
 
 
 def _spellings(paths: Mapping[Path, str]) -> dict[str, str]:
@@ -111,9 +136,10 @@ def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str] | None:
     longest_first = sorted(spellings, key=len, reverse=True)
     alternatives = "|".join(re.escape(spelling) for spelling in longest_first)
     # A path starts where no name goes on before it, or right after an option
-    # such as -I at the start of an argument. It ends where a name cannot go
+    # such as -I at the start of an argument: the option follows nothing, or a
+    # character that ends an argument. It ends where a name cannot go
     # on; a dot ends it too unless a name follows.
-    start = r"(?:(?<![\w.-])|(?<=^-[A-Za-z]))"
+    start = r"(?:(?<![\w.-])|(?<=-[A-Za-z])(?<![^\s\",;]-[A-Za-z]))"
     return re.compile(rf"{start}(?:{alternatives})(?![\w-]|\.\w)")
 
 
@@ -134,10 +160,7 @@ def _walk(
     if isinstance(value, list):
         return [_walk(item, None, pattern, spellings) for item in cast(list[object], value)]
     if isinstance(value, str):
-        text = value
-        if pattern is not None:
-            text = pattern.sub(lambda match: spellings[match.group()], text)
-        text = FILE_API_HASH.sub("::@<hash>", STORE_NAME.sub("<when>", text))
+        text = STORE_NAME.sub("<when>", _place_text(value, pattern, spellings))
         text = TARGET_EDGE.sub("target_edge:<n>", text)
         if key == "recommendation":
             text = NUMBER.sub("<n>", text)

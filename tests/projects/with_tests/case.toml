@@ -1,12 +1,20 @@
 # Four tests run one at a time: fast, medium, slow and failing take 0.1,
 # 0.3, 0.5 and 0.2 s, and failing then fails. Nothing compiles, so there is
 # no compiler axis. The build step builds nothing, but a test run belongs to
-# the build before it: without one, the store holds no build to analyze.
-# The failing test is part of the expected report: here ctest's exit code
-# is data that the report shows.
+# the build before it: without one, the store holds no build to report.
+# The failing test is part of the expected answers: here ctest's exit code
+# is data. tests pins the four tests of the listing with their add_test
+# lines, each run once, failing with passed 0; unattributed that they
+# belong to no target, as they run no program the build makes. ctest runs
+# them in listing order and each waits for the one before, so
+# critical_path is fast, medium, slow, failing.
 steps = ["configure", "build", "test"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins"]
 
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = ["Ninja", "Unix Makefiles"]
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"

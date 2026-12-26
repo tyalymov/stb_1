@@ -1,11 +1,17 @@
 # app is a unity build. CMake makes unity_0_c.c from a.c and b.c and
 # unity_1_c.c from c.c and d.c. They compile for 900 and 300 ms, main.c,
-# kept out of the batches, for 600 ms, and app links for 300 ms. The
-# critical path is unity_0_c.c, then the link.
+# kept out of the batches, for 600 ms, and app links for 300 ms.
+# critical_path is unity_0_c.c, then the link, and slowest_sources is
+# unity_0_c.c, main.c, unity_1_c.c. unity_sources pins that the File API
+# lists a.c to d.c as sources of app with no language and no action reads
+# them, while each unity file is read by its own compile.
 #
-# GCC and Clang make the same report apart from the commands. Clang links
+# GCC and Clang make the same answers apart from the commands. Clang links
 # pass -Xlinker where GCC passes -Wl.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins", "unity_sources"]
 
 [sleep]
 "unity_0_c.c.o" = 900
@@ -13,14 +19,31 @@ steps = ["configure", "build"]
 "main.c.o" = 600
 "app" = 300
 
+[query.unity_sources]
+sql = '''
+SELECT p.root || ':' || p.path AS source, ts.generated, ts.language,
+       (SELECT group_concat(reader.key, ' ' ORDER BY reader.key)
+        FROM files f
+        JOIN edges rd ON rd.source_id = f.node_id AND rd.type = 'reads'
+        JOIN nodes reader ON reader.id = rd.target_id
+        WHERE f.path_id = ts.path_id) AS readers
+FROM target_sources ts
+JOIN target_facts tf ON tf.id = ts.target_fact_id
+JOIN paths p ON p.id = ts.path_id
+WHERE tf.name = 'app'
+ORDER BY p.root, p.path
+'''
+
 [[run]]
 cmake = "4.5.1"
 generator = ["Ninja", "Unix Makefiles"]
 compiler = ["gcc-14", "clang-19"]
+expected = "expected/{generator}-{compiler}.txt"
 report = "expected/{generator}-{compiler}.json"
 
 [[run]]
 cmake = "4.3.6"
 generator = "Ninja"
 compiler = "gcc-14"
+expected = "expected/{generator}-{compiler}.txt"
 report = "expected/{generator}-{compiler}.json"

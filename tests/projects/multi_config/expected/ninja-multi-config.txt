@@ -1,0 +1,98 @@
+-- meta
+generator,has_build
+Ninja Multi-Config,1
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,7,0,
+
+-- phases
+role,commands
+configure,1
+generate,1
+compile,2
+link,4
+
+-- commands
+session,key,role,target,test,source,outputs,result,command_line
+configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Ninja Multi-Config"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Ninja Multi-Config"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1 --config Release
+build,build:1,compile,core,,source:core.c,build:CMakeFiles/core.dir/Release/core.c.o,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -DCMAKE_INTDIR=""Release"" -O3 -DNDEBUG -MD -MT CMakeFiles/core.dir/Release/core.c.o -MF CMakeFiles/core.dir/Release/core.c.o.d -o CMakeFiles/core.dir/Release/core.c.o -c <src>/core.c"
+build,build:2,link,core,,,build:Release/libcore.a,0,<cmake-bin>/cmake -E rm -f Release/libcore.a
+build,build:3,link,core,,,build:Release/libcore.a,0,<ar> qc Release/libcore.a CMakeFiles/core.dir/Release/core.c.o
+build,build:4,link,core,,,build:Release/libcore.a,0,<ranlib> Release/libcore.a
+build,build:5,compile,app,,source:main.c,build:CMakeFiles/app.dir/Release/main.c.o,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -DBUILD_CONFIG=""Release"" -DCMAKE_INTDIR=""Release"" -O3 -DNDEBUG -MD -MT CMakeFiles/app.dir/Release/main.c.o -MF CMakeFiles/app.dir/Release/main.c.o.d -o CMakeFiles/app.dir/Release/main.c.o -c <src>/main.c"
+build,build:6,link,app,,,build:Release/app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/app.dir/Release/link.d CMakeFiles/app.dir/Release/main.c.o -o Release/app Release/libcore.a"
+
+-- actions
+session,key,kind,targets,outcome,placement,commands
+build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:5
+build,compile:core::@<hash>:source:core.c,compile,core,executed,local,build:1
+build,link:app::@<hash>,link,app,executed,local,build:6
+build,link:core::@<hash>,link,core,executed,local,build:2 build:3 build:4
+
+-- edges
+type,source,target,origin,read_kind,reason,facts,at,plugin
+artifact_of,file:build:Debug/app,target:app::@<hash>,measured,,the File API lists Debug/app as an artifact of app,target:app,,
+artifact_of,file:build:Debug/libcore.a,target:core::@<hash>,measured,,the File API lists Debug/libcore.a as an artifact of core,target:core,,
+belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,build:5 names target app,command:build:5,,
+belongs_to,compile:core::@<hash>:source:core.c,target:core::@<hash>,measured,,build:1 names target core,command:build:1,,
+belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,build:6 names target app,command:build:6,,
+belongs_to,link:core::@<hash>,target:core::@<hash>,measured,,build:2 names target core,command:build:2,,
+reads,file:build:CMakeFiles/app.dir/Release/main.c.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
+reads,file:build:CMakeFiles/core.dir/Release/core.c.o,link:core::@<hash>,matched,explicit,link:core::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:2,,
+reads,file:source:core.c,compile:core::@<hash>:source:core.c,measured,explicit,build:1 compiled core.c,command:build:1,,
+reads,file:source:main.c,compile:app::@<hash>:source:main.c,measured,explicit,build:5 compiled main.c,command:build:5,,
+writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/Release/main.c.o,measured,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/Release/main.c.o,command:build:5,,
+writes,compile:core::@<hash>:source:core.c,file:build:CMakeFiles/core.dir/Release/core.c.o,measured,,compile:core::@<hash>:source:core.c wrote CMakeFiles/core.dir/Release/core.c.o,command:build:1,,
+writes,link:app::@<hash>,file:build:Release/app,measured,,link:app::@<hash> wrote Release/app,command:build:6,,
+writes,link:core::@<hash>,file:build:Release/libcore.a,measured,,link:core::@<hash> wrote Release/libcore.a,command:build:2; command:build:3; command:build:4,,
+
+-- waits
+waiter,waited,cause,reason,facts,at
+link:app::@<hash>,compile:app::@<hash>:source:main.c,data,"link Release/app reads CMakeFiles/app.dir/Release/main.c.o, written by compile main.c",command:build:5; command:build:6,
+link:app::@<hash>,link:core::@<hash>,order,app links core (CMakeLists.txt:12 target_link_libraries),target_edge:app depends core; target_edge:app links core,CMakeLists.txt:12 target_link_libraries
+link:core::@<hash>,compile:core::@<hash>:source:core.c,data,"link Release/libcore.a reads CMakeFiles/core.dir/Release/core.c.o, written by compile core.c",command:build:1; command:build:2,
+
+-- critical_path
+session,chain
+build,compile:core::@<hash>:source:core.c -> link:core::@<hash> -> link:app::@<hash>
+
+-- slowest_sources
+key,source,language
+compile:core::@<hash>:source:core.c,source:core.c,C
+compile:app::@<hash>:source:main.c,source:main.c,C
+
+-- slowest_targets
+target,type,compiles,links,customs
+core,STATIC_LIBRARY,1,1,0
+app,EXECUTABLE,1,1,0
+
+-- slowest_custom
+key,targets,outcome
+
+-- artifacts
+target,type,imported,artifact
+app,EXECUTABLE,0,build:Debug/app
+core,STATIC_LIBRARY,0,build:Debug/libcore.a
+
+-- unattributed
+key,kind
+
+-- tests
+name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+
+-- warnings
+source,plugin,session,text
+store,,,"3 configurations in the codemodel; read the first, 'Debug'"
+
+-- plugins
+name,status,message
+

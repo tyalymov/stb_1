@@ -1,0 +1,251 @@
+-- meta
+generator,has_build
+Ninja,1
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,35,0,
+
+-- phases
+role,commands
+configure,1
+generate,1
+compile,9
+link,25
+
+-- commands
+session,key,role,target,test,source,outputs,result,command_line
+configure,configure:0,configure,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+configure,configure:1,generate,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
+build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
+build,build:1,compile,l1,,build:l1.c,build:CMakeFiles/l1.dir/l1.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l1.dir/l1.c.o -MF CMakeFiles/l1.dir/l1.c.o.d -o CMakeFiles/l1.dir/l1.c.o -c <build>/l1.c
+build,build:2,link,l1,,,build:libl1.a,0,<cmake-bin>/cmake -E rm -f libl1.a
+build,build:3,link,l1,,,build:libl1.a,0,<ar> qc libl1.a CMakeFiles/l1.dir/l1.c.o
+build,build:4,link,l1,,,build:libl1.a,0,<ranlib> libl1.a
+build,build:5,compile,l2,,build:l2.c,build:CMakeFiles/l2.dir/l2.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l2.dir/l2.c.o -MF CMakeFiles/l2.dir/l2.c.o.d -o CMakeFiles/l2.dir/l2.c.o -c <build>/l2.c
+build,build:6,link,l2,,,build:libl2.a,0,<cmake-bin>/cmake -E rm -f libl2.a
+build,build:7,link,l2,,,build:libl2.a,0,<ar> qc libl2.a CMakeFiles/l2.dir/l2.c.o
+build,build:8,link,l2,,,build:libl2.a,0,<ranlib> libl2.a
+build,build:9,compile,l3,,build:l3.c,build:CMakeFiles/l3.dir/l3.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l3.dir/l3.c.o -MF CMakeFiles/l3.dir/l3.c.o.d -o CMakeFiles/l3.dir/l3.c.o -c <build>/l3.c
+build,build:10,link,l3,,,build:libl3.a,0,<cmake-bin>/cmake -E rm -f libl3.a
+build,build:11,link,l3,,,build:libl3.a,0,<ar> qc libl3.a CMakeFiles/l3.dir/l3.c.o
+build,build:12,link,l3,,,build:libl3.a,0,<ranlib> libl3.a
+build,build:13,compile,l4,,build:l4.c,build:CMakeFiles/l4.dir/l4.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l4.dir/l4.c.o -MF CMakeFiles/l4.dir/l4.c.o.d -o CMakeFiles/l4.dir/l4.c.o -c <build>/l4.c
+build,build:14,link,l4,,,build:libl4.a,0,<cmake-bin>/cmake -E rm -f libl4.a
+build,build:15,link,l4,,,build:libl4.a,0,<ar> qc libl4.a CMakeFiles/l4.dir/l4.c.o
+build,build:16,link,l4,,,build:libl4.a,0,<ranlib> libl4.a
+build,build:17,compile,l5,,build:l5.c,build:CMakeFiles/l5.dir/l5.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l5.dir/l5.c.o -MF CMakeFiles/l5.dir/l5.c.o.d -o CMakeFiles/l5.dir/l5.c.o -c <build>/l5.c
+build,build:18,link,l5,,,build:libl5.a,0,<cmake-bin>/cmake -E rm -f libl5.a
+build,build:19,link,l5,,,build:libl5.a,0,<ar> qc libl5.a CMakeFiles/l5.dir/l5.c.o
+build,build:20,link,l5,,,build:libl5.a,0,<ranlib> libl5.a
+build,build:21,compile,l6,,build:l6.c,build:CMakeFiles/l6.dir/l6.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l6.dir/l6.c.o -MF CMakeFiles/l6.dir/l6.c.o.d -o CMakeFiles/l6.dir/l6.c.o -c <build>/l6.c
+build,build:22,link,l6,,,build:libl6.a,0,<cmake-bin>/cmake -E rm -f libl6.a
+build,build:23,link,l6,,,build:libl6.a,0,<ar> qc libl6.a CMakeFiles/l6.dir/l6.c.o
+build,build:24,link,l6,,,build:libl6.a,0,<ranlib> libl6.a
+build,build:25,compile,l7,,build:l7.c,build:CMakeFiles/l7.dir/l7.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l7.dir/l7.c.o -MF CMakeFiles/l7.dir/l7.c.o.d -o CMakeFiles/l7.dir/l7.c.o -c <build>/l7.c
+build,build:26,link,l7,,,build:libl7.a,0,<cmake-bin>/cmake -E rm -f libl7.a
+build,build:27,link,l7,,,build:libl7.a,0,<ar> qc libl7.a CMakeFiles/l7.dir/l7.c.o
+build,build:28,link,l7,,,build:libl7.a,0,<ranlib> libl7.a
+build,build:29,compile,l8,,build:l8.c,build:CMakeFiles/l8.dir/l8.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l8.dir/l8.c.o -MF CMakeFiles/l8.dir/l8.c.o.d -o CMakeFiles/l8.dir/l8.c.o -c <build>/l8.c
+build,build:30,link,l8,,,build:libl8.a,0,<cmake-bin>/cmake -E rm -f libl8.a
+build,build:31,link,l8,,,build:libl8.a,0,<ar> qc libl8.a CMakeFiles/l8.dir/l8.c.o
+build,build:32,link,l8,,,build:libl8.a,0,<ranlib> libl8.a
+build,build:33,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
+build,build:34,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.c.o -o app libl8.a libl7.a libl6.a libl5.a libl4.a libl3.a libl2.a libl1.a"
+
+-- actions
+session,key,kind,targets,outcome,placement,commands
+build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:33
+build,compile:l1::@<hash>:build:l1.c,compile,l1,executed,local,build:1
+build,compile:l2::@<hash>:build:l2.c,compile,l2,executed,local,build:5
+build,compile:l3::@<hash>:build:l3.c,compile,l3,executed,local,build:9
+build,compile:l4::@<hash>:build:l4.c,compile,l4,executed,local,build:13
+build,compile:l5::@<hash>:build:l5.c,compile,l5,executed,local,build:17
+build,compile:l6::@<hash>:build:l6.c,compile,l6,executed,local,build:21
+build,compile:l7::@<hash>:build:l7.c,compile,l7,executed,local,build:25
+build,compile:l8::@<hash>:build:l8.c,compile,l8,executed,local,build:29
+build,link:app::@<hash>,link,app,executed,local,build:34
+build,link:l1::@<hash>,link,l1,executed,local,build:2 build:3 build:4
+build,link:l2::@<hash>,link,l2,executed,local,build:6 build:7 build:8
+build,link:l3::@<hash>,link,l3,executed,local,build:10 build:11 build:12
+build,link:l4::@<hash>,link,l4,executed,local,build:14 build:15 build:16
+build,link:l5::@<hash>,link,l5,executed,local,build:18 build:19 build:20
+build,link:l6::@<hash>,link,l6,executed,local,build:22 build:23 build:24
+build,link:l7::@<hash>,link,l7,executed,local,build:26 build:27 build:28
+build,link:l8::@<hash>,link,l8,executed,local,build:30 build:31 build:32
+
+-- edges
+type,source,target,origin,read_kind,reason,facts,at,plugin
+artifact_of,file:build:app,target:app::@<hash>,measured,,the File API lists app as an artifact of app,target:app,,
+artifact_of,file:build:libl1.a,target:l1::@<hash>,measured,,the File API lists libl1.a as an artifact of l1,target:l1,,
+artifact_of,file:build:libl2.a,target:l2::@<hash>,measured,,the File API lists libl2.a as an artifact of l2,target:l2,,
+artifact_of,file:build:libl3.a,target:l3::@<hash>,measured,,the File API lists libl3.a as an artifact of l3,target:l3,,
+artifact_of,file:build:libl4.a,target:l4::@<hash>,measured,,the File API lists libl4.a as an artifact of l4,target:l4,,
+artifact_of,file:build:libl5.a,target:l5::@<hash>,measured,,the File API lists libl5.a as an artifact of l5,target:l5,,
+artifact_of,file:build:libl6.a,target:l6::@<hash>,measured,,the File API lists libl6.a as an artifact of l6,target:l6,,
+artifact_of,file:build:libl7.a,target:l7::@<hash>,measured,,the File API lists libl7.a as an artifact of l7,target:l7,,
+artifact_of,file:build:libl8.a,target:l8::@<hash>,measured,,the File API lists libl8.a as an artifact of l8,target:l8,,
+belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,build:33 names target app,command:build:33,,
+belongs_to,compile:l1::@<hash>:build:l1.c,target:l1::@<hash>,measured,,build:1 names target l1,command:build:1,,
+belongs_to,compile:l2::@<hash>:build:l2.c,target:l2::@<hash>,measured,,build:5 names target l2,command:build:5,,
+belongs_to,compile:l3::@<hash>:build:l3.c,target:l3::@<hash>,measured,,build:9 names target l3,command:build:9,,
+belongs_to,compile:l4::@<hash>:build:l4.c,target:l4::@<hash>,measured,,build:13 names target l4,command:build:13,,
+belongs_to,compile:l5::@<hash>:build:l5.c,target:l5::@<hash>,measured,,build:17 names target l5,command:build:17,,
+belongs_to,compile:l6::@<hash>:build:l6.c,target:l6::@<hash>,measured,,build:21 names target l6,command:build:21,,
+belongs_to,compile:l7::@<hash>:build:l7.c,target:l7::@<hash>,measured,,build:25 names target l7,command:build:25,,
+belongs_to,compile:l8::@<hash>:build:l8.c,target:l8::@<hash>,measured,,build:29 names target l8,command:build:29,,
+belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,build:34 names target app,command:build:34,,
+belongs_to,link:l1::@<hash>,target:l1::@<hash>,measured,,build:2 names target l1,command:build:2,,
+belongs_to,link:l2::@<hash>,target:l2::@<hash>,measured,,build:6 names target l2,command:build:6,,
+belongs_to,link:l3::@<hash>,target:l3::@<hash>,measured,,build:10 names target l3,command:build:10,,
+belongs_to,link:l4::@<hash>,target:l4::@<hash>,measured,,build:14 names target l4,command:build:14,,
+belongs_to,link:l5::@<hash>,target:l5::@<hash>,measured,,build:18 names target l5,command:build:18,,
+belongs_to,link:l6::@<hash>,target:l6::@<hash>,measured,,build:22 names target l6,command:build:22,,
+belongs_to,link:l7::@<hash>,target:l7::@<hash>,measured,,build:26 names target l7,command:build:26,,
+belongs_to,link:l8::@<hash>,target:l8::@<hash>,measured,,build:30 names target l8,command:build:30,,
+reads,file:build:CMakeFiles/app.dir/main.c.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:33; command:build:34,,
+reads,file:build:CMakeFiles/l1.dir/l1.c.o,link:l1::@<hash>,matched,explicit,link:l1::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:2,,
+reads,file:build:CMakeFiles/l2.dir/l2.c.o,link:l2::@<hash>,matched,explicit,link:l2::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
+reads,file:build:CMakeFiles/l3.dir/l3.c.o,link:l3::@<hash>,matched,explicit,link:l3::@<hash> links the objects its target's compiles wrote,command:build:9; command:build:10,,
+reads,file:build:CMakeFiles/l4.dir/l4.c.o,link:l4::@<hash>,matched,explicit,link:l4::@<hash> links the objects its target's compiles wrote,command:build:13; command:build:14,,
+reads,file:build:CMakeFiles/l5.dir/l5.c.o,link:l5::@<hash>,matched,explicit,link:l5::@<hash> links the objects its target's compiles wrote,command:build:17; command:build:18,,
+reads,file:build:CMakeFiles/l6.dir/l6.c.o,link:l6::@<hash>,matched,explicit,link:l6::@<hash> links the objects its target's compiles wrote,command:build:21; command:build:22,,
+reads,file:build:CMakeFiles/l7.dir/l7.c.o,link:l7::@<hash>,matched,explicit,link:l7::@<hash> links the objects its target's compiles wrote,command:build:25; command:build:26,,
+reads,file:build:CMakeFiles/l8.dir/l8.c.o,link:l8::@<hash>,matched,explicit,link:l8::@<hash> links the objects its target's compiles wrote,command:build:29; command:build:30,,
+reads,file:build:l1.c,compile:l1::@<hash>:build:l1.c,measured,explicit,build:1 compiled l1.c,command:build:1,,
+reads,file:build:l2.c,compile:l2::@<hash>:build:l2.c,measured,explicit,build:5 compiled l2.c,command:build:5,,
+reads,file:build:l3.c,compile:l3::@<hash>:build:l3.c,measured,explicit,build:9 compiled l3.c,command:build:9,,
+reads,file:build:l4.c,compile:l4::@<hash>:build:l4.c,measured,explicit,build:13 compiled l4.c,command:build:13,,
+reads,file:build:l5.c,compile:l5::@<hash>:build:l5.c,measured,explicit,build:17 compiled l5.c,command:build:17,,
+reads,file:build:l6.c,compile:l6::@<hash>:build:l6.c,measured,explicit,build:21 compiled l6.c,command:build:21,,
+reads,file:build:l7.c,compile:l7::@<hash>:build:l7.c,measured,explicit,build:25 compiled l7.c,command:build:25,,
+reads,file:build:l8.c,compile:l8::@<hash>:build:l8.c,measured,explicit,build:29 compiled l8.c,command:build:29,,
+reads,file:source:main.c,compile:app::@<hash>:source:main.c,measured,explicit,build:33 compiled main.c,command:build:33,,
+writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o,measured,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/main.c.o,command:build:33,,
+writes,compile:l1::@<hash>:build:l1.c,file:build:CMakeFiles/l1.dir/l1.c.o,measured,,compile:l1::@<hash>:build:l1.c wrote CMakeFiles/l1.dir/l1.c.o,command:build:1,,
+writes,compile:l2::@<hash>:build:l2.c,file:build:CMakeFiles/l2.dir/l2.c.o,measured,,compile:l2::@<hash>:build:l2.c wrote CMakeFiles/l2.dir/l2.c.o,command:build:5,,
+writes,compile:l3::@<hash>:build:l3.c,file:build:CMakeFiles/l3.dir/l3.c.o,measured,,compile:l3::@<hash>:build:l3.c wrote CMakeFiles/l3.dir/l3.c.o,command:build:9,,
+writes,compile:l4::@<hash>:build:l4.c,file:build:CMakeFiles/l4.dir/l4.c.o,measured,,compile:l4::@<hash>:build:l4.c wrote CMakeFiles/l4.dir/l4.c.o,command:build:13,,
+writes,compile:l5::@<hash>:build:l5.c,file:build:CMakeFiles/l5.dir/l5.c.o,measured,,compile:l5::@<hash>:build:l5.c wrote CMakeFiles/l5.dir/l5.c.o,command:build:17,,
+writes,compile:l6::@<hash>:build:l6.c,file:build:CMakeFiles/l6.dir/l6.c.o,measured,,compile:l6::@<hash>:build:l6.c wrote CMakeFiles/l6.dir/l6.c.o,command:build:21,,
+writes,compile:l7::@<hash>:build:l7.c,file:build:CMakeFiles/l7.dir/l7.c.o,measured,,compile:l7::@<hash>:build:l7.c wrote CMakeFiles/l7.dir/l7.c.o,command:build:25,,
+writes,compile:l8::@<hash>:build:l8.c,file:build:CMakeFiles/l8.dir/l8.c.o,measured,,compile:l8::@<hash>:build:l8.c wrote CMakeFiles/l8.dir/l8.c.o,command:build:29,,
+writes,link:app::@<hash>,file:build:app,measured,,link:app::@<hash> wrote app,command:build:34,,
+writes,link:l1::@<hash>,file:build:libl1.a,measured,,link:l1::@<hash> wrote libl1.a,command:build:2; command:build:3; command:build:4,,
+writes,link:l2::@<hash>,file:build:libl2.a,measured,,link:l2::@<hash> wrote libl2.a,command:build:6; command:build:7; command:build:8,,
+writes,link:l3::@<hash>,file:build:libl3.a,measured,,link:l3::@<hash> wrote libl3.a,command:build:10; command:build:11; command:build:12,,
+writes,link:l4::@<hash>,file:build:libl4.a,measured,,link:l4::@<hash> wrote libl4.a,command:build:14; command:build:15; command:build:16,,
+writes,link:l5::@<hash>,file:build:libl5.a,measured,,link:l5::@<hash> wrote libl5.a,command:build:18; command:build:19; command:build:20,,
+writes,link:l6::@<hash>,file:build:libl6.a,measured,,link:l6::@<hash> wrote libl6.a,command:build:22; command:build:23; command:build:24,,
+writes,link:l7::@<hash>,file:build:libl7.a,measured,,link:l7::@<hash> wrote libl7.a,command:build:26; command:build:27; command:build:28,,
+writes,link:l8::@<hash>,file:build:libl8.a,measured,,link:l8::@<hash> wrote libl8.a,command:build:30; command:build:31; command:build:32,,
+
+-- waits
+waiter,waited,cause,reason,facts,at
+link:app::@<hash>,compile:app::@<hash>:source:main.c,data,"link app reads CMakeFiles/app.dir/main.c.o, written by compile main.c",command:build:33; command:build:34,
+link:app::@<hash>,link:l1::@<hash>,order,CMake orders app after l1,target_edge:app depends l1,
+link:app::@<hash>,link:l2::@<hash>,order,CMake orders app after l2,target_edge:app depends l2,
+link:app::@<hash>,link:l3::@<hash>,order,CMake orders app after l3,target_edge:app depends l3,
+link:app::@<hash>,link:l4::@<hash>,order,CMake orders app after l4,target_edge:app depends l4,
+link:app::@<hash>,link:l5::@<hash>,order,CMake orders app after l5,target_edge:app depends l5,
+link:app::@<hash>,link:l6::@<hash>,order,CMake orders app after l6,target_edge:app depends l6,
+link:app::@<hash>,link:l7::@<hash>,order,CMake orders app after l7,target_edge:app depends l7,
+link:app::@<hash>,link:l8::@<hash>,order,app links l8 (CMakeLists.txt:22 target_link_libraries),target_edge:app depends l8; target_edge:app links l8,CMakeLists.txt:22 target_link_libraries
+link:l1::@<hash>,compile:l1::@<hash>:build:l1.c,data,"link libl1.a reads CMakeFiles/l1.dir/l1.c.o, written by compile l1.c",command:build:1; command:build:2,
+link:l2::@<hash>,compile:l2::@<hash>:build:l2.c,data,"link libl2.a reads CMakeFiles/l2.dir/l2.c.o, written by compile l2.c",command:build:5; command:build:6,
+link:l2::@<hash>,link:l1::@<hash>,order,l2 links l1 (CMakeLists.txt:16 target_link_libraries),target_edge:l2 depends l1; target_edge:l2 links l1,CMakeLists.txt:16 target_link_libraries
+link:l3::@<hash>,compile:l3::@<hash>:build:l3.c,data,"link libl3.a reads CMakeFiles/l3.dir/l3.c.o, written by compile l3.c",command:build:9; command:build:10,
+link:l3::@<hash>,link:l1::@<hash>,order,CMake orders l3 after l1,target_edge:l3 depends l1,
+link:l3::@<hash>,link:l2::@<hash>,order,l3 links l2 (CMakeLists.txt:16 target_link_libraries),target_edge:l3 depends l2; target_edge:l3 links l2,CMakeLists.txt:16 target_link_libraries
+link:l4::@<hash>,compile:l4::@<hash>:build:l4.c,data,"link libl4.a reads CMakeFiles/l4.dir/l4.c.o, written by compile l4.c",command:build:13; command:build:14,
+link:l4::@<hash>,link:l1::@<hash>,order,CMake orders l4 after l1,target_edge:l4 depends l1,
+link:l4::@<hash>,link:l2::@<hash>,order,CMake orders l4 after l2,target_edge:l4 depends l2,
+link:l4::@<hash>,link:l3::@<hash>,order,l4 links l3 (CMakeLists.txt:16 target_link_libraries),target_edge:l4 depends l3; target_edge:l4 links l3,CMakeLists.txt:16 target_link_libraries
+link:l5::@<hash>,compile:l5::@<hash>:build:l5.c,data,"link libl5.a reads CMakeFiles/l5.dir/l5.c.o, written by compile l5.c",command:build:17; command:build:18,
+link:l5::@<hash>,link:l1::@<hash>,order,CMake orders l5 after l1,target_edge:l5 depends l1,
+link:l5::@<hash>,link:l2::@<hash>,order,CMake orders l5 after l2,target_edge:l5 depends l2,
+link:l5::@<hash>,link:l3::@<hash>,order,CMake orders l5 after l3,target_edge:l5 depends l3,
+link:l5::@<hash>,link:l4::@<hash>,order,l5 links l4 (CMakeLists.txt:16 target_link_libraries),target_edge:l5 depends l4; target_edge:l5 links l4,CMakeLists.txt:16 target_link_libraries
+link:l6::@<hash>,compile:l6::@<hash>:build:l6.c,data,"link libl6.a reads CMakeFiles/l6.dir/l6.c.o, written by compile l6.c",command:build:21; command:build:22,
+link:l6::@<hash>,link:l1::@<hash>,order,CMake orders l6 after l1,target_edge:l6 depends l1,
+link:l6::@<hash>,link:l2::@<hash>,order,CMake orders l6 after l2,target_edge:l6 depends l2,
+link:l6::@<hash>,link:l3::@<hash>,order,CMake orders l6 after l3,target_edge:l6 depends l3,
+link:l6::@<hash>,link:l4::@<hash>,order,CMake orders l6 after l4,target_edge:l6 depends l4,
+link:l6::@<hash>,link:l5::@<hash>,order,l6 links l5 (CMakeLists.txt:16 target_link_libraries),target_edge:l6 depends l5; target_edge:l6 links l5,CMakeLists.txt:16 target_link_libraries
+link:l7::@<hash>,compile:l7::@<hash>:build:l7.c,data,"link libl7.a reads CMakeFiles/l7.dir/l7.c.o, written by compile l7.c",command:build:25; command:build:26,
+link:l7::@<hash>,link:l1::@<hash>,order,CMake orders l7 after l1,target_edge:l7 depends l1,
+link:l7::@<hash>,link:l2::@<hash>,order,CMake orders l7 after l2,target_edge:l7 depends l2,
+link:l7::@<hash>,link:l3::@<hash>,order,CMake orders l7 after l3,target_edge:l7 depends l3,
+link:l7::@<hash>,link:l4::@<hash>,order,CMake orders l7 after l4,target_edge:l7 depends l4,
+link:l7::@<hash>,link:l5::@<hash>,order,CMake orders l7 after l5,target_edge:l7 depends l5,
+link:l7::@<hash>,link:l6::@<hash>,order,l7 links l6 (CMakeLists.txt:16 target_link_libraries),target_edge:l7 depends l6; target_edge:l7 links l6,CMakeLists.txt:16 target_link_libraries
+link:l8::@<hash>,compile:l8::@<hash>:build:l8.c,data,"link libl8.a reads CMakeFiles/l8.dir/l8.c.o, written by compile l8.c",command:build:29; command:build:30,
+link:l8::@<hash>,link:l1::@<hash>,order,CMake orders l8 after l1,target_edge:l8 depends l1,
+link:l8::@<hash>,link:l2::@<hash>,order,CMake orders l8 after l2,target_edge:l8 depends l2,
+link:l8::@<hash>,link:l3::@<hash>,order,CMake orders l8 after l3,target_edge:l8 depends l3,
+link:l8::@<hash>,link:l4::@<hash>,order,CMake orders l8 after l4,target_edge:l8 depends l4,
+link:l8::@<hash>,link:l5::@<hash>,order,CMake orders l8 after l5,target_edge:l8 depends l5,
+link:l8::@<hash>,link:l6::@<hash>,order,CMake orders l8 after l6,target_edge:l8 depends l6,
+link:l8::@<hash>,link:l7::@<hash>,order,l8 links l7 (CMakeLists.txt:16 target_link_libraries),target_edge:l8 depends l7; target_edge:l8 links l7,CMakeLists.txt:16 target_link_libraries
+
+-- critical_path
+session,chain
+build,compile:l2::@<hash>:build:l2.c -> link:l2::@<hash> -> link:l3::@<hash> -> link:l4::@<hash> -> link:l5::@<hash> -> link:l6::@<hash> -> link:l7::@<hash> -> link:l8::@<hash> -> link:app::@<hash>
+
+-- slowest_sources
+key,source,language
+compile:l2::@<hash>:build:l2.c,build:l2.c,C
+compile:l4::@<hash>:build:l4.c,build:l4.c,C
+compile:l6::@<hash>:build:l6.c,build:l6.c,C
+compile:l1::@<hash>:build:l1.c,build:l1.c,C
+compile:l7::@<hash>:build:l7.c,build:l7.c,C
+compile:l8::@<hash>:build:l8.c,build:l8.c,C
+compile:l3::@<hash>:build:l3.c,build:l3.c,C
+compile:l5::@<hash>:build:l5.c,build:l5.c,C
+compile:app::@<hash>:source:main.c,source:main.c,C
+
+-- slowest_targets
+target,type,compiles,links,customs
+l2,STATIC_LIBRARY,1,1,0
+l4,STATIC_LIBRARY,1,1,0
+l6,STATIC_LIBRARY,1,1,0
+l1,STATIC_LIBRARY,1,1,0
+l7,STATIC_LIBRARY,1,1,0
+l8,STATIC_LIBRARY,1,1,0
+l3,STATIC_LIBRARY,1,1,0
+l5,STATIC_LIBRARY,1,1,0
+app,EXECUTABLE,1,1,0
+
+-- slowest_custom
+key,targets,outcome
+
+-- artifacts
+target,type,imported,artifact
+app,EXECUTABLE,0,build:app
+l1,STATIC_LIBRARY,0,build:libl1.a
+l2,STATIC_LIBRARY,0,build:libl2.a
+l3,STATIC_LIBRARY,0,build:libl3.a
+l4,STATIC_LIBRARY,0,build:libl4.a
+l5,STATIC_LIBRARY,0,build:libl5.a
+l6,STATIC_LIBRARY,0,build:libl6.a
+l7,STATIC_LIBRARY,0,build:libl7.a
+l8,STATIC_LIBRARY,0,build:libl8.a
+
+-- unattributed
+key,kind
+
+-- tests
+name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+
+-- warnings
+source,plugin,session,text
+
+-- plugins
+name,status,message
+

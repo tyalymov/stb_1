@@ -1,12 +1,19 @@
 # Four sources include include/common.hpp. They compile for 1200 (a.cpp),
 # 900 (b.cpp), 600 (c.cpp) and 300 ms (main.cpp), and app links for 300 ms,
-# so the critical path is a.cpp, then the link.
+# so slowest_sources has that order and critical_path is a.cpp, then the
+# link.
 #
-# The Clang runs build with -ftime-trace and analyze with the clang plugin,
+# GCC writes no trace, so its runs leave the clang plugin out, and
+# readers_of_common pins that nothing is known to read the header. The
+# Clang runs build with -ftime-trace and analyze with the clang plugin,
 # which finds that every compile reads common.hpp. Nothing in the build
-# writes the header, so those reads add no wait, and the report shows only
-# the plugin's status. GCC writes no trace, so its runs leave the plugin out.
+# writes the header, so those reads add no wait, and the analyze report
+# shows only the plugin's status; those runs check it alone until the
+# plugin writes report.db.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins", "readers_of_common"]
 
 [sleep]
 "a.cpp.o" = 1200
@@ -15,16 +22,30 @@ steps = ["configure", "build"]
 "main.cpp.o" = 300
 "app" = 300
 
+[query.readers_of_common]
+sql = '''
+SELECT reader.key AS reader, r.kind AS read_kind
+FROM files f
+JOIN paths p ON p.id = f.path_id
+JOIN edges rd ON rd.source_id = f.node_id AND rd.type = 'reads'
+JOIN edge_reads r ON r.edge_id = rd.id
+JOIN nodes reader ON reader.id = rd.target_id
+WHERE p.root = 'source' AND p.path = 'include/common.hpp'
+ORDER BY reader.key
+'''
+
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = "Ninja"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Unix Makefiles"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 
 # CMake records compile traces from 4.4 on.
@@ -34,6 +55,7 @@ generator = "Ninja"
 compiler = "clang-19"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 analyze = ["--plugins", "clang"]
+queries = []
 label = "clang-plugin"
 report = "expected/{generator}-{label}.json"
 
@@ -43,5 +65,6 @@ generator = "Unix Makefiles"
 compiler = "clang-21"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 analyze = ["--plugins", "clang"]
+queries = []
 label = "clang-plugin"
 report = "expected/{generator}-{label}.json"

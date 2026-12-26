@@ -1,9 +1,15 @@
 # Eight generators sleep 0.1 to 0.8 s (CMakeLists.txt), and the parts
 # compile for 300 to 2400 ms, part0.c the shortest. main.c compiles after
-# every generator, for 2700 ms, so the critical path is part7.c's generator,
+# every generator, for 2700 ms, so critical_path is part7.c's generator,
 # then main.c, then the link: 300 ms longer than through part7.c's own
-# compile.
+# compile. slowest_sources is main.c, then part7.c down to part0.c, and
+# slowest_custom is the generators from part7.c down to part0.c. waits
+# pins that every compile of fanout waits for every generator, a command
+# of its own target, and reads the part its own generator wrote.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins"]
 
 [sleep]
 "part0.c.o" = 300
@@ -21,4 +27,5 @@ steps = ["configure", "build"]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"

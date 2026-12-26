@@ -6,10 +6,15 @@
 # sleeps because it ends the build: it must start well before the recorded
 # end of the build, or longpole drops it.
 #
-# Every library is one compile and one archive, so the critical path is the
+# Every library is one compile and one archive, so critical_path is the
 # slowest compile, w3.c, then its archive, then the link of app. main.c is
-# the shortest compile and never competes.
+# the shortest compile and never competes. slowest_sources and
+# slowest_targets follow the sleeps: w3, w7, w5, w8, w1, w4, w6, w2, then
+# main.c and app.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins"]
 
 [sleep]
 "w1.c.o" = 1500
@@ -26,10 +31,12 @@ steps = ["configure", "build"]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = "Ninja"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Unix Makefiles"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"

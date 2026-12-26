@@ -4,16 +4,19 @@
 # 300 ms. The real critical path is the header, a.cpp, then the link of
 # app.
 #
-# The reports pin another one, which is what longpole sees today. No
-# compile waits for the precompiled header, although each one passes
-# -include cmake_pch.hxx. The link of app is said to read the precompiled
-# header, which its command does not name. So the critical path is the
-# header, the link of app, then the link of tool, which is ordered after
-# app.
+# The expected files pin another one, which is what longpole sees today.
+# No compile waits for the precompiled header, although each one passes
+# -include cmake_pch.hxx. pch_readers pins that the link of app is said to
+# read the precompiled header, which its command does not name, and that no
+# compile reads it. So critical_path is the header, the link of app, then
+# the link of tool, which is ordered after app.
 #
 # GCC and Clang name the precompiled header differently, so each compiler
 # has its own file.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins", "pch_readers"]
 
 [sleep]
 "cmake_pch.hxx.gch" = 1500
@@ -24,14 +27,30 @@ steps = ["configure", "build"]
 "app" = 600
 "tool" = 300
 
+[query.pch_readers]
+sql = '''
+SELECT p.path AS file, writer.key AS writer, reader.key AS reader, r.kind AS read_kind
+FROM files f
+JOIN paths p ON p.id = f.path_id
+LEFT JOIN edges w ON w.target_id = f.node_id AND w.type = 'writes'
+LEFT JOIN nodes writer ON writer.id = w.source_id
+LEFT JOIN edges rd ON rd.source_id = f.node_id AND rd.type = 'reads'
+LEFT JOIN edge_reads r ON r.edge_id = rd.id
+LEFT JOIN nodes reader ON reader.id = rd.target_id
+WHERE p.root = 'build' AND p.path GLOB '*/cmake_pch.hxx.*'
+ORDER BY p.path, reader.key
+'''
+
 [[run]]
 cmake = "4.5.1"
 generator = ["Ninja", "Unix Makefiles"]
 compiler = ["gcc-14", "clang-19"]
+expected = "expected/{generator}-{compiler}.txt"
 report = "expected/{generator}-{compiler}.json"
 
 [[run]]
 cmake = "4.3.6"
 generator = "Ninja"
 compiler = "gcc-14"
+expected = "expected/{generator}-{compiler}.txt"
 report = "expected/{generator}-{compiler}.json"

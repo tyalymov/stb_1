@@ -1,0 +1,137 @@
+-- meta
+generator,has_build
+Ninja Multi-Config,1
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,13,0,
+
+-- phases
+role,commands
+configure,1
+generate,1
+compile,8
+link,4
+
+-- commands
+session,key,role,target,test,source,outputs,result,command_line
+configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Ninja Multi-Config"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Ninja Multi-Config"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
+build,build:1,compile,@cmake_cxx_std@synth_0,,external:/usr/include/c++/15/bits/std.cc,build:CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/70b2301d7307.bmi,0,"<clang-scan-deps> -format=p1689 -- <cxx> -DCMAKE_INTDIR=""Debug"" -g -std=c++20 -Wno-reserved-module-identifier -x c++ -c -o CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/70b2301d7307.bmi -resource-dir <clang-resource-dir> -MT CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/70b2301d7307.bmi.ddi -MD -MF CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/70b2301d7307.bmi.ddi.d /usr/include/c++/15/bits/std.cc"
+build,build:2,compile,@cmake_cxx_std@synth_0,,external:/usr/include/c++/15/bits/std.compat.cc,build:CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/f6733e1179a8.bmi,0,"<clang-scan-deps> -format=p1689 -- <cxx> -DCMAKE_INTDIR=""Debug"" -g -std=c++20 -Wno-reserved-module-identifier -x c++ -c -o CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/f6733e1179a8.bmi -resource-dir <clang-resource-dir> -MT CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/f6733e1179a8.bmi.ddi -MD -MF CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/f6733e1179a8.bmi.ddi.d /usr/include/c++/15/bits/std.compat.cc"
+build,build:3,compile,shapes,,source:units.cppm,build:CMakeFiles/shapes.dir/Debug/units.cppm.o,0,"<clang-scan-deps> -format=p1689 -- <cxx> -DCMAKE_INTDIR=""Debug"" -g -std=c++20 -x c++ -c -o CMakeFiles/shapes.dir/Debug/units.cppm.o -resource-dir <clang-resource-dir> -MT CMakeFiles/shapes.dir/Debug/units.cppm.o.ddi -MD -MF CMakeFiles/shapes.dir/Debug/units.cppm.o.ddi.d <src>/units.cppm"
+build,build:4,compile,shapes,,source:shapes.cppm,build:CMakeFiles/shapes.dir/Debug/shapes.cppm.o,0,"<clang-scan-deps> -format=p1689 -- <cxx> -DCMAKE_INTDIR=""Debug"" -g -std=c++20 -x c++ -c -o CMakeFiles/shapes.dir/Debug/shapes.cppm.o -resource-dir <clang-resource-dir> -MT CMakeFiles/shapes.dir/Debug/shapes.cppm.o.ddi -MD -MF CMakeFiles/shapes.dir/Debug/shapes.cppm.o.ddi.d <src>/shapes.cppm"
+build,build:5,compile,app,,source:main.cpp,build:CMakeFiles/app.dir/Debug/main.cpp.o,0,"<clang-scan-deps> -format=p1689 -- <cxx> -DCMAKE_INTDIR=""Debug"" -g -std=c++20 -x c++ -c -o CMakeFiles/app.dir/Debug/main.cpp.o -resource-dir <clang-resource-dir> -MT CMakeFiles/app.dir/Debug/main.cpp.o.ddi -MD -MF CMakeFiles/app.dir/Debug/main.cpp.o.ddi.d <src>/main.cpp"
+build,build:6,compile,shapes,,source:units.cppm,build:CMakeFiles/shapes.dir/Debug/units.cppm.o,0,"<python> -S <launcher> <tmp>/sleep.json <cxx> -DCMAKE_INTDIR=""Debug"" -g -std=c++20 -MD -MT CMakeFiles/shapes.dir/Debug/units.cppm.o -MF CMakeFiles/shapes.dir/Debug/units.cppm.o.d @CMakeFiles/shapes.dir/Debug/units.cppm.o.modmap -o CMakeFiles/shapes.dir/Debug/units.cppm.o -c <src>/units.cppm"
+build,build:7,compile,shapes,,source:shapes.cppm,build:CMakeFiles/shapes.dir/Debug/shapes.cppm.o,0,"<python> -S <launcher> <tmp>/sleep.json <cxx> -DCMAKE_INTDIR=""Debug"" -g -std=c++20 -MD -MT CMakeFiles/shapes.dir/Debug/shapes.cppm.o -MF CMakeFiles/shapes.dir/Debug/shapes.cppm.o.d @CMakeFiles/shapes.dir/Debug/shapes.cppm.o.modmap -o CMakeFiles/shapes.dir/Debug/shapes.cppm.o -c <src>/shapes.cppm"
+build,build:8,link,shapes,,,build:Debug/libshapes.a,0,<cmake-bin>/cmake -E rm -f Debug/libshapes.a
+build,build:9,link,shapes,,,build:Debug/libshapes.a,0,<ar> qc Debug/libshapes.a CMakeFiles/shapes.dir/Debug/units.cppm.o CMakeFiles/shapes.dir/Debug/shapes.cppm.o
+build,build:10,link,shapes,,,build:Debug/libshapes.a,0,<ranlib> Debug/libshapes.a
+build,build:11,compile,app,,source:main.cpp,build:CMakeFiles/app.dir/Debug/main.cpp.o,0,"<python> -S <launcher> <tmp>/sleep.json <cxx> -DCMAKE_INTDIR=""Debug"" -g -std=c++20 -MD -MT CMakeFiles/app.dir/Debug/main.cpp.o -MF CMakeFiles/app.dir/Debug/main.cpp.o.d @CMakeFiles/app.dir/Debug/main.cpp.o.modmap -o CMakeFiles/app.dir/Debug/main.cpp.o -c <src>/main.cpp"
+build,build:12,link,app,,,build:Debug/app,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -g -Xlinker --dependency-file=CMakeFiles/app.dir/Debug/link.d CMakeFiles/app.dir/Debug/main.cpp.o -o Debug/app Debug/libshapes.a
+
+-- actions
+session,key,kind,targets,outcome,placement,commands
+build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,compile,@cmake_cxx_std@synth_0,executed,local,build:1
+build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,compile,@cmake_cxx_std@synth_0,executed,local,build:2
+build,compile:app::@<hash>:source:main.cpp,compile,app,executed,local,build:5 build:11
+build,compile:shapes::@<hash>:source:shapes.cppm,compile,shapes,executed,local,build:4 build:7
+build,compile:shapes::@<hash>:source:units.cppm,compile,shapes,executed,local,build:3 build:6
+build,link:app::@<hash>,link,app,executed,local,build:12
+build,link:shapes::@<hash>,link,shapes,executed,local,build:8 build:9 build:10
+
+-- edges
+type,source,target,origin,read_kind,reason,facts,at,plugin
+artifact_of,file:build:Debug/app,target:app::@<hash>,measured,,the File API lists Debug/app as an artifact of app,target:app,,
+artifact_of,file:build:Debug/libshapes.a,target:shapes::@<hash>,measured,,the File API lists Debug/libshapes.a as an artifact of shapes,target:shapes,,
+belongs_to,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,target:@cmake_cxx_std@synth_0::@<hash>,measured,,build:1 names target @cmake_cxx_std@synth_0,command:build:1,,
+belongs_to,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,target:@cmake_cxx_std@synth_0::@<hash>,measured,,build:2 names target @cmake_cxx_std@synth_0,command:build:2,,
+belongs_to,compile:app::@<hash>:source:main.cpp,target:app::@<hash>,measured,,build:5 names target app,command:build:5,,
+belongs_to,compile:shapes::@<hash>:source:shapes.cppm,target:shapes::@<hash>,measured,,build:4 names target shapes,command:build:4,,
+belongs_to,compile:shapes::@<hash>:source:units.cppm,target:shapes::@<hash>,measured,,build:3 names target shapes,command:build:3,,
+belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,build:12 names target app,command:build:12,,
+belongs_to,link:shapes::@<hash>,target:shapes::@<hash>,measured,,build:8 names target shapes,command:build:8,,
+reads,file:build:CMakeFiles/app.dir/Debug/main.cpp.o,link:app::@<hash>,matched,explicit,link:app::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:12,,
+reads,file:build:CMakeFiles/shapes.dir/Debug/shapes.cppm.o,link:shapes::@<hash>,matched,explicit,link:shapes::@<hash> links the objects its target's compiles wrote,command:build:4; command:build:8,,
+reads,file:build:CMakeFiles/shapes.dir/Debug/units.cppm.o,link:shapes::@<hash>,matched,explicit,link:shapes::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:8,,
+reads,file:external:/usr/include/c++/15/bits/std.cc,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,measured,explicit,build:1 compiled /usr/include/c++/15/bits/std.cc,command:build:1,,
+reads,file:external:/usr/include/c++/15/bits/std.compat.cc,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,measured,explicit,build:2 compiled /usr/include/c++/15/bits/std.compat.cc,command:build:2,,
+reads,file:source:main.cpp,compile:app::@<hash>:source:main.cpp,measured,explicit,build:5 compiled main.cpp,command:build:5,,
+reads,file:source:shapes.cppm,compile:shapes::@<hash>:source:shapes.cppm,measured,explicit,build:4 compiled shapes.cppm,command:build:4,,
+reads,file:source:units.cppm,compile:shapes::@<hash>:source:units.cppm,measured,explicit,build:3 compiled units.cppm,command:build:3,,
+writes,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,file:build:CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/70b2301d7307.bmi,measured,,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc wrote CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/70b2301d7307.bmi,command:build:1,,
+writes,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,file:build:CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/f6733e1179a8.bmi,measured,,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc wrote CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/f6733e1179a8.bmi,command:build:2,,
+writes,compile:app::@<hash>:source:main.cpp,file:build:CMakeFiles/app.dir/Debug/main.cpp.o,measured,,compile:app::@<hash>:source:main.cpp wrote CMakeFiles/app.dir/Debug/main.cpp.o,command:build:5; command:build:11,,
+writes,compile:shapes::@<hash>:source:shapes.cppm,file:build:CMakeFiles/shapes.dir/Debug/shapes.cppm.o,measured,,compile:shapes::@<hash>:source:shapes.cppm wrote CMakeFiles/shapes.dir/Debug/shapes.cppm.o,command:build:4; command:build:7,,
+writes,compile:shapes::@<hash>:source:units.cppm,file:build:CMakeFiles/shapes.dir/Debug/units.cppm.o,measured,,compile:shapes::@<hash>:source:units.cppm wrote CMakeFiles/shapes.dir/Debug/units.cppm.o,command:build:3; command:build:6,,
+writes,link:app::@<hash>,file:build:Debug/app,measured,,link:app::@<hash> wrote Debug/app,command:build:12,,
+writes,link:shapes::@<hash>,file:build:Debug/libshapes.a,measured,,link:shapes::@<hash> wrote Debug/libshapes.a,command:build:8; command:build:9; command:build:10,,
+
+-- waits
+waiter,waited,cause,reason,facts,at
+link:app::@<hash>,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,order,app links @cmake_cxx_std@synth_0,target_edge:app depends @cmake_cxx_std@synth_0; target_edge:app links @cmake_cxx_std@synth_0,
+link:app::@<hash>,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,order,app links @cmake_cxx_std@synth_0,target_edge:app depends @cmake_cxx_std@synth_0; target_edge:app links @cmake_cxx_std@synth_0,
+link:app::@<hash>,compile:app::@<hash>:source:main.cpp,data,"link Debug/app reads CMakeFiles/app.dir/Debug/main.cpp.o, written by compile main.cpp",command:build:5; command:build:11; command:build:12,
+link:app::@<hash>,link:shapes::@<hash>,order,app links shapes (CMakeLists.txt:19 target_link_libraries),target_edge:app depends shapes; target_edge:app links shapes,CMakeLists.txt:19 target_link_libraries
+link:shapes::@<hash>,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,order,shapes links @cmake_cxx_std@synth_0,target_edge:shapes depends @cmake_cxx_std@synth_0; target_edge:shapes links @cmake_cxx_std@synth_0,
+link:shapes::@<hash>,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,order,shapes links @cmake_cxx_std@synth_0,target_edge:shapes depends @cmake_cxx_std@synth_0; target_edge:shapes links @cmake_cxx_std@synth_0,
+link:shapes::@<hash>,compile:shapes::@<hash>:source:shapes.cppm,data,"link Debug/libshapes.a reads CMakeFiles/shapes.dir/Debug/shapes.cppm.o, written by compile shapes.cppm",command:build:4; command:build:7; command:build:8,
+link:shapes::@<hash>,compile:shapes::@<hash>:source:units.cppm,data,"link Debug/libshapes.a reads CMakeFiles/shapes.dir/Debug/units.cppm.o, written by compile units.cppm",command:build:3; command:build:6; command:build:8,
+
+-- critical_path
+session,chain
+build,compile:app::@<hash>:source:main.cpp -> link:app::@<hash>
+
+-- slowest_sources
+key,source,language
+compile:shapes::@<hash>:source:units.cppm,source:units.cppm,C++
+compile:shapes::@<hash>:source:shapes.cppm,source:shapes.cppm,C++
+compile:app::@<hash>:source:main.cpp,source:main.cpp,C++
+compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,external:/usr/include/c++/15/bits/std.cc,C++
+compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,external:/usr/include/c++/15/bits/std.compat.cc,C++
+
+-- slowest_targets
+target,type,compiles,links,customs
+shapes,STATIC_LIBRARY,2,1,0
+app,EXECUTABLE,1,1,0
+@cmake_cxx_std@synth_0,INTERFACE_LIBRARY,2,0,0
+
+-- slowest_custom
+key,targets,outcome
+
+-- artifacts
+target,type,imported,artifact
+app,EXECUTABLE,0,build:Debug/app
+shapes,STATIC_LIBRARY,0,build:Debug/libshapes.a
+
+-- unattributed
+key,kind
+
+-- tests
+name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+
+-- warnings
+source,plugin,session,text
+store,,,"3 configurations in the codemodel; read the first, 'Debug'"
+
+-- plugins
+name,status,message
+
+-- compile_commands
+action,command,step
+compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,build:1,scan
+compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,build:2,scan
+compile:app::@<hash>:source:main.cpp,build:5,scan
+compile:app::@<hash>:source:main.cpp,build:11,compile
+compile:shapes::@<hash>:source:shapes.cppm,build:4,scan
+compile:shapes::@<hash>:source:shapes.cppm,build:7,compile
+compile:shapes::@<hash>:source:units.cppm,build:3,scan
+compile:shapes::@<hash>:source:units.cppm,build:6,compile
+

@@ -1,9 +1,10 @@
 # Three compiles sleep 900, 600 and 300 ms (a.cpp, b.cpp, c.cpp), so the
-# critical path is a.cpp, then the link. Every run uses the clang plugin.
-# The report shows only the plugin's status: the header reads it finds
-# change no wait here. With CMake 4.4 and newer and any Clang it is ok and
-# quiet. CMake 4.3 records no compile traces, and GCC writes none, so those
-# runs warn that there are no traces.
+# critical path is a.cpp, then the link. Every run uses the clang plugin,
+# so every run checks the analyze report alone until the plugin writes
+# report.db. The report shows only the plugin's status: the header reads
+# it finds change no wait here. With CMake 4.4 and newer and any Clang it
+# is ok and quiet. CMake 4.3 records no compile traces, and GCC writes
+# none, so those runs warn that there are no traces.
 steps = ["configure", "build"]
 analyze = ["--plugins", "clang"]
 

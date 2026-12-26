@@ -3,8 +3,16 @@
 A combination comes from a project's ``case.toml`` (see ``cases.py``). The
 test copies the project into its own temp directory, builds it with the
 named CMake, generator and compiler while the CMake module records it (see
-``recording_options``), analyzes the build, normalizes the report and the
-exports (see ``normalize.py``) and compares each with its expected file.
+``recording_options``), and checks what the case asks for:
+
+- ``expected``: ``longpole report`` writes ``report.db``, each query of the
+  case runs on it through ``longpole query --output-format csv``, and the
+  answers, joined as ``-- <name>`` blocks and normalized (see
+  ``normalize.py``), are compared with the expected text file. A mismatch is
+  a diff of CSV rows.
+- ``report`` and ``perfetto``: ``longpole analyze`` and ``longpole export``,
+  normalized as JSON and compared with their expected files.
+
 Builds and tests run on one job, and the launcher (``launcher.py``) sleeps
 before the compiles and links the case names, so the order of the steps and
 the critical path are the same on every run.
@@ -16,13 +24,15 @@ actual text written next to the expected file as
 refuses it with ``-n``, so two combinations that share a file but disagree
 are caught.
 
-Before normalizing, the test checks that the report names the CMake version
-of the combination, because normalizing masks that version.
+Before comparing, the test checks that the outputs name the CMake version of
+the combination, because the queries leave it out and normalizing masks it.
 """
 
 from __future__ import annotations
 
+import csv
 import difflib
+import io
 import json
 import os
 import shutil
@@ -39,7 +49,7 @@ from longpole.store import Store
 from tests.conftest import NOT_PROJECT_FILES, PROJECTS
 from tests.e2e import launcher
 from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, Step, load_cases
-from tests.e2e.normalize import normalize
+from tests.e2e.normalize import normalize, normalize_text
 from tests.support.cmake import LONGPOLE, MODULE, CMakeProject, recording_options
 from tests.support.tools import require_tool
 
@@ -89,6 +99,7 @@ class Layout:
         store: The longpole store, given to the CMake module and ``analyze``.
         prefix: The install prefix.
         sleep: The launcher's table of sleeps.
+        report: The ``report.db`` the queries read.
     """
 
     root: Path
@@ -97,6 +108,7 @@ class Layout:
     store: Path
     prefix: Path
     sleep: Path
+    report: Path
 
     @classmethod
     def under(cls, root: Path) -> Layout:
@@ -108,6 +120,7 @@ class Layout:
             store=root / "store",
             prefix=root / "prefix",
             sleep=root / "sleep.json",
+            report=root / "report.db",
         )
 
 
@@ -120,19 +133,25 @@ def test_e2e(
     request: pytest.FixtureRequest,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The normalized report and exports of one combination match its expected files."""
+    """The normalized outputs of one combination match its expected files."""
     update = bool(request.config.getoption("--update-expected"))
     tools = _tools(combination)
     layout = Layout.under(tmp_path)
     _build(combination, tools, layout, monkeypatch)
-    outputs = _outputs(combination, layout)
-    capsys.readouterr()  # the report went to stdout too; a failure shows the diff instead
-    _check_cmake_version(combination, outputs[0][1])
     paths = _placeholders(tools, layout)
+    outputs: list[tuple[Path, str]] = []
+    if combination.expected is not None:
+        answers = _answers(combination, layout, capsys)
+        outputs.append((combination.expected, normalize_text(answers, paths)))
+    if combination.report is not None:
+        documents = _documents(combination, combination.report, layout)
+        capsys.readouterr()  # the report went to stdout too; a failure shows the diff instead
+        _check_cmake_version(combination, _json_cmake_version(documents[0][1]))
+        outputs += [(expected, normalize(document, paths)) for expected, document in documents]
     failures = [
         failure
-        for expected, document in outputs
-        if (failure := _check(expected, normalize(document, paths), combination.id, update))
+        for expected, text in outputs
+        if (failure := _check(expected, text, combination.id, update))
     ]
     if failures:
         pytest.fail("\n\n".join(failures), pytrace=False)
@@ -242,15 +261,42 @@ def _compiler_options(tools: Tools, layout: Layout, launcher: str | None) -> lis
     return options
 
 
-def _outputs(combination: Combination, layout: Layout) -> list[tuple[Path, object]]:
+def _answers(combination: Combination, layout: Layout, capsys: pytest.CaptureFixture[str]) -> str:
+    """Write ``report.db`` and ask it the case's queries: one ``-- <name>`` block of CSV each."""
+    plugins = ["--plugins", combination.plugins] if combination.plugins else []
+    capsys.readouterr()
+    code = main(["report", str(layout.store), "--output", str(layout.report), *plugins])
+    if code != 0:
+        message = f"{combination.id}: report exited {code}\n{capsys.readouterr().err}"
+        pytest.fail(message, pytrace=False)
+    meta = _query(layout.report, "SELECT cmake_version FROM meta", capsys)
+    _check_cmake_version(combination, next(csv.DictReader(io.StringIO(meta)))["cmake_version"])
+    blocks = [
+        f"-- {query.name}\n{_query(layout.report, query.sql, capsys)}\n"
+        for query in combination.queries
+    ]
+    return "".join(blocks)
+
+
+def _query(report: Path, sql: str, capsys: pytest.CaptureFixture[str]) -> str:
+    """The rows of one query as CSV with a header, or a failure with longpole's message."""
+    capsys.readouterr()
+    # After --, since a query that starts with a comment would read as an option.
+    code = main(["query", "--output-format", "csv", "--", str(report), sql])
+    captured = capsys.readouterr()
+    if code != 0:
+        pytest.fail(f"query failed: {captured.err}\n{sql}", pytrace=False)
+    return captured.out
+
+
+def _documents(combination: Combination, report: Path, layout: Layout) -> list[tuple[Path, object]]:
     """Analyze the build and export what the case asks for: (expected path, parsed document)."""
     store = str(layout.store)
     analyze = ["analyze", "--store", store, "--top", "1000", "--output-format", "json"]
     assert main([*analyze, *combination.analyze]) == 0
     where = Store(layout.store)
-    report = where.report_path(where.find_build())
     outputs: list[tuple[Path, object]] = [
-        (combination.report, json.loads(report.read_text(encoding="utf-8")))
+        (report, json.loads(where.report_path(where.find_build()).read_text(encoding="utf-8")))
     ]
     if combination.perfetto is not None:
         trace = layout.root / "trace.json"
@@ -259,10 +305,13 @@ def _outputs(combination: Combination, layout: Layout) -> list[tuple[Path, objec
     return outputs
 
 
-def _check_cmake_version(combination: Combination, report: object) -> None:
-    """Fail unless the report names the combination's CMake; normalizing masks the version."""
+def _json_cmake_version(report: object) -> object:
     header = cast(dict[str, dict[str, dict[str, object]]], report)["header"]
-    recorded = header["tree"]["cmake_version"]
+    return header["tree"]["cmake_version"]
+
+
+def _check_cmake_version(combination: Combination, recorded: object) -> None:
+    """Fail unless the report names the combination's CMake; the expected files leave it out."""
     if recorded != combination.cmake:
         pytest.fail(
             f"{combination.id}: the report was made with CMake {recorded}, "

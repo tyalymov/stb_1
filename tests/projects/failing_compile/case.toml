@@ -1,9 +1,16 @@
 # The build fails on purpose: broken.c stops on #error after its launcher
 # sleeps 300 ms. good.c compiles for 1500 ms and main.c for 600 ms before
-# it, and app is never linked. The analysis still runs on what was built.
-# The archive of good has no sleep; good.c is 600 ms slower than the two
-# compiles of app together, which keeps good first among the targets.
+# it, and app is never linked. The report still holds what was built:
+# failed_actions pins the compile of broken.c with its exit code, the build
+# session counts one failed command, and links_never_run names app.
+# critical_path is good.c, then the archive of good. The archive has no
+# sleep; good.c is 600 ms slower than the two compiles of app together,
+# which keeps good first in slowest_targets.
 steps = ["configure", "build"]
+queries = ["meta", "roots", "sessions", "phases", "commands", "actions", "edges", "waits",
+           "critical_path", "slowest_sources", "slowest_targets", "slowest_custom",
+           "artifacts", "unattributed", "tests", "warnings", "plugins",
+           "failed_actions", "links_never_run"]
 fails = ["build"]
 
 [sleep]
@@ -11,14 +18,42 @@ fails = ["build"]
 "main.c.o" = 600
 "broken.c.o" = 300
 
+[query.failed_actions]
+sql = '''
+SELECT n.key AS action, a.outcome, c.key AS command, c.result
+FROM actions a
+JOIN nodes n ON n.id = a.node_id
+JOIN commands c ON c.action_id = a.node_id
+WHERE a.outcome = 'failed'
+ORDER BY n.key, c.id
+'''
+
+# Targets that need a link and have no link action.
+[query.links_never_run]
+sql = '''
+SELECT tf.name AS target, tf.type
+FROM target_facts tf
+WHERE tf.imported = 0
+  AND tf.type IN ('EXECUTABLE', 'STATIC_LIBRARY', 'SHARED_LIBRARY', 'MODULE_LIBRARY')
+  AND NOT EXISTS (
+    SELECT 1
+    FROM targets t
+    JOIN edges e ON e.target_id = t.node_id AND e.type = 'belongs_to'
+    JOIN actions a ON a.node_id = e.source_id AND a.kind = 'link'
+    WHERE t.target_fact_id = tf.id)
+ORDER BY tf.name
+'''
+
 [[run]]
 cmake = ["4.3.6", "4.4.5", "4.5.1"]
 generator = "Ninja"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Unix Makefiles"
 compiler = "gcc-14"
+expected = "expected/{generator}.txt"
 report = "expected/{generator}.json"

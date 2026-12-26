@@ -1,0 +1,124 @@
+-- meta
+generator,has_build
+Unix Makefiles,1
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,7,0,
+
+-- phases
+role,commands
+configure,1
+generate,1
+compile,4
+link,2
+
+-- commands
+session,key,role,target,test,source,outputs,result,command_line
+configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
+build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
+build,build:1,compile,common,,source:util.c,build:CMakeFiles/common.dir/util.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/common.dir/util.c.o -MF CMakeFiles/common.dir/util.c.o.d -o CMakeFiles/common.dir/util.c.o -c <src>/util.c
+build,build:2,compile,common,,source:log.c,build:CMakeFiles/common.dir/log.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/common.dir/log.c.o -MF CMakeFiles/common.dir/log.c.o.d -o CMakeFiles/common.dir/log.c.o -c <src>/log.c
+build,build:3,compile,tool1,,source:tool1.c,build:CMakeFiles/tool1.dir/tool1.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/tool1.dir/tool1.c.o -MF CMakeFiles/tool1.dir/tool1.c.o.d -o CMakeFiles/tool1.dir/tool1.c.o -c <src>/tool1.c
+build,build:4,link,tool1,,,build:tool1,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/tool1.dir/link.d CMakeFiles/tool1.dir/tool1.c.o CMakeFiles/common.dir/util.c.o CMakeFiles/common.dir/log.c.o -o tool1"
+build,build:5,compile,tool2,,source:tool2.c,build:CMakeFiles/tool2.dir/tool2.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/tool2.dir/tool2.c.o -MF CMakeFiles/tool2.dir/tool2.c.o.d -o CMakeFiles/tool2.dir/tool2.c.o -c <src>/tool2.c
+build,build:6,link,tool2,,,build:tool2,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/tool2.dir/link.d CMakeFiles/tool2.dir/tool2.c.o CMakeFiles/common.dir/util.c.o CMakeFiles/common.dir/log.c.o -o tool2"
+
+-- actions
+session,key,kind,targets,outcome,placement,commands
+build,compile:common::@<hash>:source:log.c,compile,common,executed,local,build:2
+build,compile:common::@<hash>:source:util.c,compile,common,executed,local,build:1
+build,compile:tool1::@<hash>:source:tool1.c,compile,tool1,executed,local,build:3
+build,compile:tool2::@<hash>:source:tool2.c,compile,tool2,executed,local,build:5
+build,link:tool1::@<hash>,link,tool1,executed,local,build:4
+build,link:tool2::@<hash>,link,tool2,executed,local,build:6
+
+-- edges
+type,source,target,origin,read_kind,reason,facts,at,plugin
+artifact_of,file:build:CMakeFiles/common.dir/log.c.o,target:common::@<hash>,measured,,the File API lists CMakeFiles/common.dir/log.c.o as an artifact of common,target:common,,
+artifact_of,file:build:CMakeFiles/common.dir/util.c.o,target:common::@<hash>,measured,,the File API lists CMakeFiles/common.dir/util.c.o as an artifact of common,target:common,,
+artifact_of,file:build:tool1,target:tool1::@<hash>,measured,,the File API lists tool1 as an artifact of tool1,target:tool1,,
+artifact_of,file:build:tool2,target:tool2::@<hash>,measured,,the File API lists tool2 as an artifact of tool2,target:tool2,,
+belongs_to,compile:common::@<hash>:source:log.c,target:common::@<hash>,measured,,build:2 names target common,command:build:2,,
+belongs_to,compile:common::@<hash>:source:util.c,target:common::@<hash>,measured,,build:1 names target common,command:build:1,,
+belongs_to,compile:tool1::@<hash>:source:tool1.c,target:tool1::@<hash>,measured,,build:3 names target tool1,command:build:3,,
+belongs_to,compile:tool2::@<hash>:source:tool2.c,target:tool2::@<hash>,measured,,build:5 names target tool2,command:build:5,,
+belongs_to,link:tool1::@<hash>,target:tool1::@<hash>,measured,,build:4 names target tool1,command:build:4,,
+belongs_to,link:tool2::@<hash>,target:tool2::@<hash>,measured,,build:6 names target tool2,command:build:6,,
+reads,file:build:CMakeFiles/tool1.dir/tool1.c.o,link:tool1::@<hash>,matched,explicit,link:tool1::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:4,,
+reads,file:build:CMakeFiles/tool2.dir/tool2.c.o,link:tool2::@<hash>,matched,explicit,link:tool2::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
+reads,file:source:log.c,compile:common::@<hash>:source:log.c,measured,explicit,build:2 compiled log.c,command:build:2,,
+reads,file:source:tool1.c,compile:tool1::@<hash>:source:tool1.c,measured,explicit,build:3 compiled tool1.c,command:build:3,,
+reads,file:source:tool2.c,compile:tool2::@<hash>:source:tool2.c,measured,explicit,build:5 compiled tool2.c,command:build:5,,
+reads,file:source:util.c,compile:common::@<hash>:source:util.c,measured,explicit,build:1 compiled util.c,command:build:1,,
+writes,compile:common::@<hash>:source:log.c,file:build:CMakeFiles/common.dir/log.c.o,measured,,compile:common::@<hash>:source:log.c wrote CMakeFiles/common.dir/log.c.o,command:build:2,,
+writes,compile:common::@<hash>:source:util.c,file:build:CMakeFiles/common.dir/util.c.o,measured,,compile:common::@<hash>:source:util.c wrote CMakeFiles/common.dir/util.c.o,command:build:1,,
+writes,compile:tool1::@<hash>:source:tool1.c,file:build:CMakeFiles/tool1.dir/tool1.c.o,measured,,compile:tool1::@<hash>:source:tool1.c wrote CMakeFiles/tool1.dir/tool1.c.o,command:build:3,,
+writes,compile:tool2::@<hash>:source:tool2.c,file:build:CMakeFiles/tool2.dir/tool2.c.o,measured,,compile:tool2::@<hash>:source:tool2.c wrote CMakeFiles/tool2.dir/tool2.c.o,command:build:5,,
+writes,link:tool1::@<hash>,file:build:tool1,measured,,link:tool1::@<hash> wrote tool1,command:build:4,,
+writes,link:tool2::@<hash>,file:build:tool2,measured,,link:tool2::@<hash> wrote tool2,command:build:6,,
+
+-- waits
+waiter,waited,cause,reason,facts,at
+link:tool1::@<hash>,compile:common::@<hash>:source:log.c,order,tool1 links common (CMakeLists.txt:11 target_link_libraries),target_edge:tool1 depends common; target_edge:tool1 links common,CMakeLists.txt:11 target_link_libraries
+link:tool1::@<hash>,compile:common::@<hash>:source:util.c,order,tool1 links common (CMakeLists.txt:11 target_link_libraries),target_edge:tool1 depends common; target_edge:tool1 links common,CMakeLists.txt:11 target_link_libraries
+link:tool1::@<hash>,compile:tool1::@<hash>:source:tool1.c,data,"link tool1 reads CMakeFiles/tool1.dir/tool1.c.o, written by compile tool1.c",command:build:3; command:build:4,
+link:tool2::@<hash>,compile:common::@<hash>:source:log.c,order,tool2 links common (CMakeLists.txt:14 target_link_libraries),target_edge:tool2 depends common; target_edge:tool2 links common,CMakeLists.txt:14 target_link_libraries
+link:tool2::@<hash>,compile:common::@<hash>:source:util.c,order,tool2 links common (CMakeLists.txt:14 target_link_libraries),target_edge:tool2 depends common; target_edge:tool2 links common,CMakeLists.txt:14 target_link_libraries
+link:tool2::@<hash>,compile:tool2::@<hash>:source:tool2.c,data,"link tool2 reads CMakeFiles/tool2.dir/tool2.c.o, written by compile tool2.c",command:build:5; command:build:6,
+
+-- critical_path
+session,chain
+build,compile:common::@<hash>:source:util.c -> link:tool2::@<hash>
+
+-- slowest_sources
+key,source,language
+compile:common::@<hash>:source:util.c,source:util.c,C
+compile:common::@<hash>:source:log.c,source:log.c,C
+compile:tool2::@<hash>:source:tool2.c,source:tool2.c,C
+compile:tool1::@<hash>:source:tool1.c,source:tool1.c,C
+
+-- slowest_targets
+target,type,compiles,links,customs
+common,OBJECT_LIBRARY,2,0,0
+tool2,EXECUTABLE,1,1,0
+tool1,EXECUTABLE,1,1,0
+
+-- slowest_custom
+key,targets,outcome
+
+-- artifacts
+target,type,imported,artifact
+common,OBJECT_LIBRARY,0,build:CMakeFiles/common.dir/util.c.o
+common,OBJECT_LIBRARY,0,build:CMakeFiles/common.dir/log.c.o
+tool1,EXECUTABLE,0,build:tool1
+tool2,EXECUTABLE,0,build:tool2
+
+-- unattributed
+key,kind
+
+-- tests
+name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+
+-- warnings
+source,plugin,session,text
+
+-- plugins
+name,status,message
+
+-- link_waits
+waiter,waited,cause,reason
+link:tool1::@<hash>,compile:common::@<hash>:source:log.c,order,tool1 links common (CMakeLists.txt:11 target_link_libraries)
+link:tool1::@<hash>,compile:common::@<hash>:source:util.c,order,tool1 links common (CMakeLists.txt:11 target_link_libraries)
+link:tool1::@<hash>,compile:tool1::@<hash>:source:tool1.c,data,"link tool1 reads CMakeFiles/tool1.dir/tool1.c.o, written by compile tool1.c"
+link:tool2::@<hash>,compile:common::@<hash>:source:log.c,order,tool2 links common (CMakeLists.txt:14 target_link_libraries)
+link:tool2::@<hash>,compile:common::@<hash>:source:util.c,order,tool2 links common (CMakeLists.txt:14 target_link_libraries)
+link:tool2::@<hash>,compile:tool2::@<hash>:source:tool2.c,data,"link tool2 reads CMakeFiles/tool2.dir/tool2.c.o, written by compile tool2.c"
+
