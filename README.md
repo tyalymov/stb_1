@@ -101,14 +101,14 @@ A project sets its defaults with `set(... CACHE ...)` before the `include`.
 A build overrides them with `-D`. A CI job can use
 `-DLONGPOLE_STORE=... -DLONGPOLE_LABELS="sha:...;ci:..."`.
 `-DLONGPOLE=OFF` switches recording off and prints
-`-- longpole: off (LONGPOLE is OFF)`. Only the top-level project records:
+`-- longpole: off (LONGPOLE is OFF)`. Only the top-level directory records:
 a copy of the module in a dependency does nothing.
 
 The module never breaks the build. When it cannot record, it gives one
 warning and registers nothing:
 
 ```
-CMake Warning at cmake/longpole.cmake:65 (message):
+CMake Warning at cmake/longpole.cmake:69 (message):
   longpole: disabled: longpole not found; install it or set
   LONGPOLE_EXECUTABLE
 ```

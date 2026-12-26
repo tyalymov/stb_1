@@ -19,15 +19,20 @@
 #   LONGPOLE_LABELS      labels for everything recorded, a list ("sha:abc;ci:42")
 #   LONGPOLE_EXECUTABLE  the longpole program (found on PATH)
 #
-# Only the top-level project records: a copy of the module included by a
-# dependency (add_subdirectory, FetchContent) returns without a word, so a
-# consumer who does not use longpole sees nothing and one who does is recorded
-# once. A longpole path, store or label with a quote, a backslash, a semicolon
-# or a tab or newline in it cannot go into the callback, so the module refuses
-# it.
+# Only the top-level directory records: a copy of the module included from
+# another directory (a dependency by add_subdirectory or FetchContent) returns
+# before it declares anything, so a consumer who does not use longpole sees
+# nothing and one who does is recorded once. A longpole path, store or label
+# with a quote, a backslash, a semicolon or a tab or newline in it cannot go
+# into the callback, so the module refuses it.
 #
 # The module cannot break the build: when it cannot record, it says why in one
 # warning and registers nothing.
+
+# PROJECT_IS_TOP_LEVEL is true in a dependency without its own project(), so compare directories.
+if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  return()
+endif()
 
 option(LONGPOLE "Record this build tree with longpole" ON)
 set(LONGPOLE_STORE "" CACHE STRING "Store longpole writes to; relative to the build directory")
@@ -37,10 +42,9 @@ function(_longpole_register)
   # The same number as MODULE_PROTOCOL in longpole; capture refuses a callback of another one.
   set(protocol 1)
 
-  # A dependency's copy stays out of the way; PROJECT_IS_TOP_LEVEL is the including project's.
-  # Two copies in one tree (a subdirectory without its own project()) register once.
+  # The module included twice at the top level registers once.
   get_property(registered GLOBAL PROPERTY LONGPOLE_REGISTERED)
-  if(NOT PROJECT_IS_TOP_LEVEL OR registered)
+  if(registered)
     return()
   endif()
   if(NOT LONGPOLE)

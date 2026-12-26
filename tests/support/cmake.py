@@ -53,7 +53,7 @@ def recording_options(store: Path) -> list[str]:
     """Configure arguments that record the build into ``store`` through the CMake module.
 
     ``CMAKE_PROJECT_TOP_LEVEL_INCLUDES`` includes the module in the first
-    ``project()``, where ``PROJECT_IS_TOP_LEVEL`` is already true, so the test
+    ``project()`` of the top-level directory, so the test
     projects stay as they are and the line numbers in their reports do not move.
     """
     return [

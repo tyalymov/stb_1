@@ -376,7 +376,7 @@ def _write_copy(source: Path) -> None:
 def test_a_second_copy_of_the_module_in_a_subdirectory_registers_nothing_more(
     module_project: CMakeProject,
 ) -> None:
-    """The include guard is per file, so the module guards on a global property instead."""
+    """A copy in a subdirectory of the top-level project returns at once."""
     sub = module_project.source_dir / "sub"
     sub.mkdir()
     (sub / "CMakeLists.txt").write_text("", encoding="utf-8")
@@ -391,10 +391,12 @@ def test_a_second_copy_of_the_module_in_a_subdirectory_registers_nothing_more(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_a_dependency_that_includes_the_module_records_nothing_and_says_nothing(
+@pytest.mark.parametrize("dep_lists", ["", "project(dep NONE)\n"], ids=["bare", "project"])
+def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
     module_project: CMakeProject,
+    dep_lists: str,
 ) -> None:
-    """Only the top-level project records; a dependency's copy is silent, even with no longpole."""
+    """Only the top-level directory records; a dependency's copy leaves no trace."""
     source = module_project.source_dir
     (source / "CMakeLists.txt").write_text(
         "cmake_minimum_required(VERSION 3.20)\nproject(consumer NONE)\nadd_subdirectory(dep)\n",
@@ -402,11 +404,13 @@ def test_a_dependency_that_includes_the_module_records_nothing_and_says_nothing(
     )
     dep = source / "dep"
     dep.mkdir()
-    (dep / "CMakeLists.txt").write_text("project(dep NONE)\n", encoding="utf-8")
+    (dep / "CMakeLists.txt").write_text(dep_lists, encoding="utf-8")
     _write_copy(dep)
 
     said = _disabled(module_project, executable=None)
     assert "longpole" not in said
+    cache = (module_project.build_dir / "CMakeCache.txt").read_text(encoding="utf-8")
+    assert "LONGPOLE" not in cache
 
 
 # The module's CMAKE_VERSION < 4.3 branch cannot run here: the suite skips every session
