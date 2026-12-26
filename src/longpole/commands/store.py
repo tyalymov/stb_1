@@ -93,6 +93,8 @@ def list_store(store: Path, /, *, output_format: Output = "text") -> int:
         StoreFormatError: A manifest or a tree.json is malformed.
     """
     opened = Store(store)
+    if not opened.keys():
+        log.warning("nothing in %s", opened.root)
     found = [(op, opened.manifest(op)) for op in opened.operations()]
     listing = [
         _Key(
@@ -105,7 +107,7 @@ def list_store(store: Path, /, *, output_format: Output = "text") -> int:
     output.result(
         listing,
         output_format,
-        text=lambda entries: "\n".join(map(_key_lines, entries)) or f"nothing in {opened.root}",
+        text=lambda entries: "\n".join(map(_key_lines, entries)),
         data=lambda entries: [_key_document(entry) for entry in entries],
     )
     return 0

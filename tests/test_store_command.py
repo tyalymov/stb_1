@@ -90,9 +90,11 @@ def test_listing_as_json_names_every_operation(
 
 
 def test_an_empty_store_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """A store with nothing in it, or none at all, is reported and is not an error."""
+    """A store with nothing in it, or none at all, is warned about on stderr and is not an error."""
     assert main(["store", str(tmp_path / "none")]) == 0
-    assert normalize(capsys.readouterr().out) == f"nothing in {tmp_path / 'none'}"
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"nothing in {tmp_path / 'none'}" in normalize(captured.err)
 
 
 def test_a_store_named_prune_is_listed_as_dot_slash_prune(
