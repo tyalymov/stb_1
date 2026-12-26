@@ -43,8 +43,8 @@ def available() -> dict[str, tuple[EntryPoint, ...]]:
             log.warning(
                 "plugin entry point %r (%s) ignored: core.* ids are reserved", ep.name, ep.value
             )
-        elif ep not in found.setdefault(ep.name, []):
-            found[ep.name].append(ep)
+        else:
+            found.setdefault(ep.name, []).append(ep)
     return {plugin_id: tuple(found[plugin_id]) for plugin_id in sorted(found)}
 
 

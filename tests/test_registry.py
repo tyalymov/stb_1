@@ -109,21 +109,18 @@ def test_core_names_and_invalid_names_are_ignored_with_a_warning(
 def test_a_duplicate_id_is_refused_only_when_it_is_selected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Two packages claiming one id do not break runs that leave it out."""
-    install_plugin(
-        tmp_path / "a",
+    """Two packages declaring one id and one target do not break runs that leave it out."""
+    module = install_plugin(
+        tmp_path,
         monkeypatch,
         plugin_id="acme.probe",
         source=plugin_source("acme.probe"),
         dist="one",
     )
-    install_plugin(
-        tmp_path / "b",
-        monkeypatch,
-        plugin_id="acme.probe",
-        source=plugin_source("acme.probe"),
-        dist="two",
-    )
+    second = tmp_path / "two-1.0.dist-info"
+    second.mkdir()
+    (second / "METADATA").write_text("Metadata-Version: 2.1\nName: two\nVersion: 1.0\n")
+    (second / "entry_points.txt").write_text(f"[longpole.plugins]\nacme.probe = {module}:PLUGIN\n")
     assert _ids("") == []
     with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
         _ids("acme.probe")
@@ -181,18 +178,6 @@ def test_a_plugin_module_that_exits_on_import_is_refused(
     _install(tmp_path, monkeypatch, "acme.probe", "raise SystemExit(2)\n")
     with pytest.raises(PluginError, match=r"acme\.probe.*cannot be imported.*SystemExit"):
         _ids("acme.probe")
-
-
-def test_the_same_entry_point_seen_twice_is_one_entry(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A package visible on sys.path twice is not a duplicate claim."""
-    entry = registry.EntryPoint(name="acme.probe", value="x:PLUGIN", group="longpole.plugins")
-
-    def twice(*, group: str) -> list[registry.EntryPoint]:
-        assert group == "longpole.plugins"
-        return [entry, entry]
-
-    monkeypatch.setattr(registry, "entry_points", twice)
-    assert registry.available()["acme.probe"] == (entry,)
 
 
 def test_a_mask_that_matches_nothing_gets_a_debug_line(
