@@ -28,7 +28,7 @@ def query(
     sql: Annotated[str, Parameter(allow_leading_hyphen=True)],
     /,
     *,
-    output_format: Annotated[RowsFormat, Parameter(name="--output-format")] = "table",
+    output_format: RowsFormat = "table",
 ) -> int:
     """Run one SQL statement that only reads on a report, and print its rows.
 
