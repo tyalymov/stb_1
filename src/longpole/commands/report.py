@@ -14,13 +14,16 @@ A store without a build still gets a report: ``meta.build`` is NULL and a
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from longpole import records
-from longpole.output import stderr, stdout
+from longpole.output import stdout
 from longpole.pipeline import write_report
 from longpole.plugins import registry
 from longpole.store import Store
+
+log = logging.getLogger(__name__)
 
 
 def report(
@@ -38,7 +41,7 @@ def report(
     it, and write the facts, the execution graph of the core and of the
     selected plugins, and the waits into one SQLite file. An existing file is
     replaced; a failure of the core leaves it as it was. A plugin that fails
-    leaves nothing in the report but its status, gets one line on standard
+    leaves nothing in the report but its status, gets an ERROR line on standard
     error, and makes the exit code 1. A store without a build gives a report
     that says so, and exit code 0.
 
@@ -65,5 +68,5 @@ def report(
     failed = [status for status in statuses if status.status != "ok"]
     stdout(str(output))
     for status in failed:
-        stderr(f"longpole: {status.id} {status.status}: {status.message}")
+        log.error("%s %s: %s", status.id, status.status, status.message)
     return 1 if failed else 0

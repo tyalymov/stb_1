@@ -98,7 +98,7 @@ def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary:
     _instrument(project, store_dir, *EVERY_HOOK, label="nightly")
     project.write_file_api_query()
     project.configure()
-    built = project.build()
+    project.build()
     project.run_ctest()
     project.install(tmp_path / "prefix")
 
@@ -110,7 +110,6 @@ def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary:
     assert match[1] == hashlib.sha256(os.fsencode(resolved)).hexdigest()[:6]
     assert _kinds(store) == ["configure", "build", "test", "install"]
     configure, build, test, install = store.operations()
-    assert f"recorded {build.id} (3 snippets)" in normalize(built.stderr)
 
     tree = store.tree(key)
     assert tree is not None
@@ -339,7 +338,6 @@ def test_a_tree_configured_before_the_query_records_nothing_until_configured_aga
     assert Store(store_dir).keys() == []
     said = normalize(built.stderr)
     assert "configure it once more" in said
-    assert "postCMakeBuild: nothing recorded" in said
 
     project.configure()
     project.build()
@@ -704,10 +702,10 @@ def test_an_empty_index_records_nothing(tmp_path: Path, capsys: pytest.CaptureFi
         ),
         encoding="utf-8",
     )
-    assert main(["capture", str(tmp_path / "store"), str(index)]) == 0
+    assert main(["--log-level", "info", "capture", str(tmp_path / "store"), str(index)]) == 0
     assert not (tmp_path / "store").exists()
     said = normalize(capsys.readouterr().err)
-    assert said == "longpole: postCMakeWorkflow: empty index, nothing recorded"
+    assert said == "INFO: postCMakeWorkflow: empty index, nothing recorded"
 
 
 def _index(build: Path, *snippets: tuple[str, Mapping[str, object]], minor: int = 2) -> Path:
@@ -752,7 +750,7 @@ def test_a_newer_data_version_is_stored_unchanged(
     }
     index = _index(build, ("configure-1.json", snippet), minor=3)
     store_dir = tmp_path / "store"
-    assert main(["capture", str(store_dir), str(index)]) == 0
+    assert main(["--log-level", "info", "capture", str(store_dir), str(index)]) == 0
     assert "postGenerate: recorded" in normalize(capsys.readouterr().err)
 
     (configure,) = Store(store_dir).operations()

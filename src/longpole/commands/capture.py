@@ -16,8 +16,8 @@ files they point at, the File API reply and the test listing ``ctest`` gives.
 From the index it takes only what that needs; the vendored schema is not
 consulted, since a CMake newer than it writes a data minor it forbids and the
 data must be stored all the same. It runs no ``cmake`` (the test listing runs
-``ctest``, on a copy of the test files). One line per stored operation goes to
-standard error, and one per warning.
+``ctest``, on a copy of the test files). At --log-level info, one line per stored
+operation goes to standard error.
 
 An index with no snippets, which the ``postCMakeWorkflow`` hook produces
 because the per-step hooks consumed everything already, records nothing.
@@ -28,7 +28,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from longpole import output
 from longpole.capture import record
 from longpole.errors import UsageError
 from longpole.store import Store
@@ -58,7 +57,8 @@ def capture(
     reply after a configure and the tests ctest lists after a configure and a
     build. Registered as the callback by the CMake module longpole.cmake, which
     puts the store and the labels on its command line. Rarely
-    capture by hand. One line per stored operation goes to standard error. What
+    capture by hand. At --log-level info, one line per stored operation goes to
+    standard error. What
     could not be stored, such as a missing trace file or a build of a tree
     configured before recording started, is a warning. A snippet that is already
     gone ends the capture with exit code 1 before anything is stored. A snippet
@@ -94,8 +94,8 @@ def capture(
     for operation in recording.stored:
         count = len(operation.snippet_paths())
         snippets = f"{count} snippet{'s' if count != 1 else ''}"
-        output.stderr(f"longpole: {hook}: recorded {operation.id} ({snippets})")
+        log.info("%s: recorded %s (%s)", hook, operation.id, snippets)
     if not recording.stored:
         empty = "empty index, " if recording.listed == 0 else ""
-        output.stderr(f"longpole: {hook}: {empty}nothing recorded")
+        log.info("%s: %snothing recorded", hook, empty)
     return 0

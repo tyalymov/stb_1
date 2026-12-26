@@ -169,7 +169,7 @@ Use the standard `logging` module with one logger per module
 log output goes to stderr. Standard output carries only
 the result of the command (tables, JSON) because tests and pipes parse it.
 The output layer is `longpole/output.py`: `output.stdout(text)` for
-results, `output.stderr(text)` for messages to the person at the terminal.
+results.
 ruff's `T20` rule flags `print` anywhere in the package.
 
 ## The report database

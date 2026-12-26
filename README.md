@@ -129,12 +129,12 @@ they differ, it stores nothing and names the module file to copy again.
 Without `--module-protocol` it assumes its own protocol. Copy the module
 again after you upgrade longpole.
 
-Each configure and build prints one line on standard error when it is
-stored:
+With `--log-level info`, each configure and build prints one line on standard
+error when it is stored:
 
 ```
-longpole: postGenerate: recorded 2026-12-26_09-35-19.0631_182231/configure (2 snippets)
-longpole: postCMakeBuild: recorded 2026-12-26_09-35-19.0631_182231/build/2026-12-26_09-35-19.740 (10 snippets)
+INFO: postGenerate: recorded 2026-12-26_09-35-19.0631_182231/configure (2 snippets)
+INFO: postCMakeBuild: recorded 2026-12-26_09-35-19.0631_182231/build/2026-12-26_09-35-19.740 (10 snippets)
 ```
 
 A plain `ninja` or `make` in the build tree is recorded, but it reaches the

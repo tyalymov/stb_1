@@ -314,9 +314,9 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     )
     assert (code, out) == (1, f"{path}\n")
     err = normalize(err)
-    assert "longpole: acme.boom failed: RuntimeError: boom" in err
-    assert "longpole: acme.exits failed: SystemExit: 3" in err
-    assert "longpole: acme.sloppy failed: TypeError: enrich hook returned str" in err
+    assert "ERROR: acme.boom failed: RuntimeError: boom" in err
+    assert "ERROR: acme.exits failed: SystemExit: 3" in err
+    assert "ERROR: acme.sloppy failed: TypeError: enrich hook returned str" in err
     with _opened(path) as conn:
         plugins = rows(conn, "SELECT name, status, message FROM plugins ORDER BY id")
         resources = rows(
