@@ -1,8 +1,6 @@
 -- Every edge, by type and the keys of its ends: how it is known, the read kind of a read
 -- and the cause of a wait, why it holds, the facts that make it true in the order the
--- edge keeps them, the first frame of its backtrace, and the plugin that made it. The
--- reason of a plugin's edge is left out, as it may quote what the plugin measured, such
--- as the time clang's trace gives a header; the plugin's own queries pin the rest.
+-- edge keeps them, the first frame of its backtrace, and the plugin that made it.
 WITH fact (edge_id, position, text) AS (
   SELECT f.edge_id, f.position,
          CASE f.fact_type
@@ -22,7 +20,7 @@ WITH fact (edge_id, position, text) AS (
   LEFT JOIN tests t ON t.id = f.test_id
   LEFT JOIN sessions s ON s.id = f.session_id)
 SELECT e.type, source.key AS source, target.key AS target, e.origin, r.kind AS read_kind,
-       w.cause, CASE WHEN e.plugin_id IS NULL THEN e.reason_text END AS reason,
+       w.cause, e.reason_text AS reason,
        (SELECT group_concat(fact.text, '; ' ORDER BY fact.position)
         FROM fact WHERE fact.edge_id = e.id) AS facts,
        (SELECT p.path || ':' || fr.line || ' ' || fr.command

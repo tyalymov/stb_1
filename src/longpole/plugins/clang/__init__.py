@@ -50,7 +50,7 @@ core made for the custom command's output, and writes:
 
     reads edge 10: file:build:hdr.h -> compile:...main.c
         kind discovered, origin measured, plugin clang, fact command:build:3
-        reason "compiling main.c spent 0.0 ms in hdr.h (-ftime-trace)"
+        reason "build:3 included hdr.h (-ftime-trace)"
         ext {"us": 2, "self_us": 2, "count": 1}
     ext of compile:...main.c
         {"compiler_us": 2607, "frontend_us": 630, "backend_us": 1113, "headers_us": 1,
@@ -100,7 +100,7 @@ import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from functools import cache
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import cast, get_args
 
 from longpole import __version__
@@ -303,7 +303,6 @@ def _add_trace(
             "SELECT source_id FROM edges WHERE type = 'reads' AND target_id = ?", action.node
         )
     }
-    compiling = action.source.path if action.source else action.key
     for path, (us, self_us, count) in headers.items():
         header = ctx.file(path)
         if header in read:
@@ -315,10 +314,9 @@ def _add_trace(
             origin="measured",
             kind="discovered",
             reason=Reason(
-                text=(
-                    f"compiling {compiling} spent {us / 1000:.1f} ms "
-                    f"in {PurePosixPath(path.path).name} (-ftime-trace)"
-                ),
+                # The times stay in ext: a reason says why the edge holds, and a measured
+                # number in it would make each run's text differ.
+                text=f"{command} included {path.path} (-ftime-trace)",
                 facts=(f"command:{command}",),
             ),
         )

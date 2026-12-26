@@ -72,7 +72,7 @@ belongs_to,compile:uses_hdr::@<hash>:source:main.c,target:uses_hdr::@<hash>,meas
 belongs_to,custom:build:hdr.h,target:headers::@<hash>,matched,,,"custom:build:hdr.h makes hdr.h, and target headers::@<hash> lists hdr.h.rule as a source",command:build:1; target:headers,,
 belongs_to,link:uses_hdr::@<hash>,target:uses_hdr::@<hash>,measured,,,build:4 names target uses_hdr,command:build:4,,
 reads,file:build:CMakeFiles/uses_hdr.dir/main.c.o,link:uses_hdr::@<hash>,matched,explicit,,link:uses_hdr::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:4,,
-reads,file:build:hdr.h,compile:uses_hdr::@<hash>:source:main.c,measured,discovered,,,command:build:3,,clang
+reads,file:build:hdr.h,compile:uses_hdr::@<hash>:source:main.c,measured,discovered,,build:3 included hdr.h (-ftime-trace),command:build:3,,clang
 reads,file:source:main.c,compile:uses_hdr::@<hash>:source:main.c,measured,explicit,,build:3 compiled main.c,command:build:3,,
 waited_for,compile:uses_hdr::@<hash>:source:main.c,custom:build:hdr.h,modeled,,data,"compile main.c reads hdr.h, written by custom command hdr.h",command:build:3; command:build:1; command:build:2,,
 waited_for,link:uses_hdr::@<hash>,compile:uses_hdr::@<hash>:source:main.c,modeled,,data,"link uses_hdr reads CMakeFiles/uses_hdr.dir/main.c.o, written by compile main.c",command:build:3; command:build:4,,

@@ -56,7 +56,7 @@ def test_two_traced_compiles_read_one_file_node_per_header(tmp_path: Path) -> No
     heavy = reads["file:source:include/heavy.hpp", A_CPP]
     assert (heavy.plugin, heavy.origin, heavy.facts) == ("clang", "measured", ("command:build:1",))
     assert heavy.ext == {"us": 3000, "self_us": 3000, "count": 1}
-    assert "a.cpp spent 3.0 ms in heavy.hpp" in normalize(heavy.reason)
+    assert "build:1 included include/heavy.hpp (-ftime-trace)" in normalize(heavy.reason)
     assert ("file:source:include/heavy.hpp", B_CPP) in reads
     assert report.ext(B_CPP) == {
         "compiler_us": 2500,
@@ -133,19 +133,19 @@ def test_a_relative_header_path_is_joined_to_the_compile_directory(tmp_path: Pat
 
 
 @pytest.mark.parametrize(
-    ("first", "second", "header", "name"),
+    ("first", "second", "header", "path"),
     [
-        ("/s/include/x.h", "../s/include/x.h", "file:source:include/x.h", "x.h"),
+        ("/s/include/x.h", "../s/include/x.h", "file:source:include/x.h", "include/x.h"),
         ("/b/sub/../gen.h", "gen.h", "file:build:gen.h", "gen.h"),
     ],
     ids=["absolute-and-relative", "dotdot-and-relative"],
 )
 def test_two_spellings_of_one_header_are_one_read_with_the_times_added(
-    tmp_path: Path, first: str, second: str, header: str, name: str
+    tmp_path: Path, first: str, second: str, header: str, path: str
 ) -> None:
     """The first spelling includes light.hpp, so its ``us`` and ``self_us`` differ.
 
-    The reason quotes the inclusive ``us`` of both spellings together.
+    The reason names the header once, by the path the report roots it at.
     """
     text = trace(*pair(first, 0, 3000), *pair(LIGHT, 1000, 2000), *pair(second, 5000, 6500))
     report = traced(tmp_path, {1: text})
@@ -153,7 +153,7 @@ def test_two_spellings_of_one_header_are_one_read_with_the_times_added(
     assert len(reads) == 1
     (read,) = reads
     assert read.ext == {"us": 4500, "self_us": 3500, "count": 2}
-    assert f"spent 4.5 ms in {name}" in normalize(read.reason)
+    assert f"build:1 included {path} (-ftime-trace)" in normalize(read.reason)
 
 
 def test_a_relative_header_without_a_compile_directory_is_skipped(tmp_path: Path) -> None:

@@ -82,10 +82,10 @@ reads,file:build:CMakeFiles/app.dir/c.cpp.o,link:app::@<hash>,matched,explicit,,
 reads,file:source:a.cpp,compile:app::@<hash>:source:a.cpp,measured,explicit,,build:1 compiled a.cpp,command:build:1,,
 reads,file:source:b.cpp,compile:app::@<hash>:source:b.cpp,measured,explicit,,build:2 compiled b.cpp,command:build:2,,
 reads,file:source:c.cpp,compile:app::@<hash>:source:c.cpp,measured,explicit,,build:3 compiled c.cpp,command:build:3,,
-reads,file:source:include/heavy.hpp,compile:app::@<hash>:source:a.cpp,measured,discovered,,,command:build:1,,clang
-reads,file:source:include/heavy.hpp,compile:app::@<hash>:source:b.cpp,measured,discovered,,,command:build:2,,clang
-reads,file:source:include/light.hpp,compile:app::@<hash>:source:a.cpp,measured,discovered,,,command:build:1,,clang
-reads,file:source:include/light.hpp,compile:app::@<hash>:source:c.cpp,measured,discovered,,,command:build:3,,clang
+reads,file:source:include/heavy.hpp,compile:app::@<hash>:source:a.cpp,measured,discovered,,build:1 included include/heavy.hpp (-ftime-trace),command:build:1,,clang
+reads,file:source:include/heavy.hpp,compile:app::@<hash>:source:b.cpp,measured,discovered,,build:2 included include/heavy.hpp (-ftime-trace),command:build:2,,clang
+reads,file:source:include/light.hpp,compile:app::@<hash>:source:a.cpp,measured,discovered,,build:1 included include/light.hpp (-ftime-trace),command:build:1,,clang
+reads,file:source:include/light.hpp,compile:app::@<hash>:source:c.cpp,measured,discovered,,build:3 included include/light.hpp (-ftime-trace),command:build:3,,clang
 waited_for,link:app::@<hash>,compile:app::@<hash>:source:a.cpp,modeled,,data,"link app reads CMakeFiles/app.dir/a.cpp.o, written by compile a.cpp",command:build:1; command:build:4,,
 waited_for,link:app::@<hash>,compile:app::@<hash>:source:b.cpp,modeled,,data,"link app reads CMakeFiles/app.dir/b.cpp.o, written by compile b.cpp",command:build:2; command:build:4,,
 waited_for,link:app::@<hash>,compile:app::@<hash>:source:c.cpp,modeled,,data,"link app reads CMakeFiles/app.dir/c.cpp.o, written by compile c.cpp",command:build:3; command:build:4,,

@@ -37,10 +37,9 @@ The plugin opens the trace the store keeps for each compile command
   `external`.
 - A `reads` edge of kind `discovered` from each header to each compile that
   read it. Its origin is `measured`, its fact is `command:<key>` of the
-  compile, and its reason names the time and the trace:
-  `compiling main.c spent 0.0 ms in hdr.h (-ftime-trace)`. A header that
-  is the compile's own source gets no edge, because the core already has that
-  read as `explicit`. When a plugin that ran before has already added a
+  compile, and its reason names the command, the header and the trace:
+  `build:3 included hdr.h (-ftime-trace)`. A header that is the compile's own
+  source gets no edge, because the core already has that read as `explicit`. When a plugin that ran before has already added a
   `reads` edge for the pair, that edge stays as it is, without clang's times.
 - The `ext` entry `clang` on each of those edges: `us`, `self_us` and `count`.
 - The `ext` entry `clang` on each compile action: `compiler_us`, `frontend_us`,
