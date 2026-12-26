@@ -8,7 +8,7 @@ hook delivers, and shows what actually gated it.
 │ capture      Store what an instrumentation index delivers; CMake runs this at each hook.         │
 │ query        Run one SQL statement that only reads on a report, and print its rows.              │
 │ report       Build the report database of a build and print its path.                            │
-│ store        List the store; 'store show' prints an operation, 'store prune' deletes.            │
+│ store        List the store; 'store prune' deletes from it.                                      │
 │ --help (-h)  Display this message and exit.                                                      │
 │ --version    Display application version.                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -238,14 +238,13 @@ it. [docs/plugins.md](docs/plugins.md) says how to write one.
 
 ```sh
 longpole store                         # every configure key with its operations
-longpole store show latest             # one operation: hook, host, labels, warnings
 longpole store prune --keep 5          # drop all but the 5 newest configure keys
 longpole store prune --build latest~1  # drop one build, its tests and installs
 longpole report build/.longpole --build latest~1  # the report of the build before the last
 ```
 
-An operation is named by `latest`, `latest~N`, `label:<name>`, its id as
-`store show` prints it (`<key>/build/<start>`), or a prefix of its UTC start
+An operation is named by `latest`, `latest~N`, `label:<name>`, its id
+(`<key>/build/<start>`), or a prefix of its UTC start
 such as `2026-12-20_19-46`; a configure by its id (`<key>/configure`) or a
 prefix of its key.
 `report --build` takes a build the same way.

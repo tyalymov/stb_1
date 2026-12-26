@@ -193,7 +193,7 @@ def test_references_find_operations(tmp_path: Path) -> None:
     assert store.resolve_key("latest") == KEY_A
 
 
-def test_an_operation_id_as_store_show_prints_it_is_a_reference(tmp_path: Path) -> None:
+def test_an_operation_id_is_a_reference(tmp_path: Path) -> None:
     """``<key>/<kind>/<name>`` and ``<key>/configure`` name one operation; so does a whole key."""
     store = Store(tmp_path / "store")
     configure = _write(store, KEY_A, "configure", START)

@@ -1,8 +1,8 @@
 """``longpole store``: what the store holds, by configure key.
 
 Without an action the command lists the configure keys, oldest first, each
-with its operations. ``show`` prints one operation, ``prune`` deletes whole
-keys, or a build with the test runs and installs that belong to it.
+with its operations. ``prune`` deletes whole keys, or a build with the test
+runs and installs that belong to it.
 """
 
 from __future__ import annotations
@@ -16,8 +16,7 @@ from longpole import output
 from longpole.commands.options import DEFAULT_STORE, Age, Output, StorePath
 from longpole.errors import UsageError
 from longpole.model import Manifest, Tree
-from longpole.store import COMPILE_TRACE, CTEST, FILEAPI, Operation, Store
-from longpole.tables import pairs
+from longpole.store import Operation, Store
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +25,7 @@ _NAME_WIDTH = len("2026-12-20_19-46-45.103")
 
 app = App(
     name="store",
-    help="List the store; 'store show' prints an operation, 'store prune' deletes.",
+    help="List the store; 'store prune' deletes from it.",
 )
 
 
@@ -80,67 +79,6 @@ def list_store(
 
 
 @app.command
-def show(
-    operation: str = "latest",
-    /,
-    *,
-    store: StorePath = DEFAULT_STORE,
-    output_format: Output = "text",
-) -> int:
-    """Print one operation: when and where it ran, what it holds, and its warnings.
-
-    Args:
-        operation: latest, latest~N, label:<name>, or a prefix of its UTC start
-            such as 2026-12-20_19-46; a configure by a prefix of its key.
-        store: Store to read.
-        output_format: text, or json for a program.
-
-    Raises:
-        UnknownReferenceError: The reference names no single operation.
-        StoreFormatError: Its manifest or the key's tree.json is malformed.
-    """
-    opened = Store(store)
-    op = opened.resolve(operation)
-    manifest = opened.manifest(op)
-    tree = opened.tree(op.key)
-    snippets = len(op.snippet_paths())
-    fileapi = (op.path / FILEAPI).is_dir()
-    listing = (op.path / CTEST).is_file()
-    traces = sum(1 for path in (op.path / COMPILE_TRACE).rglob("*") if path.is_file())
-    rows = [("operation", op.id), ("started", op.started.isoformat()), ("hook", manifest.hook)]
-    if tree is not None:
-        rows += [
-            ("build dir", tree.build_dir),
-            ("generator", tree.generator or ""),
-            ("cmake", tree.cmake_version or ""),
-        ]
-    rows += [
-        ("labels", ", ".join(manifest.labels)),
-        ("host", _host(manifest.host)),
-        ("snippets", str(snippets)),
-        ("fileapi", "yes" if fileapi else "no"),
-        ("test listing", "yes" if listing else "no"),
-        ("compile traces", str(traces)),
-        ("longpole", manifest.tool_version),
-    ]
-    lines = [pairs(rows)]
-    lines += [f"warning: {text}" for text in manifest.warnings]
-    document = {
-        "id": op.id,
-        "kind": op.kind,
-        "started": op.started,
-        "snippets": snippets,
-        "fileapi": fileapi,
-        "test_listing": listing,
-        "compile_traces": traces,
-        "manifest": asdict(manifest),
-        "tree": asdict(tree) if tree is not None else None,
-    }
-    output.result(document, output_format, text=lambda _: "\n".join(lines))
-    return 0
-
-
-@app.command
 def prune(
     *,
     store: StorePath = DEFAULT_STORE,
@@ -158,8 +96,8 @@ def prune(
 
     Args:
         store: Store to prune.
-        build: Delete a build and the test runs and installs after it, named as 'store show'
-            takes it; may be repeated.
+        build: Delete a build and the test runs and installs after it: latest, latest~N,
+            label:<name>, its id or a prefix of its UTC start; may be repeated.
         key: Delete a whole key: latest, latest~N or a prefix of it; may be repeated.
         keep: Keep only the N newest keys; a key is as new as its newest operation.
         older_than: Delete keys whose newest operation is older than AGE, e.g. 90d.
@@ -222,12 +160,3 @@ def _key_document(entry: _Key) -> dict[str, object]:
             for op, manifest in entry.operations
         ],
     }
-
-
-def _host(host: dict[str, object] | None) -> str:
-    """The host name, the OS and the CPU count from ``staticSystemInformation``."""
-    if host is None:
-        return ""
-    system = " ".join(str(host[name]) for name in ("OSName", "OSVersion") if name in host)
-    cpus = f"{host['numberOfLogicalCPU']} CPUs" if "numberOfLogicalCPU" in host else ""
-    return ", ".join(part for part in (str(host.get("hostname", "")), system, cpus) if part)

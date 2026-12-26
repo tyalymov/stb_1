@@ -51,9 +51,6 @@ FILEAPI: Final = "fileapi"
 CONTENT: Final = "content"
 """A key's folder with its configure's content file; a snippet's ``cmakeContent`` starts with it."""
 
-COMPILE_TRACE: Final = "compile-trace"
-"""The folder CMake writes compile traces to; an operation keeps CMake's path."""
-
 OperationKind = Literal["configure", "build", "test", "install", "other"]
 """What an operation under a configure key is; also the name of the folder it lies in."""
 
@@ -434,9 +431,9 @@ class Store:
         """Turn a reference into one operation of the given kinds.
 
         A reference is ``latest``, ``latest~N``, ``label:<x>``, an operation's id
-        (:attr:`Operation.id`, as ``store show`` prints it), or a name or a unique prefix of
-        one; the configure of a key is named by its key. ``noun`` is what the errors call the
-        operations, so that a reference to a build says it found no build.
+        (:attr:`Operation.id`, as ``store`` and ``store prune`` print it), or a name or a unique
+        prefix of one; the configure of a key is named by its key. ``noun`` is what the errors
+        call the operations, so that a reference to a build says it found no build.
 
         Raises:
             UnknownReferenceError: Nothing matches, or a prefix matches more than one.
