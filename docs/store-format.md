@@ -230,4 +230,7 @@ When a key it would touch holds a `.staging-*` folder, prune leaves the key
 alone, because it cannot tell a running capture from a killed one. It names
 the folder on standard error, and the exit code is 1. Remove the folder
 when no capture runs. A folder that cannot be deleted is named the same
-way, and prune goes on with the rest.
+way, and prune goes on with the rest. Do not run prune while a build
+records into the store: a capture that starts during the prune, or that
+writes `tree.json` or `content/` outside its staging folder, can lose its
+data.

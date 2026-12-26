@@ -227,11 +227,11 @@ custom:build:gen_c.c  link:b::@6890427a1f51a3e7e1df  order  c links b (CMakeList
 The critical path is the part worth reading first. It is the longest chain
 of actions that had to wait for each other. However many cores the machine
 has, the build cannot finish before that chain does. The query in
-[`tests/e2e/queries/critical_path.sql`](tests/e2e/queries/critical_path.sql)
-finds it. It starts with a comment, so it goes after `--`:
+[The critical path](docs/schema.md#the-critical-path) of the schema
+description finds it. Save it as `critical_path.sql` and pass its text:
 
 ```console
-$ longpole query report.db -- "$(cat tests/e2e/queries/critical_path.sql)"
+$ longpole query report.db "$(cat critical_path.sql)"
 session  chain
 build    custom:build:gen_a.c -> compile:a::@6890427a1f51a3e7e1df:build:gen_a.c -> link:a::@6890427a1f51a3e7e1df -> custom:build:gen_b.c -> compile:b::@6890427a1f51a3e7e1df:build:gen_b.c -> link:b::@6890427a1f51a3e7e1df -> custom:build:gen_c.c -> compile:c::@6890427a1f51a3e7e1df:build:gen_c.c -> link:c::@6890427a1f51a3e7e1df
 ```
