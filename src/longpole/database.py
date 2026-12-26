@@ -182,7 +182,8 @@ def read(conn: Connection, sql: str, params: Sequence[Value] = ()) -> Result:
     def authorize(action: int, arg1: str | None, *_: str | None) -> int:
         nonlocal refused
         allowed = action in _READ_ACTIONS or (
-            action == sqlite3.SQLITE_PRAGMA and arg1 in _SCHEMA_PRAGMAS
+            # SQLite hands over the name of a PRAGMA statement as the query spells it.
+            action == sqlite3.SQLITE_PRAGMA and (arg1 or "").lower() in _SCHEMA_PRAGMAS
         )
         if allowed:
             return sqlite3.SQLITE_OK

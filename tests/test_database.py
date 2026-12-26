@@ -256,6 +256,13 @@ def test_read_lets_a_query_read_json_recurse_and_see_the_schema(
     assert database.read(conn, sql).rows == [(3,)]
 
 
+@pytest.mark.parametrize("name", ["table_info", "TABLE_INFO", "Table_Info"])
+def test_read_takes_a_schema_pragma_in_any_case(conn: database.Connection, name: str) -> None:
+    """SQL names are not case-sensitive, so neither is the list of schema pragmas."""
+    result = database.read(conn, f"PRAGMA {name}(meta)")
+    assert "build" in [row[1] for row in result.rows]
+
+
 @pytest.mark.parametrize(
     "sql",
     [
@@ -266,6 +273,7 @@ def test_read_lets_a_query_read_json_recurse_and_see_the_schema(
         "COMMIT",
         "SAVEPOINT s",
         "PRAGMA foreign_keys = OFF",
+        "PRAGMA FOREIGN_KEYS = OFF",
         "ATTACH 'other.db' AS other",
     ],
 )
