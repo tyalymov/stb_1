@@ -215,10 +215,9 @@ def _chain_edges() -> list[TargetEdge]:
 def sample_run() -> Run:
     """A small chain build: configure, a custom command, three compiles and links, one test.
 
-    Targets ``a``, ``b`` and ``c`` form a chain of links. Every compile takes 24 ms
-    and every link 36 ms, so the build session's leaf work is 30 + 72 + 108 ms and
-    its span, set by the ``build`` wrapper, is 1506 ms. The test session has a
-    ``ctest`` wrapper around one 50 ms test.
+    Targets ``a``, ``b`` and ``c`` form a chain of links, each with a compile
+    of its generated source and a link of ``lib<name>.dylib``. The configure,
+    build and test sessions each have their command and their wrapper times.
     """
     built = [
         command(

@@ -4,8 +4,8 @@ How plugins work in general: [../plugins.md](../plugins.md).
 
 `clang` reads the `-ftime-trace` file of each compile and adds what it
 measured to the execution graph in `report.db`: the headers each compile
-read, and where Clang spent its time. It is installed with longpole but not built in, so you
-select it.
+read, and where Clang spent its time. It is installed with longpole and off by default, so
+you select it.
 
 ## Turn it on
 

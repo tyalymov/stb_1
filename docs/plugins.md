@@ -100,7 +100,7 @@ The context reads the report:
 |------|---------------|
 | `plugin_id` | The id of the plugin the context was made for. |
 | `rows(sql, *params)` | The rows of one statement that only reads, such as a `SELECT`, each a tuple. `?` in `sql` takes the `params`. A statement that would write, end the transaction or open a savepoint raises `QueryError` and changes nothing. |
-| `roots` | The `PathRoots` of the build: every spelling of the source root and the build directory. `roots.rooted(path, base=...)` gives the `RootedPath` of a path by its text and never asks the file system. |
+| `roots` | The `PathRoots` of the build: every spelling of the source directory and the build directory. `roots.rooted(path, base=...)` gives the `RootedPath` of a path by its text and never asks the file system. |
 | `trace(command)` | The compile trace the store keeps for the command with this key, such as `build:3`, or `None`. Open the file yourself. |
 
 Nodes and edges are rows of `nodes` and `edges`, and the calls that write

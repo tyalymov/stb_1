@@ -20,9 +20,10 @@ log = logging.getLogger(__name__)
 def select(masks: str) -> tuple[Plugin, ...]:
     """Load the plugins a ``--plugins`` value chooses, in id order.
 
-    A mask that names the core is refused, since ``core.*,-core.sizes`` would
-    otherwise look as if it dropped a step: an id ``core`` or ``core.<name>``,
-    or a glob that matches ``core`` and no known plugin (``core*``, ``?ore``).
+    A mask that names the core is refused, since the core always runs and
+    ``-core.schedule`` would look as if it turned the waits off: an id
+    ``core`` or ``core.<name>``, or a glob that matches ``core`` and no known
+    plugin (``core*``, ``?ore``).
     A plain mask that matches no known plugin (one for a later longpole) is
     not an error and only gets a debug line. Only the chosen plugins are
     imported.
@@ -41,8 +42,8 @@ def select(masks: str) -> tuple[Plugin, ...]:
         names_core = select_ids([pattern], ["core"]) and not select_ids([pattern], ids)
         if registry.is_core(pattern) or names_core:
             raise UsageError(
-                f"--plugins {masks!r}: mask {mask!r} matches only built-in ids (core, core.*), "
-                "which are always on; --plugins chooses only plugins outside the core"
+                f"--plugins {masks!r}: mask {mask!r} matches only ids reserved for the core "
+                "(core, core.*); --plugins chooses only plugins outside the core"
             )
     for mask in parsed:
         if not mask.startswith("-") and not select_ids([mask], ids):

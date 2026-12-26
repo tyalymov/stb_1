@@ -123,7 +123,7 @@ def _write_reply(
 
 def _roots() -> PathRoots:
     """The roots of the synthetic reply."""
-    return PathRoots.of(build_dir="/build", source_root="/src")
+    return PathRoots.of(build_dir="/build", source_dir="/src")
 
 
 def test_an_index_without_the_codemodel_is_no_reply(tmp_path: Path) -> None:
@@ -273,7 +273,7 @@ def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
     reply = read_reply(reply_dir(built_chain.project.build_dir))
     assert reply is not None
     source_dir, build_dir = codemodel_paths(reply)
-    roots = PathRoots.of(build_dir=build_dir, source_root=source_dir)
+    roots = PathRoots.of(build_dir=build_dir, source_dir=source_dir)
     graph, warnings = target_graph(
         reply, roots, source_dir=source_dir, build_dir=build_dir, labels={}
     )
@@ -402,7 +402,7 @@ def test_real_interface_library_is_a_node_and_the_generator_looks_through_it(
     reply = read_reply(reply_dir(project.build_dir))
     assert reply is not None
     source_dir, build_dir = codemodel_paths(reply)
-    roots = PathRoots.of(build_dir=build_dir, source_root=source_dir)
+    roots = PathRoots.of(build_dir=build_dir, source_dir=source_dir)
     graph, _ = target_graph(reply, roots, source_dir=source_dir, build_dir=build_dir, labels={})
 
     by_id = {node.id: node for node in graph.nodes}

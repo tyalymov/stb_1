@@ -1,6 +1,6 @@
 """The ``clang`` plugin: where Clang spends its compile time, from ``-ftime-trace``.
 
-It is not built in: select it with ``longpole report --plugins clang``.
+It is off by default: select it with ``longpole report --plugins clang``.
 CMake stores the trace of a compile only when the project passes
 ``-ftime-trace`` to Clang and CMake is 4.4 or newer; see
 ``docs/cmake-behaviors.md``.
@@ -122,9 +122,10 @@ NO_HEADERS_HINT = (
 _Times = tuple[int, int, int]
 """``us``, ``self_us`` and ``count`` of one header in one compile, as in the edge's ``ext``."""
 
-# Every command with its working directory made absolute through position 0 of its root, as
-# the run's header did, and, for a command of a compile action, that action and the source of
-# its first command. A working directory whose root has no spelling stays relative.
+# Every command with its working directory made absolute on the machine of the build, through
+# the spelling of its root at position 0, the one with symlinks resolved; and, for a command of
+# a compile action, that action and the source of its first command. A working directory whose
+# root has no spelling stays relative.
 _COMMANDS = """
 WITH first AS (
     SELECT action_id, source_path_id,
@@ -196,19 +197,21 @@ class Clang:
             action = command.action
             if action is None:
                 warnings.append(f"trace of {command.key} belongs to no compile action, skipped")
-            elif action.node in traced:
+                continue
+            if action.node in traced:
                 warnings.append(
                     f"{action.key} has more than one trace; kept the first, "
                     f"skipped the one of {command.key}"
                 )
-            else:
-                found = _read_trace(command, action, rooted, warnings)
-                if found is not None:
-                    summary, headers = found
-                    _add_trace(ctx, action, command.key, summary, headers)
-                    traced.add(action.node)
-                    any_headers = any_headers or bool(headers)
-                    any_include_time = any_include_time or bool(summary.headers_us)
+                continue
+            found = _read_trace(command, action, rooted, warnings)
+            if found is None:
+                continue
+            summary, headers = found
+            _add_trace(ctx, action, command.key, summary, headers)
+            traced.add(action.node)
+            any_headers = any_headers or bool(headers)
+            any_include_time = any_include_time or bool(summary.headers_us)
         if not traced:
             warnings.append(NO_TRACES_HINT)
         elif any_include_time and not any_headers:
@@ -246,9 +249,8 @@ def _read_trace(
 ) -> tuple[TraceSummary, dict[RootedPath, _Times]] | None:
     """Read and sum up the trace of a compile command; ``None`` if it cannot be used.
 
-    Returns:
-        The summary, and the times of each header the compile read, its source
-        left out, with every spelling of one header added up.
+    Besides the summary, give the times of each header the compile read, its
+    source left out, with every spelling of one header added up.
     """
     try:
         document = json.loads(command.trace.read_text(encoding="utf-8"))

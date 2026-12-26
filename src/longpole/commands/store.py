@@ -123,7 +123,7 @@ def show(
         ("compile traces", str(traces)),
         ("longpole", manifest.tool_version),
     ]
-    lines = [render(table(None, ("", ""), rows, show_header=False))]
+    lines = [render(table(("", ""), rows, show_header=False))]
     lines += [f"warning: {text}" for text in manifest.warnings]
     document = {
         "id": op.id,

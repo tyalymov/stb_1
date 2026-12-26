@@ -15,13 +15,27 @@ A store without a build still gets a report: ``meta.build`` is NULL and a
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
+
+from cyclopts import Parameter
 
 from longpole import records
-from longpole.commands.options import DEFAULT_PLUGIN_MASKS, PluginMasks
 from longpole.output import stderr, stdout
 from longpole.pipeline import write_report
 from longpole.plugins import engine
 from longpole.store import Store
+
+PluginMasks = Annotated[
+    str,
+    Parameter(
+        name="--plugins",
+        help=(
+            "plugins to run besides the core, comma-separated glob masks; -mask excludes "
+            "(default: none); write --plugins=MASKS when the list starts with -"
+        ),
+    ),
+]
+"""``--plugins MASKS``; see :mod:`longpole.plugins.masks` for how the masks are read."""
 
 
 def report(
@@ -29,7 +43,7 @@ def report(
     /,
     *,
     build: str = "latest",
-    plugins: PluginMasks = DEFAULT_PLUGIN_MASKS,
+    plugins: PluginMasks = "",
     output: Path = Path("report.db"),
 ) -> int:
     """Build the report database of a build and print its path.

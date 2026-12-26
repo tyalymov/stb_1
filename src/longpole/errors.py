@@ -72,8 +72,8 @@ class PluginError(LongpoleError):
     entry point name, was written for another plugin API version, or is
     provided by several packages. These messages name the plugin.
 
-    The context of a running plugin raises it too, for a write the graph or
-    the report refuses. That fails the plugin, not the command.
+    The context of a running plugin raises it too, for a write the report
+    refuses. That fails the plugin, not the command.
     """
 
 

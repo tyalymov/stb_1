@@ -113,8 +113,8 @@ def test_a_mask_that_names_the_core_is_refused_with_the_readmes_message(
     store = _store(tmp_path)
     assert main(["report", str(store.root), "--plugins", "core.*,clang"]) == 1
     message = (
-        "--plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), "
-        "which are always on; --plugins chooses only plugins outside the core"
+        "--plugins 'core.*,clang': mask 'core.*' matches only ids reserved for the core "
+        "(core, core.*); --plugins chooses only plugins outside the core"
     )
     assert f"ERROR: {_quoted(message, README)}" in normalize(capsys.readouterr().err)
 

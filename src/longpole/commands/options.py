@@ -26,23 +26,6 @@ Output = Annotated[
 ]
 """``--output-format FORMAT``."""
 
-DEFAULT_PLUGIN_MASKS = ""
-"""Masks used when ``--plugins`` is not given: no plugin, only the core; the type matches
-:data:`PluginMasks`."""
-
-PluginMasks = Annotated[
-    str,
-    Parameter(
-        name="--plugins",
-        help=(
-            "plugins to run besides the core, comma-separated glob masks; -mask excludes "
-            "(default: none); write --plugins=MASKS when the list starts with -"
-        ),
-    ),
-]
-"""``--plugins MASKS``; see :mod:`longpole.plugins.masks` for how the masks are read."""
-
-
 _DURATION = re.compile(r"^(\d+)([mhd])$")
 _UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
 

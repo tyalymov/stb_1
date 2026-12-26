@@ -12,7 +12,7 @@ import dataclasses
 import json
 import types
 from pathlib import Path
-from typing import Any, Literal, TypeVar, Union, cast, get_args, get_origin, get_type_hints
+from typing import Any, TypeVar, Union, cast, get_args, get_origin, get_type_hints
 
 _T = TypeVar("_T")
 
@@ -38,84 +38,54 @@ def load_object(path: Path) -> Json:
 
 
 def load_dataclass(cls: type[_T], value: object) -> _T:
-    """Build a dataclass from parsed JSON, checking every field against its annotation.
+    """Build a flat dataclass from a parsed JSON object, checking every field against its type.
 
-    Understands dataclasses, ``tuple[X, ...]``, ``dict[str, X]``, ``X | None``,
-    ``Literal``, ``str``, ``int``, ``float`` (an integer is widened), ``bool``
-    and ``object``/``Any``, which stay as parsed. A field without a default
-    must be present, and a key the class does not declare is refused.
-    Properties are not fields, so a class may compute more than it stores.
+    A field is ``str``, ``int``, ``tuple[str, ...]``, ``dict[str, object]``,
+    whose values stay as parsed, or ``X | None`` of one of them. A field
+    without a default must be present, and a key the class does not declare
+    is refused.
 
     Raises:
         FieldError: The value does not fit; the message starts with the path of
-            the offending part, such as ``$.sessions[1].kind``.
+            the offending part, such as ``$.labels[1]``.
         TypeError: ``cls`` has a field of a type this loader does not handle.
     """
-    return cast(_T, _load(cls, value, "$"))
+    document = _object(value, "$")
+    fields = dataclasses.fields(cast(Any, cls))  # Any: _T is a dataclass the type cannot say
+    unknown = sorted(set(document) - {field.name for field in fields})
+    if unknown:
+        raise FieldError(f"$: unknown field {unknown[0]!r}")
+    hints = get_type_hints(cls)
+    kwargs: dict[str, object] = {}
+    for field in fields:
+        if field.name in document:
+            kwargs[field.name] = _field(hints[field.name], document[field.name], f"$.{field.name}")
+        elif field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING:
+            raise FieldError(f"$: missing field {field.name!r}")
+    return cls(**kwargs)
 
 
-def _load(annotation: Any, value: object, path: str) -> object:
-    """One value against one annotation; see :func:`load_dataclass`."""
-    if annotation is Any or annotation is object:
-        return value
+def _field(annotation: object, value: object, path: str) -> object:
+    """One value against the annotation of its field."""
     origin = get_origin(annotation)
     if origin is Union or origin is types.UnionType:
         options = [arg for arg in get_args(annotation) if arg is not type(None)]
         if len(options) != 1:
             raise TypeError(f"{path}: only 'X | None' unions can be loaded, not {annotation!r}")
-        return None if value is None else _load(options[0], value, path)
-    if origin is Literal:
-        if value not in get_args(annotation):
-            raise FieldError(f"{path}: must be one of {get_args(annotation)}, got {value!r}")
-        return value
-    if origin is tuple:
+        return None if value is None else _field(options[0], value, path)
+    if annotation == tuple[str, ...]:
         return tuple(
-            _load(get_args(annotation)[0], item, f"{path}[{index}]")
-            for index, item in enumerate(_list(value, path))
+            _field(str, item, f"{path}[{index}]") for index, item in enumerate(_list(value, path))
         )
-    if origin is dict:
-        key_type, item_type = get_args(annotation)
-        if key_type is not str:
-            raise TypeError(f"{path}: object keys are strings, not {key_type!r}")
-        return {
-            key: _load(item_type, item, f"{path}.{key}")
-            for key, item in _object(value, path).items()
-        }
-    if dataclasses.is_dataclass(annotation):
-        return _load_fields(cast(type[Any], annotation), _object(value, path), path)
-    return _scalar(annotation, value, path)
-
-
-def _load_fields(cls: type[Any], document: Json, path: str) -> object:
-    """The fields of one dataclass out of one JSON object."""
-    hints = get_type_hints(cls)
-    unknown = sorted(set(document) - {field.name for field in dataclasses.fields(cls)})
-    if unknown:
-        raise FieldError(f"{path}: unknown field {unknown[0]!r}")
-    kwargs: dict[str, object] = {}
-    for field in dataclasses.fields(cls):
-        if field.name in document:
-            kwargs[field.name] = _load(
-                hints[field.name], document[field.name], f"{path}.{field.name}"
-            )
-        elif field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING:
-            raise FieldError(f"{path}: missing field {field.name!r}")
-    return cls(**kwargs)
-
-
-def _scalar(annotation: Any, value: object, path: str) -> object:
-    """A string, a number or a boolean."""
-    if annotation is float:
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            raise FieldError(f"{path}: must be a number, got {value!r}")
-        return float(value)
+    if annotation == dict[str, object]:
+        return _object(value, path)
     if annotation is int:
         if isinstance(value, bool) or not isinstance(value, int):
             raise FieldError(f"{path}: must be an integer, got {value!r}")
         return value
-    if annotation in (str, bool):
-        if not isinstance(value, annotation):
-            raise FieldError(f"{path}: must be a {annotation.__name__}, got {value!r}")
+    if annotation is str:
+        if not isinstance(value, str):
+            raise FieldError(f"{path}: must be a str, got {value!r}")
         return value
     raise TypeError(f"{path}: cannot load a field of type {annotation!r}")
 

@@ -137,7 +137,7 @@ def _reply(
 def _roots(tree: Tree | None, written: tuple[str, str] | None) -> tuple[PathRoots, str | None]:
     """The path roots of the run and its source directory.
 
-    The build root is the tree. The source root is the top directory of the
+    The build root is the tree. The source directory is the top directory of the
     File API reply; without one it is unknown. The source directory is returned
     resolved; the roots keep the spellings CMake used too, for matching.
     """
@@ -145,7 +145,7 @@ def _roots(tree: Tree | None, written: tuple[str, str] | None) -> tuple[PathRoot
     source_dir = os.path.realpath(written_source) if written_source is not None else None
     roots = PathRoots.of(
         build_dir=tree.build_dir if tree is not None else None,
-        source_root=written_source,
+        source_dir=written_source,
         build_spellings=[written_build] if written_build is not None else (),
     )
     return roots, source_dir

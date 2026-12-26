@@ -242,7 +242,7 @@ class Run:
 
     Attributes:
         header: Which build the run is about, and where its paths are rooted.
-        roots: Every spelling of the source root and the build directory known
+        roots: Every spelling of the source directory and the build directory known
             when the records were read, as written and resolved; plugins
             classify paths against them.
         sessions: One per operation of the pass, in pipeline order.

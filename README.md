@@ -220,10 +220,10 @@ outside the core, so a mask that names the core is refused too:
 
 ```
 $ longpole report build/.longpole --plugins "core.*,clang"
-ERROR: --plugins 'core.*,clang': mask 'core.*' matches only built-in ids (core, core.*), which are always on; --plugins chooses only plugins outside the core
+ERROR: --plugins 'core.*,clang': mask 'core.*' matches only ids reserved for the core (core, core.*); --plugins chooses only plugins outside the core
 ```
 
-The `clang` plugin is installed with longpole but not built in. It reads
+The `clang` plugin is installed with longpole and off by default. It reads
 the `-ftime-trace` files of Clang and adds the headers each compile read to
 the graph in `report.db`, so a compile waits for the command that wrote a
 header it read.

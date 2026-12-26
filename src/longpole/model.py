@@ -33,11 +33,6 @@ class ProcessMetrics:
     user_time_us: int
     system_time_us: int
 
-    @property
-    def cpu_time_us(self) -> int:
-        """User plus system time, the noise-resistant cost of a step."""
-        return self.user_time_us + self.system_time_us
-
 
 @dataclass(frozen=True, kw_only=True)
 class HostLoad:

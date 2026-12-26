@@ -17,7 +17,7 @@ from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
 from tests.support.cmake import CMakeProject
 
-ROOTS = PathRoots.of(build_dir="/w/build", source_root="/w/src")
+ROOTS = PathRoots.of(build_dir="/w/build", source_dir="/w/src")
 
 
 def _listing() -> Json:
@@ -92,9 +92,7 @@ def test_the_real_listing_of_the_with_tests_project(with_tests: CMakeProject) ->
     """Four tests, defined on lines 9 to 12 of the project's CMakeLists.txt."""
     with_tests.configure()
     document = json.loads(ctest_show_only(with_tests.ctest, with_tests.build_dir))
-    roots = PathRoots.of(
-        build_dir=str(with_tests.build_dir), source_root=str(with_tests.source_dir)
-    )
+    roots = PathRoots.of(build_dir=str(with_tests.build_dir), source_dir=str(with_tests.source_dir))
     tests = ctest.tests_from_listing(document, roots, build_dir=str(with_tests.build_dir))
     assert [test.name for test in tests] == ["fast", "medium", "slow", "failing"]
     top = RootedPath(root="source", path="CMakeLists.txt")

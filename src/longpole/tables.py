@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 from collections.abc import Iterable, Sequence
 
-from rich.console import Console, Group, RenderableType
+from rich.console import Console, RenderableType
 from rich.table import Table
 from rich.text import Text
 
@@ -23,25 +23,12 @@ def render(*renderables: RenderableType) -> str:
 
 
 def table(
-    title: str | None,
-    columns: Sequence[str],
-    rows: Iterable[Sequence[str]],
-    *,
-    right_aligned: Iterable[int] = (),
-    show_header: bool = True,
+    columns: Sequence[str], rows: Iterable[Sequence[str]], *, show_header: bool = True
 ) -> RenderableType:
-    """Build a table, optionally captioned.
-
-    The caption is a line of its own above the table rather than rich's
-    table title, which wraps to the table's width and breaks long paths
-    across lines.
-    """
-    aligned = set(right_aligned)
+    """Build a table of left-aligned text cells."""
     built = Table(show_edge=False, pad_edge=False, show_header=show_header)
-    for index, column in enumerate(columns):
-        built.add_column(column, justify="right" if index in aligned else "left", no_wrap=False)
+    for column in columns:
+        built.add_column(column, no_wrap=False)
     for row in rows:
         built.add_row(*(Text(cell) for cell in row))  # Text: no markup, no :emoji: codes
-    if title is None:
-        return built
-    return Group(Text(title), built)
+    return built

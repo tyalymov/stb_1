@@ -58,7 +58,7 @@ class PathRoots:
     path as given on the command line, ``tree.json`` holds the resolved one.
 
     Attributes:
-        source: Spellings of the source root; empty when it is unknown.
+        source: Spellings of the source directory; empty when it is unknown.
         build: Spellings of the build directory; empty when it is unknown.
         resolve: Whether a path that matches no root as written is looked up
             through symlinks. Reading the records does. The roots a plugin gets
@@ -75,12 +75,12 @@ class PathRoots:
         cls,
         *,
         build_dir: str | None,
-        source_root: str | None,
+        source_dir: str | None,
         build_spellings: Sequence[str] = (),
     ) -> PathRoots:
         """Build the roots; each given path and each extra build spelling also counts resolved."""
         return cls(
-            source=_spellings([source_root]),
+            source=_spellings([source_dir]),
             build=_spellings([build_dir, *build_spellings]),
         )
 
