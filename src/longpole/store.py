@@ -25,7 +25,7 @@ import os
 import re
 import shutil
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -187,6 +187,19 @@ class Pass:
     install: Operation | None
 
 
+@dataclass(frozen=True, kw_only=True)
+class Pruned:
+    """What a prune did.
+
+    Attributes:
+        deleted: The deleted keys and operations as store paths, by key, then by start.
+        failed: One line for each key or operation that could not be deleted, and why.
+    """
+
+    deleted: tuple[str, ...]
+    failed: tuple[str, ...]
+
+
 def _pick(
     ref: str,
     names: Sequence[str],
@@ -251,6 +264,40 @@ def _listed(operations: Sequence[Operation]) -> list[Operation]:
         return (op.started, True, op.key, op.name or "")
 
     return sorted(operations, key=order)
+
+
+def _window(build: Operation, operations: Sequence[Operation]) -> list[Operation]:
+    """The test runs and installs of ``operations`` in a build's window (:meth:`Store.pass_for`).
+
+    ``operations`` are those of the build's key; the result keeps their order.
+    """
+    later = [op.started for op in operations if op.kind == "build" and op.started > build.started]
+    closes = min(later, default=None)
+    return [
+        op
+        for op in operations
+        if op.kind in ("test", "install")
+        and build.started <= op.started
+        and (closes is None or op.started < closes)
+    ]
+
+
+def _doomed_operations(
+    operations: Sequence[Operation], keep_builds: int, named: Collection[str]
+) -> list[Operation]:
+    """The operations of one key, oldest first, that a prune deletes from a key it keeps.
+
+    The builds beyond the ``keep_builds`` newest go, and the builds ``named`` by id, each with
+    the test runs and installs of its window. Windows are taken from all of ``operations``,
+    so one build's window does not depend on another build that goes with it.
+    """
+    builds = [op for op in operations if op.kind == "build"]
+    beyond_count = {op.id for op in builds[: max(len(builds) - keep_builds, 0)]}
+    doomed: set[str] = set()
+    for build in builds:
+        if build.id in beyond_count or build.id in named:
+            doomed.update(op.id for op in (build, *_window(build, operations)))
+    return [op for op in operations if op.id in doomed]
 
 
 def _write_json(path: Path, document: object) -> None:
@@ -475,7 +522,8 @@ class Store:
             SnippetFormatError: A snippet of a test run is not a JSON object.
         """
         configure = next(iter(self._operations_of(build.key, ("configure",))), None)
-        window = self._window(build)
+        mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)
+        window = _window(build, mine)
         tests = [
             op
             for op in window
@@ -490,19 +538,6 @@ class Store:
             install=installs[-1] if installs else None,
         )
 
-    def _window(self, build: Operation) -> list[Operation]:
-        """The test runs and installs of a build's window, oldest first (:meth:`pass_for`)."""
-        mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)
-        later = [op.started for op in mine if op.kind == "build" and op.started > build.started]
-        closes = min(later, default=None)
-        return [
-            op
-            for op in mine
-            if op.kind != "build"
-            and build.started <= op.started
-            and (closes is None or op.started < closes)
-        ]
-
     def prune(
         self,
         *,
@@ -510,42 +545,46 @@ class Store:
         older_than: timedelta,
         builds: Sequence[Operation] = (),
         keys: Sequence[str] = (),
-    ) -> list[str]:
-        """Delete everything any rule names, and return it as store paths, oldest first.
+    ) -> Pruned:
+        """Delete everything any rule names, key by key, oldest key first.
 
         A key goes whole when its newest operation is older than ``older_than`` or when
         ``keys`` names it. In every other key, the builds beyond the ``keep_builds`` newest go,
         and so do the ``builds`` named. A build takes the test runs and installs of its window
         (:meth:`pass_for`): left alone, they would fall into the window of the build before it.
-        Configures stay. Everything is chosen before the first folder is deleted, so one
-        build's window does not depend on another build that goes in the same prune.
-        ``keep_builds`` must not be negative; the ``store prune`` command refuses one.
+        Configures stay. ``keep_builds`` must not be negative; the ``store prune`` command
+        refuses one.
+
+        A key with a staging folder is being written by a capture and is left alone. A folder
+        that cannot be deleted is reported, and the prune goes on with the next one.
         """
-        found = self.operations()
-        newest = {key: key_time(key) for key in self.keys()}
-        for op in found:
-            newest[op.key] = max(newest[op.key], op.started)
+        by_key: dict[str, list[Operation]] = {key: [] for key in self.keys()}
+        for op in self.operations():
+            by_key[op.key].append(op)
         floor = datetime.now(UTC) - older_than
-        gone_keys = set(keys) | {key for key, last in newest.items() if last < floor}
-        gone_builds = {op.id for op in builds}
-        for key in newest:
-            mine = [op for op in found if op.key == key and op.kind == "build"]  # oldest first
-            gone_builds.update(op.id for op in mine[: max(len(mine) - keep_builds, 0)])
-        gone_operations: set[str] = set()
-        for op in found:
-            if op.id in gone_builds and op.key not in gone_keys:
-                gone_operations.update(item.id for item in (op, *self._window(op)))
+        named = {op.id for op in builds}
         deleted: list[str] = []
-        for key in newest:
-            if key in gone_keys:
-                shutil.rmtree(self.root / key)
-                deleted.append(key)
+        failed: list[str] = []
+        for key, operations in by_key.items():
+            newest = max([key_time(key), *(op.started for op in operations)])
+            if key in keys or newest < floor:
+                doomed = {key: self.root / key}
+            else:
+                chosen = _doomed_operations(operations, keep_builds, named)
+                doomed = {op.id: op.path for op in chosen}
+            if not doomed:
                 continue
-            for op in found:
-                if op.key == key and op.id in gone_operations:
-                    shutil.rmtree(op.path)
-                    deleted.append(op.id)
-        return deleted
+            if any((self.root / key).glob(".staging-*")):
+                failed.append(f"{key}: a capture is writing into it; left alone")
+                continue
+            for name, path in doomed.items():
+                try:
+                    shutil.rmtree(path)
+                except OSError as exc:
+                    failed.append(f"{name}: {exc}")
+                else:
+                    deleted.append(name)
+        return Pruned(deleted=tuple(deleted), failed=tuple(failed))
 
     def find_build(self, ref: str = "latest") -> Operation | None:
         """The build a reference names; ``None`` only for ``latest`` in a store with no build.

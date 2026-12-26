@@ -91,14 +91,16 @@ def prune(
     deletes X and also the keys and builds those defaults hit. A build takes
     with it the test runs and installs that started after it and before the next build of
     its key; configures stay. Every reference is resolved before anything is deleted. What
-    went is printed, one store path per line.
+    went is printed, one store path per line. A folder that cannot be deleted, or a key a
+    capture is writing into, is named on standard error and makes the exit code 1; the
+    prune goes on with the rest.
 
     Args:
         store: Store to prune.
         keep_builds: In every key, keep the N newest builds and delete the rest with their
             test runs and installs (default: 20).
         older_than: Delete keys whose newest operation is older than AGE, such as 90d, 12h
-            or 30m (default: 30d).
+            or 30m, up to 36500d (default: 30d).
         build: Delete a build with its test runs and installs: latest, latest~N,
             label:<name>, its id or a prefix of its UTC start; may be repeated.
         key: Delete a whole key: latest, latest~N or a prefix of it; may be repeated.
@@ -113,10 +115,14 @@ def prune(
     opened = Store(store)
     builds = [opened.resolve(ref, ("build",), noun="build") for ref in build]
     keys = [opened.resolve_key(ref) for ref in key]
-    deleted = opened.prune(keep_builds=keep_builds, older_than=older_than, builds=builds, keys=keys)
-    output.result(deleted, output_format, text="\n".join)
-    log.info("deleted %d item(s) from %s", len(deleted), store)
-    return 0
+    if not opened.keys():
+        log.warning("nothing in %s", opened.root)
+    pruned = opened.prune(keep_builds=keep_builds, older_than=older_than, builds=builds, keys=keys)
+    output.result(list(pruned.deleted), output_format, text="\n".join)
+    for failure in pruned.failed:
+        log.warning("not deleted: %s", failure)
+    log.info("deleted %d item(s) from %s", len(pruned.deleted), store)
+    return 1 if pruned.failed else 0
 
 
 def _key_lines(entry: _Key) -> str:

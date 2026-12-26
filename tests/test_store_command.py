@@ -234,6 +234,29 @@ def test_nothing_to_delete_prints_nothing(
     assert store.operations() == before
 
 
+def test_prune_of_a_missing_store_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A path with no store prints no deleted path, and stderr says the store is empty."""
+    assert main(["store", "prune", str(tmp_path / "none")]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"nothing in {tmp_path / 'none'}" in normalize(captured.err)
+
+
+def test_prune_goes_on_past_a_key_in_use_and_exits_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A key a capture writes into stays and is named; the other old key goes and is printed."""
+    store, first, second = _store(tmp_path)
+    (store.root / _key(first["build"]) / ".staging-0123").mkdir()
+    assert main(["store", "prune", str(store.root), "--older-than", "0m"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [_key(second["build"])]
+    assert f"not deleted: {_key(first['build'])}: a capture is writing" in normalize(captured.err)
+    assert store.keys() == [_key(first["build"])]
+
+
 def test_prune_a_named_key(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """--key deletes the key it names, whole; the other key stays."""
     store, first, second = _store(tmp_path)
@@ -270,12 +293,13 @@ def test_prune_resolves_every_reference_before_deleting(
     [
         (["--keep-builds", "-1"], "--keep-builds must not be negative"),
         (["--older-than=-1d"], "'-1d' is not an age like 90m, 12h or 7d"),
+        (["--older-than", "99999999d"], "'99999999d' is longer than 100 years"),
     ],
 )
-def test_prune_refuses_a_negative_value(
+def test_prune_refuses_a_value_out_of_range(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], message: str
 ) -> None:
-    """A negative count or age deletes nothing and the exit code is 1."""
+    """A negative count or age, or an age past the calendar, deletes nothing; exit code 1."""
     store, _, _ = _store(tmp_path)
     before = store.operations()
     assert main(["store", "prune", str(store.root), *arguments]) == 1

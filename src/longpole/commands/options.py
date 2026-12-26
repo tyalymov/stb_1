@@ -18,18 +18,24 @@ Output = Annotated[
 
 _DURATION = re.compile(r"^(\d+)([mhd])$")
 _UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
+_LONGEST = timedelta(days=36500)
+"""The longest age taken; now minus a much longer one is before the year 1."""
 
 
 def duration(text: str) -> timedelta:
     """Parse an age such as ``90m``, ``12h`` or ``7d``.
 
     Raises:
-        ValueError: The text is not a number followed by m, h or d.
+        ValueError: The text is not a number followed by m, h or d, or it is longer than
+            100 years.
     """
     match = _DURATION.match(text.strip())
     if match is None:
         raise ValueError(f"{text!r} is not an age like 90m, 12h or 7d")
-    return timedelta(seconds=int(match[1]) * _UNIT_SECONDS[match[2]])
+    seconds = int(match[1]) * _UNIT_SECONDS[match[2]]
+    if seconds > _LONGEST.total_seconds():
+        raise ValueError(f"{text!r} is longer than 100 years (36500d)")
+    return timedelta(seconds=seconds)
 
 
 def _age(_type: type, tokens: list[Token]) -> timedelta:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import stat
 import time
 from datetime import UTC, datetime, timedelta
@@ -319,7 +320,7 @@ def test_a_key_is_as_old_as_its_newest_operation(tmp_path: Path) -> None:
     _write(store, KEY_A, "configure", START)
     _write(store, KEY_A, "build", recent)
     _write(store, KEY_B, "build", START + 3_600_500)
-    assert store.prune(keep_builds=20, older_than=timedelta(days=1)) == [KEY_B]
+    assert store.prune(keep_builds=20, older_than=timedelta(days=1)).deleted == (KEY_B,)
     assert store.keys() == [KEY_A]
 
 
@@ -331,8 +332,8 @@ def test_pruning_takes_the_union_of_every_rule(tmp_path: Path) -> None:
     second = _write(store, KEY_A, "build", START + 2000)
     third = _write(store, KEY_A, "build", START + 3000)
     _write(store, KEY_B, "build", START + 3_600_500)
-    deleted = store.prune(keep_builds=2, older_than=KEEP_KEYS, builds=[third], keys=[KEY_B])
-    assert deleted == [first.id, third.id, KEY_B]
+    pruned = store.prune(keep_builds=2, older_than=KEEP_KEYS, builds=[third], keys=[KEY_B])
+    assert pruned.deleted == (first.id, third.id, KEY_B)
     assert store.operations() == [configure, second]
 
 
@@ -347,8 +348,8 @@ def test_pruning_a_build_takes_its_tests_and_installs(tmp_path: Path) -> None:
     install = _write(store, KEY_A, "install", START + 7000)
     later = _write(store, KEY_A, "build", START + 9000)
     later_test = _write(store, KEY_A, "test", START + 9500)
-    deleted = store.prune(keep_builds=20, older_than=KEEP_KEYS, builds=[build])
-    assert deleted == [build.id, test.id, install.id]
+    pruned = store.prune(keep_builds=20, older_than=KEEP_KEYS, builds=[build])
+    assert pruned.deleted == (build.id, test.id, install.id)
     assert store.operations() == [configure, first, first_test, later, later_test]
     assert store.pass_for(first).test == first_test
 
@@ -361,9 +362,45 @@ def test_two_pruned_builds_of_one_key_each_take_their_own_window(tmp_path: Path)
     second = _write(store, KEY_A, "build", START + 5000)
     second_test = _write(store, KEY_A, "test", START + 6000)
     third = _write(store, KEY_A, "build", START + 9000)
-    deleted = store.prune(keep_builds=1, older_than=KEEP_KEYS)
-    assert deleted == [first.id, first_test.id, second.id, second_test.id]
+    pruned = store.prune(keep_builds=1, older_than=KEEP_KEYS)
+    assert pruned.deleted == (first.id, first_test.id, second.id, second_test.id)
     assert store.operations() == [third]
+
+
+def test_a_key_a_capture_is_writing_into_is_left_alone(tmp_path: Path) -> None:
+    """A staging folder means a capture is under way; the other old key still goes."""
+    store = Store(tmp_path / "store")
+    busy = _write(store, KEY_A, "build", START)
+    _write(store, KEY_B, "build", START + 3_600_500)
+    (store.root / KEY_A / ".staging-0123").mkdir()
+    pruned = store.prune(keep_builds=20, older_than=timedelta(0))
+    assert pruned.deleted == (KEY_B,)
+    assert pruned.failed == (f"{KEY_A}: a capture is writing into it; left alone",)
+    assert store.operations() == [busy]
+
+
+def test_a_folder_that_cannot_be_deleted_does_not_stop_the_prune(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The failure is reported with its key, and the next key is deleted all the same."""
+    store = Store(tmp_path / "store")
+    _write(store, KEY_A, "build", START)
+    _write(store, KEY_B, "build", START + 3_600_500)
+    real_rmtree = shutil.rmtree
+
+    def refuse_key_a(path: Path) -> None:
+        if path.name == KEY_A:
+            raise PermissionError(13, "Permission denied", str(path))
+        real_rmtree(path)
+
+    # The file system is the boundary here: a real refusal needs another user or a mount.
+    monkeypatch.setattr(shutil, "rmtree", refuse_key_a)
+    pruned = store.prune(keep_builds=20, older_than=timedelta(0))
+    assert pruned.deleted == (KEY_B,)
+    (failure,) = pruned.failed
+    assert failure.startswith(f"{KEY_A}: ")
+    assert "Permission denied" in failure
+    assert store.keys() == [KEY_A]
 
 
 def test_a_configure_key_is_cmakes_utc_time_and_a_hash_of_the_build_dir() -> None:
