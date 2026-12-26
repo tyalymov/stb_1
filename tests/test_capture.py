@@ -288,7 +288,7 @@ def test_a_plain_build_and_the_reconfigure_it_runs_land_under_their_own_keys(
         (new, "build", "postCTest"),
         (new, "test", "postCTest"),
     ]
-    assert store.resolve("latest~1") == listed[3]
+    assert store.resolve_build("latest") == listed[3]
 
 
 @pytest.mark.cmake

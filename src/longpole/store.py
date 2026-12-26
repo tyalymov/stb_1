@@ -8,13 +8,13 @@ tree. Under it lie ``tree.json``, the configure's ``content/`` file, the one
 by its UTC start. This module is the only one that knows the layout: the
 callback writes through it and every reader finds operations through it.
 
-Every command gets the store's path as its first argument; nothing looks for
-it in the environment or the working directory.
+Every command that reads or writes a store gets its path as the first argument;
+nothing looks for it in the environment or the working directory.
 
-Operations are addressed by references: ``latest``, ``latest~N``,
-``label:<name>``, an operation's id or a prefix of a name. Names are
-compared by the times they hold, never as strings (:func:`key_time`,
-:func:`operation_time`).
+Builds are addressed by references: ``latest``, ``latest~N``,
+``label:<name>``, a build's id or a prefix of its name; keys by ``latest``,
+``latest~N`` or a prefix. Names are compared by the times they hold, never
+as strings (:func:`key_time`, :func:`operation_time`).
 """
 
 from __future__ import annotations
@@ -472,30 +472,26 @@ class Store:
         except (FieldError, FileNotFoundError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
-    def resolve(
-        self, ref: str, kinds: Sequence[OperationKind] = ALL_KINDS, *, noun: str = "operation"
-    ) -> Operation:
-        """Turn a reference into one operation of the given kinds.
+    def resolve_build(self, ref: str) -> Operation:
+        """Turn a reference into one build.
 
-        A reference is ``latest``, ``latest~N``, ``label:<x>``, an operation's id
-        (:attr:`Operation.id`, as ``store`` and ``store prune`` print it), or a name or a unique
-        prefix of one; the configure of a key is named by its key. ``noun`` is what the errors
-        call the operations, so that a reference to a build says it found no build.
+        A reference is ``latest``, ``latest~N``, ``label:<x>``, the build's id
+        (:attr:`Operation.id`, as ``store`` and ``store prune`` print it), or its name or a
+        unique prefix of it.
 
         Raises:
-            UnknownReferenceError: Nothing matches, or a prefix matches more than one.
+            UnknownReferenceError: Nothing matches, or a prefix matches more than one build.
             StoreFormatError: ``label:`` met a manifest it cannot read.
         """
-        found = self.operations(kinds)
+        found = self.operations(("build",))
         by_id = next((op for op in found if op.id == ref), None)
         if by_id is not None:
             return by_id
-        names = [op.key if op.name is None else op.name for op in found]
         position = _pick(
             ref,
-            names,
+            [op.path.name for op in found],
             lambda i: self.manifest(found[i]).labels,
-            noun,
+            "build",
             shown=[op.id for op in found],
         )
         return found[position]
@@ -595,4 +591,4 @@ class Store:
         """
         if ref == "latest" and not self.operations(("build",)):
             return None
-        return self.resolve(ref, ("build",), noun="build")
+        return self.resolve_build(ref)

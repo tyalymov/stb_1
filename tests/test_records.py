@@ -159,7 +159,8 @@ def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
 def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Path) -> None:
     """A folder with a manifest and no snippet is a broken store, not an index error."""
     ids = _pass(tmp_path)
-    for snippet in Store(tmp_path / "store").resolve(ids["test"].split("/")[-1]).snippet_paths():
+    (test,) = Store(tmp_path / "store").operations(("test",))
+    for snippet in test.snippet_paths():
         snippet.unlink()
     with pytest.raises(SnippetFormatError, match=f"{re.escape(ids['test'])} has no snippets"):
         _records(Store(tmp_path / "store"))

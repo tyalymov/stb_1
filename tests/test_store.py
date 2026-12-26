@@ -164,8 +164,8 @@ def test_a_configure_comes_first_in_its_key_even_after_a_build_that_ran_it(
 ) -> None:
     """A ``cmake --build`` that re-runs CMake starts before its configure's time.
 
-    The configure takes the start of its key's first operation, so the listing and
-    ``latest`` show the build after it; other keys still order by time.
+    The configure takes the start of its key's first operation, so the listing shows the
+    build after it; other keys still order by time.
     """
     store = Store(tmp_path / "store")
     b_build = _write(store, KEY_B, "build", START - 600_000)
@@ -174,58 +174,53 @@ def test_a_configure_comes_first_in_its_key_even_after_a_build_that_ran_it(
     test = _write(store, KEY_A, "test", START + 1000)
     assert rerun.started < configure.started
     assert store.operations() == [b_build, configure, rerun, test]
-    assert store.resolve("latest~1") == rerun
-    assert store.resolve("latest", ("configure",)) == configure
 
 
-def test_references_find_operations(tmp_path: Path) -> None:
-    """latest, latest~N, a name or its prefix, a key for its configure, and label:."""
+def test_references_find_builds(tmp_path: Path) -> None:
+    """latest, latest~N, a whole name and label: name builds; a later test run is no build."""
     store = Store(tmp_path / "store")
-    configure = _write(store, KEY_A, "configure", START)
+    _write(store, KEY_A, "configure", START)
     first = _write(store, KEY_A, "build", START + 1000, labels=("ci:7",))
     second = _write(store, KEY_A, "build", START + 1000)
-    test = _write(store, KEY_A, "test", START + 5000)
-    assert store.resolve("latest") == test
-    assert store.resolve("latest", ("build",)) == second
-    assert store.resolve("latest~1", ("build",)) == first
-    assert store.resolve(operation_name(START + 1000)) == first, "a whole name is no prefix"
-    assert store.resolve(f"{operation_name(START + 1000)}-2") == second
-    assert store.resolve(KEY_A[:-3]) == configure
-    assert store.resolve("label:ci:7") == first
+    _write(store, KEY_A, "test", START + 5000)
+    assert store.resolve_build("latest") == second
+    assert store.resolve_build("latest~1") == first
+    assert store.resolve_build(operation_name(START + 1000)) == first, "a whole name is no prefix"
+    assert store.resolve_build(f"{operation_name(START + 1000)}-2") == second
+    assert store.resolve_build("label:ci:7") == first
     assert store.resolve_key("latest") == KEY_A
 
 
-def test_an_operation_id_is_a_reference(tmp_path: Path) -> None:
-    """``<key>/<kind>/<name>`` and ``<key>/configure`` name one operation; so does a whole key."""
+def test_a_build_id_is_a_reference(tmp_path: Path) -> None:
+    """``<key>/build/<name>`` names one build; the id of a configure names none."""
     store = Store(tmp_path / "store")
     configure = _write(store, KEY_A, "configure", START)
     first = _write(store, KEY_A, "build", START + 1000)
     second = _write(store, KEY_A, "build", START + 1000)
-    for operation in (configure, first, second):
-        assert store.resolve(operation.id) == operation
-    assert store.resolve(KEY_A) == configure
-    assert store.resolve(first.id, ("build",), noun="build") == first
+    for build in (first, second):
+        assert store.resolve_build(build.id) == build
     message = f"no build matches {configure.id!r}"
     with pytest.raises(UnknownReferenceError, match=re.escape(message)):
-        store.resolve(configure.id, ("build",), noun="build")
+        store.resolve_build(configure.id)
 
 
 def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
     """Nothing found, too far back, no such label and an ambiguous prefix are distinct."""
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "build", START)
-    _write(store, KEY_A, "build", START + 1000)
-    with pytest.raises(UnknownReferenceError, match="no operation matches 'zzz'"):
-        store.resolve("zzz")
-    with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 2 operation(s)")):
-        store.resolve("latest~2")
-    with pytest.raises(UnknownReferenceError, match="no operation labelled 'nope'"):
-        store.resolve("label:nope")
+    later = _write(store, KEY_A, "build", START + 1000)
+    assert store.resolve_build(operation_name(START + 1000)[:19]) == later, "a unique prefix"
+    with pytest.raises(UnknownReferenceError, match="no build matches 'zzz'"):
+        store.resolve_build("zzz")
+    with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 2 build(s)")):
+        store.resolve_build("latest~2")
+    with pytest.raises(UnknownReferenceError, match="no build labelled 'nope'"):
+        store.resolve_build("label:nope")
     prefix = operation_name(START)[:10]
     with pytest.raises(UnknownReferenceError, match=f"{prefix!r} is ambiguous"):
-        store.resolve(prefix)
-    with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 0 operation(s)")):
-        store.resolve("latest", ("test",))
+        store.resolve_build(prefix)
+    with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 0 build(s)")):
+        Store(tmp_path / "empty").resolve_build("latest")
     with pytest.raises(UnknownReferenceError, match="no configure key matches '1999'"):
         store.resolve_key("1999")
 
@@ -237,12 +232,12 @@ def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
     _write(store, KEY_B, "build", START)
     name = operation_name(START)
     with pytest.raises(UnknownReferenceError) as caught:
-        store.resolve(name)
+        store.resolve_build(name)
     message = normalize(str(caught.value))
     assert f"{name!r} is ambiguous" in message
     assert f"{KEY_A}/build/{name}" in message
     assert f"{KEY_B}/build/{name}" in message
-    assert store.resolve(f"{KEY_B}/build/{name}").key == KEY_B, "the id tells them apart"
+    assert store.resolve_build(f"{KEY_B}/build/{name}").key == KEY_B, "the id tells them apart"
 
 
 def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> None:

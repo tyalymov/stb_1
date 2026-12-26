@@ -9,22 +9,64 @@ is told to delete.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import asdict, dataclass
 from datetime import timedelta
 from pathlib import Path
+from typing import Annotated
 
-from cyclopts import App
+from cyclopts import App, Parameter, Token
 
 from longpole import output
-from longpole.commands.options import Age, Output
 from longpole.errors import UsageError
 from longpole.model import Manifest, Tree
+from longpole.output import OutputFormat
 from longpole.store import Operation, Store
 
 log = logging.getLogger(__name__)
 
 _NAME_WIDTH = len("2026-12-20_19-46-45.103")
 """Width of the name column, so the operations of every key line up."""
+
+_AGE = re.compile(r"^(\d+)([mhd])$")
+_UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
+_LONGEST = timedelta(days=36500)
+"""The longest age taken; now minus a much longer one is before the year 1."""
+
+
+def duration(text: str) -> timedelta:
+    """Parse an age such as ``90m``, ``12h`` or ``7d``.
+
+    Raises:
+        ValueError: The text is not a number followed by m, h or d, or it is longer than
+            100 years.
+    """
+    match = _AGE.match(text.strip())
+    if match is None:
+        raise ValueError(f"{text!r} is not an age like 90m, 12h or 7d")
+    seconds = int(match[1]) * _UNIT_SECONDS[match[2]]
+    if seconds > _LONGEST.total_seconds():
+        raise ValueError(f"{text!r} is longer than 100 years (36500d)")
+    return timedelta(seconds=seconds)
+
+
+def _age(_type: type, tokens: list[Token]) -> timedelta:
+    """Adapt :func:`duration` to the converter signature cyclopts calls.
+
+    Raises:
+        ValueError: The token is not an age.
+    """
+    return duration(tokens[0].value)
+
+
+Age = Annotated[timedelta, Parameter(converter=_age, metavar="AGE")]
+"""``--older-than AGE``."""
+
+Output = Annotated[
+    OutputFormat,
+    Parameter(name="--output-format", help="text (the default) for a terminal, json for a program"),
+]
+"""``--output-format FORMAT``, which the listing and ``prune`` share."""
 
 app = App(
     name="store",
@@ -46,8 +88,8 @@ def list_store(store: Path, /, *, output_format: Output = "text") -> int:
     """List the configure keys in the store, oldest first, with their operations.
 
     Args:
-        store: Store to list; a store at the path prune is given as ./prune, since
-            'store prune' is the action.
+        store: Store to list. Write a store named prune as ./prune: the bare word is the
+            action.
         output_format: text, or json for a program.
 
     Raises:
@@ -55,14 +97,13 @@ def list_store(store: Path, /, *, output_format: Output = "text") -> int:
     """
     opened = Store(store)
     found = [(op, opened.manifest(op)) for op in opened.operations()]
-    keys = opened.keys()
     listing = [
         _Key(
             key=key,
             tree=opened.tree(key),
             operations=[(op, manifest) for op, manifest in found if op.key == key],
         )
-        for key in keys
+        for key in opened.keys()  # noqa: SIM118 -- a Store, not a dict
     ]
     output.result(
         listing,
@@ -86,14 +127,13 @@ def prune(
 ) -> int:
     """Delete old keys, the builds beyond the newest of each key, and what is named.
 
-    The rules add up: whatever any rule hits is deleted. The defaults of --keep-builds and
-    --older-than always apply, also with --build or --key: 'store prune STORE --build X'
-    deletes X and also the keys and builds those defaults hit. A build takes
-    with it the test runs and installs that started after it and before the next build of
-    its key; configures stay. Every reference is resolved before anything is deleted. What
-    went is printed, one store path per line. A folder that cannot be deleted, or a key a
-    capture is writing into, is named on standard error and makes the exit code 1; the
-    prune goes on with the rest.
+    The rules add up: --keep-builds and --older-than always apply, with their defaults when
+    not given, so 'store prune STORE --build X' also deletes what those defaults hit. A
+    build takes with it the test runs and installs that started after it and before the
+    next build of its key; configures stay. Every reference is resolved before anything is
+    deleted. What went is printed, one store path per line. A folder that cannot be
+    deleted, or a key a capture is writing into, is named on standard error and makes the
+    exit code 1; the prune goes on with the rest.
 
     Args:
         store: Store to prune.
@@ -113,7 +153,7 @@ def prune(
     if keep_builds < 0:
         raise UsageError("store prune: --keep-builds must not be negative")
     opened = Store(store)
-    builds = [opened.resolve(ref, ("build",), noun="build") for ref in build]
+    builds = [opened.resolve_build(ref) for ref in build]
     keys = [opened.resolve_key(ref) for ref in key]
     if not opened.keys():
         log.warning("nothing in %s", opened.root)

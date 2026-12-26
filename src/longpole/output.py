@@ -18,13 +18,10 @@ moment; pytest's ``capsys`` swaps them per test.
 from __future__ import annotations
 
 import csv
-import dataclasses
 import io
 import json
 import sys
 from collections.abc import Callable
-from datetime import datetime
-from pathlib import Path
 from typing import Literal, TypeVar
 
 from longpole.database import Result, Value
@@ -48,7 +45,7 @@ def result(
     """Print a command's result in the format the user asked for."""
     if output_format == "json":
         document = value if data is None else data(value)
-        stdout(json.dumps(document, indent=2, default=_encode))
+        stdout(json.dumps(document, indent=2))
     else:
         rendered = text(value)
         if rendered:
@@ -97,21 +94,6 @@ def _cell(value: Value) -> str:
     if isinstance(value, bytes):
         return value.hex()
     return str(value)
-
-
-def _encode(value: object) -> object:
-    """Tell ``json.dumps`` how to write the types our results contain.
-
-    Raises:
-        TypeError: Anything else; the result is not meant for JSON.
-    """
-    if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return dataclasses.asdict(value)
-    if isinstance(value, Path):
-        return str(value)
-    if isinstance(value, datetime):
-        return value.isoformat()
-    raise TypeError(f"{type(value).__name__} is not JSON serialisable")
 
 
 def stdout(text: str) -> None:

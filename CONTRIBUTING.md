@@ -141,10 +141,10 @@ The rules behind that shape:
   `Args:` section of its docstring is the help text, with the docstring's
   first paragraphs as the command's description. A command with actions of
   its own (`store prune`) is a cyclopts `App` whose default
-  function handles the bare command. Options several commands share, such
-  as `--output-format`, are `Annotated` aliases in
-  `commands/options.py`, so their names and help text are written once and
-  each command that takes one says so in its signature. There is no shared
+  function handles the bare command. An option that several actions of
+  one command share, such as `--output-format` of `store` and
+  `store prune`, is an `Annotated` alias in that command's file, so its
+  name and help text are written once. There is no shared
   configuration object and no implicit input: a command gets everything it
   needs as parameters, and does not read environment variables or the
   working directory to fill one in. Every command that reads a store takes

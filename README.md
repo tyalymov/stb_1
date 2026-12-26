@@ -243,14 +243,13 @@ longpole store prune build/.longpole --build latest~1  # also drop one build, it
 longpole report build/.longpole --build latest~1       # the report of the build before the last
 ```
 
-An operation is named by `latest`, `latest~N`, `label:<name>`, its id
-(`<key>/build/<start>`), or a prefix of its UTC start
-such as `2026-12-20_19-46`; a configure by its id (`<key>/configure`) or a
-prefix of its key.
-`report --build` takes a build the same way.
+A build is named by `latest`, `latest~N`, `label:<name>`, its id
+(`<key>/build/<start>`), or a prefix of its UTC start such as
+`2026-12-20_19-46`. `report --build` and `store prune --build` take it.
 `store prune --key` takes `latest`, `latest~N` or a prefix of a key.
 The rules of `store prune` add up: `--build` and `--key` delete what they
-name on top of what the default `--keep-builds 20` and `--older-than 30d` delete.
+name on top of what the default `--keep-builds 20` and `--older-than 30d`
+delete.
 
 ## What the store holds
 
