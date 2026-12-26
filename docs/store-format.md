@@ -90,7 +90,10 @@ These are left out, with a warning on standard error:
 The store is written one operation at a time, each whole or not at all: the
 callback fills a staging folder inside the key and renames it into place.
 A folder without `manifest.json` is not complete, and readers skip it, as they
-skip names that start with a dot. Every snippet the index lists is read before
+skip names that start with a dot. A capture that is killed leaves its
+`.staging-*` folder behind. `longpole store prune` leaves a key with such a
+folder alone, names the folder and exits 1, since it cannot tell a running
+capture from a killed one. Remove the folder when no capture runs. Every snippet the index lists is read before
 anything is written, so when one is already gone, nothing of the index is
 stored and the callback exits 1. An error after that, such as a snippet that
 vanishes while it is copied or a full disk, also exits 1, and the operations
@@ -181,8 +184,8 @@ build, else the configure's.
 
 ## Order
 
-Readers list operations by start: `longpole store`, and `latest` and `latest~N`
-in a reference. The configure is the exception: it comes first in its key. Its
+`longpole store` lists operations by start, and `latest` and `latest~N` count
+builds in that order. The configure is the exception: it comes first in its key. Its
 time is the end of its generate step, and a `cmake --build` that re-runs CMake
 starts before that, so by start alone the build would come before the
 configure it ran on. For this order, the configure takes the start of the first

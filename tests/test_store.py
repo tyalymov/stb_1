@@ -399,14 +399,17 @@ def test_pruning_keeps_a_recent_key_with_only_a_configure(tmp_path: Path) -> Non
 
 
 def test_a_key_a_capture_is_writing_into_is_left_alone(tmp_path: Path) -> None:
-    """A staging folder means a capture is under way; the other old key still goes."""
+    """A staging folder keeps its key and is named, with what to do if no capture runs."""
     store = Store(tmp_path / "store")
     busy = _write(store, KEY_A, "build", START)
     _write(store, KEY_B, "build", START + 3_600_500)
     (store.root / KEY_A / ".staging-0123").mkdir()
     pruned = store.prune(keep_builds=20, older_than=timedelta(0))
     assert pruned.deleted == (KEY_B,)
-    assert pruned.failed == (f"{KEY_A}: a capture is writing into it; left alone",)
+    assert pruned.failed == (
+        f"{KEY_A}: left alone, .staging-0123 is there; a capture is writing into it,"
+        " or one was killed: then remove that folder",
+    )
     assert store.operations() == [busy]
 
 

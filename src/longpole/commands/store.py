@@ -132,8 +132,9 @@ def prune(
     build takes with it the test runs and installs that started after it and before the
     next build of its key; configures stay. Every reference is resolved before anything is
     deleted. What went is printed, one store path per line. A folder that cannot be
-    deleted, or a key a capture is writing into, is named on standard error and makes the
-    exit code 1; the prune goes on with the rest.
+    deleted, or a key with a .staging-* folder, is named on standard error and makes the
+    exit code 1; the prune goes on with the rest. A capture writes into that folder, and a
+    killed one leaves it behind: remove it when no capture runs.
 
     Args:
         store: Store to prune.

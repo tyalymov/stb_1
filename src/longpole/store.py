@@ -551,7 +551,8 @@ class Store:
         Configures stay. ``keep_builds`` must not be negative; the ``store prune`` command
         refuses one.
 
-        A key with a staging folder is being written by a capture and is left alone. A folder
+        A key with a staging folder is left alone and reported: a capture is writing into it,
+        or one was killed and left the folder behind. Only a person can tell which. A folder
         that cannot be deleted is reported, and the prune goes on with the next one.
         """
         by_key: dict[str, list[Operation]] = {key: [] for key in self.keys()}
@@ -570,8 +571,12 @@ class Store:
                 doomed = {op.id: op.path for op in chosen}
             if not doomed:
                 continue
-            if any((self.root / key).glob(".staging-*")):
-                failed.append(f"{key}: a capture is writing into it; left alone")
+            staging = sorted(path.name for path in (self.root / key).glob(".staging-*"))
+            if staging:
+                failed.append(
+                    f"{key}: left alone, {staging[0]} is there; a capture is writing into it,"
+                    " or one was killed: then remove that folder"
+                )
                 continue
             for name, path in doomed.items():
                 try:
