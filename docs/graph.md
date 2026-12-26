@@ -411,16 +411,15 @@ hold under Makefiles too, and misses the extra ones.
 
 The core steps and the schedule warn about things that are wrong but not
 fatal. Their warnings go to `warnings` with source `graph` or `schedule`,
-after those of the store, and `report` also logs them. These are the
-warnings of the graph:
+after those of the store, and `report` also logs them. The graph gives
+each warning once. These are its warnings:
 
 - a target name that several targets share, or one the run lacks;
 - a compile or link without a target or source, or a test command without
   a test name, which makes no action;
 - a snippet role that makes no action and is no wrapper;
 - a key that repeats in a later session;
-- a custom command that names a target the run lacks or that several
-  targets share;
+- a custom command that names a target the run lacks;
 - a file that two actions write;
 - a test that ran but is not in the test listing.
 

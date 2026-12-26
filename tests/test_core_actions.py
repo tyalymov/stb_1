@@ -251,8 +251,8 @@ def test_a_name_shared_by_two_targets_ties_no_commands(tmp_path: Path) -> None:
     run = run_of(command("build:1", "link", target="a"), targets=[LIB, twin])
     with _built(tmp_path, run) as conn:
         assert set(_actions(conn)) == {"link:a"}
-        shared = "target name a belongs to several targets"
-        assert any(shared in w for w in _warnings(conn))
+        (shared,) = _warnings(conn)
+        assert "target name a belongs to several targets" in shared
 
 
 def test_the_same_key_in_two_sessions_is_two_actions(tmp_path: Path) -> None:

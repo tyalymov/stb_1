@@ -323,20 +323,15 @@ CROSS JOIN fact_positions fp
 """
 
 _CUSTOM_WARNINGS: Final = """
-, found AS (
-    SELECT cn.action_id, cn.key, cn.target_name,
-        (SELECT COUNT(*) FROM target_facts tf WHERE tf.imported = 0 AND tf.name = cn.target_name)
-            AS targets
-    FROM customs_naming_a_target cn
+SELECT cn.action_id AS first_action_id,
+    cn.key || ' names target ' || cn.target_name || ', which the run lacks' AS text
+FROM customs_naming_a_target cn
+WHERE NOT EXISTS (
+    SELECT 1 FROM target_facts tf WHERE tf.imported = 0 AND tf.name = cn.target_name
 )
-SELECT MIN(action_id) AS first_action_id, text FROM (
-    SELECT action_id, CASE WHEN targets = 0
-        THEN key || ' names target ' || target_name || ', which the run lacks'
-        ELSE 'target name ' || target_name || ' belongs to several targets' END AS text
-    FROM found WHERE targets <> 1
-) notes GROUP BY text
 """
-"""Each warning once, in the order of the first action that gives it."""
+"""A warning for each custom command that names a target the run lacks. A name that several
+targets share is warned about once, when the actions are written."""
 
 _UNLISTED_TESTS: Final = """
 SELECT a.node_id AS first_action_id,

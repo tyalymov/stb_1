@@ -303,12 +303,10 @@ def test_a_command_naming_an_unknown_or_shared_target_is_warned_about(tmp_path: 
     )
     with built(tmp_path, run) as conn:
         assert _edges(conn, "belongs_to", "custom") == {}
-        by_actions, ghost, by_custom = _warnings(conn)
-        # Both steps warn about twin in the same words, but only the actions step adds the suffix.
-        assert "twin belongs to several targets; commands not tied" in by_actions
+        # The actions step has already warned about twin, so the edges step does not again.
+        shared, ghost = _warnings(conn)
+        assert "twin belongs to several targets; commands not tied" in shared
         assert "build:1 names target ghost, which the run lacks" in ghost
-        assert "twin belongs to several targets" in by_custom
-        assert "commands not tied" not in by_custom
 
 
 def test_a_test_running_a_built_program_belongs_to_its_target_and_reads_it(

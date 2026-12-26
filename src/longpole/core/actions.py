@@ -101,6 +101,22 @@ class _Command:
     outputs: tuple[str, ...]
 
 
+class _Warnings:
+    """The graph warnings in the order they were given, each text once."""
+
+    def __init__(self) -> None:
+        """Start with no warnings."""
+        self.texts: list[str] = []
+        # The set keeps the check of a repeated text cheap on a build of many commands.
+        self._seen: set[str] = set()
+
+    def add(self, text: str) -> None:
+        """Keep ``text`` unless it was given before."""
+        if text not in self._seen:
+            self._seen.add(text)
+            self.texts.append(text)
+
+
 @dataclass(frozen=True, kw_only=True)
 class _Group:
     """The commands of one action in start order, with the key and kind their facts give."""
@@ -115,7 +131,7 @@ def add_actions(conn: Connection) -> None:
 
     It runs first among the steps that write nodes, inside the caller's transaction.
     """
-    warnings: list[str] = []
+    warnings = _Warnings()
     ids = _ids_of_targets(conn, warnings)
     taken: dict[str, str] = {}
     actions: list[tuple[str, _Group]] = []
@@ -123,14 +139,14 @@ def add_actions(conn: Connection) -> None:
         key, session = group.key, group.commands[0].session_kind
         if key in taken:
             # The same key in a later session is not the same action; rare, so only say so.
-            warnings.append(f"{key} is in sessions {taken[key]} and {session}")
+            warnings.add(f"{key} is in sessions {taken[key]} and {session}")
             key = f"{key}@{session}"
         else:
             taken[key] = session
         actions.append((key, group))
     _write(conn, actions)
     conn.executemany(
-        "INSERT INTO warnings (source, text) VALUES ('graph', ?)", [(w,) for w in warnings]
+        "INSERT INTO warnings (source, text) VALUES ('graph', ?)", [(w,) for w in warnings.texts]
     )
 
 
@@ -189,22 +205,27 @@ def _commands(conn: Connection) -> list[_Command]:
     ]
 
 
-def _ids_of_targets(conn: Connection, warnings: list[str]) -> dict[str, str]:
-    """File API ids by target name, for the names that one non-imported target has."""
+def _ids_of_targets(conn: Connection, warnings: _Warnings) -> dict[str, str | None]:
+    """File API ids by the name of each non-imported target; ``None`` for a shared name."""
+    ids: dict[str, str | None] = {}
     for (name,) in conn.execute(
         "SELECT name FROM target_facts WHERE imported = 0"
         " GROUP BY name HAVING COUNT(*) > 1 ORDER BY MIN(id)"
     ):
-        warnings.append(f"target name {name} belongs to several targets; commands not tied")
-    return dict(
+        warnings.add(f"target name {name} belongs to several targets; commands not tied")
+        ids[name] = None
+    ids.update(
         conn.execute(
             f"SELECT u.name, tf.fileapi_id FROM ({TARGETS_BY_NAME}) u"
             " JOIN target_facts tf ON tf.id = u.target_fact_id"
         )
     )
+    return ids
 
 
-def _groups(commands: Iterable[_Command], ids: dict[str, str], warnings: list[str]) -> list[_Group]:
+def _groups(
+    commands: Iterable[_Command], ids: dict[str, str | None], warnings: _Warnings
+) -> list[_Group]:
     """Group the commands, each of a session and a key, in order of their first command.
 
     A ``cmakeInstall`` command joins a group only when no session has an
@@ -229,20 +250,18 @@ def _groups(commands: Iterable[_Command], ids: dict[str, str], warnings: list[st
 
 
 def _key_and_kind(
-    command: _Command, ids: dict[str, str], warnings: list[str]
+    command: _Command, ids: dict[str, str | None], warnings: _Warnings
 ) -> tuple[str, str] | None:
     """The key and kind of the action a command belongs to, or ``None`` when it makes none."""
     role = command.role
     if role in ("compile", "link"):
         name = command.target_name
         if name is None or (role == "compile" and command.source is None):
-            warnings.append(f"{command.key}: a {role} without a target or source; no action")
+            warnings.add(f"{command.key}: a {role} without a target or source; no action")
             return None
-        fileapi_id = ids.get(name)
-        message = f"target {name} is not in the run's target graph; ids use its name"
-        if fileapi_id is None and message not in warnings:
-            warnings.append(message)
-        target = fileapi_id or name
+        if name not in ids:
+            warnings.add(f"target {name} is not in the run's target graph; ids use its name")
+        target = ids.get(name) or name
         if role == "compile":
             return f"compile:{target}:{command.source}", "compile"
         return f"link:{target}", "link"
@@ -252,15 +271,13 @@ def _key_and_kind(
         return "custom:" + ",".join(sorted(set(command.outputs))), "custom"
     if role == "test":
         if command.test_name is None:
-            warnings.append(f"{command.key}: a test command without a test name; no action")
+            warnings.add(f"{command.key}: a test command without a test name; no action")
             return None
         return f"test:{command.test_name}", "test"
     if role in ("install", "cmakeInstall"):
         return _INSTALL_KEY, "install"
     if role not in _WRAPPERS:
-        message = f"commands with role {role!r} make no action"
-        if message not in warnings:
-            warnings.append(message)
+        warnings.add(f"commands with role {role!r} make no action")
     return None
 
 
