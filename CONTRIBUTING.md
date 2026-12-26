@@ -193,11 +193,6 @@ These are the rules for plugins in this repository.
 - A plugin fills the model through its `enrich` hook and writes no section
   of the report. When a core step changes what it adds, change its row in
   the core steps tables of `docs/graph.md` too.
-- Keep imports cheap. A selected plugin is imported by every command that
-  selects it, even one whose hook it does not have. Do not import `networkx`
-  or `rich` at module level in a plugin.
-  `tests/test_clang_plugin.py::test_importing_the_plugin_stays_cheap` checks
-  `clang` for `networkx`.
 
 ## File formats
 
