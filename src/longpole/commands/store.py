@@ -89,12 +89,14 @@ def list_store(store: Path, /, *, output_format: Literal["text", "json"] = "text
     opened = Store(store)
     if not opened.keys():
         log.warning("nothing in %s", opened.root)
-    found = [(op, opened.manifest(op)) for op in opened.operations()]
+    by_key: dict[str, list[tuple[Operation, Manifest]]] = {}
+    for op in opened.operations():
+        by_key.setdefault(op.key, []).append((op, opened.manifest(op)))
     listing = [
         _Key(
             key=key,
             tree=opened.tree(key),
-            operations=[(op, manifest) for op, manifest in found if op.key == key],
+            operations=by_key.get(key, []),
         )
         for key in opened.keys()  # noqa: SIM118 -- a Store, not a dict
     ]
