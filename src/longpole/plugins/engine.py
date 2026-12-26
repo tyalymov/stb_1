@@ -65,13 +65,15 @@ def run(stage: Stage, plugin: Plugin, call: Callable[[], tuple[str, ...]]) -> Pl
     Raising, exiting or returning anything but a tuple of strings marks the
     plugin failed: one plugin failing must not stop the others. Export discards
     what a failed plugin drew; analyze has nothing to undo, as a plugin writes
-    to a copy of the graph. Warnings and the failure are logged.
+    to a copy of the graph; report rolls back what a failed plugin wrote, so its
+    ``call`` checks the result with :func:`checked` inside the savepoint. Warnings
+    and the failure are logged.
     """
     started = time.monotonic()
     warnings: tuple[str, ...] = ()
     message: str | None = None
     try:
-        warnings = _checked(stage, call())
+        warnings = checked(stage, call())
     except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
         message = f"{type(exc).__name__}: {exc}"
     elapsed_ms = round((time.monotonic() - started) * 1000)
@@ -89,7 +91,7 @@ def run(stage: Stage, plugin: Plugin, call: Callable[[], tuple[str, ...]]) -> Pl
     )
 
 
-def _checked(stage: Stage, result: object) -> tuple[str, ...]:
+def checked(stage: Stage, result: object) -> tuple[str, ...]:
     """The warnings a hook returned; plugin code is untyped at runtime, so look.
 
     Raises:

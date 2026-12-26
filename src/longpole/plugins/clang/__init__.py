@@ -147,11 +147,14 @@ class Clang:
         id: Plugin id.
         version: longpole's own version.
         api_version: Plugin API this plugin was written for.
+        graph_context: The hook takes the in-memory graph of ``analyze``, so
+            ``report`` refuses to run it.
     """
 
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
+    graph_context = True
 
     def enrich(self, ctx: GraphContext) -> tuple[str, ...]:
         """Add what the traces of the compiles measured to the graph."""
