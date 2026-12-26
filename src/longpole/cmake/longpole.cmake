@@ -94,7 +94,7 @@ function(_longpole_register)
 
   # Every option this CMake accepts; CMake fails the configure on one it does not know.
   set(data_version 1.0)
-  set(options staticSystemInformation dynamicSystemInformation trace)
+  set(options staticSystemInformation dynamicSystemInformation)
   if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.4)
     set(data_version 1.1)
     list(APPEND options captureOutput compileTrace)

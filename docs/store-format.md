@@ -18,9 +18,9 @@ lies in the store. Only `longpole store prune` deletes from the store
 │   ├── tree.json                     build_dir, cmake_version, generator
 │   ├── content/cmake-<time>.json     the configure's content file
 │   ├── configure/                    the configure: manifest.json, its snippets,
-│   │                                 fileapi/, ctest.json, trace/
+│   │                                 fileapi/, ctest.json
 │   ├── build/<op time>/              one build each: manifest.json, snippets,
-│   │                                 compile-trace/, ctest.json, trace/
+│   │                                 compile-trace/, ctest.json
 │   ├── test/<op time>/               one ctest run each
 │   ├── install/<op time>/            one `cmake --install` each
 │   └── other/<op time>/              snippets of a role this longpole does not know
@@ -143,11 +143,6 @@ CMake's data directory:
 - `compile-trace/`: a compile snippet's `traceFile`, present when the project
   passes `-ftime-trace` and the query asks for `compileTrace`. A reader resolves
   `traceFile` against the operation's folder.
-- `trace/`: the index's own `trace`, a Google Trace Event file. It goes with the
-  newest operation of the kind of the hook (`postGenerate` the configure,
-  `postCMakeBuild` a build, `postCTest` a test run, `postCMakeInstall` an
-  install). An index of `postCMakeWorkflow` holds no snippets, and its trace is
-  not stored.
 
 A referenced file that is missing, absolute or climbs out with `..` is not
 copied and leaves a warning in the manifest. The index itself is not stored:

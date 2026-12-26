@@ -97,7 +97,6 @@ class IndexSpec:
         hook: The hook that fired.
         steps: One snippet each, in index order.
         data_minor: Minor data version the index and snippets claim; the major is 1.
-        trace: The index's ``trace`` file name, written empty, or ``None``.
         targets: Targets of the File API reply to write first, or ``None`` for none.
         edges: ``(dependent_id, dependency_id)`` pairs over the target ids.
     """
@@ -105,7 +104,6 @@ class IndexSpec:
     hook: str
     steps: tuple[StepSpec, ...]
     data_minor: int = 2
-    trace: str | None = None
     targets: tuple[TargetSpec, ...] | None = None
     edges: tuple[tuple[str, str], ...] = ()
 
@@ -132,7 +130,7 @@ def record_index(
 ) -> Recording:
     """Write an index and its files into ``build_dir`` as CMake would, and record it.
 
-    The snippets, the content files they name and the trace go into the tree's data
+    The snippets, the content files they name go into the tree's data
     directory, the reply into its File API reply directory. Like CMake, the index and
     its snippets are deleted once the callback returns; content files stay.
     """
@@ -156,10 +154,6 @@ def record_index(
         "snippets": names,
         "staticSystemInformation": dict(SYSTEM),
     }
-    if spec.trace is not None:
-        (data / spec.trace).parent.mkdir(parents=True, exist_ok=True)
-        (data / spec.trace).write_text("{}", encoding="utf-8")
-        index["trace"] = spec.trace
     if spec.targets is not None:
         _write_reply(fileapi.reply_dir(build_dir), spec, str(build_dir))
     index_path = data / "index.json"

@@ -140,8 +140,6 @@ def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary:
         assert manifest.labels == ("nightly",)
         assert manifest.warnings == ()
         assert manifest.host is not None
-        # The index's own trace goes with the operation of its hook.
-        assert len(list((operation.path / "trace").glob("trace-*.json"))) == 1
 
 
 @pytest.mark.cmake
@@ -434,11 +432,7 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
     configure = record_index(
         store,
         build_dir,
-        IndexSpec(
-            hook="postGenerate",
-            steps=sample_steps("configure", build_dir),
-            trace="trace/trace-1.json",
-        ),
+        IndexSpec(hook="postGenerate", steps=sample_steps("configure", build_dir)),
         labels=("ci",),
     )
     fileapi.reply_dir(build_dir).mkdir(parents=True)
@@ -449,7 +443,6 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
         IndexSpec(
             hook="postCMakeBuild",
             steps=sample_steps("build", build_dir, start_ms=START_MS + 5000),
-            trace="trace/trace-2.json",
         ),
     )
 
@@ -470,7 +463,6 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
 
     (stored_configure,) = configure.stored
     assert stored_configure.path == key_dir / "configure"
-    assert (stored_configure.path / "trace" / "trace-1.json").is_file()
     manifest = json.loads((stored_configure.path / "manifest.json").read_text())
     assert manifest == {
         "format_version": 1,
@@ -485,13 +477,12 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
     (stored_build,) = build.stored
     assert stored_build.name == operation_name(START_MS + 5000)
     assert len(stored_build.snippet_paths()) == len(sample_steps("build", build_dir))
-    assert (stored_build.path / "trace" / "trace-2.json").is_file()
     assert not (stored_build.path / "fileapi").exists()
     (warning,) = build.warnings
     assert "names no ctest" in normalize(warning)
 
 
-def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_keeps_the_trace(
+def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_gets_the_listing(
     tmp_path: Path,
 ) -> None:
     """CMake 4.5 delivers an interrupted build with the next one; each keeps its own steps."""
@@ -502,14 +493,12 @@ def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_keeps_the_trac
     recording = record_index(
         store,
         build_dir,
-        IndexSpec(hook="postCMakeBuild", steps=(*first, *second), trace="trace/trace-1.json"),
+        IndexSpec(hook="postCMakeBuild", steps=(*first, *second)),
     )
     older, newer = recording.stored
     assert (older.name, newer.name) == (operation_name(START_MS), operation_name(START_MS + 5000))
     assert len(older.snippet_paths()) == len(first)
     assert len(newer.snippet_paths()) == len(second)
-    assert not (older.path / "trace").exists()
-    assert (newer.path / "trace" / "trace-1.json").is_file()
     assert store.manifest(older).warnings == ()
     (warning,) = store.manifest(newer).warnings
     assert "names no ctest" in normalize(warning)

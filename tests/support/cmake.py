@@ -68,7 +68,7 @@ def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:
 
     CMake fails the configure on an option it does not know.
     """
-    options = ("staticSystemInformation", "dynamicSystemInformation", "trace")
+    options = ("staticSystemInformation", "dynamicSystemInformation")
     if version[:2] >= (4, 4):
         options += ("captureOutput", "compileTrace")
     if version[:2] >= (4, 5):

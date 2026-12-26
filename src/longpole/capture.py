@@ -5,9 +5,9 @@ piled up in its data directory since the last hook. :func:`split` groups those
 snippets into operations: a configure, a build, a test run, an install, or
 ``other`` for a role longpole does not know. :func:`record` stores each one
 under its configure key (:mod:`longpole.store`): the snippets unchanged, the
-compile traces they name, the configure's content file, the index's own trace,
-the File API reply and the test listing. Nothing is parsed beyond what the
-split needs, so data of a CMake newer than longpole is stored all the same.
+compile traces they name, the configure's content file, the File API reply
+and the test listing. Nothing is parsed beyond what the split needs, so data of a
+CMake newer than longpole is stored all the same.
 """
 
 from __future__ import annotations
@@ -212,16 +212,11 @@ def _count_roles(snippets: Sequence[Snippet]) -> str:
     return ", ".join(f"{counts[role]} {role}" for role in sorted(counts))
 
 
-_HOOK_KIND: Final[Mapping[str, OperationKind]] = {
+_LISTING_KIND: Final[Mapping[str, OperationKind]] = {
     "postGenerate": "configure",
     "postCMakeBuild": "build",
-    "postCTest": "test",
-    "postCMakeInstall": "install",
 }
-"""The operation each hook fires after; the newest of that kind keeps the index's own trace."""
-
-_LISTING_HOOKS: Final = frozenset({"postGenerate", "postCMakeBuild"})
-"""Hooks after which the tests are listed; the operation that keeps the trace keeps the listing.
+"""The hooks after which the tests are listed, and the operation that gets the listing.
 
 A test whose program does not exist yet has no command in the listing, so it is
 taken once configured and again once built.
@@ -254,7 +249,6 @@ class _Index:
     build_dir: Path
     data_dir: Path
     snippets: tuple[str, ...]
-    trace: str | None
     host: Json | None
 
 
@@ -283,16 +277,14 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
         )
 
     cache = tooling.read_cache(source.build_dir)
-    of_hook = _newest(operations, _HOOK_KIND.get(source.hook))
+    listed = _newest(operations, _LISTING_KIND.get(source.hook))
     # The reply is rewritten by every generate, so the copy taken now belongs to the newest
     # configure: the one every build until the next configure runs on.
     newest_configure = _newest(operations, "configure")
-    if source.trace is not None and of_hook is None:
-        log.debug("%s: the index's trace is not stored, no operation of the hook", source.hook)
     stored: list[Operation] = []
     for operation in operations:
         written, notes = _store_operation(
-            store, operation, source, cache, labels, of_hook, newest_configure
+            store, operation, source, cache, labels, listed, newest_configure
         )
         warnings += notes
         if written is not None:
@@ -319,7 +311,6 @@ def _read_index(index: Path) -> _Index:
             build_dir=Path(fields.string("buildDir")).resolve(),
             data_dir=Path(fields.string("dataDir")),
             snippets=fields.strings("snippets"),
-            trace=fields.optional_string("trace"),
             host=fields.optional_object("staticSystemInformation"),
         )
     except FieldError as exc:
@@ -371,13 +362,12 @@ def _store_operation(
     index: _Index,
     cache: tooling.CacheInfo,
     labels: tuple[str, ...],
-    of_hook: NewOperation | None,
+    listed: NewOperation | None,
     newest_configure: NewOperation | None,
 ) -> tuple[Operation | None, list[str]]:
     """Store one operation with its key's tree and content file; returns it and its warnings.
 
-    ``of_hook`` keeps the index's trace and, after a configure or a build, the test listing;
-    ``newest_configure`` keeps the File API reply.
+    ``listed`` gets the test listing; ``newest_configure`` keeps the File API reply.
 
     Raises:
         FileNotFoundError: A snippet vanished since it was read.
@@ -407,17 +397,15 @@ def _store_operation(
     def fill(staging: Path) -> Manifest:
         for snippet in operation.snippets:
             shutil.copy2(index.data_dir / snippet.name, staging / snippet.name)
-        referenced = [s.trace_file for s in operation.snippets if s.trace_file is not None]
-        if operation is of_hook and index.trace is not None:
-            referenced.append(index.trace)
-        for path in referenced:
-            warning = _copy_referenced(index.data_dir, staging, path)
-            if warning is not None:
-                notes.append(warning)
+        for snippet in operation.snippets:
+            if snippet.trace_file is not None:
+                warning = _copy_referenced(index.data_dir, staging, snippet.trace_file)
+                if warning is not None:
+                    notes.append(warning)
         reply = fileapi.reply_dir(index.build_dir)
         if operation is newest_configure and reply.is_dir():
             shutil.copytree(reply, staging / FILEAPI)
-        if operation is of_hook and index.hook in _LISTING_HOOKS:
+        if operation is listed:
             notes.extend(_list_tests(cache.ctest_command, index.build_dir, staging))
         return Manifest(
             tool_version=__version__,
