@@ -1,21 +1,16 @@
-"""Choosing the plugins and running one.
+"""Choosing the plugins.
 
-:func:`select` loads the plugins a ``--plugins`` value chooses, in id
-order. Each stage runs the loaded plugins that have its hook in that order,
-one at a time, through :func:`run`.
+:func:`select` loads the plugins a ``--plugins`` value chooses, in id order;
+``report`` runs them in that order.
 """
 
 from __future__ import annotations
 
 import logging
-import time
-from collections.abc import Callable
-from typing import cast
 
 from longpole.errors import UsageError
-from longpole.model import PluginStatus
 from longpole.plugins import registry
-from longpole.plugins.api import Plugin, Stage
+from longpole.plugins.api import Plugin
 from longpole.plugins.masks import parse_masks
 from longpole.plugins.masks import select as select_ids
 
@@ -53,46 +48,3 @@ def select(masks: str) -> tuple[Plugin, ...]:
         if not mask.startswith("-") and not select_ids([mask], ids):
             log.debug("--plugins %s matches no known plugin", mask)
     return tuple(registry.load(known[plugin_id]) for plugin_id in select_ids(parsed, ids))
-
-
-def run(stage: Stage, plugin: Plugin, call: Callable[[], tuple[str, ...]]) -> PluginStatus:
-    """Run one plugin's hook through ``call``, time it and say how it ended.
-
-    Raising, exiting or returning anything but a tuple of strings marks the
-    plugin failed: one plugin failing must not stop the others. The report
-    rolls back what a failed plugin wrote, so its ``call`` checks the result
-    with :func:`checked` inside the savepoint. Warnings and the failure are logged.
-    """
-    started = time.monotonic()
-    warnings: tuple[str, ...] = ()
-    message: str | None = None
-    try:
-        warnings = checked(stage, call())
-    except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
-        message = f"{type(exc).__name__}: {exc}"
-    elapsed_ms = round((time.monotonic() - started) * 1000)
-    for warning in warnings:
-        log.warning("%s: %s", plugin.id, warning)
-    if message is not None:
-        log.error("%s failed in %s: %s", plugin.id, stage, message)
-    return PluginStatus(
-        id=plugin.id,
-        version=plugin.version,
-        status="ok" if message is None else "failed",
-        elapsed_ms=elapsed_ms,
-        message=message,
-        warnings=warnings,
-    )
-
-
-def checked(stage: Stage, result: object) -> tuple[str, ...]:
-    """The warnings a hook returned; plugin code is untyped at runtime, so look.
-
-    Raises:
-        TypeError: The result is not a tuple of strings.
-    """
-    kind = type(result).__name__
-    items = cast("tuple[object, ...]", result) if isinstance(result, tuple) else None
-    if items is not None and all(isinstance(item, str) for item in items):
-        return cast("tuple[str, ...]", items)
-    raise TypeError(f"{stage} hook returned {kind}, not a tuple of warnings")

@@ -37,20 +37,20 @@ class Probe:
         return () if result is None else cast("tuple[str, ...]", result)
 
 
-def plugin_source(plugin_id: str, *, api_version: int = 1, hook: bool = True) -> str:
-    """Source of a plugin module whose enrich hook, if it has one, does nothing."""
-    source = f"""
+def plugin_source(plugin_id: str, *, api_version: int = 1) -> str:
+    """Source of a plugin module whose enrich hook does nothing."""
+    return f"""
 class Probe:
     id = {plugin_id!r}
     version = "1.0"
     api_version = {api_version!r}
-"""
-    if hook:
-        source += """
+
     def enrich(self, ctx):
         return ()
+
+
+PLUGIN = Probe()
 """
-    return source + "\n\nPLUGIN = Probe()\n"
 
 
 def install_plugin(

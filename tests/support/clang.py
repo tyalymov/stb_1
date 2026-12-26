@@ -14,7 +14,7 @@ from longpole.database import Value
 from longpole.model import PluginStatus
 from longpole.paths import PathRoots
 from longpole.pipeline import write_report
-from longpole.plugins.api import EnrichHook
+from longpole.plugins.api import Plugin
 from longpole.plugins.clang import ID, PLUGIN
 from longpole.run import Command, Run
 from tests.support.database import edge_facts, with_sessions
@@ -125,7 +125,7 @@ class Reported:
         return json.loads(str(found[0]))
 
 
-def with_clang(directory: Path, run: Run, *others: EnrichHook) -> Reported:
+def with_clang(directory: Path, run: Run, *others: Plugin) -> Reported:
     """Write ``directory/report.db`` of the run with ``clang`` and the other plugins."""
     path = directory / "report.db"
     statuses = write_report(with_sessions(run), [PLUGIN, *others], path)

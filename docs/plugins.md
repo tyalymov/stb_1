@@ -4,7 +4,7 @@ longpole records what CMake writes with `longpole capture`, the callback.
 The `report` command reads what was recorded for one build and writes
 `report.db`, a SQLite database: first the facts of the build, then the
 execution graph of the core, then the waits. All of that is the core, and it
-runs every time. A plugin takes part in one stage, enrich: `report` calls it
+runs every time. `report` calls the `enrich` method of each selected plugin
 after the graph of the core and before the waits. A plugin adds to the graph
 what it knows of the build: nodes, edges, attributes of the model, notes and
 its own `ext` data.
@@ -31,9 +31,9 @@ A plugin is an object, not a class, with these attributes:
 | `version` | The plugin's own version, a string. |
 | `api_version` | `1`. It must equal `PLUGIN_API_VERSION` in `longpole.plugins.api`. longpole checks this when it loads the plugin. |
 
-A plugin takes part in the enrich stage by having a method `enrich`. The
-hook gets one `EnrichContext` and returns a tuple of warning strings, empty
-if there are none.
+It also has a method `enrich`, the hook. The hook gets one `EnrichContext`
+and returns a tuple of warning strings, empty if there are none. longpole
+refuses to load an object without it.
 
 ## Register the plugin
 
@@ -73,7 +73,7 @@ A mask that matches no installed plugin is not an error. longpole imports
 only the plugins that a mask selects. A package that is installed and not
 selected costs nothing.
 
-## The stage and its context
+## When a plugin runs
 
 ### No capture hook
 
@@ -87,8 +87,8 @@ capture hook may be added to the plugin API.
 
 ### Enrich
 
-The core writes the facts and builds its graph first. Then each selected
-plugin with the `enrich` hook is called once, in id order, with an
+The core writes the facts and builds its graph first. Then the `enrich` hook
+of each selected plugin is called once, in id order, with an
 `EnrichContext`. It reads what the core and the plugins before it wrote, and
 adds its own part. The waits come after the last plugin. So a plugin sees no
 `waited_for` edges, and the schedule takes the edges of every plugin into
@@ -218,6 +218,7 @@ These errors stop the whole command before any plugin runs:
 - a mask that names the core ([README.md](../README.md#plugins));
 - a plugin that cannot be imported;
 - a wrong `api_version` or a missing attribute;
+- no `enrich` method;
 - a class where an object belongs;
 - an `id` that is not the entry point name.
 
@@ -285,9 +286,9 @@ correct.
 In this repository, `tests/support/plugins.py` has `install_plugin(root,
 monkeypatch, plugin_id=..., source=...)`. It writes a module and a `dist-info`
 directory onto `sys.path`, so `importlib.metadata` finds the entry point the
-way it finds an installed package. `plugin_source()` makes a small enrich
-plugin for probes. `Probe` is an enrich plugin made in the test itself,
-whose hook runs a function the test gives.
+way it finds an installed package. `plugin_source()` makes a small plugin
+for probes. `Probe` is a plugin made in the test itself, whose hook runs a
+function the test gives.
 
 Then drive the command line through `longpole.cli.main([...])` with `tmp_path`
 and `capsys`, and read `report.db` with `longpole.database`. Build a store

@@ -57,8 +57,9 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
     Raises:
         PluginError: Several packages provide the id, the import fails, the
             object is a class, lacks ``id``, ``version`` or ``api_version`` or
-            has them with the wrong types, its ``id`` is not the entry point
-            name, or it was written for another plugin API version.
+            has them with the wrong types, has no ``enrich`` method, its ``id``
+            is not the entry point name, or it was written for another plugin
+            API version.
     """
     name = entries[0].name
     if len(entries) > 1:
@@ -89,6 +90,10 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
     for attribute in ("id", "version"):
         if not isinstance(getattr(loaded, attribute, None), str):
             raise PluginError(f"plugin {name} has no string {attribute}")
+    # Without the hook the plugin would do nothing, and a run that asked for it
+    # would look as if it had run.
+    if not callable(getattr(loaded, "enrich", None)):
+        raise PluginError(f"plugin {name} has no enrich method")
     if loaded.id != name:
         raise PluginError(f"plugin entry point {name} holds a plugin whose id is {loaded.id!r}")
     return loaded

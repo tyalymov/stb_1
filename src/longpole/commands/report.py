@@ -21,7 +21,6 @@ from longpole.commands.options import DEFAULT_PLUGIN_MASKS, PluginMasks
 from longpole.output import stderr, stdout
 from longpole.pipeline import write_report
 from longpole.plugins import engine
-from longpole.plugins.api import EnrichHook
 from longpole.store import Store
 
 
@@ -60,10 +59,10 @@ def report(
         StoreFormatError: A manifest of the build's operations is malformed.
         OSError: The report cannot be written.
     """
-    enrichers = [p for p in engine.select(plugins) if isinstance(p, EnrichHook)]
+    chosen = engine.select(plugins)
     where = Store(store)
     run = records.load(where, where.find_build(build))
-    statuses = write_report(run, enrichers, output)
+    statuses = write_report(run, chosen, output)
     failed = [status for status in statuses if status.status != "ok"]
     stdout(str(output))
     for status in failed:

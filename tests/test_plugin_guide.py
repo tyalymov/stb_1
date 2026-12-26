@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from contextlib import closing
 from pathlib import Path
-from typing import cast
 
 import pytest
 
@@ -21,7 +20,7 @@ from longpole.database import Value
 from longpole.errors import PluginError
 from longpole.pipeline import write_report
 from longpole.plugins import engine
-from longpole.plugins.api import EnrichContext, EnrichHook, Reason
+from longpole.plugins.api import EnrichContext, Reason
 from longpole.store import Store
 from tests.support.captures import sample_pass
 from tests.support.database import with_sessions
@@ -92,14 +91,14 @@ def test_the_guides_example_writes_ext_and_a_note(
 ) -> None:
     """Every compile gets its time in ext; only the one over the limit gets a note."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.slow", source=_example())
-    [plugin] = [p for p in engine.select("acme.slow") if p.id == "acme.slow"]
+    plugins = engine.select("acme.slow")
     run = run_of(
         command("build:1", "compile", duration=30, target="a", source="a.c", outputs=("a.o",)),
         command("build:2", "compile", duration=5, target="a", source="b.c", outputs=("b.o",)),
         targets=[target("a::@1", "a")],
     )
     path = tmp_path / "report.db"
-    write_report(with_sessions(run), [cast("EnrichHook", plugin)], path)
+    write_report(with_sessions(run), plugins, path)
     assert _one(
         path,
         "SELECT group_concat(n.key || ' ' || COALESCE(n.note, '-') || ' ' || x.data, '; ')"

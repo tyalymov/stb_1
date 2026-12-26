@@ -153,6 +153,17 @@ def test_a_plugin_that_cannot_be_imported_or_lacks_attributes_is_refused(
         _ids("acme.bare")
 
 
+@pytest.mark.parametrize("hook", ["", "    enrich = 'not a method'\n"])
+def test_a_plugin_without_an_enrich_method_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hook: str
+) -> None:
+    """A plugin that could not run would leave no trace of being chosen."""
+    head = "class P:\n    id = 'acme.probe'\n    version = '1.0'\n    api_version = 1\n"
+    _install(tmp_path, monkeypatch, "acme.probe", head + hook + "PLUGIN = P()\n")
+    with pytest.raises(PluginError, match=r"plugin acme\.probe has no enrich method"):
+        _ids("acme.probe")
+
+
 def test_a_class_instead_of_a_plugin_object_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -187,7 +198,7 @@ def test_the_same_entry_point_seen_twice_is_one_entry(monkeypatch: pytest.Monkey
 def test_a_mask_that_matches_nothing_gets_a_debug_line(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Not an error, since the masks are shared by stages and longpole versions; but visible."""
+    """Not an error, since one mask may serve several longpole versions; but visible."""
     with caplog.at_level(logging.DEBUG, logger="longpole"):
         assert _ids("acme.later") == []
     assert "--plugins acme.later matches no known plugin" in normalize(caplog.text)

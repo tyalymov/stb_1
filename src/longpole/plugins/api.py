@@ -1,6 +1,6 @@
-"""What a plugin is, and what the enrich stage gives it.
+"""What a plugin is, and what its ``enrich`` hook gets.
 
-An enrich plugin gets an :class:`EnrichContext` over the report database. It
+A plugin gets an :class:`EnrichContext` over the report database. It
 reads with ordinary SQL through :meth:`EnrichContext.rows`, which refuses any
 statement that would write or end the transaction. It writes only through the
 methods of the context: new action, resource and file nodes, edges, an
@@ -38,7 +38,7 @@ from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol, cast, runtime_checkable
+from typing import Protocol, cast
 
 from longpole import database
 from longpole.core.edges import FACT_TYPES, GENERATED, insert_edge_facts
@@ -51,9 +51,6 @@ PLUGIN_API_VERSION = 1
 
 ENTRY_POINT_GROUP = "longpole.plugins"
 """Entry point group an installed package registers its plugins in."""
-
-Stage = Literal["enrich"]
-"""The stage plugins take part in."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -73,7 +70,7 @@ class Reason:
 
 
 class EnrichContext:
-    """What an enrich plugin gets: the report to read, and the writes open to it.
+    """What a plugin gets: the report to read, and the writes open to it.
 
     The core has built its graph before the plugins run, and each plugin
     sees what the plugins before it wrote. The schedule runs after all of
@@ -412,22 +409,14 @@ class Plugin(Protocol):
     """A part of longpole that a ``--plugins`` value can choose.
 
     ``id`` names the plugin. ``api_version`` is the plugin API the plugin was
-    written for. A plugin takes part in the enrich stage by having its hook, a
-    method named ``enrich``.
+    written for. ``report`` calls ``enrich`` after the graph of the core and
+    before the waits; it writes through ``ctx`` and returns warnings, and
+    raising means the plugin failed and nothing it wrote is kept.
     """
 
     id: str
     version: str
     api_version: int
-
-
-@runtime_checkable
-class EnrichHook(Plugin, Protocol):
-    """A plugin with the enrich hook: add to the graph of the report before the schedule.
-
-    ``enrich`` writes through ``ctx`` and returns warnings; raising means the
-    plugin failed and nothing it wrote is kept.
-    """
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
         """Add what this plugin knows of the build to the report ``ctx`` opens."""

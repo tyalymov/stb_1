@@ -12,11 +12,15 @@ from longpole import database
 from longpole.cli import main
 from longpole.core import schedule
 from longpole.database import Connection, Value
+from longpole.paths import RootedPath
+from longpole.pipeline import write_report
+from longpole.plugins.api import EnrichContext
 from longpole.store import Store
 from tests.support.captures import START_MS, sample_pass
 from tests.support.cmake import CMakeProject, recording_options
-from tests.support.database import rows
-from tests.support.plugins import install_plugin
+from tests.support.database import rows, with_sessions
+from tests.support.plugins import Probe, install_plugin
+from tests.support.runs import command, run_of
 from tests.support.text import normalize
 
 
@@ -246,6 +250,19 @@ class Sloppy:
 PLUGIN = Sloppy()
 """
 
+_EXITS = """
+class Exits:
+    id = "acme.exits"
+    version = "1.0"
+    api_version = 1
+
+    def enrich(self, ctx):
+        ctx.add_resource("acme.exits", 1)
+        raise SystemExit(3)
+
+PLUGIN = Exits()
+"""
+
 _LOUD = """
 class Loud:
     id = "acme.loud"
@@ -262,11 +279,12 @@ PLUGIN = Loud()
 def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A plugin that raises, or returns what is not warnings, is rolled back whole and named."""
+    """A plugin that raises, exits or returns no warnings is rolled back whole and named."""
     site = tmp_path / "site"
     for plugin_id, source in (
         ("acme.probe", _PROBE),
         ("acme.boom", _BOOM),
+        ("acme.exits", _EXITS),
         ("acme.sloppy", _SLOPPY),
     ):
         install_plugin(site, monkeypatch, plugin_id=plugin_id, source=source)
@@ -276,6 +294,7 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     assert (code, out) == (1, f"{path}\n")
     err = normalize(err)
     assert "longpole: acme.boom failed: RuntimeError: boom" in err
+    assert "longpole: acme.exits failed: SystemExit: 3" in err
     assert "longpole: acme.sloppy failed: TypeError: enrich hook returned str" in err
     with _opened(path) as conn:
         plugins = rows(conn, "SELECT name, status, message FROM plugins ORDER BY id")
@@ -292,12 +311,52 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
         ext = rows(conn, "SELECT data FROM ext")
     assert plugins == [
         ("acme.boom", "failed", "RuntimeError: boom"),
+        ("acme.exits", "failed", "SystemExit: 3"),
         ("acme.probe", "ok", None),
         ("acme.sloppy", "failed", "TypeError: enrich hook returned str, not a tuple of warnings"),
     ]
     assert resources == [("acme.pool", "acme.probe")]
     assert uses == [("acme.probe", "command")]
     assert ext == [('{"seen": true}',)]
+
+
+def test_a_file_node_of_a_failed_plugin_is_made_again_by_the_next_one(tmp_path: Path) -> None:
+    """The rollback takes the node away, so the next plugin that asks for the path makes it."""
+    header = RootedPath(root="build", path="new.h")
+
+    def fails(ctx: EnrichContext) -> None:
+        ctx.file(header)
+        raise RuntimeError("after the file")
+
+    def keeps(ctx: EnrichContext) -> None:
+        ctx.file(header)
+
+    run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
+    path = tmp_path / "report.db"
+    write_report(with_sessions(run), [Probe("acme.a", fails), Probe("acme.b", keeps)], path)
+    with _opened(path) as conn:
+        found = rows(
+            conn,
+            "SELECT p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id"
+            " WHERE n.key = 'file:build:new.h'",
+        )
+    assert found == [("acme.b",)]
+
+
+def test_a_chosen_plugin_without_an_enrich_method_stops_the_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A plugin that cannot run is refused before anything is written, like a broken one."""
+    site = tmp_path / "site"
+    install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
+    bare = "class Bare:\n    id = 'acme.bare'\n    version = '1.0'\n    api_version = 1\n"
+    install_plugin(site, monkeypatch, plugin_id="acme.bare", source=bare + "PLUGIN = Bare()\n")
+    store = _store(tmp_path)
+    path = tmp_path / "report.db"
+    code, out, err = _report(capsys, store.root, "--plugins=acme.*", "--output", str(path))
+    assert (code, out) == (1, "")
+    assert "plugin acme.bare has no enrich method" in normalize(err)
+    assert not path.exists()
 
 
 def test_plugin_warnings_are_warnings_of_the_report_with_their_plugin(

@@ -2,8 +2,8 @@
 
 :func:`write_report` writes a new report next to its destination, in a fixed
 order: the facts of the run (:func:`longpole.facts.write_facts`), the graph of
-the core (:func:`longpole.core.build`), each selected enrich plugin in id
-order, then the waits (:func:`longpole.core.schedule.add_waits`). Only a
+the core (:func:`longpole.core.build`), the ``enrich`` hook of each selected
+plugin in id order, then the waits (:func:`longpole.core.schedule.add_waits`). Only a
 complete report is renamed into place, so a reader never sees half of one.
 
 Each plugin runs inside a savepoint. When it fails, everything it wrote is
@@ -25,10 +25,12 @@ Example, the sample pass of a store with the plugins ``acme.probe`` and
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 from longpole import core, database
 from longpole.core import schedule
@@ -36,14 +38,13 @@ from longpole.database import Connection
 from longpole.facts import write_facts
 from longpole.model import PluginStatus
 from longpole.paths import PathRoots
-from longpole.plugins import engine
-from longpole.plugins.api import EnrichContext, EnrichHook
+from longpole.plugins.api import EnrichContext, Plugin
 from longpole.run import Run
 
 log = logging.getLogger(__name__)
 
 
-def write_report(run: Run, plugins: Sequence[EnrichHook], output: Path) -> tuple[PluginStatus, ...]:
+def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> tuple[PluginStatus, ...]:
     """Write the report of the run to ``output``, over a file there; return how each plugin ended.
 
     The report is built in a temporary file in the directory of ``output``,
@@ -95,23 +96,39 @@ def add_plugin_row(conn: Connection, plugin_id: str, version: str) -> None:
 
 
 def _run_plugin(
-    conn: Connection, plugin: EnrichHook, roots: PathRoots, traces: dict[str, Path]
+    conn: Connection, plugin: Plugin, roots: PathRoots, traces: dict[str, Path]
 ) -> PluginStatus:
     """Run one plugin's enrich hook, keep what it wrote only if it ended well, and record it.
 
-    The ``plugins`` row is written first, since the nodes and edges the
-    plugin makes point at it as their author.
+    Raising, exiting or returning anything but a tuple of strings marks the
+    plugin failed: one plugin failing must not stop the others. The
+    ``plugins`` row is written first, since the nodes and edges the plugin
+    makes point at it as their author. Warnings and the failure are logged.
     """
     add_plugin_row(conn, plugin.id, plugin.version)
     context = EnrichContext(plugin.id, conn, roots=roots, traces=traces)
-
-    def hook() -> tuple[str, ...]:
+    started = time.monotonic()
+    warnings: tuple[str, ...] = ()
+    message: str | None = None
+    try:
         # The result is checked inside the savepoint, so a hook that returns what
-        # is not a tuple of warnings fails and leaves nothing either.
+        # is not a tuple of warnings leaves nothing either.
         with database.savepoint(conn):
-            return engine.checked("enrich", plugin.enrich(context))
-
-    status = engine.run("enrich", plugin, hook)
+            warnings = _warnings(plugin.enrich(context))
+    except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
+        message = f"{type(exc).__name__}: {exc}"
+    status = PluginStatus(
+        id=plugin.id,
+        version=plugin.version,
+        status="ok" if message is None else "failed",
+        elapsed_ms=round((time.monotonic() - started) * 1000),
+        message=message,
+        warnings=warnings,
+    )
+    for warning in warnings:
+        log.warning("%s: %s", plugin.id, warning)
+    if message is not None:
+        log.error("%s failed in enrich: %s", plugin.id, message)
     with database.transaction(conn):
         conn.execute(
             "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE name = ?",
@@ -123,3 +140,16 @@ def _run_plugin(
             [(warning, plugin.id) for warning in status.warnings],
         )
     return status
+
+
+def _warnings(result: object) -> tuple[str, ...]:
+    """The warnings a hook returned; plugin code is untyped at runtime, so look.
+
+    Raises:
+        TypeError: The result is not a tuple of strings.
+    """
+    kind = type(result).__name__
+    items = cast("tuple[object, ...]", result) if isinstance(result, tuple) else None
+    if items is not None and all(isinstance(item, str) for item in items):
+        return cast("tuple[str, ...]", items)
+    raise TypeError(f"enrich hook returned {kind}, not a tuple of warnings")

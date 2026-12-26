@@ -1,7 +1,7 @@
 """Value types the store and the run share.
 
 The per-command metrics, the static host description
-from an index, the plugin statuses of the stages, the two files the store
+from an index, how each plugin ended, the two files the store
 keeps beside CMake's (the manifest of an operation and the tree of a configure
 key), and the header that names the build a run describes. The run has a
 module of its own.
