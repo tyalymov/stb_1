@@ -1,11 +1,9 @@
-"""Plain-text tables and the path shortening the terminal outputs share."""
+"""Plain-text tables for the listings a command prints."""
 
 from __future__ import annotations
 
 import io
-import os
 from collections.abc import Iterable, Sequence
-from pathlib import Path
 
 from rich.console import Console, Group, RenderableType
 from rich.table import Table
@@ -47,13 +45,3 @@ def table(
     if title is None:
         return built
     return Group(Text(title), built)
-
-
-def strip_common_dir(names: Sequence[str]) -> tuple[str | None, list[str]]:
-    """Remove the directory every absolute path in a list shares."""
-    if len(names) < 2 or not all(Path(name).is_absolute() for name in names):
-        return None, list(names)
-    common = os.path.commonpath(names)
-    if common in ("", os.sep):
-        return None, list(names)
-    return common, [os.path.relpath(name, common) for name in names]

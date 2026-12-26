@@ -16,7 +16,6 @@ The other keys are single values:
     expected = "expected/{generator}.txt"  # the expected answers to the queries
     analyze = ["--plugins", "clang"]     # extra `longpole analyze` arguments
     report = "expected/cmake{cmake}-{generator}.json"  # the expected analyze JSON
-    perfetto = "..."                     # the expected Perfetto trace, with report
     [sleep]                              # top level only: ms per output file name
     "gen_a.c.o" = 300
     [query.readers]                      # top level only: a query of this project
@@ -55,7 +54,7 @@ from typing import Any, Literal, cast, get_args
 
 CASE_FILE = "case.toml"
 AXES = ("cmake", "generator", "compiler")
-OUTPUTS = ("report", "perfetto", "expected")
+OUTPUTS = ("report", "expected")
 RUN_KEYS = frozenset(
     {
         *AXES,
@@ -121,7 +120,6 @@ class Combination:
             does not write ``report.db``.
         report: Expected normalized ``report.json``; ``None`` when the run does not
             analyze.
-        perfetto: Expected normalized Perfetto trace, if the run checks one.
     """
 
     project: str
@@ -141,7 +139,6 @@ class Combination:
     queries: tuple[Query, ...]
     expected: Path | None
     report: Path | None
-    perfetto: Path | None
 
     @property
     def id(self) -> str:
@@ -255,13 +252,10 @@ def _expand(
     queries = tuple(_query(name, own_queries) for name in names)
     expected = _optional_string(settings, "expected")
     report = _optional_string(settings, "report")
-    perfetto = _optional_string(settings, "perfetto")
     if expected is None and report is None:
         raise CaseError("needs expected, report or both")
     if (expected is None) != (not queries):
         raise CaseError("expected and a non-empty queries go together")
-    if perfetto is not None and report is None:
-        raise CaseError("perfetto needs report")
 
     combinations: list[Combination] = []
     for cmake, generator, compiler in itertools.product(cmakes, generators, compilers):
@@ -290,7 +284,6 @@ def _expand(
                 queries=queries,
                 expected=_path(directory, expected, values),
                 report=_path(directory, report, values),
-                perfetto=_path(directory, perfetto, values),
             )
         )
     return combinations

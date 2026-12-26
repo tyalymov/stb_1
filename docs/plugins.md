@@ -313,9 +313,9 @@ These errors stop the whole command before any plugin runs:
 
 A plugin must not import another plugin.
 
-The helper modules the built-in exporters share, `longpole.tables`,
-`longpole.markdown` and `longpole.jsonfields.load_dataclass`, are not part of
-the promised API and may change before 1.0.
+The helper modules `longpole.tables` and
+`longpole.jsonfields.load_dataclass` are not part of the promised API and
+may change before 1.0.
 
 ## A complete example
 

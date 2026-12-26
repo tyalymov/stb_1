@@ -5,9 +5,8 @@ selected plugins build the execution graph, the core analyses it and writes
 the sections, all in memory, and the report is stored under the build's
 configure key as ``reports/<build>/report.json``, replacing an earlier one. A
 store without a build still gets a report, in ``reports/no-build/``, that says
-so, so ``analyze`` then ``export`` works in a CI job that recorded nothing.
-The terminal rendering of the report goes to standard output; ``longpole
-export`` renders it again later.
+so. Standard error gets one status line; ``--output-format json`` prints the
+report document on standard output.
 """
 
 from __future__ import annotations
@@ -24,8 +23,6 @@ from longpole.commands.options import (
     StorePath,
 )
 from longpole.errors import UsageError
-from longpole.export import export_report
-from longpole.model import PluginStatus
 from longpole.plugins import engine
 from longpole.plugins.api import EnrichHook
 from longpole.report import Report, report_document
@@ -47,9 +44,9 @@ def analyze(
 
     Take the newest build in the store, the configure of its configure key and
     the test run and install that followed it, analyze them with the selected
-    plugins and store the report as <key>/reports/<build>/report.json. Print the report:
-    tables for a terminal, or the report document itself with --output-format
-    json. One status line goes to standard error. When a plugin fails the report
+    plugins and store the report as <key>/reports/<build>/report.json. Print
+    one status line to standard error, and the report document itself with
+    --output-format json. When a plugin fails the report
     is still written, as if the plugin was not selected, and the exit code is 1. A
     store without a build gives a report that says so, and exit code 0.
 
@@ -60,7 +57,7 @@ def analyze(
             source directory CMake reported (default: that source directory).
         plugins: Plugins to run besides the core, as comma-separated glob masks.
         top: Rows per table.
-        output_format: text, or json for a program.
+        output_format: text for the status line only, or json for the report document.
 
     Raises:
         UsageError: --top is less than 1, a mask is malformed or names the core, or
@@ -74,19 +71,14 @@ def analyze(
     """
     if top < 1:
         raise UsageError("--top must be at least 1")
-    selected = engine.select(plugins)
-    enrichers = [p for p in selected if isinstance(p, EnrichHook)]
+    enrichers = [p for p in engine.select(plugins) if isinstance(p, EnrichHook)]
     where = Store(store)
     found = where.find_build(build)
     run = records.load(where, found, repo_root=repo_root)
     report = analyze_run(run, enrichers, top=top).report
     path = where.write_report(found, report)
-    drawn: str | None = None
-    drawn_by: tuple[PluginStatus, ...] = ()
-    if output_format == "text":
-        drawn, drawn_by = export_report(report, "terminal", selected)
-    output.result(report, output_format, text=lambda _: drawn or "", data=report_document)
-    bad = [status for status in (*report.plugins, *drawn_by) if status.status != "ok"]
+    output.result(report, output_format, text=lambda _: "", data=report_document)
+    bad = [status for status in report.plugins if status.status != "ok"]
     output.stderr(_status_line(path, report, len(bad)))
     for status in bad:
         output.stderr(f"longpole: {status.id} {status.status}: {status.message}")

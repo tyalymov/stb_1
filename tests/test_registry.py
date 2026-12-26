@@ -1,4 +1,4 @@
-"""Plugins come from built-ins and installed packages, and only the chosen ones are imported."""
+"""Plugins come from installed packages, and only the chosen ones are imported."""
 
 from __future__ import annotations
 
@@ -8,11 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from longpole.cli import main
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import engine, registry
-from longpole.store import Store
-from tests.support.captures import sample_pass
 from tests.support.plugins import install_plugin, plugin_source
 from tests.support.text import normalize
 
@@ -30,9 +27,6 @@ def _install(
     )
 
 
-EXPORTERS = ["core.markdown", "core.perfetto", "core.terminal"]
-
-
 def _ids(masks: str) -> list[str]:
     return [plugin.id for plugin in engine.select(masks)]
 
@@ -43,35 +37,36 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
     """A broken package cannot hurt a run that does not select it."""
     module = _install(tmp_path, monkeypatch, "acme.probe", "raise RuntimeError('imported')\n")
     assert "acme.probe" in registry.available()
-    assert _ids("") == EXPORTERS
+    assert _ids("") == []
     assert module not in sys.modules
 
 
 def test_a_selected_plugin_loads_in_id_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The chosen plugin comes with the built-ins, ordered by id."""
+    """The chosen plugins load ordered by id, whatever the order of the masks."""
     _install(tmp_path, monkeypatch, "acme.probe")
-    assert _ids("acme.probe") == ["acme.probe", *EXPORTERS]
-    assert _ids("acme.probe,nothing.like.this") == ["acme.probe", *EXPORTERS]
+    _install(tmp_path, monkeypatch, "acme.first")
+    assert _ids("acme.probe,acme.first") == ["acme.first", "acme.probe"]
+    assert _ids("acme.probe,nothing.like.this") == ["acme.probe"]
 
 
 @pytest.mark.parametrize(
     "masks",
     [
         "core.*",
-        "acme.*,core.terminal",
-        "-core.perfetto",
+        "acme.*,core.graph",
+        "-core.schedule",
         "core",
         "core.sizes",
         "core*",
-        "?ore.*",
-        "[c]ore.terminal",
+        "?ore",
+        "[c]ore",
         "-core*",
     ],
 )
 def test_a_mask_that_names_the_core_is_a_usage_error(masks: str) -> None:
-    """The built-ins are always on; a core mask or glob would look as if it changed something."""
+    """The core always runs; a core mask or glob would look as if it changed something."""
     with pytest.raises(
         UsageError, match=r"matches only built-in ids \(core, core\.\*\), which are always on"
     ):
@@ -83,7 +78,7 @@ def test_a_glob_that_also_matches_plugins_outside_the_core_chooses_only_those(
     masks: str, chosen: list[str]
 ) -> None:
     """``*`` chooses every plugin outside the core, as it cannot mean the core."""
-    assert _ids(masks) == sorted([*chosen, *EXPORTERS])
+    assert _ids(masks) == chosen
 
 
 def test_an_id_that_differs_from_the_entry_point_name_is_refused(
@@ -98,12 +93,12 @@ def test_an_id_that_differs_from_the_entry_point_name_is_refused(
 def test_core_names_and_invalid_names_are_ignored_with_a_warning(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A package cannot take a core.* id and get loaded with the built-ins."""
+    """A package cannot take a core.* id and pass for a part of longpole."""
     _install(tmp_path, monkeypatch, "core.evil")
     _install(tmp_path, monkeypatch, "Not-Valid")
     with caplog.at_level(logging.WARNING):
         known = registry.available()
-    assert "core.terminal" in known
+    assert "clang" in known
     assert "core.evil" not in known
     assert "Not-Valid" not in known
     logged = [normalize(message) for message in caplog.messages]
@@ -129,7 +124,7 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
         source=plugin_source("acme.probe"),
         dist="two",
     )
-    assert _ids("") == EXPORTERS
+    assert _ids("") == []
     with pytest.raises(PluginError, match=r"acme\.probe is provided by several packages"):
         _ids("acme.probe")
 
@@ -156,19 +151,6 @@ def test_a_plugin_that_cannot_be_imported_or_lacks_attributes_is_refused(
         _ids("acme.broken")
     with pytest.raises(PluginError, match=r"acme\.bare has no integer api_version"):
         _ids("acme.bare")
-
-
-def test_export_draws_with_the_built_ins_whatever_the_plugins_select(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Selecting only a plugin with no export hook still prints the terminal tables."""
-    _install(tmp_path, monkeypatch, "acme.later", plugin_source("acme.later", hook=False))
-    store = Store(tmp_path / "store")
-    sample_pass(store, tmp_path / "src" / "build")
-    assert main(["analyze", "--store", str(store.root)]) == 0
-    capsys.readouterr()
-    assert main(["export", "--store", str(store.root), "--plugins=acme.later"]) == 0
-    assert "critical path" in normalize(capsys.readouterr().out)
 
 
 def test_a_class_instead_of_a_plugin_object_is_refused(
@@ -207,7 +189,7 @@ def test_a_mask_that_matches_nothing_gets_a_debug_line(
 ) -> None:
     """Not an error, since the masks are shared by stages and longpole versions; but visible."""
     with caplog.at_level(logging.DEBUG, logger="longpole"):
-        assert _ids("acme.later") == EXPORTERS
+        assert _ids("acme.later") == []
     assert "--plugins acme.later matches no known plugin" in normalize(caplog.text)
 
 

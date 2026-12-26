@@ -1,7 +1,6 @@
-"""The plugins this longpole has, where they come from and how one is loaded.
+"""The plugins installed packages provide, and how one is loaded.
 
-Built-in plugins and the ones other packages register under the
-``longpole.plugins`` entry point group are all described by entry points.
+Packages register plugins under the ``longpole.plugins`` entry point group.
 Nothing is imported until a plugin is chosen and loaded, because a package
 that is merely installed must not be able to slow down or break a command.
 """
@@ -18,28 +17,6 @@ from longpole.plugins.api import ENTRY_POINT_GROUP, PLUGIN_API_VERSION, Plugin
 
 log = logging.getLogger(__name__)
 
-BUILTIN = (
-    EntryPoint(
-        name="core.markdown",
-        value="longpole.plugins.core_markdown:PLUGIN",
-        group=ENTRY_POINT_GROUP,
-    ),
-    EntryPoint(
-        name="core.perfetto",
-        value="longpole.plugins.core_perfetto:PLUGIN",
-        group=ENTRY_POINT_GROUP,
-    ),
-    EntryPoint(
-        name="core.terminal",
-        value="longpole.plugins.core_terminal:PLUGIN",
-        group=ENTRY_POINT_GROUP,
-    ),
-)
-"""Built-in plugins, the exporters, loaded the same way and with the same checks as external ones.
-
-The graph and the analysis are not plugins: :mod:`longpole.core` always runs
-them. Named by literals so that importing this module does not import any plugin."""
-
 ID_PATTERN = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
 """What a plugin id looks like."""
 
@@ -47,14 +24,14 @@ ID_PATTERN = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
 def available() -> dict[str, tuple[EntryPoint, ...]]:
     """Entry points of every known plugin, by plugin id, nothing imported.
 
-    The ids ``core`` and ``core.*`` belong to built-ins: an installed package
-    claiming one is ignored, since the built-ins are always loaded and would
-    switch its code on without anyone selecting it. Names that are
+    The ids ``core`` and ``core.*`` name the steps longpole always runs: an
+    installed package claiming one is ignored, so that its plugin is never
+    mistaken for a part of longpole. Names that are
     not valid ids are ignored too. Both get a warning. Several packages may
     claim one id; that is kept here and refused by :func:`load`, so it hurts
     only a run that selects that id.
     """
-    found: dict[str, list[EntryPoint]] = {ep.name: [ep] for ep in BUILTIN}
+    found: dict[str, list[EntryPoint]] = {}
     for ep in entry_points(group=ENTRY_POINT_GROUP):
         if not ID_PATTERN.fullmatch(ep.name):
             log.warning(
@@ -70,7 +47,7 @@ def available() -> dict[str, tuple[EntryPoint, ...]]:
 
 
 def is_core(name: str) -> bool:
-    """Whether ``name`` is ``core`` or under it, the ids only built-ins may have."""
+    """Whether ``name`` is ``core`` or under it, the ids reserved for longpole itself."""
     return name == "core" or name.startswith("core.")
 
 

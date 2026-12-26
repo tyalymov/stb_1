@@ -42,7 +42,7 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     assert (combination.configure, combination.analyze, combination.sleep) == ((), (), {})
     assert (combination.build, combination.launcher) == ((), None)
     assert combination.report == tmp_path / "chain" / "expected" / "report.json"
-    assert (combination.perfetto, combination.label) == (None, None)
+    assert combination.label is None
     assert (combination.expected, combination.queries, combination.plugins) == (None, (), "")
 
 
@@ -61,7 +61,8 @@ cmake = ["4.3.6", "4.4.5"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
 report = "expected/cmake{cmake}-{generator}-{compiler}.json"
-perfetto = "expected/chain.perfetto.json"
+queries = ["meta"]
+expected = "expected/chain.txt"
 [[run]]
 label = "clang-plugin"
 cmake = "4.5.1"
@@ -82,14 +83,14 @@ report = "expected/{label}.json"
     ]
     expected = tmp_path / "chain" / "expected"
     assert combinations[1].report == expected / "cmake4.3.6-unix-makefiles-clang19.json"
-    assert {c.perfetto for c in combinations[:4]} == {expected / "chain.perfetto.json"}
+    assert {c.expected for c in combinations[:4]} == {expected / "chain.txt"}
     assert combinations[0].configure == ("-DTOP=1",)
     assert combinations[0].sleep == {"a.c.o": 100}
     plugin = combinations[4]
     assert plugin.configure == ("-DCMAKE_C_FLAGS=-ftime-trace",)
     assert plugin.analyze == ("--plugins", "clang")
     assert plugin.report == expected / "clang-plugin.json"
-    assert plugin.perfetto is None
+    assert plugin.expected is None
 
 
 def test_a_run_asks_its_queries_and_names_the_plugins_of_the_report(tmp_path: Path) -> None:
@@ -204,11 +205,6 @@ report = "expected/report.json"
             id="sql",
         ),
         pytest.param(("", "query = 1\n"), r"query must be a table of", id="query-table"),
-        pytest.param(
-            ("report =", 'expected = "e.txt"\nqueries = ["meta"]\nperfetto ='),
-            r"perfetto needs report",
-            id="perfetto",
-        ),
         pytest.param(("", '[sleep]\n"a.o" = 0.5\n'), r"whole milliseconds", id="sleep"),
         pytest.param(("", 'fails = ["test"]\n'), r"fails names \['test'\], which", id="fails"),
         pytest.param(

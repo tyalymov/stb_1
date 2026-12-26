@@ -7,7 +7,6 @@ is the message for a mask that names the core, which the README quotes.
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import cast
@@ -97,27 +96,6 @@ def test_the_guides_example_writes_ext_and_a_note(
         "compile:a::@1:source:a.c": ("over 20 ms", {"acme.slow": {"ms": 30}}),
         "compile:a::@1:source:b.c": (None, {"acme.slow": {"ms": 5}}),
     }
-
-
-def test_a_section_the_report_lacks_fails_the_exporter_with_the_guides_message(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A report without core.timeline, and export cannot draw the Perfetto trace."""
-    store = _store(tmp_path)
-    base = ["--store", str(store.root)]
-    assert main(["analyze", *base]) == 0
-    capsys.readouterr()
-    path = store.report_path(store.find_build())
-    document = json.loads(path.read_text(encoding="utf-8"))
-    del document["sections"]["core.timeline"]
-    path.write_text(json.dumps(document), encoding="utf-8")
-    trace = tmp_path / "trace.json"
-    assert main(["export", *base, "--perfetto", str(trace)]) == 1
-    message = (
-        "core.perfetto failed in export: "
-        "PluginError: the report has no core.timeline section in a known version"
-    )
-    assert f"ERROR: {_quoted(message)}" in normalize(capsys.readouterr().err)
 
 
 def test_a_mask_that_names_the_core_is_refused_with_the_readmes_message(

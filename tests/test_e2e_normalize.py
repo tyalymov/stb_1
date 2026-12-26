@@ -87,9 +87,6 @@ def test_run_specific_values_are_masked_by_key_and_nulls_stay() -> None:
         "other": {"metrics": None},
         "tree": {"cmake_version": "4.4.5", "generator": "Ninja"},
         "tool_version": "0.0.1",
-        "otherData": {"longpole": "0.0.1"},
-        "event": {"ts": 506000, "dur": 620000, "pid": 10, "tid": 1},
-        "args": {"output_sizes": [26], "max_rss_kib": 9392, "user_time_us": 45},
     }
     assert _normal(document) == {
         "lower_bound_ms": "<ms>",
@@ -107,9 +104,6 @@ def test_run_specific_values_are_masked_by_key_and_nulls_stay() -> None:
         "other": {"metrics": "<metrics>"},
         "tree": {"cmake_version": "<version>", "generator": "Ninja"},
         "tool_version": "<version>",
-        "otherData": {"longpole": "<version>"},
-        "event": {"ts": "<us>", "dur": "<us>", "pid": 10, "tid": 1},
-        "args": {"output_sizes": "<bytes>", "max_rss_kib": "<kib>", "user_time_us": "<us>"},
     }
 
 

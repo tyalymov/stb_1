@@ -16,7 +16,7 @@ command (``Command.trace``), and writes:
 
 A header is a plain dependency of the compile in the graph. The times are an
 opaque blob in ``ext["clang"]``: longpole itself never reads them, and the
-plugin writes no section and draws nothing in export. Nothing writes the graph
+plugin writes no section. Nothing writes the graph
 or its ``ext`` out yet, so today the one effect of the plugin outside the graph
 is the file-rule wait shown below.
 

@@ -7,7 +7,6 @@ hook delivers, and shows what actually gated it.
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
 │ analyze      Analyze a build: totals, critical path, parallelism, sizes, tests.                  │
 │ capture      Store what an instrumentation index delivers; CMake runs this at each hook.         │
-│ export       Render a report: a Perfetto trace, a Markdown snapshot, or tables for a terminal.   │
 │ query        Run one SQL statement that only reads on a report, and print its rows.              │
 │ report       Build the report database of a build and print its path.                            │
 │ store        List the store; 'store show' prints an operation, 'store prune' deletes.            │
@@ -33,7 +32,6 @@ from longpole import __version__
 from longpole.commands import (
     analyze,
     capture,
-    export,
     query,
     report,
     store,
@@ -61,7 +59,6 @@ app = App(
 """The commands. Nothing here exits the process or prints errors; :func:`main` does both."""
 app.command(capture.capture)
 app.command(analyze.analyze)
-app.command(export.export)
 app.command(query.query)
 app.command(report.report)
 app.command(store.app)

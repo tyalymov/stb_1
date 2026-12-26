@@ -221,19 +221,16 @@ def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
     assert action.ext["clang"]["compiler_us"] == 5000  # pyright: ignore[reportIndexIssue]
 
 
-def test_clang_is_installed_but_not_built_in() -> None:
-    """It is found through the package's entry point, so it runs only when selected."""
+def test_clang_is_found_through_the_package_entry_point() -> None:
+    """The package registers it like any other installed plugin."""
     entries = registry.available()["clang"]
     assert [ep.value for ep in entries] == ["longpole.plugins.clang:PLUGIN"]
-    assert "clang" not in {ep.name for ep in registry.BUILTIN}
 
 
-def test_core_selection_does_not_import_the_plugin() -> None:
-    """Loading every built-in plugin leaves ``longpole.plugins.clang`` out of ``sys.modules``."""
+def test_selecting_no_plugin_does_not_import_the_plugin() -> None:
+    """An empty ``--plugins`` leaves ``longpole.plugins.clang`` out of ``sys.modules``."""
     code = (
-        "import sys; from longpole.plugins import registry; "
-        "[registry.load(eps) for name, eps in registry.available().items() "
-        "if name.startswith('core.')]; "
+        "import sys; from longpole.plugins import engine; engine.select(''); "
         "sys.exit(1 if 'longpole.plugins.clang' in sys.modules else 0)"
     )
     assert subprocess.run([sys.executable, "-I", "-c", code], check=False).returncode == 0

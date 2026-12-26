@@ -17,8 +17,7 @@ sees. The Python types are in `longpole.run` (the run) and
 | graph | `longpole.records`, `longpole.core.graph` | `analyze` reads a run from the store, and the core turns its facts into the graph of actions, targets and files ([Core steps](#core-steps)). |
 | enrich | the `enrich` hook of each plugin | Each plugin chosen with `--plugins` adds nodes, edges and attributes of the model ([plugins.md](plugins.md#enrich)). The default chooses none. |
 | analyze | `longpole.core.analysis` | The core adds the waits ([Waits](#waits)) and computes the sections of the report. |
-| report | `longpole.report` | `analyze` stores the report as `report.json` in the store and prints it ([report-format.md](report-format.md)). |
-| export | `longpole export` | The built-in exporters draw a stored report for a terminal, as Markdown or as a Perfetto trace. They read the report only. The `export` hook of a plugin you add cannot draw a section or write the document yet ([plugins.md](plugins.md#export)). |
+| report | `longpole.report` | `analyze` stores the report as `report.json` in the store ([report-format.md](report-format.md)). |
 
 The core runs every time, in a fixed order, and `--plugins` cannot leave a
 part of it out. In `analyze`, plugins run in the enrich stage only, between

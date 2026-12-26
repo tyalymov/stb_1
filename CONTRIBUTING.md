@@ -183,18 +183,14 @@ These are the rules for plugins in this repository.
   per step: the graph steps in `core/graph/`, the analysis steps in
   `core/analysis/`. `analyze` calls them in a fixed order written in code, and
   nothing registers them. A new step is a module and a call in the order.
-- The built-in exporters are the only built-in plugins. Each is
-  `src/longpole/plugins/core_<name>.py` that exposes `PLUGIN`. They are
-  listed as literal `EntryPoint`s in `registry.BUILTIN`, so that importing
-  the registry imports no plugin. They are always loaded, and `--plugins`
-  does not select them. The ids `core` and `core.*` are reserved for them;
-  the registry ignores an installed package that claims one.
-- A plugin in this repository that is not built in, like `clang`, is a package
+- There are no built-in plugins. The ids `core` and `core.*` are reserved
+  for longpole itself; the registry ignores an installed package that
+  claims one.
+- A plugin in this repository, like `clang`, is a package
   under `src/longpole/plugins/`. It is registered in the entry points of
   `pyproject.toml` and chosen by a mask.
 - A plugin talks to longpole only through its context. By convention a plugin
-  never imports another plugin. Drawing code that several plugins share goes
-  into `longpole/tables.py` or `longpole/markdown.py`.
+  never imports another plugin.
 - A plugin fills the model through its `enrich` hook and writes no section
   of the report. When a core step changes what it adds, change its row in
   the core steps tables of `docs/graph.md` too.
@@ -249,9 +245,8 @@ Where tests go (a convention):
 
 - `tests/test_<module>.py` for a module or a command.
 - `tests/test_core_<step>.py` for a core step, such as
-  `test_core_schedule.py` or `test_core_graph_actions.py`, and for a built-in
-  exporter, such as `test_core_terminal.py`. They are driven through
-  `tests/support/reports.py` and `tests/support/runs.py`.
+  `test_core_schedule.py` or `test_core_graph_actions.py`. They are driven
+  through `tests/support/reports.py` and `tests/support/runs.py`.
 - `tests/test_clang_*.py` for the `clang` plugin.
 - `tests/e2e/` for the end-to-end matrix: one test builds each
   combination of `tests/projects/<name>/case.toml` and compares its outputs
@@ -275,7 +270,7 @@ Helpers in `tests/support/`:
   `analysed`, which runs the core and the chosen plugins over one in memory
   and keeps the graph.
 - `reports.py`: a sample run analyzed in memory, for tests of the core
-  sections and of the exporters.
+  sections.
 - `plugins.py`: `Probe`, an enrich plugin made in the test, and
   `install_plugin`, which installs a test plugin package onto `sys.path`.
 - `schemas.py`: checks a document against the published schemas and the
@@ -301,7 +296,7 @@ generator and compiler, and its id says so, as in
 `chain-cmake4.3.6-ninja-gcc14`. The test copies the project to its own
 temp directory and builds it with the CMake module, which the configure
 includes through `CMAKE_PROJECT_TOP_LEVEL_INCLUDES`, so the project stays
-as written. Then it runs `analyze` and the exports, normalizes the outputs
+as written. Then it runs `report` and `analyze`, normalizes the outputs
 and compares each with its expected file.
 
 ### Adding a project

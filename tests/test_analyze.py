@@ -1,4 +1,4 @@
-"""``longpole analyze`` reads a build from the store, writes its report and prints it."""
+"""``longpole analyze`` reads a build from the store, writes its report and says so."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def _analyze(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, 
     return code, captured.out, captured.err
 
 
-def test_the_report_is_written_under_the_key_valid_and_printed_as_tables(
+def test_the_report_is_written_under_the_key_valid_and_named_in_one_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """report.json lies in the build's key, validates and reads back; stderr has one line."""
@@ -79,16 +79,14 @@ def test_the_report_is_written_under_the_key_valid_and_printed_as_tables(
     assert [s.status for s in report.plugins] == ["ok"] * len(report.plugins)
     assert (report.header.build, report.header.key) == (build.name, build.key)
     assert report.header.build_dir == os.path.realpath(tmp_path / "src" / "build")
-    out = normalize(out)
-    assert "slowest targets" in out and "critical path" in out
-    assert f"build {build.name}" in out
+    assert out == ""
     assert f"wrote {path}: 6 sections, 0 plugins not ok" in normalize(err)
 
 
 def test_every_selected_plugin_with_the_enrich_hook_gets_one_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Each enrich plugin is listed once; the core and the exporters are not listed."""
+    """Each enrich plugin is listed once; the core is not listed."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.probe", source=_PROBE)
     store = _store(tmp_path)
     assert _analyze(capsys, "--store", str(store.root), "--plugins=acme.probe")[0] == 0
@@ -183,17 +181,17 @@ def test_a_failed_core_step_stops_analyze_and_writes_no_report(
     assert not _report_path(store).exists()
 
 
-def test_a_failed_plugin_is_the_only_not_ok_plugin_of_the_terminal_report(
+def test_a_failed_plugin_is_not_ok_and_the_report_keeps_every_core_section(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The perfetto plugin does not draw the terminal, so it cannot add a failure of its own."""
+    """The failure gets its own line and the count in the status line."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.boom", source=_BOOM)
     store = _store(tmp_path)
     code, out, err = _analyze(capsys, "--store", str(store.root), "--plugins=acme.boom")
     assert code == 1
     err = normalize(err)
-    assert "slowest targets" in normalize(out)
-    assert "acme.boom failed" in err and "core.perfetto" not in err
+    assert out == ""
+    assert "acme.boom failed" in err
     assert "1 plugin not ok" in err
     assert set(read_report(_report_path(store)).sections) == SECTIONS
     validate_report(_report_path(store))
@@ -209,18 +207,17 @@ def test_the_core_needs_no_plugin(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert set(report.sections) == SECTIONS
 
 
-def test_without_plugins_no_plugin_runs_or_draws(
+def test_without_plugins_no_plugin_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """--plugins is empty by default: an installed plugin, clang included, waits to be chosen.
 
-    The plugin fails in both hooks, so had either run, the exit code would be 1.
+    The plugin fails in its hook, so had it run, the exit code would be 1.
     """
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.loud", source=_LOUD)
     store = _store(tmp_path)
-    code, out, err = _analyze(capsys, "--store", str(store.root))
+    code, _, err = _analyze(capsys, "--store", str(store.root))
     assert code == 0, err
-    assert "slowest targets" in normalize(out)
     assert read_report(_report_path(store)).plugins == ()
 
 
@@ -284,9 +281,6 @@ class Loud:
     def enrich(self, ctx):
         raise RuntimeError("enrich ran")
 
-    def export(self, ctx):
-        raise RuntimeError("export ran")
-
 PLUGIN = Loud()
 """
 
@@ -326,10 +320,10 @@ def test_third_party_plugins_add_to_the_graph_and_a_refused_one_leaves_nothing(
     assert set(report.sections) == SECTIONS
 
 
-def test_an_empty_store_gets_a_report_that_says_so_and_export_reads_it(
+def test_an_empty_store_gets_a_report_that_says_so(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Exit 0, reports/no-build/report.json with the warning and the hint, then export prints it."""
+    """Exit 0, and reports/no-build/report.json with the warning and the hint."""
     store = tmp_path / "store"
     code, out, err = _analyze(capsys, "--store", str(store))
     path = store / "reports" / "no-build" / REPORT_FILE
@@ -341,15 +335,7 @@ def test_an_empty_store_gets_a_report_that_says_so_and_export_reads_it(
     assert f"no build recorded in {store}" in normalize(report.warnings[0])
     assert _summary(path)["hints"] == [core_summary.NO_BUILD_HINT]
     assert [s.status for s in report.plugins] == ["ok"] * len(report.plugins)
-    assert "no build recorded" in normalize(out) and f"wrote {path}" in normalize(err)
-    assert main(["export", "--store", str(store)]) == 0
-    printed = normalize(capsys.readouterr().out)
-    assert "no build recorded" in printed and "module says there why" in printed
-    trace, snapshot = tmp_path / "trace.json", tmp_path / "run.md"
-    argv = ["export", "--store", str(store), "--perfetto", str(trace), "--markdown", str(snapshot)]
-    assert main(argv) == 0
-    assert json.loads(trace.read_text("utf-8"))["otherData"]["build"] is None
-    assert normalize(snapshot.read_text("utf-8")).startswith("## longpole: no build recorded")
+    assert out == "" and f"wrote {path}" in normalize(err)
 
 
 def test_a_store_with_no_build_but_a_configure_says_so(

@@ -11,7 +11,7 @@ for paths and File API hashes:
     build,compile:app::@6890427a1f51a3e7e1df:source:a.c,/tmp/x/src/a.c
     build,compile:app::@<hash>:source:a.c,<src>/a.c
 
-``normalize`` takes a parsed ``report.json`` or Perfetto trace and applies
+``normalize`` takes a parsed ``report.json`` and applies
 every rule. The rules:
 
 - Paths. Every spelling of a path the caller names becomes its placeholder,
@@ -25,17 +25,14 @@ every rule. The rules:
   words of a command line into one value. The caller passes the resolved
   spelling of a symlinked tool as a second path.
 - Masked by key, wherever the key is, unless the value is null: every
-  ``*_ms`` (durations and wall-clock times), ``ts`` and ``dur`` (Perfetto
-  times), ``started_at``, ``size``, ``size_bytes``, ``total_bytes`` and
-  ``output_sizes`` (sizes differ by compiler and architecture),
-  ``cpu_count`` (the machine), Perfetto's ``*_us`` and ``*_kib`` (process
-  time and memory, spread over a slice's args), ``cmake_version``,
-  ``tool_version`` and Perfetto's ``longpole`` (the versions that ran; the
-  id names the CMake version, and the runner checks it before normalizing).
+  ``*_ms`` (durations and wall-clock times), ``started_at``, ``size``,
+  ``size_bytes`` and ``total_bytes`` (sizes differ by compiler and
+  architecture), ``cpu_count`` (the machine),
+  ``cmake_version`` and ``tool_version`` (the versions that ran; the id
+  names the CMake version, and the runner checks it before normalizing).
 - ``metrics`` is masked even when it is null. CMake 4.3 and 4.4 write null
   and 4.5 writes numbers, so without this every report would need one
-  expected file per CMake version. Perfetto has no such key: its args show
-  the numbers or leave them out, so a trace still tells the versions apart.
+  expected file per CMake version.
 - Store names. ``2026-12-24_18-34-50.0186_8b20b2`` and the like, the build
   and configure key names that appear in ``header`` and ``operation``,
   become ``<when>``.
@@ -73,21 +70,17 @@ from pathlib import Path
 from typing import cast
 
 MASKED = {
-    "ts": "<us>",
-    "dur": "<us>",
     "started_at": "<time>",
     "size": "<bytes>",
     "size_bytes": "<bytes>",
     "total_bytes": "<bytes>",
-    "output_sizes": "<bytes>",
     "cpu_count": "<cpus>",
     "cmake_version": "<version>",
     "tool_version": "<version>",
-    "longpole": "<version>",
     "peak_parallelism": "<parallelism>",
     "average_parallelism": "<parallelism>",
 }
-MASKED_SUFFIXES = {"_ms": "<ms>", "_us": "<us>", "_kib": "<kib>"}
+MASKED_SUFFIXES = {"_ms": "<ms>"}
 MASKED_WITH_NULL = {"metrics": "<metrics>"}
 STORE_NAME = re.compile(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d+(_[0-9a-f]{6})?")
 FILE_API_HASH = re.compile(r"::@[0-9a-f]+")
@@ -103,7 +96,7 @@ def normalize_text(text: str, paths: Mapping[Path, str]) -> str:
 
 
 def normalize(document: object, paths: Mapping[Path, str]) -> str:
-    """The stable text of a parsed report or trace; ``paths`` maps each path to its placeholder."""
+    """The stable text of a parsed report; ``paths`` maps each path to its placeholder."""
     spellings = _spellings(paths)
     normal = _walk(document, None, _path_pattern(spellings), spellings)
     _sort_sizes(normal)

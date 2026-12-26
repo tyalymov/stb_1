@@ -50,11 +50,10 @@ def test_help_prints_and_returns_zero(capsys: pytest.CaptureFixture[str]) -> Non
 
 def test_command_help_lists_its_own_arguments(capsys: pytest.CaptureFixture[str]) -> None:
     """`longpole <command> --help` describes that command's arguments and returns 0."""
-    assert main(["export", "--help"]) == 0
+    assert main(["report", "--help"]) == 0
     out = normalize(capsys.readouterr().out)
-    assert "Usage: longpole export" in out
-    assert "--perfetto PATH" in out
-    assert "--markdown PATH" in out
+    assert "Usage: longpole report" in out
+    assert "--build STR" in out
     assert "--plugins STR" in out
 
 
@@ -86,7 +85,7 @@ def test_unknown_command_is_a_usage_error(capsys: pytest.CaptureFixture[str]) ->
     assert main(["frobnicate"]) == 1
     err = normalize(capsys.readouterr().err)
     assert 'Unknown command "frobnicate"' in err
-    assert "capture, analyze, export, query, report, store" in err
+    assert "capture, analyze, query, report, store" in err
 
 
 def test_unknown_option_is_a_usage_error(

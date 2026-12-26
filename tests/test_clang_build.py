@@ -23,7 +23,6 @@ from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, recording_options
 from tests.support.reports import validate_report
 from tests.support.runs import EdgeEntry, Graph, analysed
-from tests.support.text import normalize
 from tests.support.tools import require_tool
 
 pytestmark = [pytest.mark.cmake, pytest.mark.slow]
@@ -171,11 +170,3 @@ def test_each_compile_command_points_at_its_trace(built: Built) -> None:
     compiles = [c for c in built.run.commands if c.role == "compile"]
     assert len(compiles) == 3
     assert all(c.trace is not None and c.trace.is_file() for c in compiles)
-
-
-def test_export_works_with_clang_selected(built: Built, capsys: pytest.CaptureFixture[str]) -> None:
-    """The plugin draws nothing, so the core exporters print the report as without it."""
-    for extra in ([], ["--markdown=-"]):
-        capsys.readouterr()
-        assert main(["export", "--store", str(built.store), PLUGINS, *extra]) == 0
-        assert "critical path" in normalize(capsys.readouterr().out)

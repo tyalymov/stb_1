@@ -10,8 +10,8 @@ named CMake, generator and compiler while the CMake module records it (see
   answers, joined as ``-- <name>`` blocks and normalized (see
   ``normalize.py``), are compared with the expected text file. A mismatch is
   a diff of CSV rows.
-- ``report`` and ``perfetto``: ``longpole analyze`` and ``longpole export``,
-  normalized as JSON and compared with their expected files.
+- ``report``: ``longpole analyze``, normalized as JSON and compared with
+  its expected file.
 
 Builds and tests run on one job, and the launcher (``launcher.py``) sleeps
 before the compiles and links the case names, so the order of the steps and
@@ -144,10 +144,10 @@ def test_e2e(
         answers = _answers(combination, layout, capsys)
         outputs.append((combination.expected, normalize_text(answers, paths)))
     if combination.report is not None:
-        documents = _documents(combination, combination.report, layout)
+        document = _analyzed(combination, layout)
         capsys.readouterr()  # the report went to stdout too; a failure shows the diff instead
-        _check_cmake_version(combination, _json_cmake_version(documents[0][1]))
-        outputs += [(expected, normalize(document, paths)) for expected, document in documents]
+        _check_cmake_version(combination, _json_cmake_version(document))
+        outputs.append((combination.report, normalize(document, paths)))
     failures = [
         failure
         for expected, text in outputs
@@ -289,20 +289,13 @@ def _query(report: Path, sql: str, capsys: pytest.CaptureFixture[str]) -> str:
     return captured.out
 
 
-def _documents(combination: Combination, report: Path, layout: Layout) -> list[tuple[Path, object]]:
-    """Analyze the build and export what the case asks for: (expected path, parsed document)."""
+def _analyzed(combination: Combination, layout: Layout) -> object:
+    """Analyze the build and return the parsed report document."""
     store = str(layout.store)
     analyze = ["analyze", "--store", store, "--top", "1000", "--output-format", "json"]
     assert main([*analyze, *combination.analyze]) == 0
     where = Store(layout.store)
-    outputs: list[tuple[Path, object]] = [
-        (report, json.loads(where.report_path(where.find_build()).read_text(encoding="utf-8")))
-    ]
-    if combination.perfetto is not None:
-        trace = layout.root / "trace.json"
-        assert main(["export", "--store", store, "--perfetto", str(trace)]) == 0
-        outputs.append((combination.perfetto, json.loads(trace.read_text(encoding="utf-8"))))
-    return outputs
+    return json.loads(where.report_path(where.find_build()).read_text(encoding="utf-8"))
 
 
 def _json_cmake_version(report: object) -> object:

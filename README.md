@@ -138,13 +138,12 @@ The pipeline is `capture → analyze → export`. CMake runs `capture` at every
 hook, and you run the other two:
 
 ```sh
-longpole analyze    # the newest build -> <key>/reports/<build>/report.json, and prints it
-longpole export     # report.json     -> terminal, Markdown or Perfetto
+longpole analyze    # the newest build -> <key>/reports/<build>/report.json
 ```
 
 Add `--store build/.longpole` to each of them.
 
-`analyze` prints the report, and one status line on standard error:
+`analyze` prints one status line on standard error:
 
 ```
 longpole: wrote .longpole/2026-12-17_11-11-47.0685_5c1d2e/reports/2026-12-17_11-11-49.204/report.json: 6 sections, 0 plugins not ok
@@ -211,7 +210,7 @@ added, and the command exits with 1
 ([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
 
 A store with no build still gets a report, which says so and exits with 0,
-so `analyze` then `export` works in a CI job that recorded nothing.
+so `analyze` works in a CI job that recorded nothing.
 
 ## Plugins
 
@@ -265,8 +264,6 @@ longpole store show latest             # one operation: hook, host, labels, warn
 longpole store prune --keep 5          # drop all but the 5 newest configure keys
 longpole store prune --build latest~1  # drop one build, its report, tests and installs
 longpole analyze --build latest~1      # the report of the build before the last
-longpole export --perfetto trace.json  # open the timeline in https://ui.perfetto.dev
-longpole export --markdown report.md   # a snapshot for a CI job summary
 longpole analyze --output-format json  # the report as JSON
 ```
 
