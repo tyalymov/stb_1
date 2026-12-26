@@ -113,10 +113,20 @@ CMake Warning at cmake/longpole.cmake:65 (message):
 ```
 
 The other reasons are CMake older than 4.3 and the Visual Studio or Xcode
-generators. The module and longpole must speak the same protocol. The
-module passes its protocol to `longpole capture`, and when it differs,
-`capture` stores nothing at each hook and names the module file to copy
-again. Copy the module again after you upgrade longpole.
+generators.
+
+The module registers this callback, with one `--label` for each label:
+
+```sh
+longpole capture --module-protocol 1 --label=sha:abc STORE INDEX
+```
+
+CMake appends `INDEX`, the index file of the hook, and you never run the
+command yourself. The module and longpole must speak the same protocol.
+Without `--module-protocol`, `capture` takes the protocol of the installed
+longpole, so it always compares the two. When they differ, `capture` stores
+nothing at the first hook and names the module file to copy again. Copy the
+module again after you upgrade longpole.
 
 Each configure and build prints one line on standard error when it is
 stored:
@@ -129,6 +139,10 @@ longpole: postCMakeBuild: recorded 2026-12-26_09-35-19.0631_182231/build/2026-12
 A plain `ninja` or `make` in the build tree is recorded, but it reaches the
 store only when the next `cmake` or `ctest` command fires a hook. Until then
 `report` does not see it.
+
+Every command takes `--log-level` before the command word, such as
+`longpole --log-level debug report build/.longpole`. The levels are `debug`,
+`info`, `warning` (the default) and `error`.
 
 ## Write a report
 

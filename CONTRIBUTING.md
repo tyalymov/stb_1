@@ -221,9 +221,12 @@ These are the rules for plugins in this repository.
   per step. `pipeline.write_report` runs the steps in a fixed order written
   in code: the facts, `core.build`, the plugins, then `schedule.add_waits`.
   Nothing registers them. A new step is a module and a call in the order.
-- There are no built-in plugins. The ids `core` and `core.*` are reserved
-  for longpole itself; the registry ignores an installed package that
-  claims one.
+  When a core step changes what it adds, change its rows in the tables of
+  `docs/graph.md` too.
+- No plugin runs by default. `clang` ships with longpole and runs only
+  when a mask selects it. The ids `core` and `core.*` are reserved for
+  longpole itself; the registry ignores an installed package that claims
+  one.
 - A plugin in this repository, like `clang`, is a package
   under `src/longpole/plugins/`. It is registered in the entry points of
   `pyproject.toml` and chosen by a mask.
@@ -234,8 +237,7 @@ These are the rules for plugins in this repository.
   cannot stop a writer from changing what the core wrote. By convention a
   plugin never imports another plugin.
 - A plugin runs inside a savepoint. When it fails, everything it wrote is
-  rolled back, and its row in `plugins` says why. When a core step changes
-  what it adds, change its rows in the tables of `docs/graph.md` too.
+  rolled back, and its row in `plugins` says why.
 - longpole imports a plugin only when a mask selects it, so an installed
   package that is broken cannot hurt a report that does not select it.
   Keep it that way: nothing outside `plugins/registry.py` imports a plugin
@@ -289,7 +291,7 @@ Where tests go (a convention):
   combination of `tests/projects/<name>/case.toml` and compares its outputs
   with the expected files (see "The e2e matrix" below).
 - `tests/test_<module>_build.py`, such as `test_records_build.py`, for checks
-  on real builds that the expected reports cannot show.
+  on real builds that the expected query answers cannot show.
 - `tests/test_cmake_behaviors.py` for observed CMake facts. A new fact gets a
   dated row in `docs/cmake-behaviors.md` and a test there.
 
@@ -416,13 +418,12 @@ code --diff tests/projects/chain/expected/ninja.txt \
 ```
 
 When the change is right, `make update-expected` rewrites every expected
-file from a new run. It runs `pytest -m e2e --update-expected`, which
+file from a new run. That takes about 9 minutes. It runs `pytest -m e2e --update-expected`, which
 writes the expected files instead of comparing them. It runs the matrix on
 one worker, and `--update-expected` refuses `-n`, so it can see two
 combinations that share a file but disagree. To rewrite the files of one
 project, run `uv run pytest -m e2e --update-expected -k <project>` in
-`make shell`. That takes about 9 minutes.
-Read the git diff before you commit.
+`make shell`. Read the git diff before you commit.
 
 ## Comments and text
 

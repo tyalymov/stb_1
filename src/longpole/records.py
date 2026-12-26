@@ -1,4 +1,4 @@
-"""The records of one build: what CMake recorded for it, read into the run plugins work on.
+"""What CMake recorded for one build, read into the run that the facts are written from.
 
 A run describes one pass over a build tree: a build, the configure of its key,
 and the test run and install that followed it, each as a session

@@ -7,7 +7,7 @@ project(chain C)
 # run in parallel, so the build really takes the three sleeps
 # (0.6 + 0.3 + 0.2 seconds) plus three compiles and three links.
 #
-# The e2e expected reports in expected/ pin what longpole makes of this
+# The expected query answers in expected/ pin what longpole makes of this
 # build. The target graph records that b depends on a, not that b's
 # generator waits for a's artifact, so the critical path names the
 # target_link_libraries lines below as the reason for each wait. Tests and

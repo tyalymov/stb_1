@@ -59,8 +59,8 @@ def report(
 
     Args:
         store: Store to read the build from.
-        build: Build to report: latest (the default), latest~N, label:<name> or a
-            prefix of its name.
+        build: Build to report: latest (the default), latest~N, label:<name>, its id
+            or a prefix of its UTC start.
         plugins: Plugins to run besides the core, as comma-separated glob masks.
         output: Report file to write, replaced if it exists (default: ./report.db).
 
