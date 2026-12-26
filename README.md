@@ -64,11 +64,10 @@ mkdir -p cmake
 cp <the path it printed> cmake/
 ```
 
-Then add two lines to the top-level `CMakeLists.txt`, after `project()`:
+Then add one line to the top-level `CMakeLists.txt`, after `project()`:
 
 ```cmake
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-include(longpole OPTIONAL)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake" OPTIONAL)
 ```
 
 To record a project without changing it, name the module when you

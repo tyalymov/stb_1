@@ -364,10 +364,7 @@ def _write_copy(source: Path) -> None:
     (source / "cmake").mkdir(exist_ok=True)
     shutil.copy(MODULE, source / "cmake" / "longpole.cmake")
     with (source / "CMakeLists.txt").open("a", encoding="utf-8") as lists:
-        lists.write(
-            'list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")\n'
-            "include(longpole OPTIONAL)\n"
-        )
+        lists.write('include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake" OPTIONAL)\n')
 
 
 @pytest.mark.cmake

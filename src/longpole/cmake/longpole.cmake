@@ -7,8 +7,7 @@
 # each hook and records nothing, so copy the file of the installed longpole
 # again. In the top-level CMakeLists.txt, after project():
 #
-#   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-#   include(longpole OPTIONAL)
+#   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake" OPTIONAL)
 #
 # Cache variables; a project sets its defaults with set(... CACHE ...) before
 # the include, a build overrides them with -D:
