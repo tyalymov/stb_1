@@ -385,7 +385,7 @@ CREATE TABLE paths (
 
 CREATE TABLE hosts (
     -- A machine, as the staticSystemInformation of an index describes it. Any field is NULL
-    -- when the platform does not report it.
+    -- when the platform does not report it; a core count is NULL too when CMake gave 0 or less.
     id INTEGER PRIMARY KEY,
     os_name TEXT, -- such as Linux or macOS
     os_version TEXT,
@@ -482,7 +482,9 @@ CREATE TABLE target_edges (
 );
 
 CREATE TABLE tests (
-    -- One test of the listing of ctest --show-only=json-v1.
+    -- One test of the listing of ctest --show-only=json-v1, in the order of the listing. A name
+    -- is not unique: CMake refuses a second add_test of a name only in the same directory,
+    -- and ctest lists and runs tests of one name from two directories.
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     config TEXT CHECK (config <> ''), -- the configuration the test is defined for; NULL when the listing gives none
@@ -490,10 +492,6 @@ CREATE TABLE tests (
     working_dir_path_id INTEGER REFERENCES paths (id), -- from the WORKING_DIRECTORY property
     defined_at_backtrace_id INTEGER REFERENCES backtraces (id) -- the add_test call
 );
-
--- One test per name and configuration. A UNIQUE (name, config) would let two rows with a NULL
--- config through, since no NULL equals another, so the index compares a NULL config as ''.
-CREATE UNIQUE INDEX tests_by_name ON tests (name, COALESCE(config, ''));
 
 CREATE TABLE test_args (
     -- The command of a test. A test without a command has no rows.
@@ -546,7 +544,7 @@ CREATE TABLE actions (
     session_id INTEGER NOT NULL REFERENCES sessions (id), -- the session its commands ran in
     outcome TEXT NOT NULL DEFAULT 'executed' REFERENCES outcomes (name),
     placement TEXT NOT NULL DEFAULT 'local' REFERENCES placements (name),
-    test_id INTEGER REFERENCES tests (id), -- for a test: its row in the listing; NULL when the listing lacks it
+    test_id INTEGER REFERENCES tests (id), -- for a test: the first row of its name in the listing; NULL when the listing lacks it
     passed INTEGER CHECK (passed IN (0, 1)), -- for a test: 1 when its last run exited with 0
     FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type),
     CHECK (kind = 'test' OR (test_id IS NULL AND passed IS NULL))

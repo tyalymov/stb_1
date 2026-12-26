@@ -868,16 +868,6 @@ DUPLICATES = [
         id="target-fileapi-id",
     ),
     pytest.param(
-        "INSERT INTO tests (name, config) VALUES ('runs', 'Debug'), ('runs', 'Debug')",
-        "UNIQUE constraint failed: index 'tests_by_name'",
-        id="test-name-and-config",
-    ),
-    pytest.param(
-        "INSERT INTO tests (name) VALUES ('runs')",
-        "UNIQUE constraint failed: index 'tests_by_name'",
-        id="test-name-without-config",
-    ),
-    pytest.param(
         "INSERT INTO command_outputs (command_id, position, path_id, size_bytes)"
         " VALUES (1, 0, 4, 0)",
         "UNIQUE constraint failed: command_outputs.command_id, command_outputs.position",

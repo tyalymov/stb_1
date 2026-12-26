@@ -308,7 +308,12 @@ def _label(kind: str, name: str) -> str:
 
 
 def _edges(conn: Connection) -> dict[str, list[_Edge]]:
-    """The ``reads``, ``writes`` and ``belongs_to`` edges by type, in the order they were added."""
+    """The ``reads``, ``writes`` and ``belongs_to`` edges by type, by the keys of their ends.
+
+    Their order decides the order of the members of a target, which of two
+    reasons for one wait is kept, and where a cycle is broken on a tie; keys,
+    unlike edge ids, do not depend on how a step or a plugin wrote the edges.
+    """
     facts: dict[int, list[_Fact]] = {}
     for edge_id, fact_type, row in conn.execute(
         "SELECT f.edge_id, f.fact_type,"
@@ -319,8 +324,9 @@ def _edges(conn: Connection) -> dict[str, list[_Edge]]:
         facts.setdefault(edge_id, []).append((fact_type, row))
     found: dict[str, list[_Edge]] = {}
     for edge_id, type_, source, target, origin, backtrace in conn.execute(
-        "SELECT id, type, source_id, target_id, origin, reason_backtrace_id FROM edges"
-        " WHERE type IN ('reads', 'writes', 'belongs_to') ORDER BY id"
+        "SELECT e.id, e.type, e.source_id, e.target_id, e.origin, e.reason_backtrace_id"
+        " FROM edges e JOIN nodes s ON s.id = e.source_id JOIN nodes t ON t.id = e.target_id"
+        " WHERE e.type IN ('reads', 'writes', 'belongs_to') ORDER BY s.key, t.key"
     ):
         found.setdefault(type_, []).append(
             _Edge(

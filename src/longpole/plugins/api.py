@@ -216,11 +216,10 @@ class EnrichContext:
                 "SELECT id FROM paths WHERE root = ? AND path = ?", where
             ).fetchone()
             if path_row is None:
-                path_id = self._conn.execute(
-                    "INSERT INTO paths (root, path) VALUES (?, ?)", where
-                ).lastrowid
-            else:
-                path_id = path_row[0]
+                path_row = self._conn.execute(
+                    "INSERT INTO paths (root, path) VALUES (?, ?) RETURNING id", where
+                ).fetchone()
+            path_id = path_row[0]
             node = self._add_node("file", f"file:{path.root}:{path.path}")
             self._conn.execute(
                 "INSERT INTO files (node_id, path_id, generated) SELECT ?, ?, CASE WHEN"
@@ -275,9 +274,9 @@ class EnrichContext:
             for end in (source, target):
                 if end not in ends:
                     raise self._refused(call, f"the report has no node {end!r}")
-            edge = self._conn.execute(
+            (edge,) = self._conn.execute(
                 "INSERT INTO edges (type, source_id, source_type, target_id, target_type,"
-                " origin, reason_text, plugin_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " origin, reason_text, plugin_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
                 (
                     type,
                     source,
@@ -288,7 +287,7 @@ class EnrichContext:
                     reason.text,
                     self._author,
                 ),
-            ).lastrowid
+            ).fetchone()
             if kind is not None:
                 self._conn.execute(
                     "INSERT INTO edge_reads (edge_id, kind) VALUES (?, ?)", (edge, kind)
@@ -369,10 +368,11 @@ class EnrichContext:
 
     def _add_node(self, type: str, key: str) -> int:
         """Write the ``nodes`` row of a new node; the caller writes its one subtype row."""
-        cursor = self._conn.execute(
-            "INSERT INTO nodes (type, key, plugin_id) VALUES (?, ?, ?)", (type, key, self._author)
-        )
-        return cast(int, cursor.lastrowid)
+        (node,) = self._conn.execute(
+            "INSERT INTO nodes (type, key, plugin_id) VALUES (?, ?, ?) RETURNING id",
+            (type, key, self._author),
+        ).fetchone()
+        return cast(int, node)
 
     def _fact(self, call: str, fact: str) -> tuple[str, str, Value]:
         """The ``edge_facts`` column, fact type and row id a fact pointer leads to.
@@ -396,11 +396,10 @@ class EnrichContext:
         with self._write(call):
             if note is not None and not isinstance(cast("object", note), str):
                 raise self._refused(call, "a note is text or None")
-            updated = self._conn.execute(
-                f"UPDATE {table} SET note = ? WHERE id = ?", (note, element)
-            ).rowcount
-            if updated == 0:
+            found = self._conn.execute(f"SELECT 1 FROM {table} WHERE id = ?", (element,))
+            if found.fetchone() is None:
                 raise self._refused(call, f"{table} has no row {element!r}")
+            self._conn.execute(f"UPDATE {table} SET note = ? WHERE id = ?", (note, element))
 
     def _set_ext(self, column: str, element: int, data: dict[str, object], call: str) -> None:
         # A plugin's call is not type-checked, and JSON would turn a key 1 into "1".

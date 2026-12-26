@@ -470,3 +470,54 @@ def test_a_parallel_build_overlaps_its_generators_and_its_chain_is_short(
     assert isinstance(busy_ms, int) and sum(lengths) < busy_ms / 2
     # At least the longest generator's 0.8 s sleep; each wait may overlap by the 2 ms slack.
     assert 800 <= sum(lengths) <= span_ms + 2 * len(chain)
+
+
+@pytest.mark.cmake
+def test_tests_of_one_name_in_two_directories_keep_the_report(
+    tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CMake allows ``add_test(NAME check ...)`` once per directory, and ctest runs both.
+
+    The report keeps both tests of the listing, and the one action of their
+    runs points at the first listed.
+    """
+    source = tmp_path / "source"
+    for directory in ("a", "b"):
+        (source / directory).mkdir(parents=True)
+        (source / directory / "CMakeLists.txt").write_text(
+            f"add_test(NAME check COMMAND ${{CMAKE_COMMAND}} -E echo {directory})\n"
+        )
+    (source / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 4.3)\nproject(twins NONE)\nenable_testing()\n"
+        "add_subdirectory(a)\nadd_subdirectory(b)\n"
+    )
+    project = CMakeProject(
+        source_dir=source,
+        build_dir=tmp_path / "build",
+        cmake=cmake_binary,
+        generator="Ninja",
+        capture_root=tmp_path / "capture",
+    )
+    store = tmp_path / "store"
+    project.configure(*recording_options(store))
+    project.build()
+    assert project.run_ctest().returncode == 0
+    capsys.readouterr()
+    path = tmp_path / "report.db"
+    assert _report(capsys, store, "--output", str(path))[0] == 0
+    # The arguments tell the two apart: ctest 4.5.1 (2026-12-26) gives both backtraces the
+    # file of the last directory.
+    last_arg = (
+        "SELECT ta.arg FROM test_args ta WHERE ta.test_id = t.id"
+        " AND ta.position = (SELECT MAX(position) FROM test_args WHERE test_id = t.id)"
+    )
+    with _opened(path) as conn:
+        listed = rows(conn, f"SELECT t.name, ({last_arg}) FROM tests t ORDER BY t.id")
+        runs = rows(
+            conn,
+            f"SELECT n.key, ({last_arg}),"
+            " (SELECT COUNT(*) FROM commands c WHERE c.action_id = a.node_id)"
+            " FROM actions a JOIN nodes n ON n.id = a.node_id JOIN tests t ON t.id = a.test_id",
+        )
+    assert listed == [("check", "a"), ("check", "b")]
+    assert runs == [("test:check", "a", 2)]

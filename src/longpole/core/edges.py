@@ -342,12 +342,17 @@ def _add_edges(conn: Connection, rule: str) -> None:
     """
     rows = f"({_WITH}{rule}) r"
     same_edge = "e.type = r.type AND e.source_id = r.source_id AND e.target_id = r.target_id"
+    # Without ORDER BY the ids would follow the query plan. They follow the actions, as the
+    # old graph added its edges action by action; artifact_of has no action end and goes by
+    # its target.
     conn.execute(
         "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
         " reason_text, reason_backtrace_id)"
-        " SELECT DISTINCT r.type, r.source_id, s.type, r.target_id, t.type, r.origin,"
-        " r.reason_text, r.backtrace_id"
-        f" FROM {rows} JOIN nodes s ON s.id = r.source_id JOIN nodes t ON t.id = r.target_id"
+        " SELECT * FROM (SELECT DISTINCT r.type, r.source_id, s.type AS source_type,"
+        " r.target_id, t.type AS target_type, r.origin, r.reason_text, r.backtrace_id"
+        f" FROM {rows} JOIN nodes s ON s.id = r.source_id JOIN nodes t ON t.id = r.target_id) d"
+        " ORDER BY CASE WHEN d.source_type = 'action' THEN d.source_id ELSE d.target_id END,"
+        " d.source_id, d.target_id"
     )
     conn.execute(
         "INSERT INTO edge_reads (edge_id, kind) SELECT DISTINCT e.id, r.read_kind"
@@ -355,8 +360,9 @@ def _add_edges(conn: Connection, rule: str) -> None:
     )
     conn.execute(
         "INSERT INTO edge_facts (edge_id, position, fact_type, command_id, target_fact_id,"
-        " test_id) SELECT DISTINCT e.id, r.position, r.fact_type, r.command_id,"
-        f" r.target_fact_id, r.test_id FROM {rows} JOIN edges e ON {same_edge}"
+        " test_id) SELECT * FROM (SELECT DISTINCT e.id, r.position, r.fact_type, r.command_id,"
+        f" r.target_fact_id, r.test_id FROM {rows} JOIN edges e ON {same_edge}) d"
+        " ORDER BY d.id, d.position"
     )
 
 

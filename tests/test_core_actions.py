@@ -114,6 +114,25 @@ def test_a_repeated_test_is_one_action_and_the_last_run_decides(tmp_path: Path) 
         }
 
 
+def test_tests_of_one_name_in_two_directories_are_one_action_of_the_first_listed(
+    tmp_path: Path,
+) -> None:
+    """CMake allows a test name once per directory; ctest runs both, and the first listed wins."""
+    run = run_of(
+        command("test:1", "test", session="test", start=0, test_name="check"),
+        command("test:2", "test", session="test", start=10, test_name="check"),
+        tests=[listed_test("check", "a/check"), listed_test("check", "b/check")],
+    )
+    with _built(tmp_path, run) as conn:
+        assert _commands(conn)["test:check"] == ("test:1", "test:2")
+        program = rows(
+            conn,
+            "SELECT p.path FROM actions a JOIN tests t ON t.id = a.test_id"
+            " JOIN paths p ON p.id = t.program_path_id",
+        )
+    assert program == [("a/check",)]
+
+
 def test_an_action_failed_when_its_last_command_exited_non_zero(tmp_path: Path) -> None:
     """The rule of ``outcome``, for every kind; the core knows no cache, placement or phases."""
     run = run_of(

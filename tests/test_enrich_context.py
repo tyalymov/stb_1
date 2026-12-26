@@ -30,7 +30,8 @@ def conn(tmp_path: Path) -> Generator[Connection]:
 
     The build compiled ``a.c`` and linked ``liba.a`` for target ``a``; ``a``
     links ``b``; the wrappers ``build:0`` and ``configure:1`` have no action;
-    the test ``t`` is listed twice, for two configurations, and ``u`` once.
+    the test ``t`` is listed twice, for two configurations, ``u`` once, and ``v``
+    twice, from two directories.
     """
     run = run_of(
         command("configure:1", "configure", session="configure"),
@@ -46,6 +47,8 @@ def conn(tmp_path: Path) -> Generator[Connection]:
             listed_test("t"),
             replace(listed_test("t"), config="Debug"),
             listed_test("u"),
+            listed_test("v", "a/v"),
+            listed_test("v", "b/v"),
         ],
     )
     with closing(report_db(tmp_path, with_sessions(run))) as db:
@@ -367,6 +370,11 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
         "a test name two tests share",
         _edge("belongs_to", COMPILE, "target:b::@1", facts=("test:t",)),
         "fact 'test:t' leads to 2 rows of tests",
+    ),
+    (
+        "a test name two directories share",
+        _edge("belongs_to", COMPILE, "target:b::@1", facts=("test:v",)),
+        "fact 'test:v' leads to 2 rows of tests",
     ),
     (
         "a pointer of no kind",

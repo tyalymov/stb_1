@@ -418,6 +418,18 @@ def test_one_target_with_two_thousand_compiles_is_built_in_seconds(tmp_path: Pat
     assert elapsed < 10, f"the report took {elapsed:.1f} s"
 
 
+def test_edge_ids_of_a_rule_follow_the_actions(tmp_path: Path) -> None:
+    """Ids go action by action, whatever plan the query takes; the waits read them in key order."""
+    with _built(tmp_path, sample_run()) as conn:
+        writers = rows(conn, "SELECT source_id FROM edges WHERE type = 'writes' ORDER BY id")
+        compiles = rows(
+            conn,
+            "SELECT target_id FROM edges WHERE type = 'reads' AND origin = 'measured' ORDER BY id",
+        )
+    assert len(writers) > 3 and writers == sorted(writers, key=lambda row: int(str(row[0])))
+    assert len(compiles) == 3 and compiles == sorted(compiles, key=lambda row: int(str(row[0])))
+
+
 def test_every_reads_edge_has_a_kind_and_every_edge_a_fact(tmp_path: Path) -> None:
     """The rules the schema cannot hold, over the sample chain build."""
     with closing(report_db(tmp_path, sample_run())) as conn:

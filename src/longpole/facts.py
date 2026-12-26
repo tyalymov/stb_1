@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from typing import Final
 
 from longpole import database
@@ -273,7 +274,16 @@ class _Tables:
         return self._path(path) if path is not None else None
 
     def _host(self, host: SystemInfo) -> int:
-        """The id of the host, interning it on first use; equal descriptions share one row."""
+        """The id of the host, interning it on first use; equal descriptions share one row.
+
+        A core count of 0 or less, which CMake gives on some hosts, is written as
+        NULL, as if CMake gave none, so one odd value does not cost the report.
+        """
+        host = replace(
+            host,
+            logical_cpus=_count(host.logical_cpus),
+            physical_cpus=_count(host.physical_cpus),
+        )
         return self.hosts.setdefault(host, len(self.hosts) + 1)
 
     def _backtrace(self, backtrace: Backtrace) -> int | None:
@@ -428,3 +438,8 @@ def _root_spellings(run: Run) -> list[Row]:
 def _listed(owner_id: int, items: Iterable[Value]) -> list[Row]:
     """The rows of a list table: the owner, the position and the item."""
     return [(owner_id, position, item) for position, item in enumerate(items)]
+
+
+def _count(cores: int | None) -> int | None:
+    """A core count as ``hosts`` holds it: ``None`` unless it is at least 1."""
+    return cores if cores is not None and cores > 0 else None

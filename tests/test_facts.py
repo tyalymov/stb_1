@@ -18,7 +18,7 @@ from longpole.store import Store
 from tests.support.captures import SYSTEM, sample_pass
 from tests.support.database import report_db, rows
 from tests.support.reports import sample_run
-from tests.support.runs import BUILD, build_file, command, source_file, target
+from tests.support.runs import BUILD, build_file, command, listed_test, source_file, target
 from tests.support.text import normalize
 
 FACT_TABLES = (
@@ -418,6 +418,35 @@ def test_a_test_keeps_its_command_paths_and_properties(tmp_path: Path) -> None:
     assert test == [("t1", "Debug", "c", ".", 12)]
     assert args == [("/b/c",), ("--fast",)]
     assert properties == [("LABELS", '["unit"]'), ("TIMEOUT", "60")]
+
+
+def test_tests_of_one_name_in_two_directories_are_both_kept(tmp_path: Path) -> None:
+    """CMake refuses a test name twice only within one directory, so a listing may repeat it."""
+    run = replace(
+        _rich_run(), tests=(listed_test("check", "a/check"), listed_test("check", "b/check"))
+    )
+    with closing(report_db(tmp_path, run)) as conn:
+        tests = rows(
+            conn,
+            "SELECT t.name, p.path FROM tests t JOIN paths p ON p.id = t.program_path_id"
+            " ORDER BY t.id",
+        )
+    assert tests == [("check", "a/check"), ("check", "b/check")]
+
+
+@pytest.mark.parametrize("cores", [0, -1])
+def test_a_core_count_below_one_is_written_as_none(tmp_path: Path, cores: int) -> None:
+    """CMake gives 0 on some hosts; the report keeps the host with the count unknown."""
+    odd = replace(OTHER_HOST, logical_cpus=cores, physical_cpus=cores)
+    configure, build, test = _rich_run().sessions
+    run = replace(_rich_run(), sessions=(configure, build, replace(test, host=odd)))
+    with closing(report_db(tmp_path, run)) as conn:
+        hosts = rows(
+            conn,
+            "SELECT h.hostname, h.logical_cpus, h.physical_cpus FROM sessions s"
+            " JOIN hosts h ON h.id = s.host_id WHERE s.kind = 'test'",
+        )
+    assert hosts == [("ci", None, None)]
 
 
 def test_a_value_the_lookups_lack_is_added_and_named_in_a_warning(tmp_path: Path) -> None:

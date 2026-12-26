@@ -247,6 +247,8 @@ def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
     conn.executemany(
         "INSERT INTO nodes (type, key) VALUES ('action', ?)", [(key,) for key, _ in actions]
     )
+    # Tests of two directories may share a name, and their runs make one action; it points at
+    # the first of them in the listing, whose ids follow the listing.
     conn.executemany(
         "INSERT INTO actions (node_id, kind, session_id, outcome, test_id, passed)"
         " SELECT id, ?, ?, ?, (SELECT MIN(id) FROM tests WHERE name = ?), ?"
