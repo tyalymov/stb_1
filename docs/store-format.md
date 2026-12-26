@@ -7,6 +7,11 @@ the build directory. Every configure of a build tree gets a folder of its
 own, the configure key. The builds, test runs and installs that ran on what
 that configure generated lie under it.
 
+The store holds only what `capture` wrote. A report is a file derived from
+the store: `longpole report` writes it where `--output` says, and it never
+lies in the store. Only `longpole store prune` deletes from the store
+([Pruning](#pruning)).
+
 ```
 <store>/
 ├── <configure key>/                  e.g. 2026-12-20_19-46-44.0911_3fa2c1
@@ -24,8 +29,8 @@ that configure generated lie under it.
 Nothing is normalised at capture time. The callback runs while CMake is
 about to delete its data, so it sorts the snippets into operations, copies
 them unchanged and stops. `longpole report` parses them when it reads a
-build; [graph.md](graph.md) describes the run it reads and the graph the
-core builds from it.
+build; [graph.md](graph.md) describes how it reads them and the graph the
+core builds.
 
 ## Names
 
@@ -91,10 +96,8 @@ The store is written one operation at a time, each whole or not at all: the
 callback fills a staging folder inside the key and renames it into place.
 A folder without `manifest.json` is not complete, and readers skip it, as they
 skip names that start with a dot. A capture that is killed leaves its
-`.staging-*` folder behind. `longpole store prune` leaves a key with such a
-folder alone, names the folder and exits 1, since it cannot tell a running
-capture from a killed one. Remove the folder when no capture runs. Every snippet the index lists is read before
-anything is written, so when one is already gone, nothing of the index is
+`.staging-*` folder behind ([Pruning](#pruning)). Every snippet the index
+lists is read before anything is written, so when one is already gone, nothing of the index is
 stored and the callback exits 1. An error after that, such as a snippet that
 vanishes while it is copied or a full disk, also exits 1, and the operations
 stored before it stay.
@@ -151,8 +154,9 @@ the manifest keeps its hook and its `staticSystemInformation`.
 
 Neither the callback nor the readers validate against the vendored schema. A
 CMake newer than the schema writes fields and versions it forbids. Such data is
-still stored and still reads, and unknown snippet fields land in a command's
-`extra` in the run ([graph.md](graph.md)). The schema serves the tests, which check
+still stored and still reads. A snippet field this longpole has no column
+for lands in the table `command_extra` of the report
+([schema.md](schema.md)). The schema serves the tests, which check
 longpole's reading of the format against CMake's own description of it.
 
 ### configure/fileapi/
@@ -200,6 +204,39 @@ opens at the build's start, not its end: a plain `ninja` build's snippet ends
 after the next command has started. A `ctest -N` run lists tests and runs
 none; it is passed over.
 
-`longpole store prune --build` deletes the test runs and installs of the
-build's window with it. They belong to its pass, and without the build they
-would fall into the window of the build before it.
+## Pruning
+
+The store grows with every build. Nothing deletes from it on its own:
+deleting data is something a person or a script asks for, with
+`longpole store prune`. Without options, prune keeps the store at a sane
+size. It deletes the keys with no operation in the last 30 days, and in
+every other key it keeps the 20 newest builds. A key is one build tree
+with one configuration. A CI runner that rebuilds one tree adds builds to
+one key, and a developer who switches branches adds keys, so prune needs
+both rules.
+
+Prune has four rules, and they add up: it deletes everything that any rule
+names.
+
+| Option | Default | Deletes |
+|--------|---------|---------|
+| `--older-than AGE` | `30d` | Every key whose newest operation is older than AGE, as a whole. The time of the key itself counts as an operation. |
+| `--keep-builds N` | `20` | In every other key, the builds beyond the N newest. |
+| `--build REF` | none | The builds named, in a key that stays. |
+| `--key REF` | none | The keys named, as a whole. |
+
+So `store prune STORE --build X` deletes build X and also what the two
+default rules hit. A build goes with the test runs and installs of its
+window, the ones `report` would read with it. Left alone, they would fall
+into the window of the build before it. Configures stay, and so do the
+`other/` folders of a key that stays. Every reference is resolved before
+anything is deleted, so a reference that names no single build or key
+deletes nothing.
+
+Prune prints each deleted item as a path in the store, one per line, or a
+JSON list with `--output-format json`. It deletes key by key, oldest first.
+When a key it would touch holds a `.staging-*` folder, prune leaves the key
+alone, because it cannot tell a running capture from a killed one. It names
+the folder on standard error, and the exit code is 1. Remove the folder
+when no capture runs. A folder that cannot be deleted is named the same
+way, and prune goes on with the rest.
