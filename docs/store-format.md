@@ -165,11 +165,10 @@ longpole's reading of the format against CMake's own description of it.
 A copy of `<build>/.cmake/api/v1/reply/`, taken with the newest configure of an
 index, right after CMake rewrote it. It answers the module's
 `cmake_file_api(QUERY ...)`: codemodel version 2 (targets, dependencies,
-sources, artifacts) and toolchains version 1. The query is a shared one, so
+sources, artifacts). The query is a shared one, so
 `codemodel-v2` is listed at the top of the reply index, under no client
 (`docs/cmake-behaviors.md`, row 17). Builds carry no reply of their own: the
-graph a build ran on is the one of its key's configure. The toolchains object
-is kept for a person to read; no stage reads it.
+graph a build ran on is the one of its key's configure.
 
 ### ctest.json
 

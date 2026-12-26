@@ -4,9 +4,7 @@ Instrumentation snippets say how long each step took but not what depended
 on what; the File API does. The CMake module asks for it at configure time
 with ``cmake_file_api(QUERY ...)``, and CMake answers at generate time under
 ``.cmake/api/v1/reply/``. longpole reads ``codemodel`` version 2 (targets,
-their dependencies, sources and artifacts). The query also asks for
-``toolchains`` version 1, so that a stored configure keeps which compiler
-serves which language; no stage reads it. The query is a shared one, so
+their dependencies, sources and artifacts). The query is a shared one, so
 CMake lists its answers at the top of the reply index, such as
 ``codemodel-v2``, and under no client.
 

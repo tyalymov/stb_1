@@ -181,11 +181,6 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     assert [store.manifest(op).hook for op in operations] == ["postGenerate", "postCMakeBuild"]
     assert {store.manifest(op).labels for op in operations} == {("sha:1", "ci:a b")}
     assert fileapi.read_reply(operations[0].path / "fileapi") is not None
-    # The module asks for the toolchains too; the stored reply index names their file.
-    (reply_index,) = (operations[0].path / "fileapi").glob("index-*.json")
-    toolchains = json.loads(reply_index.read_text("utf-8"))["reply"]["toolchains-v1"]
-    assert toolchains["jsonFile"].startswith("toolchains-v1-")
-    assert (reply_index.parent / toolchains["jsonFile"]).is_file()
 
 
 def _disabled(

@@ -90,16 +90,6 @@ class TargetSpec:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolchainSpec:
-    """One toolchain of the File API reply to write."""
-
-    language: str
-    compiler_id: str | None
-    compiler_path: str | None
-    compiler_version: str | None
-
-
-@dataclass(frozen=True, kw_only=True)
 class IndexSpec:
     """One index to hand to the callback.
 
@@ -110,7 +100,6 @@ class IndexSpec:
         trace: The index's ``trace`` file name, written empty, or ``None``.
         targets: Targets of the File API reply to write first, or ``None`` for none.
         edges: ``(dependent_id, dependency_id)`` pairs over the target ids.
-        toolchains: Compilers of the reply.
     """
 
     hook: str
@@ -119,7 +108,6 @@ class IndexSpec:
     trace: str | None = None
     targets: tuple[TargetSpec, ...] | None = None
     edges: tuple[tuple[str, str], ...] = ()
-    toolchains: tuple[ToolchainSpec, ...] = ()
 
 
 def fake_tree(build_dir: Path, *, generator: str = "Ninja", cmake_version: str = "4.5.0") -> Path:
@@ -260,28 +248,13 @@ def _write_reply(reply_dir: Path, spec: IndexSpec, build_dir: str) -> None:
         "paths": {"source": str(Path(build_dir).parent), "build": build_dir},
         "configurations": [{"name": "", "targets": entries}],
     }
-    listed: list[Json] = []
-    for toolchain in spec.toolchains:
-        compiler = {
-            "id": toolchain.compiler_id,
-            "path": toolchain.compiler_path,
-            "version": toolchain.compiler_version,
-        }
-        listed.append(
-            {
-                "language": toolchain.language,
-                "compiler": {key: value for key, value in compiler.items() if value is not None},
-            }
-        )
     index: Json = {
         "reply": {
             "codemodel-v2": {"kind": "codemodel", "jsonFile": "codemodel-v2.json"},
-            "toolchains-v1": {"kind": "toolchains", "jsonFile": "toolchains-v1.json"},
         }
     }
     for name, document in [
         ("codemodel-v2.json", codemodel),
-        ("toolchains-v1.json", {"kind": "toolchains", "toolchains": listed}),
         ("index-2026-10-31T00-00-00-0000.json", index),
     ]:
         (reply_dir / name).write_text(json.dumps(document), encoding="utf-8")
@@ -455,16 +428,6 @@ def sample_pass(
             steps=sample_steps(kind, tree, start_ms=start_ms + offset * 10_000, content=content),
             targets=SAMPLE_TARGETS if kind == "configure" else None,
             edges=SAMPLE_EDGES if kind == "configure" else (),
-            toolchains=(
-                ToolchainSpec(
-                    language="C",
-                    compiler_id="AppleClang",
-                    compiler_path="/usr/bin/cc",
-                    compiler_version="21.0.0",
-                ),
-            )
-            if kind == "configure"
-            else (),
         )
         (operation,) = record_index(store, tree, spec, labels=labels).stored
         ids[kind] = operation.id

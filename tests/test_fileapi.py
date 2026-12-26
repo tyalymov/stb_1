@@ -99,22 +99,12 @@ def _write_reply(
             for name in configurations
         ],
     }
-    toolchains: Json = {
-        "kind": "toolchains",
-        "toolchains": [
-            {"language": "C", "compiler": {"id": "GNU", "path": "/usr/bin/cc", "version": "14.2"}}
-        ],
-    }
-    answers: Json = {
-        "codemodel-v2": {"kind": "codemodel", "jsonFile": "codemodel-v2.json"},
-        "toolchains-v1": {"kind": "toolchains", "jsonFile": "toolchains-v1.json"},
-    }
+    answers: Json = {"codemodel-v2": {"kind": "codemodel", "jsonFile": "codemodel-v2.json"}}
     index: Json = {"reply": answers if answered else {}}
     for name, document in [
         ("target-lib.json", lib),
         ("target-app.json", app),
         ("codemodel-v2.json", codemodel),
-        ("toolchains-v1.json", toolchains),
         ("index-2026-10-31T00-00-00-0000.json", index),
     ]:
         (reply / name).write_text(json.dumps(document), encoding="utf-8")

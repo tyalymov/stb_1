@@ -122,7 +122,7 @@ function(_longpole_register)
     HOOKS postGenerate postCMakeBuild postCMakeInstall postCMakeWorkflow postCTest
     OPTIONS ${options}
     CALLBACK ${callback})
-  cmake_file_api(QUERY API_VERSION 1 CODEMODEL 2 TOOLCHAINS 1)
+  cmake_file_api(QUERY API_VERSION 1 CODEMODEL 2)
   message(STATUS "longpole: recording into ${store}")
 endfunction()
 

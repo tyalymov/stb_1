@@ -210,8 +210,7 @@ class CMakeProject:
         """
         query_dir = self.build_dir / ".cmake" / "api" / "v1" / "query"
         query_dir.mkdir(parents=True, exist_ok=True)
-        for name in ("codemodel-v2", "toolchains-v1"):
-            (query_dir / name).touch()
+        (query_dir / "codemodel-v2").touch()
 
     def snippet_files(self) -> list[Path]:
         """List snippet files currently sitting in the data directory."""
