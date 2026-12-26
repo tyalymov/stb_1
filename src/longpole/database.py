@@ -204,7 +204,9 @@ def read(conn: Connection, sql: str, params: Sequence[Value] = ()) -> Result:
         # Setting the authorizer also expires the statements prepared under the old one,
         # so a cached write cannot skip the check, and the writers are free again.
         conn.set_authorizer(None)
-    columns = tuple(column[0] for column in cursor.description or ())
+    if cursor.description is None:
+        raise QueryError("query returned no columns; pass one SELECT, WITH or PRAGMA statement")
+    columns = tuple(column[0] for column in cursor.description)
     return Result(columns=columns, rows=rows)
 
 

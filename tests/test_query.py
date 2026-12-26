@@ -173,6 +173,16 @@ def test_two_statements_are_refused(report: Path, capsys: pytest.CaptureFixture[
     assert "one statement at a time" in normalize(err)
 
 
+@pytest.mark.parametrize("sql", ["", "-- comment"])
+def test_sql_without_a_statement_is_refused(
+    report: Path, capsys: pytest.CaptureFixture[str], sql: str
+) -> None:
+    code, out, err = run(capsys, "query", str(report), sql)
+    assert code == 1
+    assert out == ""
+    assert "query returned no columns" in normalize(err)
+
+
 def test_bad_sql_is_refused(report: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """SQLite's own message names what is wrong."""
     code, _, err = run(capsys, "query", str(report), "SELECT nope FROM warnings")
