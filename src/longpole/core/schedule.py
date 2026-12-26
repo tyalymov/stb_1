@@ -73,7 +73,7 @@ from typing import Final, Literal
 
 from longpole import database
 from longpole.core.actions import first_commands
-from longpole.core.edges import FACT_COLUMNS, insert_edge_facts
+from longpole.core.edges import FACT_TYPES, insert_edge_facts
 from longpole.database import Connection
 
 _SLACK_MS: Final = 2
@@ -319,7 +319,7 @@ def _edges(conn: Connection) -> dict[str, list[_Edge]]:
     unlike edge ids, do not depend on how a step or a plugin wrote the edges.
     """
     # The schema sets exactly one of the columns, so their order does not matter.
-    fact_id = ", ".join(f"f.{column}" for column in FACT_COLUMNS.values())
+    fact_id = ", ".join(f"f.{fact.column}" for fact in FACT_TYPES.values())
     facts: dict[int, list[_Fact]] = {}
     for edge_id, fact_type, row in conn.execute(
         f"SELECT f.edge_id, f.fact_type, COALESCE({fact_id})"

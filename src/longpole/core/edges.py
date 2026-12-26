@@ -46,19 +46,38 @@ which wrote ``a.o``:
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Final
 
 from longpole.core.actions import TARGETS_BY_NAME, first_commands
 from longpole.database import Connection
 
-FACT_COLUMNS: Final = {
-    "command": "command_id",
-    "target": "target_fact_id",
-    "target_edge": "target_edge_id",
-    "test": "test_id",
-    "session": "session_id",
+
+@dataclass(frozen=True, kw_only=True)
+class FactType:
+    """Where the facts of one type live, and how an edge and a plugin point at them.
+
+    Attributes:
+        column: The column of ``edge_facts`` that holds the id of the fact.
+        table: The table of the fact.
+        pointer: What a plugin's pointer ``<type>:<value>`` gives of the row, as SQL.
+    """
+
+    column: str
+    table: str
+    pointer: str
+
+
+FACT_TYPES: Final = {
+    "command": FactType(column="command_id", table="commands", pointer="key"),
+    "target": FactType(column="target_fact_id", table="target_facts", pointer="fileapi_id"),
+    "target_edge": FactType(
+        column="target_edge_id", table="target_edges", pointer="CAST(id AS TEXT)"
+    ),
+    "test": FactType(column="test_id", table="tests", pointer="name"),
+    "session": FactType(column="session_id", table="sessions", pointer="kind"),
 }
-"""The column of ``edge_facts`` that points at the fact, for each fact type."""
+"""Every type of fact an edge can point at, by its name in ``fact_types``."""
 
 GENERATED: Final = (
     "CASE WHEN EXISTS (SELECT 1 FROM command_outputs o WHERE o.path_id = p.id)"
@@ -74,10 +93,10 @@ def insert_edge_facts(facts: str) -> str:
 
     ``facts`` is a ``SELECT`` with the columns edge_id, position, fact_type and
     fact_id, the id of the row the fact points at; the ``INSERT`` puts that id
-    in the column :data:`FACT_COLUMNS` names for the type.
+    in the column :data:`FACT_TYPES` names for the type.
     """
-    columns = ", ".join(FACT_COLUMNS.values())
-    ids = ", ".join(f"CASE WHEN f.fact_type = '{t}' THEN f.fact_id END" for t in FACT_COLUMNS)
+    columns = ", ".join(fact.column for fact in FACT_TYPES.values())
+    ids = ", ".join(f"CASE WHEN f.fact_type = '{t}' THEN f.fact_id END" for t in FACT_TYPES)
     return (
         f"INSERT INTO edge_facts (edge_id, position, fact_type, {columns})"
         f" SELECT f.edge_id, f.position, f.fact_type, {ids} FROM ({facts}) f"

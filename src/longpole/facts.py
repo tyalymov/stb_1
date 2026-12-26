@@ -150,17 +150,11 @@ class _Tables:
             self._command(command_id, session_ids[command.session], command)
         for warning in run.warnings:
             self.add("warnings", source="store", session_id=None, text=warning)
+        self._interned()
 
     def add(self, table: str, **columns: Value) -> None:
         """Add a row to ``table``; every row of a table names the same columns."""
         self.rows[table].append(columns)
-
-    def _listed(
-        self, table: str, owner: str, owner_id: int, item: str, items: Iterable[Value]
-    ) -> None:
-        """Add the rows of a list table: the owner, the position and the item."""
-        for position, value in enumerate(items):
-            self.add(table, **{owner: owner_id, "position": position, item: value})
 
     def _root_spellings(self, run: Run) -> None:
         """Add each root's spellings; position 0 is the resolved one that paths are relative to.
@@ -192,7 +186,8 @@ class _Tables:
                 duration_ms=session.duration_ms,
                 host_id=self._host(session.host) if session.host is not None else None,
             )
-            self._listed("session_labels", "session_id", session_id, "label", session.labels)
+            for position, label in enumerate(session.labels):
+                self.add("session_labels", session_id=session_id, position=position, label=label)
             for text in session.warnings:
                 self.add("warnings", source="capture", session_id=session_id, text=text)
         return ids
@@ -211,7 +206,8 @@ class _Tables:
                 imported=int(target.imported),
                 defined_at_backtrace_id=self._backtrace(target.defined_at),
             )
-            self._listed("target_labels", "target_fact_id", fact_id, "label", target.labels)
+            for position, label in enumerate(target.labels):
+                self.add("target_labels", target_fact_id=fact_id, position=position, label=label)
             for position, source in enumerate(target.sources):
                 self.add(
                     "target_sources",
@@ -221,8 +217,13 @@ class _Tables:
                     generated=int(source.generated),
                     language=source.language,
                 )
-            artifacts = [self._path(path) for path in target.artifacts]
-            self._listed("target_artifacts", "target_fact_id", fact_id, "path_id", artifacts)
+            for position, path in enumerate(target.artifacts):
+                self.add(
+                    "target_artifacts",
+                    target_fact_id=fact_id,
+                    position=position,
+                    path_id=self._path(path),
+                )
         for edge in run.targets.edges:
             self.add(
                 "target_edges",
@@ -245,7 +246,8 @@ class _Tables:
                 working_dir_path_id=self._optional_path(test.working_dir),
                 defined_at_backtrace_id=self._backtrace(test.defined_at),
             )
-            self._listed("test_args", "test_id", test_id, "arg", test.argv or ())
+            for position, arg in enumerate(test.argv or ()):
+                self.add("test_args", test_id=test_id, position=position, arg=arg)
             for name, value in test.properties.items():
                 self.add(
                     "test_properties", test_id=test_id, name=name, value_json=json.dumps(value)
@@ -277,7 +279,8 @@ class _Tables:
             stdout=columns.get("stdout"),
             stderr=columns.get("stderr"),
         )
-        self._listed("command_args", "command_id", command_id, "arg", command.argv or ())
+        for position, arg in enumerate(command.argv or ()):
+            self.add("command_args", command_id=command_id, position=position, arg=arg)
         for position, output in enumerate(command.outputs):
             self.add(
                 "command_outputs",
@@ -349,8 +352,8 @@ class _Tables:
             )
         return backtrace_id
 
-    def insert(self, conn: Connection) -> None:
-        """Write every row, each table after the tables it refers to."""
+    def _interned(self) -> None:
+        """Add the rows of the paths and hosts the other rows asked for; call it last."""
         for path, path_id in self.paths.items():
             self.add("paths", id=path_id, root=path.root, path=path.path)
         for host, host_id in self.hosts.items():
@@ -365,6 +368,9 @@ class _Tables:
                 physical_cpus=host.physical_cpus,
                 total_memory_mib=host.total_memory_mib,
             )
+
+    def insert(self, conn: Connection) -> None:
+        """Write every row, each table after the tables it refers to."""
         for table, rows in self.rows.items():
             if rows:
                 # The table names come from _TABLES, never from the run.

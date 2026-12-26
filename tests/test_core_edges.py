@@ -400,7 +400,7 @@ def test_one_target_with_two_thousand_compiles_is_built_in_seconds(tmp_path: Pat
 
 
 def test_edge_ids_of_a_rule_follow_the_actions(tmp_path: Path) -> None:
-    """Ids go action by action, whatever plan the query takes; the waits read them in key order.
+    """The edge ids of each rule go action by action, whatever plan the query takes.
 
     The commands are written in reverse, so the command ids, and with them the order a
     plan meets the actions in, run against the action ids. An edge goes by its action end,

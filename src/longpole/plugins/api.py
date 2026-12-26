@@ -38,10 +38,10 @@ from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, Literal, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 from longpole import database
-from longpole.core.edges import GENERATED, insert_edge_facts
+from longpole.core.edges import FACT_TYPES, GENERATED, insert_edge_facts
 from longpole.database import Connection, Value
 from longpole.errors import PluginError
 from longpole.graph import GraphContext
@@ -60,15 +60,6 @@ ENTRY_POINT_GROUP = "longpole.plugins"
 
 Stage = Literal["enrich", "export"]
 """The stages plugins take part in, in the order they run."""
-
-_POINTERS: Final = {
-    "command": ("commands", "key"),
-    "target": ("target_facts", "fileapi_id"),
-    "target_edge": ("target_edges", "CAST(id AS TEXT)"),
-    "test": ("tests", "name"),
-    "session": ("sessions", "kind"),
-}
-"""For each fact type: the table of the fact, and what a pointer gives of its row."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -383,10 +374,13 @@ class EnrichContext:
         if not isinstance(cast("object", fact), str):
             raise self._refused(call, f"fact {fact!r} is not text")
         kind, _, value = fact.partition(":")
-        if kind not in _POINTERS:
-            raise self._refused(call, f"fact {fact!r} is not <{'|'.join(_POINTERS)}>:<value>")
-        table, by = _POINTERS[kind]
-        found = self._conn.execute(f"SELECT id FROM {table} WHERE {by} = ?", (value,)).fetchall()
+        if kind not in FACT_TYPES:
+            raise self._refused(call, f"fact {fact!r} is not <{'|'.join(FACT_TYPES)}>:<value>")
+        # The table and the pointer come from FACT_TYPES, never from the plugin.
+        table = FACT_TYPES[kind].table
+        found = self._conn.execute(
+            f"SELECT id FROM {table} WHERE {FACT_TYPES[kind].pointer} = ?", (value,)
+        ).fetchall()
         if len(found) != 1:
             raise self._refused(call, f"fact {fact!r} leads to {len(found)} rows of {table}")
         return kind, found[0][0]
