@@ -308,16 +308,32 @@ def test_a_pass_skips_a_test_listing_and_may_lack_a_configure(tmp_path: Path) ->
     assert found.test == test
 
 
-def test_pruning_keys_by_count_age_and_name(tmp_path: Path) -> None:
-    """A key is as old as its newest operation; a pruned key goes whole."""
+KEEP_KEYS = timedelta(days=36500)
+"""An age no key of a fixed sample date reaches."""
+
+
+def test_a_key_is_as_old_as_its_newest_operation(tmp_path: Path) -> None:
+    """A key of an old configure with a build of an hour ago stays; a key all old goes whole."""
     store = Store(tmp_path / "store")
-    _write(store, KEY_A, "build", START + 7_200_000)  # newer than everything of KEY_B
+    recent = int(time.time() * 1000) - 3_600_000
+    _write(store, KEY_A, "configure", START)
+    _write(store, KEY_A, "build", recent)
     _write(store, KEY_B, "build", START + 3_600_500)
-    assert store.prune_keys(keep=1) == [KEY_B]
+    assert store.prune(keep_builds=20, older_than=timedelta(days=1)) == [KEY_B]
     assert store.keys() == [KEY_A]
-    assert store.prune_keys(older_than=timedelta(days=36500)) == []
-    assert store.prune_keys(keys=[KEY_A]) == [KEY_A]
-    assert store.keys() == []
+
+
+def test_pruning_takes_the_union_of_every_rule(tmp_path: Path) -> None:
+    """A named key, a named build and the builds beyond the count all go in one prune."""
+    store = Store(tmp_path / "store")
+    configure = _write(store, KEY_A, "configure", START)
+    first = _write(store, KEY_A, "build", START + 1000)
+    second = _write(store, KEY_A, "build", START + 2000)
+    third = _write(store, KEY_A, "build", START + 3000)
+    _write(store, KEY_B, "build", START + 3_600_500)
+    deleted = store.prune(keep_builds=2, older_than=KEEP_KEYS, builds=[third], keys=[KEY_B])
+    assert deleted == [first.id, third.id, KEY_B]
+    assert store.operations() == [configure, second]
 
 
 def test_pruning_a_build_takes_its_tests_and_installs(tmp_path: Path) -> None:
@@ -331,13 +347,23 @@ def test_pruning_a_build_takes_its_tests_and_installs(tmp_path: Path) -> None:
     install = _write(store, KEY_A, "install", START + 7000)
     later = _write(store, KEY_A, "build", START + 9000)
     later_test = _write(store, KEY_A, "test", START + 9500)
-    assert store.prune_build(build) == [
-        build.id,
-        test.id,
-        install.id,
-    ]
+    deleted = store.prune(keep_builds=20, older_than=KEEP_KEYS, builds=[build])
+    assert deleted == [build.id, test.id, install.id]
     assert store.operations() == [configure, first, first_test, later, later_test]
     assert store.pass_for(first).test == first_test
+
+
+def test_two_pruned_builds_of_one_key_each_take_their_own_window(tmp_path: Path) -> None:
+    """Windows are chosen before deleting, so the older build does not take the newer's test."""
+    store = Store(tmp_path / "store")
+    first = _write(store, KEY_A, "build", START + 1000)
+    first_test = _write(store, KEY_A, "test", START + 2000)
+    second = _write(store, KEY_A, "build", START + 5000)
+    second_test = _write(store, KEY_A, "test", START + 6000)
+    third = _write(store, KEY_A, "build", START + 9000)
+    deleted = store.prune(keep_builds=1, older_than=KEEP_KEYS)
+    assert deleted == [first.id, first_test.id, second.id, second_test.id]
+    assert store.operations() == [third]
 
 
 def test_a_configure_key_is_cmakes_utc_time_and_a_hash_of_the_build_dir() -> None:

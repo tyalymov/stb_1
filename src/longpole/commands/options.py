@@ -41,5 +41,5 @@ def _age(_type: type, tokens: list[Token]) -> timedelta:
     return duration(tokens[0].value)
 
 
-Age = Annotated[timedelta | None, Parameter(converter=_age, metavar="AGE")]
-"""An option such as ``--since 7d``."""
+Age = Annotated[timedelta, Parameter(converter=_age, metavar="AGE")]
+"""An option such as ``--older-than 30d``."""

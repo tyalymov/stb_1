@@ -503,46 +503,48 @@ class Store:
             and (closes is None or op.started < closes)
         ]
 
-    def prune_keys(
+    def prune(
         self,
         *,
-        keep: int | None = None,
-        older_than: timedelta | None = None,
+        keep_builds: int,
+        older_than: timedelta,
+        builds: Sequence[Operation] = (),
         keys: Sequence[str] = (),
     ) -> list[str]:
-        """Delete whole keys: beyond the ``keep`` newest, older than ``older_than``, or named.
+        """Delete everything any rule names, and return it as store paths, oldest first.
 
-        A key's age is that of its newest operation. Returns the deleted keys, oldest first.
-        ``keep`` must not be negative: a negative count would delete every key. The
-        ``store prune`` command refuses one before it gets here.
+        A key goes whole when its newest operation is older than ``older_than`` or when
+        ``keys`` names it. In every other key, the builds beyond the ``keep_builds`` newest go,
+        and so do the ``builds`` named. A build takes the test runs and installs of its window
+        (:meth:`pass_for`): left alone, they would fall into the window of the build before it.
+        Configures stay. Everything is chosen before the first folder is deleted, so one
+        build's window does not depend on another build that goes in the same prune.
+        ``keep_builds`` must not be negative; the ``store prune`` command refuses one.
         """
+        found = self.operations()
         newest = {key: key_time(key) for key in self.keys()}
-        for op in self.operations():
+        for op in found:
             newest[op.key] = max(newest[op.key], op.started)
-        by_age = sorted(newest, key=lambda key: newest[key])
-        doomed = set(keys)
-        if keep is not None:
-            doomed.update(by_age[: max(len(by_age) - keep, 0)])
-        if older_than is not None:
-            floor = datetime.now(UTC) - older_than
-            doomed.update(key for key in by_age if newest[key] < floor)
-        for key in doomed:
-            shutil.rmtree(self.root / key, ignore_errors=True)
-        return [key for key in by_age if key in doomed]
-
-    def prune_build(self, build: Operation) -> list[str]:
-        """Delete a build and the test runs and installs of its window.
-
-        They go with it because they belong to its pass (:meth:`pass_for`); left alone, they
-        would fall into the window of the build before it. Returns what was deleted, as store
-        paths.
-        """
+        floor = datetime.now(UTC) - older_than
+        gone_keys = set(keys) | {key for key, last in newest.items() if last < floor}
+        gone_builds = {op.id for op in builds}
+        for key in newest:
+            mine = [op for op in found if op.key == key and op.kind == "build"]  # oldest first
+            gone_builds.update(op.id for op in mine[: max(len(mine) - keep_builds, 0)])
+        gone_operations: set[str] = set()
+        for op in found:
+            if op.id in gone_builds and op.key not in gone_keys:
+                gone_operations.update(item.id for item in (op, *self._window(op)))
         deleted: list[str] = []
-        doomed = [build.path, *(op.path for op in self._window(build))]
-        for path in doomed:
-            if path.is_dir():
-                shutil.rmtree(path)
-                deleted.append(path.relative_to(self.root).as_posix())
+        for key in newest:
+            if key in gone_keys:
+                shutil.rmtree(self.root / key)
+                deleted.append(key)
+                continue
+            for op in found:
+                if op.key == key and op.id in gone_operations:
+                    shutil.rmtree(op.path)
+                    deleted.append(op.id)
         return deleted
 
     def find_build(self, ref: str = "latest") -> Operation | None:

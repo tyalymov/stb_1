@@ -14,7 +14,7 @@ class LongpoleError(Exception):
 
 
 class UsageError(LongpoleError):
-    """The arguments parsed but make no sense together, e.g. ``store prune`` with no limit."""
+    """The arguments parsed but make no sense together, e.g. a negative ``--keep-builds``."""
 
 
 class IndexFormatError(LongpoleError):

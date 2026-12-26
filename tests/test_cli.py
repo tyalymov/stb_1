@@ -62,7 +62,7 @@ def test_a_command_with_actions_lists_them(capsys: pytest.CaptureFixture[str]) -
     assert main(["store", "--help"]) == 0
     out = normalize(capsys.readouterr().out)
     assert "Usage: longpole store" in out
-    assert "prune Delete whole configure keys" in out
+    assert "prune Delete old keys" in out
     assert "STORE" in out
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -107,47 +107,147 @@ def test_a_store_named_prune_is_listed_as_dot_slash_prune(
     assert "STORE requires an argument" in normalize(capsys.readouterr().err)
 
 
-def test_prune_keeps_the_newest_keys(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """--keep N deletes whole keys beyond the N newest and prints them."""
-    store, first, second = _store(tmp_path)
-    assert main(["store", "prune", str(store.root), "--keep", "1"]) == 0
+KEEP_KEYS = ["--older-than", "36500d"]
+"""An age no sample key reaches: the sample dates are fixed, and the default 30d would hit them."""
+
+
+def _pass_at(
+    store: Store,
+    tree: Path,
+    moment: datetime,
+    kinds: tuple[str, ...] = ("configure", "build", "test"),
+) -> dict[str, str]:
+    """:func:`sample_pass` of a tree whose configure ran at ``moment``."""
+    return sample_pass(
+        store,
+        tree,
+        kinds=kinds,
+        start_ms=int(moment.timestamp() * 1000),
+        content=f"content/cmake-{moment:%Y-%m-%dT%H-%M-%S}-0000.json",
+    )
+
+
+def _three_builds(store: Store, tree: Path, moment: datetime) -> list[dict[str, str]]:
+    """One key: a configure, then three builds 100 s apart, each with its test run."""
+    first = _pass_at(store, tree, moment)
+    later = [
+        sample_pass(
+            store,
+            tree,
+            kinds=("build", "test"),
+            start_ms=int(moment.timestamp() * 1000) + offset,
+            content=f"content/cmake-{moment:%Y-%m-%dT%H-%M-%S}-0000.json",
+        )
+        for offset in (100_000, 200_000)
+    ]
+    return [first, *later]
+
+
+def test_prune_without_options_deletes_keys_older_than_30_days(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A key whose newest operation is a day old stays; one 60 days old goes whole."""
+    store = Store(tmp_path / "store")
+    now = datetime.now(UTC)
+    fresh = _pass_at(store, tmp_path / "fresh", now - timedelta(days=1))
+    old = _pass_at(store, tmp_path / "old", now - timedelta(days=60))
+    assert main(["store", "prune", str(store.root)]) == 0
     # Prune prints one removed id per line for scripts: the lines are the contract.
-    assert capsys.readouterr().out.splitlines() == [_key(first["build"])]
-    assert store.keys() == [_key(second["build"])]
+    assert capsys.readouterr().out.splitlines() == [_key(old["build"])]
+    assert store.keys() == [_key(fresh["build"])]
 
 
-def test_prune_by_key_and_by_age(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """--key deletes the keys it names; --older-than the keys whose newest operation is old."""
+def test_an_age_option_replaces_the_default(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--older-than 12h deletes the key of a day ago that the default keeps."""
+    store = Store(tmp_path / "store")
+    day_old = _pass_at(store, tmp_path / "one", datetime.now(UTC) - timedelta(days=1))
+    assert main(["store", "prune", str(store.root), "--older-than", "12h"]) == 0
+    assert capsys.readouterr().out.splitlines() == [_key(day_old["build"])]
+    assert store.keys() == []
+
+
+def test_keep_builds_deletes_the_older_builds_with_their_test_runs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--keep-builds 1 leaves the configure and the newest build with its test run."""
+    store = Store(tmp_path / "store")
+    first, second, third = _three_builds(store, tmp_path / "one", datetime.now(UTC))
+    assert main(["store", "prune", str(store.root), "--keep-builds", "1"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        first["build"],
+        first["test"],
+        second["build"],
+        second["test"],
+    ]
+    assert [op.id for op in store.operations()] == [
+        first["configure"],
+        third["build"],
+        third["test"],
+    ]
+
+
+def test_keep_builds_counts_in_each_key(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Two keys of one build each keep their build under --keep-builds 1; 0 takes every build."""
     store, first, second = _store(tmp_path)
     root = str(store.root)
+    assert main(["store", "prune", root, "--keep-builds", "1", *KEEP_KEYS]) == 0
+    assert capsys.readouterr().out == ""
+    assert main(["store", "prune", root, "--keep-builds", "0", *KEEP_KEYS]) == 0
+    assert capsys.readouterr().out.splitlines() == [first["build"], first["test"], second["build"]]
+    assert [op.id for op in store.operations()] == [first["configure"], second["configure"]]
+
+
+def test_a_named_build_adds_to_the_default_rules(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--build alone still deletes the old key: the rules add up, as the help says."""
+    store = Store(tmp_path / "store")
     now = datetime.now(UTC)
-    sample_pass(
-        store,
-        tmp_path / "three",
-        kinds=("configure",),
-        start_ms=int(now.timestamp() * 1000),
-        content=f"content/cmake-{now:%Y-%m-%dT%H-%M-%S}-0000.json",
-    )
-    (fresh,) = set(store.keys()) - {_key(first["build"]), _key(second["build"])}
-    # Prune prints one removed id per line for scripts: the lines are the contract.
-    assert main(["store", "prune", root, "--key", "latest~1"]) == 0
-    assert capsys.readouterr().out.splitlines() == [_key(second["build"])]
-    assert main(["store", "prune", root, "--older-than", "1d"]) == 0
+    old = _pass_at(store, tmp_path / "old", now - timedelta(days=60))
+    first, second, third = _three_builds(store, tmp_path / "fresh", now - timedelta(hours=1))
+    assert main(["store", "prune", str(store.root), "--build", "latest~1"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        _key(old["build"]),
+        second["build"],
+        second["test"],
+    ]
+    assert [op.id for op in store.operations()] == [
+        first["configure"],
+        first["build"],
+        first["test"],
+        third["build"],
+        third["test"],
+    ]
+
+
+def test_nothing_to_delete_prints_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A fresh key with one build is within every default; the output stays empty."""
+    store = Store(tmp_path / "store")
+    _pass_at(store, tmp_path / "one", datetime.now(UTC))
+    before = store.operations()
+    assert main(["store", "prune", str(store.root)]) == 0
+    assert capsys.readouterr().out == ""
+    assert store.operations() == before
+
+
+def test_prune_a_named_key(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """--key deletes the key it names, whole; the other key stays."""
+    store, first, second = _store(tmp_path)
+    assert main(["store", "prune", str(store.root), "--key", "latest~1", *KEEP_KEYS]) == 0
     assert capsys.readouterr().out.splitlines() == [_key(first["build"])]
-    assert store.keys() == [fresh]
+    assert store.keys() == [_key(second["build"])]
 
 
 def test_prune_a_build_with_its_tests(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """--build deletes one build and its test run; the rest of the key stays."""
     store, first, _ = _store(tmp_path)
-    build = store.resolve(first["build"].split("/")[-1])
     root = str(store.root)
-    assert main(["store", "prune", root, "--build", "label:ci:42"]) == 0
-    assert capsys.readouterr().out.splitlines() == [
-        first["build"],
-        first["test"],
-    ]
-    assert not build.path.exists()
+    assert main(["store", "prune", root, "--build", "label:ci:42", *KEEP_KEYS]) == 0
+    assert capsys.readouterr().out.splitlines() == [first["build"], first["test"]]
     assert [op.id for op in store.operations() if op.key == _key(first["build"])] == [
         first["configure"]
     ]
@@ -156,7 +256,7 @@ def test_prune_a_build_with_its_tests(tmp_path: Path, capsys: pytest.CaptureFixt
 def test_prune_resolves_every_reference_before_deleting(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """One reference that names nothing stops the whole prune."""
+    """One reference that names nothing stops the whole prune, the default rules too."""
     store, _, _ = _store(tmp_path)
     before = store.operations()
     root = str(store.root)
@@ -168,14 +268,14 @@ def test_prune_resolves_every_reference_before_deleting(
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
-        ([], "give --build REF, --key REF, --keep N or --older-than AGE"),
-        (["--keep", "-1"], "--keep must not be negative"),
+        (["--keep-builds", "-1"], "--keep-builds must not be negative"),
+        (["--older-than=-1d"], "'-1d' is not an age like 90m, 12h or 7d"),
     ],
 )
-def test_prune_refuses_to_guess(
+def test_prune_refuses_a_negative_value(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], message: str
 ) -> None:
-    """With no selector, or a negative count, nothing is deleted and the exit code is 1."""
+    """A negative count or age deletes nothing and the exit code is 1."""
     store, _, _ = _store(tmp_path)
     before = store.operations()
     assert main(["store", "prune", str(store.root), *arguments]) == 1

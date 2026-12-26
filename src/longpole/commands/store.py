@@ -1,14 +1,16 @@
 """``longpole store``: what the store holds, by configure key.
 
 Without an action the command lists the configure keys, oldest first, each
-with its operations. ``prune`` deletes whole keys, or a build with the test
-runs and installs that belong to it.
+with its operations. ``prune`` deletes old keys, the builds beyond the newest
+of each key with the test runs and installs that belong to them, and what it
+is told to delete.
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import asdict, dataclass
+from datetime import timedelta
 from pathlib import Path
 
 from cyclopts import App
@@ -76,40 +78,42 @@ def prune(
     store: Path,
     /,
     *,
+    keep_builds: int = 20,
+    older_than: Age = timedelta(days=30),
     build: tuple[str, ...] = (),
     key: tuple[str, ...] = (),
-    keep: int | None = None,
-    older_than: Age = None,
     output_format: Output = "text",
 ) -> int:
-    """Delete whole configure keys, or a build with what belongs to it.
+    """Delete old keys, the builds beyond the newest of each key, and what is named.
 
-    Every reference is resolved before anything is deleted. A build takes with it the test
-    runs and installs that started after it and before the next build of its key, so they
-    are never handed to the build before it.
+    The rules add up: whatever any rule hits is deleted. The defaults of --keep-builds and
+    --older-than always apply, also with --build or --key: 'store prune STORE --build X'
+    deletes X and also the keys and builds those defaults hit. A build takes
+    with it the test runs and installs that started after it and before the next build of
+    its key; configures stay. Every reference is resolved before anything is deleted. What
+    went is printed, one store path per line.
 
     Args:
         store: Store to prune.
-        build: Delete a build and the test runs and installs after it: latest, latest~N,
+        keep_builds: In every key, keep the N newest builds and delete the rest with their
+            test runs and installs (default: 20).
+        older_than: Delete keys whose newest operation is older than AGE, such as 90d, 12h
+            or 30m (default: 30d).
+        build: Delete a build with its test runs and installs: latest, latest~N,
             label:<name>, its id or a prefix of its UTC start; may be repeated.
         key: Delete a whole key: latest, latest~N or a prefix of it; may be repeated.
-        keep: Keep only the N newest keys; a key is as new as its newest operation.
-        older_than: Delete keys whose newest operation is older than AGE, e.g. 90d.
         output_format: text, or json for a program.
 
     Raises:
-        UsageError: Nothing to delete was named, or --keep is negative.
+        UsageError: --keep-builds is negative.
         UnknownReferenceError: A reference names no single build or key.
     """
-    if not (build or key or keep is not None or older_than is not None):
-        raise UsageError("store prune: give --build REF, --key REF, --keep N or --older-than AGE")
-    if keep is not None and keep < 0:
-        raise UsageError("store prune: --keep must not be negative")
+    if keep_builds < 0:
+        raise UsageError("store prune: --keep-builds must not be negative")
     opened = Store(store)
     builds = [opened.resolve(ref, ("build",), noun="build") for ref in build]
     keys = [opened.resolve_key(ref) for ref in key]
-    deleted = [path for found in builds for path in opened.prune_build(found)]
-    deleted += opened.prune_keys(keep=keep, older_than=older_than, keys=keys)
+    deleted = opened.prune(keep_builds=keep_builds, older_than=older_than, builds=builds, keys=keys)
     output.result(deleted, output_format, text="\n".join)
     log.info("deleted %d item(s) from %s", len(deleted), store)
     return 0

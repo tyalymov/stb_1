@@ -238,8 +238,8 @@ it. [docs/plugins.md](docs/plugins.md) says how to write one.
 
 ```sh
 longpole store build/.longpole                         # every configure key with its operations
-longpole store prune build/.longpole --keep 5          # drop all but the 5 newest configure keys
-longpole store prune build/.longpole --build latest~1  # drop one build, its tests and installs
+longpole store prune build/.longpole                   # drop keys idle 30 days, keep 20 builds per key
+longpole store prune build/.longpole --build latest~1  # also drop one build, its tests and installs
 longpole report build/.longpole --build latest~1       # the report of the build before the last
 ```
 
@@ -249,6 +249,8 @@ such as `2026-12-20_19-46`; a configure by its id (`<key>/configure`) or a
 prefix of its key.
 `report --build` takes a build the same way.
 `store prune --key` takes `latest`, `latest~N` or a prefix of a key.
+The rules of `store prune` add up: `--build` and `--key` delete what they
+name on top of what the default `--keep-builds 20` and `--older-than 30d` delete.
 
 ## What the store holds
 
