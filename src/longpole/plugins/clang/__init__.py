@@ -71,8 +71,8 @@ The rules behind it:
 * There are no edges between headers: which header pulls in which differs from
   compile to compile because of include guards.
 * A header outside the source and build trees is a file node rooted
-  ``external``. A header that is the source of the compile's first command
-  gets no edge, as the core already has that read as ``explicit``.
+  ``external``. A header that is the source of the compile gets no edge, as
+  the core already has that read as ``explicit``.
 * A relative header path is joined to the command's working directory, made
   absolute with the first spelling of its root in ``root_spellings``.
 * A header is rooted as the compiler spelled it: the plugin does not resolve
@@ -102,7 +102,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
-from typing import cast, get_args
+from typing import cast
 
 from longpole import __version__
 from longpole.paths import Root, RootedPath
@@ -124,15 +124,9 @@ _Times = tuple[int, int, int]
 """``us``, ``self_us`` and ``count`` of one header in one compile, as in the edge's ``ext``."""
 
 # Every command with its working directory made absolute on the machine of the build, through
-# the spelling of its root at position 0, the one with symlinks resolved; and, for a command of
-# a compile action, that action and the source of its first command. A working directory whose
-# root has no spelling stays relative.
+# the spelling of its root at position 0, the one with symlinks resolved; its compile action, if
+# it has one; and its source. A working directory whose root has no spelling stays relative.
 _COMMANDS = """
-WITH first AS (
-    SELECT action_id, source_path_id,
-        ROW_NUMBER() OVER (PARTITION BY action_id ORDER BY start_ms, id) AS place
-    FROM commands WHERE action_id IS NOT NULL
-)
 SELECT c.id, c.key,
     CASE
         WHEN wd.root = 'external' OR spelling.spelling IS NULL THEN wd.path
@@ -145,8 +139,7 @@ JOIN paths wd ON wd.id = c.working_dir_path_id
 LEFT JOIN root_spellings spelling ON spelling.root = wd.root AND spelling.position = 0
 LEFT JOIN actions a ON a.node_id = c.action_id AND a.kind = 'compile'
 LEFT JOIN nodes n ON n.id = a.node_id
-LEFT JOIN first f ON f.action_id = a.node_id AND f.place = 1
-LEFT JOIN paths source ON source.id = f.source_path_id
+LEFT JOIN paths source ON source.id = c.source_path_id
 ORDER BY c.id
 """
 
@@ -155,7 +148,7 @@ ORDER BY c.id
 class _Compile:
     node: int
     key: str
-    source: RootedPath | None
+    source: RootedPath
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -220,9 +213,7 @@ def _traced_commands(ctx: EnrichContext) -> list[_Command]:
             continue
         action = None
         if node is not None:
-            source = None
-            if root in get_args(Root) and path is not None:
-                source = RootedPath(root=cast("Root", root), path=str(path))
+            source = RootedPath(root=cast("Root", root), path=str(path))
             action = _Compile(node=int(node), key=str(action_key), source=source)
         found.append(
             _Command(
