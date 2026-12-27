@@ -14,17 +14,19 @@ gives a row for each edge and fact, in the columns :func:`_add_edges` reads:
                                                such command is a fact
     reads        file -> compile     measured  the source of the compile
     artifact_of  file -> target      measured  the File API lists the artifact
-    reads        file -> link        matched   an output of a compile of the same target
+    reads        file -> link        matched   an object of a compile of the same target
     defined_in   test -> file        measured  the file of the add_test call, frame 0 of its
                                                backtrace
     reads        file -> test        matched   the program of the test, an artifact of a target
     belongs_to   test -> target      matched   the target whose artifact the test runs
 
+A command wrote the files it names as outputs, unless it exited non-zero.
+
 Every ``reads`` edge has kind ``explicit``. A file gets a node when an action
 wrote it, a compile read it, a non-imported target lists it as an artifact or
 a test that ran was defined in it; ``generated`` is 1 when a command wrote it
 or a target lists it as a generated source. Its size stays in
-``command_outputs``, one per writer.
+``command_outputs``, one per command that names it.
 
 Warnings with source ``graph``: a custom command that names a target the run
 lacks, a file that two actions write, and a test that ran but is not in the
@@ -75,7 +77,8 @@ FACT_TYPES: Final = {
 """Every type of fact an edge can point at, by its name in ``fact_types``."""
 
 GENERATED: Final = (
-    "CASE WHEN EXISTS (SELECT 1 FROM command_outputs o WHERE o.path_id = p.id)"
+    "CASE WHEN EXISTS (SELECT 1 FROM command_outputs o JOIN commands c ON c.id = o.command_id"
+    " WHERE o.path_id = p.id AND COALESCE(c.result, 0) = 0)"
     " OR EXISTS (SELECT 1 FROM target_sources s WHERE s.path_id = p.id AND s.generated = 1)"
     " THEN 1 ELSE 0 END"
 )
@@ -120,11 +123,12 @@ customs_naming_none AS (
     JOIN first_commands f ON f.action_id = a.node_id
     WHERE a.kind = 'custom' AND a.node_id NOT IN (SELECT action_id FROM customs_naming_a_target)
 ),
-action_outputs AS (
-    SELECT DISTINCT c.action_id, o.path_id
+writers AS (
+    SELECT DISTINCT c.action_id, o.path_id, c.id AS command_id, c.start_ms
     FROM command_outputs o JOIN commands c ON c.id = o.command_id
-    WHERE c.action_id IS NOT NULL
+    WHERE c.action_id IS NOT NULL AND COALESCE(c.result, 0) = 0
 ),
+action_outputs AS (SELECT DISTINCT action_id, path_id FROM writers),
 built_artifacts AS (
     SELECT ta.path_id, tf.id AS target_fact_id FROM target_artifacts ta
     JOIN target_facts tf ON tf.id = ta.target_fact_id WHERE tf.imported = 0
@@ -138,6 +142,7 @@ fact_positions (position) AS (VALUES (0), (1))
     compiles_and_links           the compiles and links whose first command names such a name
     customs_naming_a_target      the first command of each custom action that names a target
     customs_naming_none          the custom actions whose commands name no target
+    writers                      each command of an action with each file it wrote
     action_outputs               each action with each file its commands wrote
     built_artifacts              the artifacts of the non-imported targets
     fact_positions               the positions of an edge with two facts
@@ -160,7 +165,7 @@ FROM customs_naming_a_target cn JOIN targets_by_name t ON t.name = cn.target_nam
 JOIN targets tg ON tg.target_fact_id = t.target_fact_id
 """
 
-# All commands of a custom action wrote the same files, so the first one's outputs are the
+# All commands of a custom action name the same outputs, so the first one's outputs are the
 # action's, in their order.
 _GENERATED_CUSTOM_TARGETS: Final = """
 SELECT 'belongs_to' AS type, cu.action_id AS source_id, tg.node_id AS target_id,
@@ -222,11 +227,6 @@ JOIN frames fr ON fr.backtrace_id = t.defined_at_backtrace_id AND fr.position = 
 
 # Unlike action_outputs, each command that wrote the file is a row, since each is a fact.
 _WRITES: Final = """
-, writers AS (
-    SELECT DISTINCT c.action_id, o.path_id, c.id AS command_id, c.start_ms
-    FROM command_outputs o JOIN commands c ON c.id = o.command_id
-    WHERE c.action_id IS NOT NULL
-)
 SELECT 'writes' AS type, w.action_id AS source_id, fl.node_id AS target_id,
     'measured' AS origin, n.key || ' wrote ' || p.path AS reason_text,
     NULL AS read_kind, NULL AS backtrace_id,
@@ -265,7 +265,9 @@ _LINK_INPUTS: Final = """
     FROM compiles_and_links l
     JOIN compiles_and_links k ON k.target_fact_id = l.target_fact_id AND k.kind = 'compile'
     JOIN action_outputs o ON o.action_id = k.action_id
-    WHERE l.kind = 'link'
+    JOIN paths p ON p.id = o.path_id
+    -- A compile also writes precompiled headers, which no linker reads.
+    WHERE l.kind = 'link' AND (p.path GLOB '*.o' OR p.path GLOB '*.obj')
     GROUP BY l.action_id, o.path_id
 )
 SELECT 'reads' AS type, fl.node_id AS source_id, i.link_id AS target_id,

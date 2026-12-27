@@ -290,7 +290,7 @@ The rules of the edges, in the order they run:
 | `belongs_to` | custom to target | measured | A command names the target, as a build event (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`) does. |
 | `belongs_to` | custom to target | matched | The command names no target, and the target lists one of its outputs as a generated source. |
 | `belongs_to` | custom to target | matched | The command names no target, it makes an output `<path>`, and the target lists `<path>.rule`. This is how CMake shows a custom target whose `DEPENDS` has the output. |
-| `writes` | action to file | measured | A command of the action wrote the file. Each such command is a fact. |
+| `writes` | action to file | measured | A command of the action wrote the file: it names the file as an output and did not exit non-zero. Each such command is a fact. |
 | `reads` | file to compile | measured | The source of the compile. |
 | `artifact_of` | file to target | measured | The File API lists the artifact of a non-imported target. |
 | `reads` | file to link | matched | An object that a compile of the same target wrote. |
@@ -303,7 +303,7 @@ before the `writes` rule runs. It gets one when an action wrote it or a
 compile read it. It also gets one when a non-imported target lists it as an
 artifact, or when a test that ran was defined in it. `generated` is 1 when a
 command wrote the file or a target lists it as a generated source. The size
-of a file stays in `command_outputs`, once per writer.
+of a file stays in `command_outputs`, once per command that names it.
 
 No core step joins commands by their command lines. The links between
 commands come from CMake's own facts: the target graph, the test listing
@@ -312,6 +312,10 @@ its own target compiled, so the objects it takes from another target (an
 `OBJECT` library, `$<TARGET_OBJECTS:...>`) are not seen as reads. The link
 still waits for them through the target rule of the schedule. The
 `objectDependencies` of the File API could close this gap later.
+
+A compile has no read of the precompiled header it uses. So it does not wait
+for the compile that made the header, and the critical path can miss that
+wait.
 
 ## Waits
 

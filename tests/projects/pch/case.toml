@@ -6,10 +6,9 @@
 #
 # The expected files pin another one, which is what longpole sees today.
 # No compile waits for the precompiled header, although each one passes
-# -include cmake_pch.hxx. pch_readers pins that the link of app is said to
-# read the precompiled header, which its command does not name, and that no
-# compile reads it. So critical_path is the header, the link of app, then
-# the link of tool, which is ordered after app.
+# -include cmake_pch.hxx. pch_readers pins that nothing reads the header.
+# So critical_path is a.cpp, the link of app, then the link of tool, which
+# is ordered after app.
 #
 # GCC and Clang name the precompiled header differently, so each compiler
 # has its own file.

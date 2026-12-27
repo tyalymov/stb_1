@@ -115,7 +115,7 @@ sessions                 one per stored operation: configure, build, test, insta
 commands                 one per instrumentation snippet
   session_id --> sessions, action_id --> actions
   working_dir_path_id, source_path_id --> paths
-  command_outputs          the files it wrote, with their sizes (path_id --> paths)
+  command_outputs          the outputs it names, with their sizes (path_id --> paths)
   command_metrics          its resource usage
   command_host_load        the memory and load of the machine around it
   command_extra            snippet fields this longpole does not know
@@ -239,7 +239,7 @@ The facts hold what CMake recorded and nothing derived from it.
 | `sessions` | One stored operation, at most one of each kind. `start_ms` and `duration_ms` span its commands. |
 | `session_labels` | One label the operation was stored with, such as `sha:<commit>`. |
 | `commands` | One command CMake launched and timed, from one instrumentation snippet. Its `key` is `<session kind>:<n>`, with n counting the commands of the session in start order. Its `command_line` is the line as CMake wrote it, and `stdout` and `stderr` hold what it printed when CMake kept it, so a client can see why a command failed. Its `action_id` names its action, and is `NULL` for a wrapper such as `cmakeBuild`. |
-| `command_outputs` | One file a command wrote, with its size when the command ended. |
+| `command_outputs` | One output a command names, with its size when the command ended. A failed command may not have written it. |
 | `command_metrics` | The resource usage of a command's child processes: peak memory and CPU time. |
 | `command_host_load` | The memory and load average of the whole machine before and after a command. |
 | `command_extra` | One snippet field this longpole has no column for, such as one of a newer CMake, as JSON. |

@@ -8,7 +8,7 @@ key make one action:
     compile  compile:<target>:<root>:<source path>  the compiles of one source of a target
     link     link:<target>                          rm, ar, ranlib, touch and the link itself
     custom   custom:<root>:<output>,...             the commands with these outputs, in any order
-    custom   custom:#<command key>                  one command that wrote nothing
+    custom   custom:#<command key>                  one command with no outputs
     test     test:<name>                            every run of the test, as ctest --repeat makes
     install  install                                the install scripts of a session
 

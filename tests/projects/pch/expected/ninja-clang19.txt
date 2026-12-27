@@ -79,13 +79,11 @@ belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,,build:4 names target
 belongs_to,link:tool::@<hash>,target:tool::@<hash>,measured,,,build:6 names target tool,command:build:6,,
 reads,file:build:CMakeFiles/app.dir/a.cpp.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:3; command:build:4,,
 reads,file:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,measured,explicit,,build:1 compiled CMakeFiles/app.dir/cmake_pch.hxx.cxx,command:build:1,,
-reads,file:build:CMakeFiles/app.dir/cmake_pch.hxx.pch,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:1; command:build:4,,
 reads,file:build:CMakeFiles/app.dir/main.cpp.o,link:app::@<hash>,matched,explicit,,link:app::@<hash> links the objects its target's compiles wrote,command:build:2; command:build:4,,
 reads,file:build:CMakeFiles/tool.dir/tool.cpp.o,link:tool::@<hash>,matched,explicit,,link:tool::@<hash> links the objects its target's compiles wrote,command:build:5; command:build:6,,
 reads,file:source:a.cpp,compile:app::@<hash>:source:a.cpp,measured,explicit,,build:3 compiled a.cpp,command:build:3,,
 reads,file:source:main.cpp,compile:app::@<hash>:source:main.cpp,measured,explicit,,build:2 compiled main.cpp,command:build:2,,
 reads,file:source:tool.cpp,compile:tool::@<hash>:source:tool.cpp,measured,explicit,,build:5 compiled tool.cpp,command:build:5,,
-waited_for,link:app::@<hash>,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,modeled,,data,"link app reads CMakeFiles/app.dir/cmake_pch.hxx.pch, written by compile CMakeFiles/app.dir/cmake_pch.hxx.cxx",command:build:1; command:build:4,,
 waited_for,link:app::@<hash>,compile:app::@<hash>:source:a.cpp,modeled,,data,"link app reads CMakeFiles/app.dir/a.cpp.o, written by compile a.cpp",command:build:3; command:build:4,,
 waited_for,link:app::@<hash>,compile:app::@<hash>:source:main.cpp,modeled,,data,"link app reads CMakeFiles/app.dir/main.cpp.o, written by compile main.cpp",command:build:2; command:build:4,,
 waited_for,link:tool::@<hash>,compile:tool::@<hash>:source:tool.cpp,modeled,,data,"link tool reads CMakeFiles/tool.dir/tool.cpp.o, written by compile tool.cpp",command:build:5; command:build:6,,
@@ -99,7 +97,7 @@ writes,link:tool::@<hash>,file:build:tool,measured,,,link:tool::@<hash> wrote to
 
 -- critical_path
 session,chain
-build,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx -> link:app::@<hash> -> link:tool::@<hash>
+build,compile:app::@<hash>:source:a.cpp -> link:app::@<hash> -> link:tool::@<hash>
 
 -- slowest_sources
 key,source,language
@@ -136,5 +134,5 @@ name,status,message
 -- pch_readers
 file,writer,reader,read_kind
 CMakeFiles/app.dir/cmake_pch.hxx.cxx,,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,explicit
-CMakeFiles/app.dir/cmake_pch.hxx.pch,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,link:app::@<hash>,explicit
+CMakeFiles/app.dir/cmake_pch.hxx.pch,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,,
 

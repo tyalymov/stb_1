@@ -21,7 +21,7 @@
 --   commands                 one per instrumentation snippet
 --     session_id --> sessions, action_id --> actions
 --     working_dir_path_id, source_path_id --> paths
---     command_outputs          the files it wrote, with their sizes (path_id --> paths)
+--     command_outputs          the outputs it names, with their sizes (path_id --> paths)
 --     command_metrics          its resource usage
 --     command_host_load        the memory and load of the machine around it
 --     command_extra            snippet fields this longpole does not know
@@ -551,7 +551,8 @@ CREATE TABLE commands (
 );
 
 CREATE TABLE command_outputs (
-    -- The files a command wrote, in the order the snippet lists them.
+    -- The outputs a command names, in the order the snippet lists them. A failed command may
+    -- not have written them.
     id INTEGER PRIMARY KEY,
     command_id INTEGER NOT NULL REFERENCES commands (id),
     position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),

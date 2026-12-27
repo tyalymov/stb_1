@@ -148,14 +148,15 @@ def test_a_link_reads_the_objects_its_own_target_compiled(tmp_path: Path) -> Non
     """Matched from the target named by each command; the link's command line is never read."""
     run = run_of(
         command("build:1", "compile", target="a", source="x.c", outputs=("x.o",)),
-        command("build:2", "compile", target="a", source="y.c", outputs=("y.o",)),
+        command("build:2", "compile", target="a", source="y.c", outputs=("y.obj", "y.gcm")),
         command("build:3", "link", start=50, target="a", outputs=("liba.a",)),
+        command("build:4", "compile", target="a", source="pch.cxx", outputs=("pch.hxx.gch",)),
         targets=[LIB],
     )
     link = "link:a::@1"
     facts = {
         "file:build:x.o": ("command:build:1", "command:build:3"),
-        "file:build:y.o": ("command:build:2", "command:build:3"),
+        "file:build:y.obj": ("command:build:2", "command:build:3"),
     }
     with built(tmp_path, run) as conn:
         assert _edges(conn, "reads", "link") == {
@@ -166,6 +167,34 @@ def test_a_link_reads_the_objects_its_own_target_compiled(tmp_path: Path) -> Non
             "SELECT DISTINCT r.kind FROM edge_reads r JOIN edges e ON e.id = r.edge_id"
             " JOIN nodes n ON n.id = e.target_id WHERE n.key = 'link:a::@1'",
         ) == [("explicit",)]
+        written = {file for _, file in _edges(conn, "writes")}
+        assert {"file:build:y.gcm", "file:build:pch.hxx.gch"} <= written
+
+
+def test_a_failed_command_writes_nothing(tmp_path: Path) -> None:
+    """Its outputs stay in ``command_outputs``; an unknown result is no failure."""
+    run = run_of(
+        command("build:1", "custom", outputs=("g.c", "shared.h")),
+        command("build:2", "custom", start=20, outputs=("h.c", "shared.h"), result=1),
+        command("build:3", "custom", start=40, outputs=("u.txt",), result=None),
+        command("build:4", "compile", target="a", source="x.c", outputs=("x.o",), result=1),
+        command("build:5", "link", start=60, target="a", outputs=("liba.a",), result=1),
+        targets=[LIB],
+    )
+    with built(tmp_path, run) as conn:
+        assert set(_edges(conn, "writes")) == {
+            ("custom:build:g.c,build:shared.h", "file:build:g.c"),
+            ("custom:build:g.c,build:shared.h", "file:build:shared.h"),
+            ("custom:build:u.txt", "file:build:u.txt"),
+        }
+        assert _edges(conn, "reads", "link") == {}
+        assert _warnings(conn) == []
+        assert rows(
+            conn,
+            "SELECT p.path, f.generated FROM files f JOIN paths p ON p.id = f.path_id"
+            " WHERE p.root = 'build' ORDER BY p.path",
+        ) == [("g.c", 1), ("liba.a", 0), ("shared.h", 1), ("u.txt", 1)]
+        assert rows(conn, "SELECT count(*) FROM command_outputs") == [(7,)]
 
 
 def test_objects_of_another_target_are_not_guessed(tmp_path: Path) -> None:

@@ -116,7 +116,7 @@ recorded. The calls:
 
 | Call | What it does |
 |------|--------------|
-| `file(path)` | Gives the id of the node of a file, a `RootedPath`. The node is made if it is new; it is `generated` when a command wrote the file or a target lists it as a generated source. |
+| `file(path)` | Gives the id of the node of a file, a `RootedPath`. The node is made if it is new; it is `generated` when a command that did not fail wrote the file or a target lists it as a generated source. |
 | `add_edge(type, source, target, origin=..., reason=..., kind=None)` | Adds an edge of any type but `waited_for` and returns its id. `reason` is a `Reason(text=..., facts=...)`, and a `reads` edge has a `kind`. |
 | `set_node_ext(node, data)`, `set_edge_ext(edge, data)` | Replace this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). |
 
