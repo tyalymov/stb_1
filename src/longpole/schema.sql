@@ -180,7 +180,7 @@ INSERT INTO wait_causes (name, description) VALUES
     ('session', 'The session ran the two one after another, as ctest without -j does.');
 
 INSERT INTO origins (name, description) VALUES
-    ('measured', 'Read off a command, such as an output a command wrote.'),
+    ('measured', 'Read off a command, such as an output a command names.'),
     ('matched', 'Joined from facts of CMake, such as a test whose program is an artifact of a target.'),
     ('modeled', 'Derived by a rule about how the build tool schedules work.');
 

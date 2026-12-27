@@ -169,14 +169,21 @@ def test_a_link_reads_the_objects_its_own_target_compiled(tmp_path: Path) -> Non
         assert {"file:build:y.gcm", "file:build:pch.hxx.gch"} <= written
 
 
-def test_a_failed_command_writes_nothing(tmp_path: Path) -> None:
-    """Its outputs stay in ``command_outputs``; an unknown result is no failure."""
+def test_a_failed_command_or_action_writes_nothing(tmp_path: Path) -> None:
+    """Outputs stay in ``command_outputs``; an unknown result is no failure.
+
+    The scan of ``x.c`` and the ``rm -f`` of ``liba.a`` succeed before their actions fail.
+    """
     run = run_of(
         command("build:1", "custom", outputs=("g.c", "shared.h")),
         command("build:2", "custom", start=20, outputs=("h.c", "shared.h"), result=1),
         command("build:3", "custom", start=40, outputs=("u.txt",), result=None),
-        command("build:4", "compile", target="a", source="x.c", outputs=("x.o",), result=1),
-        command("build:5", "link", start=60, target="a", outputs=("liba.a",), result=1),
+        command("build:4", "compile", target="a", source="x.c", outputs=("x.o",)),
+        command(
+            "build:5", "compile", start=10, target="a", source="x.c", outputs=("x.o",), result=1
+        ),
+        command("build:6", "link", start=60, target="a", outputs=("liba.a",)),
+        command("build:7", "link", start=70, target="a", outputs=("liba.a",), result=1),
         targets=[LIB],
     )
     with built(tmp_path, run) as conn:
@@ -192,7 +199,7 @@ def test_a_failed_command_writes_nothing(tmp_path: Path) -> None:
             "SELECT p.path, f.generated FROM files f JOIN paths p ON p.id = f.path_id"
             " WHERE p.root = 'build' ORDER BY p.path",
         ) == [("g.c", 1), ("liba.a", 0), ("shared.h", 1), ("u.txt", 1)]
-        assert rows(conn, "SELECT count(*) FROM command_outputs") == [(7,)]
+        assert rows(conn, "SELECT count(*) FROM command_outputs") == [(9,)]
 
 
 def test_objects_of_another_target_are_not_guessed(tmp_path: Path) -> None:

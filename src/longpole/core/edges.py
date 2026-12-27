@@ -21,7 +21,8 @@ FACT_COLUMNS: Final = {
 # ``files.generated`` of the path ``p``.
 GENERATED: Final = (
     "CASE WHEN EXISTS (SELECT 1 FROM command_outputs o JOIN commands c ON c.id = o.command_id"
-    " WHERE o.path_id = p.id AND COALESCE(c.result, 0) = 0)"
+    " LEFT JOIN actions a ON a.node_id = c.action_id"
+    " WHERE o.path_id = p.id AND COALESCE(c.result, 0) = 0 AND a.outcome IS NOT 'failed')"
     " OR EXISTS (SELECT 1 FROM target_sources s WHERE s.path_id = p.id AND s.generated = 1)"
     " THEN 1 ELSE 0 END"
 )
@@ -64,10 +65,12 @@ customs_naming_none AS (
     JOIN first_commands f ON f.action_id = a.node_id
     WHERE a.kind = 'custom' AND a.node_id NOT IN (SELECT action_id FROM customs_naming_a_target)
 ),
+-- A dependency scan or `rm -f` names the output and succeeds even when its action then fails.
 writers AS (
     SELECT DISTINCT c.action_id, o.path_id, c.id AS command_id, c.start_ms
     FROM command_outputs o JOIN commands c ON c.id = o.command_id
-    WHERE c.action_id IS NOT NULL AND COALESCE(c.result, 0) = 0
+    JOIN actions a ON a.node_id = c.action_id
+    WHERE a.outcome = 'executed' AND COALESCE(c.result, 0) = 0
 ),
 action_outputs AS (SELECT DISTINCT action_id, path_id FROM writers),
 built_artifacts AS (
@@ -154,7 +157,7 @@ SELECT fr.path_id FROM actions a JOIN tests t ON t.id = a.test_id
 JOIN frames fr ON fr.backtrace_id = t.defined_at_backtrace_id AND fr.position = 0
 """
 
-# Unlike action_outputs, each command that wrote the file is a row, since each is a fact.
+# Unlike action_outputs, each command that names the file is a row, since each is a fact.
 _WRITES: Final = """
 SELECT 'writes' AS type, w.action_id AS source_id, fl.node_id AS target_id,
     'measured' AS origin, n.key || ' wrote ' || p.path AS reason_text,

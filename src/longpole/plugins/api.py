@@ -79,8 +79,7 @@ class EnrichContext:
     def file(self, path: RootedPath) -> int:
         """The node id of the file, made with its path if no step has made it yet.
 
-        A new file is ``generated`` when a command that did not fail wrote it
-        or a target lists it as a generated source.
+        A new file is ``generated`` by the same rule as a file of the core.
         """
         call = f"file({path!r})"
         with self._write(call):

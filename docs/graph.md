@@ -239,7 +239,7 @@ waited ([Waits](#waits)):
 
 `origin` says how an edge is known:
 
-- `measured`: read off a command, such as an output a command wrote.
+- `measured`: read off a command, such as an output a command names.
 - `matched`: joined from CMake's facts, such as a test whose program is
   an artifact of a target.
 - `modeled`: derived by a rule about how the build tool schedules work.
@@ -298,7 +298,7 @@ The rules of the edges, in the order they run:
 | `belongs_to` | custom to target | measured | A command names the target, as a build event (`PRE_BUILD`, `PRE_LINK`, `POST_BUILD`) does. |
 | `belongs_to` | custom to target | matched | The command names no target, and the target lists one of its outputs as a generated source. |
 | `belongs_to` | custom to target | matched | The command names no target, it makes an output `<path>`, and the target lists `<path>.rule`. This is how CMake shows a custom target whose `DEPENDS` has the output. |
-| `writes` | action to file | measured | A command of the action wrote the file: it names the file as an output and did not exit non-zero. Each such command is a fact. |
+| `writes` | action to file | measured | The action did not fail, and a command of it that did not exit non-zero names the file as an output. Each such command is a fact, also one that only prepares the file, as a dependency scan or `rm -f` does. |
 | `reads` | file to compile | measured | The source of the compile. |
 | `artifact_of` | file to target | measured | The File API lists the artifact of a non-imported target. |
 | `reads` | file to link | matched | An object that a compile of the same target wrote. |
@@ -310,8 +310,9 @@ Every `reads` edge of the core has the kind `explicit`. A file gets a node
 before the `writes` rule runs. It gets one when an action wrote it or a
 compile read it. It also gets one when a non-imported target lists it as an
 artifact, or when a test that ran was defined in it. `generated` is 1 when a
-command wrote the file or a target lists it as a generated source. The size
-of a file stays in `command_outputs`, once per command that names it.
+target lists the file as a generated source, or a command names it as an
+output and neither the command nor its action failed. The size of a file
+stays in `command_outputs`, once per command that names it.
 
 No core step joins commands by their command lines. The links between
 commands come from CMake's own facts: the target graph, the test listing
