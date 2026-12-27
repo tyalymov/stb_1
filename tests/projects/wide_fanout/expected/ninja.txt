@@ -64,46 +64,6 @@ build,build:32,link,w8,,,build:libw8.a,0,<ranlib> libw8.a
 build,build:33,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
 build,build:34,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.c.o -o app libw1.a libw2.a libw3.a libw4.a libw5.a libw6.a libw7.a libw8.a"
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w1.dir/w1.c.o | -MF | CMakeFiles/w1.dir/w1.c.o.d | -o | CMakeFiles/w1.dir/w1.c.o | -c | <build>/w1.c
-build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w2.dir/w2.c.o | -MF | CMakeFiles/w2.dir/w2.c.o.d | -o | CMakeFiles/w2.dir/w2.c.o | -c | <build>/w2.c
-build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w3.dir/w3.c.o | -MF | CMakeFiles/w3.dir/w3.c.o.d | -o | CMakeFiles/w3.dir/w3.c.o | -c | <build>/w3.c
-build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w4.dir/w4.c.o | -MF | CMakeFiles/w4.dir/w4.c.o.d | -o | CMakeFiles/w4.dir/w4.c.o | -c | <build>/w4.c
-build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w5.dir/w5.c.o | -MF | CMakeFiles/w5.dir/w5.c.o.d | -o | CMakeFiles/w5.dir/w5.c.o | -c | <build>/w5.c
-build:6,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w6.dir/w6.c.o | -MF | CMakeFiles/w6.dir/w6.c.o.d | -o | CMakeFiles/w6.dir/w6.c.o | -c | <build>/w6.c
-build:7,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w7.dir/w7.c.o | -MF | CMakeFiles/w7.dir/w7.c.o.d | -o | CMakeFiles/w7.dir/w7.c.o | -c | <build>/w7.c
-build:8,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/w8.dir/w8.c.o | -MF | CMakeFiles/w8.dir/w8.c.o.d | -o | CMakeFiles/w8.dir/w8.c.o | -c | <build>/w8.c
-build:9,<cmake-bin>/cmake | -E | rm | -f | libw1.a
-build:10,<ar> | qc | libw1.a | CMakeFiles/w1.dir/w1.c.o
-build:11,<ranlib> | libw1.a
-build:12,<cmake-bin>/cmake | -E | rm | -f | libw2.a
-build:13,<ar> | qc | libw2.a | CMakeFiles/w2.dir/w2.c.o
-build:14,<ranlib> | libw2.a
-build:15,<cmake-bin>/cmake | -E | rm | -f | libw3.a
-build:16,<ar> | qc | libw3.a | CMakeFiles/w3.dir/w3.c.o
-build:17,<ranlib> | libw3.a
-build:18,<cmake-bin>/cmake | -E | rm | -f | libw4.a
-build:19,<ar> | qc | libw4.a | CMakeFiles/w4.dir/w4.c.o
-build:20,<ranlib> | libw4.a
-build:21,<cmake-bin>/cmake | -E | rm | -f | libw5.a
-build:22,<ar> | qc | libw5.a | CMakeFiles/w5.dir/w5.c.o
-build:23,<ranlib> | libw5.a
-build:24,<cmake-bin>/cmake | -E | rm | -f | libw6.a
-build:25,<ar> | qc | libw6.a | CMakeFiles/w6.dir/w6.c.o
-build:26,<ranlib> | libw6.a
-build:27,<cmake-bin>/cmake | -E | rm | -f | libw7.a
-build:28,<ar> | qc | libw7.a | CMakeFiles/w7.dir/w7.c.o
-build:29,<ranlib> | libw7.a
-build:30,<cmake-bin>/cmake | -E | rm | -f | libw8.a
-build:31,<ar> | qc | libw8.a | CMakeFiles/w8.dir/w8.c.o
-build:32,<ranlib> | libw8.a
-build:33,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/main.c.o | -MF | CMakeFiles/app.dir/main.c.o.d | -o | CMakeFiles/app.dir/main.c.o | -c | <src>/main.c
-build:34,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.c.o | -o | app | libw1.a | libw2.a | libw3.a | libw4.a | libw5.a | libw6.a | libw7.a | libw8.a"
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:app::@<hash>:source:main.c,compile,app,executed,build:33

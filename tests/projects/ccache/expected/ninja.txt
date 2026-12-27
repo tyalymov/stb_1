@@ -34,16 +34,6 @@ build,build:2,compile,app,,source:a.c,build:CMakeFiles/app.dir/a.c.o,0,<python> 
 build,build:3,compile,app,,source:b.c,build:CMakeFiles/app.dir/b.c.o,0,<python> -S <launcher> <tmp>/sleep.json ccache <cc> -MD -MT CMakeFiles/app.dir/b.c.o -MF CMakeFiles/app.dir/b.c.o.d -o CMakeFiles/app.dir/b.c.o -c <src>/b.c
 build,build:4,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.c.o CMakeFiles/app.dir/a.c.o CMakeFiles/app.dir/b.c.o -o app"
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json;ccache | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json;ccache | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json;ccache | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json;ccache | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<python> | -S | <launcher> | <tmp>/sleep.json | ccache | <cc> | -MD | -MT | CMakeFiles/app.dir/main.c.o | -MF | CMakeFiles/app.dir/main.c.o.d | -o | CMakeFiles/app.dir/main.c.o | -c | <src>/main.c
-build:2,<python> | -S | <launcher> | <tmp>/sleep.json | ccache | <cc> | -MD | -MT | CMakeFiles/app.dir/a.c.o | -MF | CMakeFiles/app.dir/a.c.o.d | -o | CMakeFiles/app.dir/a.c.o | -c | <src>/a.c
-build:3,<python> | -S | <launcher> | <tmp>/sleep.json | ccache | <cc> | -MD | -MT | CMakeFiles/app.dir/b.c.o | -MF | CMakeFiles/app.dir/b.c.o.d | -o | CMakeFiles/app.dir/b.c.o | -c | <src>/b.c
-build:4,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.c.o | CMakeFiles/app.dir/a.c.o | CMakeFiles/app.dir/b.c.o | -o | app"
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:app::@<hash>:source:a.c,compile,app,executed,build:2

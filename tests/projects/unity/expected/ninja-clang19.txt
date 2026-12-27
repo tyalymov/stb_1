@@ -34,16 +34,6 @@ build,build:2,compile,app,,build:CMakeFiles/app.dir/Unity/unity_0_c.c,build:CMak
 build,build:3,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
 build,build:4,link,app,,,build:app,0,<python> -S <launcher> <tmp>/sleep.json <cc> -Xlinker --dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/Unity/unity_1_c.c.o CMakeFiles/app.dir/Unity/unity_0_c.c.o CMakeFiles/app.dir/main.c.o -o app
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/Unity/unity_1_c.c.o | -MF | CMakeFiles/app.dir/Unity/unity_1_c.c.o.d | -o | CMakeFiles/app.dir/Unity/unity_1_c.c.o | -c | <build>/CMakeFiles/app.dir/Unity/unity_1_c.c
-build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/Unity/unity_0_c.c.o | -MF | CMakeFiles/app.dir/Unity/unity_0_c.c.o.d | -o | CMakeFiles/app.dir/Unity/unity_0_c.c.o | -c | <build>/CMakeFiles/app.dir/Unity/unity_0_c.c
-build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/main.c.o | -MF | CMakeFiles/app.dir/main.c.o.d | -o | CMakeFiles/app.dir/main.c.o | -c | <src>/main.c
-build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Xlinker | --dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/Unity/unity_1_c.c.o | CMakeFiles/app.dir/Unity/unity_0_c.c.o | CMakeFiles/app.dir/main.c.o | -o | app
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:app::@<hash>:build:CMakeFiles/app.dir/Unity/unity_0_c.c,compile,app,executed,build:2

@@ -64,7 +64,6 @@ def command(
         session=session,
         role=role,
         command_line=None if role == "build" else f"cmd {id_}",
-        argv=None,
         working_dir=BUILD,
         result=result,
         start_ms=start,

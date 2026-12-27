@@ -12,9 +12,9 @@ and everything else stays, including the order of rows:
   end at a path boundary, so ``<build>`` never eats the start of ``build2``.
   It starts at a boundary too, or right after a one-letter option at the start
   of an argument, as in ``-I<build>``. An argument starts a string, or
-  follows a space, a quote, a comma or a semicolon, since a query joins the
-  words of a command line into one value. The caller passes the resolved
-  spelling of a symlinked tool as a second path.
+  follows a space, a quote, a comma or a semicolon, since one value, such as a
+  command line, holds many arguments. The caller passes the resolved spelling
+  of a symlinked tool as a second path.
 - File API hashes. ``::@6890427a1f51a3e7e1df`` in action ids becomes
   ``::@<hash>``; the rest of the id stays.
 

@@ -40,22 +40,6 @@ build,build:8,link,shapes,,,build:libshapes.a,0,<ranlib> libshapes.a
 build,build:9,compile,app,,source:main.cpp,build:CMakeFiles/app.dir/main.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -std=c++20 -MD -MT CMakeFiles/app.dir/main.cpp.o -MF CMakeFiles/app.dir/main.cpp.o.d -fmodules-ts -fmodule-mapper=CMakeFiles/app.dir/main.cpp.o.modmap -MD -fdeps-format=p1689r5 -x c++ -o CMakeFiles/app.dir/main.cpp.o -c <src>/main.cpp
 build,build:10,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cxx> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.cpp.o -o app libshapes.a"
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<cxx> | -std=c++20 | -E | -x | c++ | <src>/units.cppm | -MT | CMakeFiles/shapes.dir/units.cppm.o.ddi | -MD | -MF | CMakeFiles/shapes.dir/units.cppm.o.ddi.d | -fmodules-ts | -fdeps-file=CMakeFiles/shapes.dir/units.cppm.o.ddi | -fdeps-target=CMakeFiles/shapes.dir/units.cppm.o | -fdeps-format=p1689r5 | -o | CMakeFiles/shapes.dir/units.cppm.o.ddi.i
-build:2,<cxx> | -std=c++20 | -E | -x | c++ | <src>/shapes.cppm | -MT | CMakeFiles/shapes.dir/shapes.cppm.o.ddi | -MD | -MF | CMakeFiles/shapes.dir/shapes.cppm.o.ddi.d | -fmodules-ts | -fdeps-file=CMakeFiles/shapes.dir/shapes.cppm.o.ddi | -fdeps-target=CMakeFiles/shapes.dir/shapes.cppm.o | -fdeps-format=p1689r5 | -o | CMakeFiles/shapes.dir/shapes.cppm.o.ddi.i
-build:3,<cxx> | -std=c++20 | -E | -x | c++ | <src>/main.cpp | -MT | CMakeFiles/app.dir/main.cpp.o.ddi | -MD | -MF | CMakeFiles/app.dir/main.cpp.o.ddi.d | -fmodules-ts | -fdeps-file=CMakeFiles/app.dir/main.cpp.o.ddi | -fdeps-target=CMakeFiles/app.dir/main.cpp.o | -fdeps-format=p1689r5 | -o | CMakeFiles/app.dir/main.cpp.o.ddi.i
-build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -std=c++20 | -MD | -MT | CMakeFiles/shapes.dir/units.cppm.o | -MF | CMakeFiles/shapes.dir/units.cppm.o.d | -fmodules-ts | -fmodule-mapper=CMakeFiles/shapes.dir/units.cppm.o.modmap | -MD | -fdeps-format=p1689r5 | -x | c++ | -o | CMakeFiles/shapes.dir/units.cppm.o | -c | <src>/units.cppm
-build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -std=c++20 | -MD | -MT | CMakeFiles/shapes.dir/shapes.cppm.o | -MF | CMakeFiles/shapes.dir/shapes.cppm.o.d | -fmodules-ts | -fmodule-mapper=CMakeFiles/shapes.dir/shapes.cppm.o.modmap | -MD | -fdeps-format=p1689r5 | -x | c++ | -o | CMakeFiles/shapes.dir/shapes.cppm.o | -c | <src>/shapes.cppm
-build:6,<cmake-bin>/cmake | -E | rm | -f | libshapes.a
-build:7,<ar> | qc | libshapes.a | CMakeFiles/shapes.dir/units.cppm.o | CMakeFiles/shapes.dir/shapes.cppm.o
-build:8,<ranlib> | libshapes.a
-build:9,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -std=c++20 | -MD | -MT | CMakeFiles/app.dir/main.cpp.o | -MF | CMakeFiles/app.dir/main.cpp.o.d | -fmodules-ts | -fmodule-mapper=CMakeFiles/app.dir/main.cpp.o.modmap | -MD | -fdeps-format=p1689r5 | -x | c++ | -o | CMakeFiles/app.dir/main.cpp.o | -c | <src>/main.cpp
-build:10,"<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.cpp.o | -o | app | libshapes.a"
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:app::@<hash>:source:main.cpp,compile,app,executed,build:3 build:9

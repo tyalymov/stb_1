@@ -36,18 +36,6 @@ build,build:4,link,tool1,,,build:tool1,0,"<python> -S <launcher> <tmp>/sleep.jso
 build,build:5,compile,tool2,,source:tool2.c,build:CMakeFiles/tool2.dir/tool2.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/tool2.dir/tool2.c.o -MF CMakeFiles/tool2.dir/tool2.c.o.d -o CMakeFiles/tool2.dir/tool2.c.o -c <src>/tool2.c
 build,build:6,link,tool2,,,build:tool2,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/tool2.dir/link.d CMakeFiles/tool2.dir/tool2.c.o CMakeFiles/common.dir/util.c.o CMakeFiles/common.dir/log.c.o -o tool2"
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/common.dir/util.c.o | -MF | CMakeFiles/common.dir/util.c.o.d | -o | CMakeFiles/common.dir/util.c.o | -c | <src>/util.c
-build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/common.dir/log.c.o | -MF | CMakeFiles/common.dir/log.c.o.d | -o | CMakeFiles/common.dir/log.c.o | -c | <src>/log.c
-build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/tool1.dir/tool1.c.o | -MF | CMakeFiles/tool1.dir/tool1.c.o.d | -o | CMakeFiles/tool1.dir/tool1.c.o | -c | <src>/tool1.c
-build:4,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/tool1.dir/link.d | CMakeFiles/tool1.dir/tool1.c.o | CMakeFiles/common.dir/util.c.o | CMakeFiles/common.dir/log.c.o | -o | tool1"
-build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/tool2.dir/tool2.c.o | -MF | CMakeFiles/tool2.dir/tool2.c.o.d | -o | CMakeFiles/tool2.dir/tool2.c.o | -c | <src>/tool2.c
-build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/tool2.dir/link.d | CMakeFiles/tool2.dir/tool2.c.o | CMakeFiles/common.dir/util.c.o | CMakeFiles/common.dir/log.c.o | -o | tool2"
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:common::@<hash>:source:log.c,compile,common,executed,build:2

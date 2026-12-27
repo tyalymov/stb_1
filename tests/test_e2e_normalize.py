@@ -42,7 +42,6 @@ def test_paths_become_placeholders_at_path_boundaries(text: str, expected: str) 
     ],
 )
 def test_text_places_paths_after_an_option_anywhere_in_a_line(text: str, expected: str) -> None:
-    """A query joins the words of a command line, so an option is not always at the start."""
     assert normalize_text(text, PATHS) == expected
 
 

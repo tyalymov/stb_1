@@ -6,7 +6,6 @@ reads them back.
 
 from __future__ import annotations
 
-import shlex
 from pathlib import Path, PurePosixPath
 
 from longpole.errors import SnippetFormatError, StoreFormatError
@@ -60,27 +59,16 @@ def read_show_only(path: Path) -> bool:
 
 def command_from_snippet(
     snippet: Json, *, id: str, session: SessionKind, roots: PathRoots
-) -> tuple[Command, tuple[str, ...]]:
+) -> Command:
     """Pure: no I/O, and no join with the target graph, so ``target`` stays the snippet's name.
 
-    The command line is kept as CMake wrote it, and split into words for display only: CMake
-    does not shell-quote it, so the split is a guess and a line that cannot be split stays one
-    word and raises a warning. Outputs are relative to the working directory and come with
-    their sizes. Fields without a slot in :class:`~longpole.run.Command` are kept verbatim in
-    ``extra``.
+    Outputs are relative to the working directory and come with their sizes. Fields without a
+    slot in :class:`~longpole.run.Command` are kept verbatim in ``extra``.
     """
     try:
         fields = Fields(snippet)
-        warnings: list[str] = []
         role = fields.string("role")
         line = fields.optional_string("command")
-        argv: tuple[str, ...] | None = None
-        if line is not None and role != "build":
-            try:
-                argv = tuple(shlex.split(line))
-            except ValueError:
-                argv = (line,)
-                warnings.append(f"{id}: the command line cannot be split into words, kept as one")
         working_dir = fields.string("workingDir")
         if not working_dir.startswith("/"):
             raise ValueError(f"working directory {working_dir!r} is not an absolute path")
@@ -90,12 +78,11 @@ def command_from_snippet(
         source = fields.optional_string("source")
         metrics = fields.optional_object("processMetrics")
         load = fields.optional_object("dynamicSystemInformation")
-        command = Command(
+        return Command(
             id=id,
             session=session,
             role=role,
             command_line=line if role != "build" else None,
-            argv=argv,
             working_dir=roots.rooted(working_dir),
             result=fields.optional_int("result"),
             start_ms=fields.integer("timeStart"),
@@ -117,7 +104,6 @@ def command_from_snippet(
                 if key not in MAPPED_FIELDS and key != "version"
             },
         )
-        return command, tuple(warnings)
     except (FieldError, ValueError) as exc:
         raise SnippetFormatError(f"snippet {id}: {exc}") from exc
 

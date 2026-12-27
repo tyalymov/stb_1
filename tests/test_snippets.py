@@ -18,7 +18,6 @@ from longpole.model import HostLoad, ProcessMetrics
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Command, Output
 from tests.conftest import BuiltChain
-from tests.support.text import normalize
 
 
 def _compile_snippet(minor: int = 0, **overrides: object) -> Json:
@@ -68,21 +67,19 @@ def test_a_missing_or_mistyped_snippet_is_an_error_when_asking_show_only(tmp_pat
 ROOTS = PathRoots.of(build_dir="/build", source_dir="/src")
 
 
-def _command(snippet: Json) -> tuple[Command, tuple[str, ...]]:
+def _command(snippet: Json) -> Command:
     return command_from_snippet(snippet, id="build:3", session="build", roots=ROOTS)
 
 
 def test_a_snippet_becomes_a_command_with_rooted_paths_and_sized_outputs() -> None:
     """Outputs are relative to the working dir; the source is absolute and rooted."""
-    command, warnings = _command(
+    command = _command(
         _compile_snippet(source="/src/lib/a.c", outputs=["CMakeFiles/a.o"], outputSizes=[7])
     )
-    assert warnings == ()
     assert command.id == "build:3"
     assert command.session == "build"
     assert command.role == "compile"
     assert command.command_line == "cc -c /src/a.c -o a.o"
-    assert command.argv == ("cc", "-c", "/src/a.c", "-o", "a.o")
     assert command.working_dir == RootedPath(root="build", path=".")
     assert command.source == RootedPath(root="source", path="lib/a.c")
     assert command.outputs == (
@@ -94,25 +91,8 @@ def test_a_snippet_becomes_a_command_with_rooted_paths_and_sized_outputs() -> No
 
 def test_an_empty_config_is_none() -> None:
     """Single-config generators write an empty string; the run says no configuration."""
-    assert _command(_compile_snippet(config=""))[0].config is None
-    assert _command(_compile_snippet(config="Debug"))[0].config == "Debug"
-
-
-def test_the_command_line_is_split_and_a_broken_one_stays_whole_with_a_warning() -> None:
-    """An unbalanced quote cannot be split; the line is kept as one word."""
-    command, _ = _command(_compile_snippet(command="cc -DNAME='a b' x.c"))
-    assert command.argv == ("cc", "-DNAME=a b", "x.c")
-    broken, warnings = _command(_compile_snippet(command="cc -DNAME='a b"))
-    assert broken.argv == ("cc -DNAME='a b",)
-    (warning,) = warnings
-    assert "build:3: the command line cannot be split" in normalize(warning)
-
-
-def test_a_build_snippet_has_no_argv() -> None:
-    """CMake records no command line for the plain ``build`` role."""
-    snippet = _compile_snippet(role="build")
-    del snippet["command"]
-    assert _command(snippet)[0].argv is None
+    assert _command(_compile_snippet(config="")).config is None
+    assert _command(_compile_snippet(config="Debug")).config == "Debug"
 
 
 def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
@@ -120,7 +100,7 @@ def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
     snippet = _compile_snippet(
         minor=1, stdout="out", stderr="", traceFile="compile-trace/a.json", futureField=[1]
     )
-    command, _ = _command(snippet)
+    command = _command(snippet)
     assert command.extra == {
         "stdout": "out",
         "stderr": "",
@@ -134,7 +114,7 @@ def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
 
 def test_metrics_and_host_load_are_mapped() -> None:
     """Data 1.1 and 1.2 extras land in their own fields, and are None otherwise."""
-    command, _ = _command(
+    command = _command(
         _compile_snippet(
             minor=2,
             processMetrics={"maxRSS": 5, "userTime": 6, "systemTime": 7},
@@ -153,7 +133,7 @@ def test_metrics_and_host_load_are_mapped() -> None:
         load_average_before=0.5,
         load_average_after=0.25,
     )
-    plain, _ = _command(_compile_snippet())
+    plain = _command(_compile_snippet())
     assert plain.metrics is None
     assert plain.host_load is None
 
@@ -176,14 +156,14 @@ def test_a_snippet_that_does_not_fit_is_a_format_error(overrides: Json) -> None:
 
 def test_null_metrics_and_result_are_none() -> None:
     """CMake writes ``null`` where it could not measure; that is not an error."""
-    command, _ = _command(_compile_snippet(minor=2, processMetrics=None, result=None))
+    command = _command(_compile_snippet(minor=2, processMetrics=None, result=None))
     assert command.metrics is None
     assert command.result is None
 
 
 def test_a_null_load_average_is_none() -> None:
     """CMake writes ``null`` when the load average is not above zero, as on an idle host."""
-    command, _ = _command(
+    command = _command(
         _compile_snippet(
             minor=2,
             dynamicSystemInformation={
@@ -203,20 +183,15 @@ def test_a_null_load_average_is_none() -> None:
 
 
 def test_the_command_line_is_kept_as_cmake_wrote_it() -> None:
-    """CMake does not shell-quote the line, so the raw text is the fact and argv a guess."""
+    """CMake does not shell-quote the line, so its quotes and backslashes stay."""
     line = r"""/usr/bin/cc -DBS=a\b "-DNAME="a b"" -DS='x' -c "/tmp/x/src dir/u v.c" """.strip()
-    command, _ = _command(_compile_snippet(command=line))
-    # Spaces split arguments, so the line is compared byte for byte.
-    assert command.command_line == line
-    assert command.argv is not None
-    assert command.argv[0] == "/usr/bin/cc"
+    assert _command(_compile_snippet(command=line)).command_line == line
 
 
 def test_a_build_snippet_has_no_command_line() -> None:
     """The ``build`` role is recorded without a command."""
-    command, _ = _command({**_compile_snippet(), "role": "build", "command": None})
+    command = _command({**_compile_snippet(), "role": "build", "command": None})
     assert command.command_line is None
-    assert command.argv is None
 
 
 @pytest.mark.cmake
@@ -232,10 +207,7 @@ def test_real_build_snippets_become_commands_without_losing_a_field(
     commands: list[Command] = []
     for number, document in enumerate(capture.snippets):
         assert document["version"] == {"major": 1, "minor": expected_minor}
-        command, warnings = command_from_snippet(
-            document, id=f"build:{number}", session="build", roots=roots
-        )
-        assert warnings == ()
+        command = command_from_snippet(document, id=f"build:{number}", session="build", roots=roots)
         assert "version" not in command.extra
         assert set(document) <= MAPPED_FIELDS | set(command.extra) | {"version"}
         commands.append(command)
@@ -250,5 +222,3 @@ def test_real_build_snippets_become_commands_without_losing_a_field(
         assert command.source.root == "build"
         assert command.outputs[0].path.root == "build"
         assert command.outputs[0].size > 0
-        assert command.argv is not None
-        assert command.argv[0].endswith("cc")

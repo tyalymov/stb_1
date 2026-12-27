@@ -115,7 +115,6 @@ sessions                 one per stored operation: configure, build, test, insta
 commands                 one per instrumentation snippet
   session_id --> sessions, action_id --> actions
   working_dir_path_id, source_path_id --> paths
-  command_args             the command line split into words, for display
   command_outputs          the files it wrote, with their sizes (path_id --> paths)
   command_metrics          its resource usage
   command_host_load        the memory and load of the machine around it
@@ -240,7 +239,6 @@ The facts hold what CMake recorded and nothing derived from it.
 | `sessions` | One stored operation, at most one of each kind. `start_ms` and `duration_ms` span its commands. |
 | `session_labels` | One label the operation was stored with, such as `sha:<commit>`. |
 | `commands` | One command CMake launched and timed, from one instrumentation snippet. Its `key` is `<session kind>:<n>`, with n counting the commands of the session in start order. Its `command_line` is the line as CMake wrote it, and `stdout` and `stderr` hold what it printed when CMake kept it, so a client can see why a command failed. Its `action_id` names its action, and is `NULL` for a wrapper such as `cmakeBuild`. |
-| `command_args` | One word of the command line. The split is a guess for display, because CMake does not quote the line. |
 | `command_outputs` | One file a command wrote, with its size when the command ended. |
 | `command_metrics` | The resource usage of a command's child processes: peak memory and CPU time. |
 | `command_host_load` | The memory and load average of the whole machine before and after a command. |
@@ -314,7 +312,7 @@ SQL can, and the writers of the report hold the rest.
    `UNIQUE` holds the keys.
 3. No lists and no JSON inside a column. Each list is a table with a
    `position` column that counts from 0. Such lists are the words of a
-   command line, labels, the frames of a backtrace and the facts of an edge.
+   test command, labels, the frames of a backtrace and the facts of an edge.
    A `UNIQUE` constraint on the owner and the position keeps the order
    unambiguous. Three columns hold JSON on purpose. `ext.data` holds what a
    plugin keeps, in its own shape. The writer serializes it from an object,

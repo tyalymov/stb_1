@@ -34,7 +34,6 @@ FACT_TABLES = (
     "sessions",
     "session_labels",
     "commands",
-    "command_args",
     "command_outputs",
     "command_metrics",
     "command_host_load",
@@ -67,8 +66,8 @@ OTHER_HOST = SystemInfo(
 def _rich_run() -> Run:
     """The sample chain run with every optional fact set somewhere.
 
-    The compile ``build:2`` has words, metrics, host load and snippet fields of
-    every sort; target ``a`` has labels, a source and a backtrace; the test has a
+    The compile ``build:2`` has metrics, host load and snippet fields of every
+    sort; target ``a`` has labels, a source and a backtrace; the test has a
     command and properties; the build session has labels and a capture warning,
     the test session another host; the run has a warning of its own.
     """
@@ -76,7 +75,6 @@ def _rich_run() -> Run:
     commands = tuple(
         replace(
             c,
-            argv=("cc", "-c", "gen_a.c"),
             metrics=ProcessMetrics(max_rss_kib=27216, user_time_us=10889, system_time_us=9964),
             host_load=HostLoad(
                 memory_used_before_kib=27907856.0,

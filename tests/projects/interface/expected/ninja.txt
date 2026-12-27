@@ -36,18 +36,6 @@ build,build:4,link,deep,,,build:libdeep.a,0,<ranlib> libdeep.a
 build,build:5,compile,app,,source:app.c,build:CMakeFiles/app.dir/app.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/app.c.o -MF CMakeFiles/app.dir/app.c.o.d -o CMakeFiles/app.dir/app.c.o -c <src>/app.c
 build,build:6,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/app.c.o -o app libdeep.a"
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/deep.dir/deep.c.o | -MF | CMakeFiles/deep.dir/deep.c.o.d | -o | CMakeFiles/deep.dir/deep.c.o | -c | <src>/deep.c
-build:2,<cmake-bin>/cmake | -E | rm | -f | libdeep.a
-build:3,<ar> | qc | libdeep.a | CMakeFiles/deep.dir/deep.c.o
-build:4,<ranlib> | libdeep.a
-build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/app.c.o | -MF | CMakeFiles/app.dir/app.c.o.d | -o | CMakeFiles/app.dir/app.c.o | -c | <src>/app.c
-build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/app.c.o | -o | app | libdeep.a"
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:app::@<hash>:source:app.c,compile,app,executed,build:5

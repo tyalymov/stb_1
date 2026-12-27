@@ -40,21 +40,6 @@ build,build:7,custom,,,,build:gen_c.c,0,<cmake-bin>/cmake -DSLEEP=0.2 -DINPUT=<s
 build,build:8,compile,c,,build:gen_c.c,build:CMakeFiles/c.dir/gen_c.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/c.dir/gen_c.c.o -MF CMakeFiles/c.dir/gen_c.c.o.d -o CMakeFiles/c.dir/gen_c.c.o -c <build>/gen_c.c
 build,build:9,link,c,,,build:c,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/c.dir/link.d CMakeFiles/c.dir/gen_c.c.o -o c -Wl,-rpath,<build>: libb.so liba.so"
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<cmake-bin>/cmake | -DSLEEP=0.6 | -DINPUT=<src>/a.c.in | -DOUTPUT=<build>/gen_a.c | -P | <src>/generate.cmake
-build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Da_EXPORTS | -fPIC | -MD | -MT | CMakeFiles/a.dir/gen_a.c.o | -MF | CMakeFiles/a.dir/gen_a.c.o.d | -o | CMakeFiles/a.dir/gen_a.c.o | -c | <build>/gen_a.c
-build:3,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -fPIC | -shared | -Wl,--dependency-file=CMakeFiles/a.dir/link.d | -Wl,-soname,liba.so | -o | liba.so | CMakeFiles/a.dir/gen_a.c.o"
-build:4,<cmake-bin>/cmake | -DSLEEP=0.3 | -DINPUT=<src>/b.c.in | -DOUTPUT=<build>/gen_b.c | -P | <src>/generate.cmake
-build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Db_EXPORTS | -fPIC | -MD | -MT | CMakeFiles/b.dir/gen_b.c.o | -MF | CMakeFiles/b.dir/gen_b.c.o.d | -o | CMakeFiles/b.dir/gen_b.c.o | -c | <build>/gen_b.c
-build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -fPIC | -shared | -Wl,--dependency-file=CMakeFiles/b.dir/link.d | -Wl,-soname,libb.so | -o | libb.so | CMakeFiles/b.dir/gen_b.c.o | -Wl,-rpath,<build> | liba.so"
-build:7,<cmake-bin>/cmake | -DSLEEP=0.2 | -DINPUT=<src>/c.c.in | -DOUTPUT=<build>/gen_c.c | -P | <src>/generate.cmake
-build:8,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/c.dir/gen_c.c.o | -MF | CMakeFiles/c.dir/gen_c.c.o.d | -o | CMakeFiles/c.dir/gen_c.c.o | -c | <build>/gen_c.c
-build:9,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/c.dir/link.d | CMakeFiles/c.dir/gen_c.c.o | -o | c | -Wl,-rpath,<build>: | libb.so | liba.so"
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:a::@<hash>:build:gen_a.c,compile,a,executed,build:2

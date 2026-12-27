@@ -69,7 +69,6 @@ _TABLES: Final = (
     "test_args",
     "test_properties",
     "commands",
-    "command_args",
     "command_outputs",
     "command_metrics",
     "command_host_load",
@@ -250,8 +249,6 @@ class _Tables:
             stdout=columns.get("stdout"),
             stderr=columns.get("stderr"),
         )
-        for position, arg in enumerate(command.argv or ()):
-            self.add("command_args", command_id=command_id, position=position, arg=arg)
         for position, output in enumerate(command.outputs):
             self.add(
                 "command_outputs",

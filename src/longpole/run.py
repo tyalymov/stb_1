@@ -114,9 +114,6 @@ class Command:
     # inner quotes are not escaped), so this string is the fact and cannot always be
     # split back into words.
     command_line: str | None
-    # A best-effort split of ``command_line``, for display. It can be wrong for
-    # arguments with quotes or backslashes, so nothing may be derived from it.
-    argv: tuple[str, ...] | None
     working_dir: RootedPath
     # The exit code. None when CMake could not tell.
     result: int | None

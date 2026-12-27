@@ -40,17 +40,6 @@ test,test:0,ctest,,,,,0,<cmake-bin>/ctest --test-dir <build> --parallel 1
 test,test:1,test,,hello_runs,,,0,<build>/hello 
 install,install:0,cmakeInstall,,,,,0,<cmake-bin>/cmake --install <build> --prefix <prefix>
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DINSTALL_SLEEP=0.3
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Ninja | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DINSTALL_SLEEP=0.3
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/hello.dir/hello.c.o | -MF | CMakeFiles/hello.dir/hello.c.o.d | -o | CMakeFiles/hello.dir/hello.c.o | -c | <src>/hello.c
-build:2,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/hello.dir/link.d | CMakeFiles/hello.dir/hello.c.o | -o | hello"
-test:0,<cmake-bin>/ctest | --test-dir | <build> | --parallel | 1
-test:1,<build>/hello
-install:0,<cmake-bin>/cmake | --install | <build> | --prefix | <prefix>
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:hello::@<hash>:source:hello.c,compile,hello,executed,build:1

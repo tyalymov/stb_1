@@ -342,7 +342,6 @@ def facts(conn: database.Connection) -> database.Connection:
                               language, config, stdout)
             VALUES ('build:0', 1, 'compile', 'cc -c a.c', 1, 0, 1796083201000, 300, 'app', 2,
                     'C', 'Debug', '');
-        INSERT INTO command_args (command_id, position, arg) VALUES (1, 0, 'cc'), (1, 1, '-c');
         INSERT INTO command_outputs (command_id, position, path_id, size_bytes)
             VALUES (1, 0, 3, 1024);
         INSERT INTO command_metrics VALUES (1, 2048, 250000, 30000);
@@ -615,7 +614,6 @@ NUMBERS = [
         ("command_metrics", "max_rss_kib", "INTEGER", 0),
         ("hosts", "logical_cpus", "INTEGER", 1),
         ("frames", "line", "INTEGER", 1),
-        ("command_args", "position", "INTEGER", 0),
         ("plugins", "elapsed_ms", "INTEGER", 0),
         ("command_host_load", "memory_used_before_kib", "REAL", 0),
         ("command_host_load", "memory_used_after_kib", "REAL", 0),

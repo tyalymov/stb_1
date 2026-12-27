@@ -21,7 +21,6 @@
 --   commands                 one per instrumentation snippet
 --     session_id --> sessions, action_id --> actions
 --     working_dir_path_id, source_path_id --> paths
---     command_args             the command line split into words, for display
 --     command_outputs          the files it wrote, with their sizes (path_id --> paths)
 --     command_metrics          its resource usage
 --     command_host_load        the memory and load of the machine around it
@@ -549,16 +548,6 @@ CREATE TABLE commands (
     stdout TEXT, -- what the command printed, when CMake kept it
     stderr TEXT,
     action_id INTEGER REFERENCES actions (node_id) -- the action of the graph it belongs to; NULL for a wrapper such as cmakeBuild
-);
-
-CREATE TABLE command_args (
-    -- The command line split into words. The split is a guess for display: CMake does not
-    -- quote the line, so read command_line for facts. A command without a line has no rows.
-    id INTEGER PRIMARY KEY,
-    command_id INTEGER NOT NULL REFERENCES commands (id),
-    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
-    arg TEXT NOT NULL,
-    UNIQUE (command_id, position)
 );
 
 CREATE TABLE command_outputs (

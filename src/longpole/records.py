@@ -148,12 +148,11 @@ def _session(
     commands: list[Command] = []
     for position, (path, document) in enumerate(documents):
         try:
-            command, found = snippets.command_from_snippet(
+            command = snippets.command_from_snippet(
                 document, id=f"{kind}:{position}", session=kind, roots=roots
             )
         except SnippetFormatError as exc:
             raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
-        warnings.extend(found)
         name = command.extra.get("traceFile")
         if isinstance(name, str):
             trace = operation.path / name

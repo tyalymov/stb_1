@@ -34,16 +34,6 @@ build,build:2,compile,app,,source:b.cpp,build:CMakeFiles/app.dir/b.cpp.o,0,<pyth
 build,build:3,compile,app,,source:c.cpp,build:CMakeFiles/app.dir/c.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -I<src>/include -ftime-trace -ftime-trace-granularity=0 -MD -MT CMakeFiles/app.dir/c.cpp.o -MF CMakeFiles/app.dir/c.cpp.o.d -o CMakeFiles/app.dir/c.cpp.o -c <src>/c.cpp
 build,build:4,link,app,,,build:app,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Xlinker --dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/a.cpp.o CMakeFiles/app.dir/b.cpp.o CMakeFiles/app.dir/c.cpp.o -o app
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -I<src>/include | -ftime-trace | -ftime-trace-granularity=0 | -MD | -MT | CMakeFiles/app.dir/a.cpp.o | -MF | CMakeFiles/app.dir/a.cpp.o.d | -o | CMakeFiles/app.dir/a.cpp.o | -c | <src>/a.cpp
-build:2,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -I<src>/include | -ftime-trace | -ftime-trace-granularity=0 | -MD | -MT | CMakeFiles/app.dir/b.cpp.o | -MF | CMakeFiles/app.dir/b.cpp.o.d | -o | CMakeFiles/app.dir/b.cpp.o | -c | <src>/b.cpp
-build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -I<src>/include | -ftime-trace | -ftime-trace-granularity=0 | -MD | -MT | CMakeFiles/app.dir/c.cpp.o | -MF | CMakeFiles/app.dir/c.cpp.o.d | -o | CMakeFiles/app.dir/c.cpp.o | -c | <src>/c.cpp
-build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Xlinker | --dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/a.cpp.o | CMakeFiles/app.dir/b.cpp.o | CMakeFiles/app.dir/c.cpp.o | -o | app
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:app::@<hash>:source:a.cpp,compile,app,executed,build:1

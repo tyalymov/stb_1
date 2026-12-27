@@ -35,16 +35,6 @@ build,build:2,custom,,,,build:hdr.h,0,<cmake-bin>/cmake -E copy <src>/hdr.h.in <
 build,build:3,compile,uses_hdr,,source:main.c,build:CMakeFiles/uses_hdr.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -I<build> -ftime-trace -ftime-trace-granularity=0 -MD -MT CMakeFiles/uses_hdr.dir/main.c.o -MF CMakeFiles/uses_hdr.dir/main.c.o.d -o CMakeFiles/uses_hdr.dir/main.c.o -c <src>/main.c
 build,build:4,link,uses_hdr,,,build:uses_hdr,0,<python> -S <launcher> <tmp>/sleep.json <cc> -ftime-trace -ftime-trace-granularity=0 -Xlinker --dependency-file=CMakeFiles/uses_hdr.dir/link.d CMakeFiles/uses_hdr.dir/main.c.o -o uses_hdr
 
--- command_args
-key,args
-configure:0,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_FLAGS=-ftime-trace -ftime-trace-granularity=0
-configure:1,<cmake-bin>/cmake | -S | <src> | -B | <build> | -G | Unix Makefiles | -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> | -DLONGPOLE_STORE=<store> | -DLONGPOLE_EXECUTABLE=<longpole> | -DCMAKE_C_COMPILER=<cc> | -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_COMPILER=<cxx> | -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json | -DCMAKE_C_FLAGS=-ftime-trace -ftime-trace-granularity=0
-build:0,<cmake-bin>/cmake | --build | <build> | --parallel | 1
-build:1,<cmake-bin>/cmake | -E | sleep | 0.3
-build:2,<cmake-bin>/cmake | -E | copy | <src>/hdr.h.in | <build>/hdr.h
-build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -I<build> | -ftime-trace | -ftime-trace-granularity=0 | -MD | -MT | CMakeFiles/uses_hdr.dir/main.c.o | -MF | CMakeFiles/uses_hdr.dir/main.c.o.d | -o | CMakeFiles/uses_hdr.dir/main.c.o | -c | <src>/main.c
-build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -ftime-trace | -ftime-trace-granularity=0 | -Xlinker | --dependency-file=CMakeFiles/uses_hdr.dir/link.d | CMakeFiles/uses_hdr.dir/main.c.o | -o | uses_hdr
-
 -- actions
 session,key,kind,targets,outcome,commands
 build,compile:uses_hdr::@<hash>:source:main.c,compile,uses_hdr,executed,build:3
