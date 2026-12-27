@@ -97,7 +97,8 @@ def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path
     )
     run = _records(store)
     assert [s.operation for s in run.sessions] == [newer["configure"], newer["build"]]
-    assert run.header.build_dir == str((tmp_path / "b" / "build").resolve())
+    assert run.header.tree is not None
+    assert run.header.tree.build_dir == str((tmp_path / "b" / "build").resolve())
 
 
 def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
@@ -127,7 +128,7 @@ def test_a_store_without_a_build_gives_an_empty_run_with_a_warning(tmp_path: Pat
     store = tmp_path / "store"
     run = _records(Store(store))
     assert run.sessions == ()
-    assert (run.header.build, run.header.build_dir) == (None, None)
+    assert (run.header.build, run.header.tree) == (None, None)
     (warning,) = run.warnings
     assert f"no build recorded in {store}" in normalize(warning)
 
@@ -193,7 +194,8 @@ def test_source_dir_comes_from_the_configure_reply(tmp_path: Path) -> None:
     _pass(tmp_path)
     run = _records(Store(tmp_path / "store"))
     source = str(tmp_path.resolve())
-    assert run.header.build_dir == f"{source}/build"
+    assert run.header.tree is not None
+    assert run.header.tree.build_dir == f"{source}/build"
     assert run.header.source_dir == source
     assert run.roots.source == (source,)
     assert f"{source}/build" in run.roots.build

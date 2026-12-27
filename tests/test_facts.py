@@ -360,7 +360,8 @@ def test_the_build_of_a_stored_pass_heads_the_report(tmp_path: Path, store_run: 
             conn, "SELECT spelling FROM root_spellings WHERE root = 'build' AND position = 0"
         )
     assert meta == [(store_run.header.build, store_run.header.key, "4.5.0", "Ninja")]
-    assert build == [(store_run.header.build_dir,)]
+    assert store_run.header.tree is not None
+    assert build == [(store_run.header.tree.build_dir,)]
 
 
 def test_targets_keep_their_lists_and_backtraces(tmp_path: Path) -> None:

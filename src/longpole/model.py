@@ -140,8 +140,3 @@ class BuildHeader:
     key: str | None
     tree: Tree | None
     source_dir: str | None
-
-    @property
-    def build_dir(self) -> str | None:
-        """The build tree, or ``None`` when unknown."""
-        return self.tree.build_dir if self.tree is not None else None

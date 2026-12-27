@@ -162,9 +162,10 @@ class _Tables:
         A root whose resolved path the header does not know gets no rows, since a
         client could not tell which spelling to join a path to.
         """
+        tree = run.header.tree
         trees = (
             ("source", run.header.source_dir, run.roots.source),
-            ("build", run.header.build_dir, run.roots.build),
+            ("build", tree.build_dir if tree is not None else None, run.roots.build),
         )
         for root, resolved, spellings in trees:
             if resolved is not None:
