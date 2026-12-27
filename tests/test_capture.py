@@ -461,7 +461,6 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
     manifest = json.loads((stored_configure.path / "manifest.json").read_text())
     assert manifest == {
         "format_version": 1,
-        "tool_version": manifest["tool_version"],
         "hook": "postGenerate",
         "labels": ["ci"],
         "host": manifest["host"],

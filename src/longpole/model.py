@@ -112,7 +112,6 @@ class Manifest:
 
     Attributes:
         format_version: Store layout version, :data:`STORE_FORMAT_VERSION`.
-        tool_version: longpole version that stored the operation.
         hook: Hook whose index delivered the operation: ``postCMakeBuild``,
             ``postCTest`` and so on. A plain ``ninja`` run has no hook of its own
             and arrives with the next one of any kind.
@@ -124,7 +123,6 @@ class Manifest:
     """
 
     format_version: int = STORE_FORMAT_VERSION
-    tool_version: str
     hook: str
     labels: tuple[str, ...] = ()
     host: dict[str, object] | None = None

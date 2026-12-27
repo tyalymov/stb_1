@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from longpole import __version__
 from longpole.cmake import fileapi, tooling
 from longpole.cmake.snippets import inside_data_dir
 from longpole.errors import CMakeToolError, IndexFormatError
@@ -398,7 +397,6 @@ def _store_operation(
         if operation is listed:
             notes.extend(_list_tests(cache.ctest_command, index.build_dir, staging))
         return Manifest(
-            tool_version=__version__,
             hook=index.hook,
             labels=labels,
             host=index.host,

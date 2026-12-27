@@ -51,7 +51,7 @@ def _write(
         if show_only:
             snippet["showOnly"] = True
         (staging / f"{kind}-1.json").write_text(json.dumps(snippet), encoding="utf-8")
-        return Manifest(tool_version="test", hook="manual", labels=labels)
+        return Manifest(hook="manual", labels=labels)
 
     name = None if kind == "configure" else operation_name(start_ms)
     return store.write_operation(key, kind, name, fill)
@@ -65,7 +65,7 @@ def test_an_operation_is_written_whole_with_its_manifest_last(tmp_path: Path) ->
     assert build.path == store.root / KEY_A / "build" / operation_name(START)
     assert sorted(path.name for path in build.path.iterdir()) == ["build-1.json", "manifest.json"]
     assert [path.name for path in build.snippet_paths()] == ["build-1.json"]
-    assert store.manifest(build) == Manifest(tool_version="test", hook="manual", labels=("ci",))
+    assert store.manifest(build) == Manifest(hook="manual", labels=("ci",))
     assert sorted(path.name for path in (store.root / KEY_A).iterdir()) == ["build"]
 
 

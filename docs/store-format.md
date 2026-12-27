@@ -128,7 +128,6 @@ One per operation, written last.
 | Field | Type | Meaning |
 |-------|------|---------|
 | `format_version` | integer | `1` for this layout. A reader refuses any other number. |
-| `tool_version` | string | longpole version that stored the operation. |
 | `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`, ...). A plain `ninja` build arrives with the next hook. |
 | `labels` | array of strings | What `LONGPOLE_LABELS` gave the callback. |
 | `host` | object or null | The index's `staticSystemInformation` as CMake wrote it: OS, host name, processor, `numberOfLogicalCPU`, memory. |
