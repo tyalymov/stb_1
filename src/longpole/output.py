@@ -4,11 +4,9 @@ Standard output carries results: tables, JSON, paths. Tests and pipes parse
 it, so nothing else may end up there. Messages go through :mod:`logging`,
 which ``longpole.cli`` configures.
 
-The rows of a query go to :func:`rows`.
-
-It looks up the stream when called rather than at import time, so output lands
-in whatever ``sys.stdout`` is at that moment; pytest's ``capsys`` swaps it per
-test.
+The stream is looked up when a function is called, not at import time, so output
+lands in whatever ``sys.stdout`` is at that moment; pytest's ``capsys`` swaps it
+per test.
 """
 
 from __future__ import annotations
