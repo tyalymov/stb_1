@@ -79,55 +79,32 @@ class CaseError(Exception):
 
 @dataclass(frozen=True, kw_only=True)
 class Query:
-    """One question a combination asks its ``report.db``.
+    """One question a combination asks its ``report.db``."""
 
-    Attributes:
-        name: Heads the answer in the expected file, as ``-- <name>``.
-        sql: One statement that only reads.
-    """
-
-    name: str
-    sql: str
+    name: str  # heads the answer in the expected file, as ``-- <name>``
+    sql: str  # one statement that only reads
 
 
 @dataclass(frozen=True, kw_only=True)
 class Combination:
-    """One run of one project: the tools, the steps, and where its expected outputs are.
-
-    Attributes:
-        project: Name of the project directory.
-        directory: The project directory.
-        cmake: CMake version, such as ``4.4.5``; the tool is ``cmake-4.4.5``.
-        generator: CMake generator name, such as ``Unix Makefiles``.
-        compiler: Compiler tool name, such as ``gcc-14``; ``None`` for a project
-            that compiles nothing.
-        label: Tells apart runs with the same axes; ``None`` when not needed.
-        steps: What the test does, in order.
-        fails: The steps that must exit non-zero; the others must succeed.
-        configure: Extra arguments for the configure step.
-        build: Extra arguments for the build step.
-        launcher: A compiler launcher found on ``PATH``, such as ``ccache``,
-            that runs the compiles after the sleeping launcher; ``None`` for none.
-        plugins: The ``--plugin`` value of ``longpole report``; empty for none.
-        sleep: Milliseconds the launcher sleeps per output file name.
-        queries: What the run asks ``report.db``, in order; never empty.
-        expected: Expected normalized answers to the queries.
-    """
+    """One run of one project: the tools, the steps, and where its expected outputs are."""
 
     project: str
     directory: Path
-    cmake: str
+    cmake: str  # a version such as ``4.4.5``; the tool is ``cmake-4.4.5``
     generator: str
-    compiler: str | None
-    label: str | None
+    compiler: str | None  # such as ``gcc-14``; None for a project that compiles nothing
+    label: str | None  # tells apart runs with the same axes
     steps: tuple[Step, ...]
-    fails: frozenset[Step]
-    configure: tuple[str, ...]
+    fails: frozenset[Step]  # must exit non-zero; the other steps must succeed
+    configure: tuple[str, ...]  # extra arguments, as ``build`` is
     build: tuple[str, ...]
+    # A compiler launcher on ``PATH``, such as ``ccache``, that runs the compiles
+    # after the sleeping launcher.
     launcher: str | None
-    plugins: str
-    sleep: Mapping[str, int]
-    queries: tuple[Query, ...]
+    plugins: str  # the ``--plugin`` value of ``longpole report``; empty for none
+    sleep: Mapping[str, int]  # milliseconds the launcher sleeps per output file name
+    queries: tuple[Query, ...]  # in the order asked; never empty
     expected: Path
 
     @property
@@ -152,11 +129,7 @@ def compiler_id(compiler: str) -> str:
 
 
 def load_cases(projects: Path) -> list[Combination]:
-    """Every combination of every ``<projects>/*/case.toml``, ordered by project.
-
-    Raises:
-        CaseError: A file is invalid, or two combinations share an id.
-    """
+    """Every combination of every ``<projects>/*/case.toml``, ordered by project."""
     combinations = [
         combination
         for path in sorted(projects.glob(f"*/{CASE_FILE}"))
@@ -173,11 +146,7 @@ def load_cases(projects: Path) -> list[Combination]:
 
 
 def load_case(path: Path) -> list[Combination]:
-    """The combinations one ``case.toml`` describes, in the order of its runs.
-
-    Raises:
-        CaseError: The file is not valid TOML or does not follow the format.
-    """
+    """The combinations one ``case.toml`` describes, in the order of its runs."""
     try:
         document = tomllib.loads(path.read_text(encoding="utf-8"))
         return _combinations(path.parent, document)

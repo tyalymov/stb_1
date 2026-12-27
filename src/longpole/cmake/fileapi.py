@@ -27,14 +27,9 @@ from longpole.run import Backtrace, EdgeKind, Frame, Source, Target, TargetEdge,
 
 @dataclass(frozen=True, kw_only=True)
 class Reply:
-    """The parts of a File API reply longpole reads.
+    """The parts of a File API reply longpole reads."""
 
-    Attributes:
-        reply_dir: ``<build>/.cmake/api/v1/reply``; target files are relative to it.
-        codemodel: The ``codemodel`` version 2 object.
-    """
-
-    reply_dir: Path
+    reply_dir: Path  # target files are relative to it
     codemodel: Json
 
 
@@ -49,10 +44,6 @@ def read_reply(reply_dir: Path) -> Reply | None:
     The directory is either the tree's own (:func:`reply_dir`) or a copy of
     it, as a stored configure keeps. A ``codemodel-v2`` entry without
     ``jsonFile`` is CMake's report of an error and counts as no answer.
-
-    Raises:
-        FileApiError: A reply file cannot be read or is not the JSON the File
-            API promises.
     """
     indexes = sorted(reply_dir.glob("index-*.json")) if reply_dir.is_dir() else []
     if not indexes:
@@ -71,9 +62,6 @@ def codemodel_paths(reply: Reply) -> tuple[str, str]:
     """The top source directory and the build directory the codemodel was made for.
 
     Both are absolute, spelled as CMake was given them.
-
-    Raises:
-        FileApiError: The codemodel has no ``paths`` object with both.
     """
     try:
         paths = Fields(reply.codemodel).object("paths")
@@ -126,10 +114,6 @@ def target_graph(
     ``build_dir``. A multi-configuration generator describes every target once
     per configuration; ``configuration`` is read, or else the first one with a
     warning.
-
-    Raises:
-        FileApiError: A target file cannot be read, or it or the codemodel lacks
-            a promised field.
     """
     warnings: list[str] = []
     nodes: list[Target] = []
@@ -167,11 +151,7 @@ def _target(
     build_dir: str,
     labels: Mapping[str, tuple[str, ...]],
 ) -> tuple[Target, tuple[TargetEdge, ...]]:
-    """One target file as a node and the edges that leave it.
-
-    Raises:
-        FieldError: A field is missing or has the wrong type.
-    """
+    """One target file as a node and the edges that leave it."""
     target_id = target.string("id")
     name = target.string("name")
     trace = target.optional_object("backtraceGraph")
@@ -241,11 +221,7 @@ class _BacktraceGraph:
 
 
 def _read_graph(graph: Fields) -> _BacktraceGraph:
-    """Wrap the arrays of a ``backtraceGraph``.
-
-    Raises:
-        FieldError: An array is missing or has the wrong type.
-    """
+    """Wrap the arrays of a ``backtraceGraph``."""
     return _BacktraceGraph(
         nodes=graph.objects("nodes"),
         files=graph.strings("files"),
@@ -260,10 +236,6 @@ def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -
     ``ctest`` listing. The top-level file, which CMake records as a node with
     neither ``command`` nor ``line``, is left out. File paths relative to
     ``base`` (the top source dir) are rooted against it.
-
-    Raises:
-        FieldError: The graph lacks a field, an index points outside it, or the
-            parents form a loop.
     """
     if node is None:
         return ()
@@ -271,11 +243,7 @@ def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -
 
 
 def _walk(graph: _BacktraceGraph, node: int | None, roots: PathRoots, *, base: str) -> Backtrace:
-    """The walk of :func:`backtrace` over a graph that is already wrapped.
-
-    Raises:
-        FieldError: An index points outside the graph, or the parents form a loop.
-    """
+    """The walk of :func:`backtrace` over a graph that is already wrapped."""
     if node is None:
         return ()
     nodes, files, commands = graph.nodes, graph.files, graph.commands

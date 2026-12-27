@@ -54,13 +54,7 @@ def inside_data_dir(path: str) -> bool:
 
 
 def read_show_only(path: Path) -> bool:
-    """Whether a snippet is a ``ctest -N`` listing, which runs no test.
-
-    Raises:
-        FileNotFoundError: ``path`` does not exist.
-        SnippetFormatError: The file is not a JSON object or ``showOnly`` is
-            not a boolean.
-    """
+    """Whether a snippet is a ``ctest -N`` listing, which runs no test."""
     try:
         return Fields(load_object(path)).optional_bool("showOnly") is True
     except FieldError as exc:
@@ -79,11 +73,6 @@ def command_from_snippet(
     raises a warning. Outputs are relative
     to the working directory and come with their sizes. Fields without a slot
     in :class:`~longpole.run.Command` are kept verbatim in ``extra``.
-
-    Raises:
-        SnippetFormatError: A required field is missing, a field has the wrong
-            type, ``outputs`` and ``outputSizes`` differ in length, or the
-            working directory is not an absolute path.
     """
     try:
         fields = Fields(snippet)
@@ -143,9 +132,6 @@ def system_info_from_static(static: Json) -> SystemInfo:
 
     Every value may be ``null`` on a platform CMake cannot query, so nothing
     here is required.
-
-    Raises:
-        StoreFormatError: A field has the wrong type.
     """
     try:
         fields = Fields(static)
@@ -163,11 +149,7 @@ def system_info_from_static(static: Json) -> SystemInfo:
 
 
 def _process_metrics(metrics: Json) -> ProcessMetrics:
-    """Convert a ``processMetrics`` object.
-
-    Raises:
-        FieldError: A field is missing or not an integer.
-    """
+    """Convert a ``processMetrics`` object."""
     fields = Fields(metrics)
     return ProcessMetrics(
         max_rss_kib=fields.integer("maxRSS"),
@@ -180,10 +162,6 @@ def _host_load(load: Json) -> HostLoad:
     """Convert a ``dynamicSystemInformation`` object.
 
     A load average that is absent or ``null`` becomes ``None``.
-
-    Raises:
-        FieldError: A memory field is missing or not a number, or a load
-            average is present and neither a number nor ``null``.
     """
     fields = Fields(load)
     return HostLoad(

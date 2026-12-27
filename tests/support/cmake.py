@@ -85,19 +85,12 @@ Json = dict[str, Any]  # a parsed JSON object; the shape is CMake's, not ours
 
 @dataclass(frozen=True, kw_only=True)
 class InstrumentationQuery:
-    """Contents of one ``.cmake/instrumentation/v1/query/*.json`` file.
-
-    Attributes:
-        hooks: Hook names CMake should trigger indexing on, e.g. ``postCMakeBuild``.
-        callbacks: Command lines to run at each hook; CMake appends the index path.
-        options: Extra data to collect, e.g. ``dynamicSystemInformation``.
-        minor: Requested data minor version; CMake always writes the newest it knows.
-    """
+    """Contents of one ``.cmake/instrumentation/v1/query/*.json`` file."""
 
     hooks: tuple[str, ...] = ()
-    callbacks: tuple[str, ...] = ()
+    callbacks: tuple[str, ...] = ()  # command lines; CMake appends the index path
     options: tuple[str, ...] = ()
-    minor: int = 0
+    minor: int = 0  # the requested data minor version; CMake writes the newest it knows
 
     def to_json(self) -> Json:
         """Render the query in the layout CMake reads."""
@@ -113,19 +106,12 @@ class InstrumentationQuery:
 
 @dataclass(frozen=True, kw_only=True)
 class CapturedIndex:
-    """One index file plus its snippets, as copied aside by the callback stub.
-
-    Attributes:
-        directory: The numbered capture directory the stub created.
-        index: Parsed ``index.json``.
-        snippets: Parsed snippet files, in the order the index lists them.
-        argv: Arguments CMake passed to the callback, last one the index path.
-    """
+    """One index file plus its snippets, as copied aside by the callback stub."""
 
     directory: Path
     index: Json
-    snippets: tuple[Json, ...]
-    argv: tuple[str, ...]
+    snippets: tuple[Json, ...]  # in the order the index lists them
+    argv: tuple[str, ...]  # what CMake passed to the callback, the index path last
 
     @property
     def hook(self) -> str:
@@ -152,13 +138,6 @@ class CMakeProject:
     Every method shells out to CMake and raises ``CalledProcessError`` on a
     non-zero exit, so a failing project build fails the test loudly instead
     of producing confusing empty data.
-
-    Attributes:
-        source_dir: Test project directory containing ``CMakeLists.txt``.
-        build_dir: Build tree; created on first configure.
-        cmake: Path to the ``cmake`` executable to use.
-        generator: CMake generator name, e.g. ``Ninja`` or ``Unix Makefiles``.
-        capture_root: Where the callback stub saves indexes and snippets.
     """
 
     source_dir: Path
@@ -218,11 +197,7 @@ class CMakeProject:
         return sorted(p for p in self.data_dir.iterdir() if p.suffix == ".json")
 
     def configure(self, *extra_args: str) -> subprocess.CompletedProcess[str]:
-        """Capture ``cmake -S <source> -B <build> -G <generator>``.
-
-        Raises:
-            subprocess.CalledProcessError: Configure or generate failed.
-        """
+        """Capture ``cmake -S <source> -B <build> -G <generator>``."""
         return self._run(
             self.cmake,
             "-S",
@@ -235,19 +210,11 @@ class CMakeProject:
         )
 
     def build(self, *extra_args: str) -> subprocess.CompletedProcess[str]:
-        """Capture ``cmake --build <build>``.
-
-        Raises:
-            subprocess.CalledProcessError: The build failed.
-        """
+        """Capture ``cmake --build <build>``."""
         return self._run(self.cmake, "--build", str(self.build_dir), *extra_args)
 
     def run_build_tool(self) -> None:
-        """Build with ninja or make directly, the way a user does without ``cmake --build``.
-
-        Raises:
-            subprocess.CalledProcessError: The build failed.
-        """
+        """Build with ninja or make directly, the way a user does without ``cmake --build``."""
         tool = "ninja" if self.generator == "Ninja" else "make"
         subprocess.run([tool, "-C", str(self.build_dir)], capture_output=True, check=True)
 
@@ -280,19 +247,11 @@ class CMakeProject:
         return self._run(self.ctest, "--test-dir", str(self.build_dir), *extra_args, check=False)
 
     def install(self, prefix: Path) -> subprocess.CompletedProcess[str]:
-        """Capture ``cmake --install <build> --prefix <prefix>``.
-
-        Raises:
-            subprocess.CalledProcessError: Installation failed.
-        """
+        """Capture ``cmake --install <build> --prefix <prefix>``."""
         return self._run(self.cmake, "--install", str(self.build_dir), "--prefix", str(prefix))
 
     def workflow(self, preset: str) -> subprocess.CompletedProcess[str]:
-        """Capture ``cmake --workflow --preset <preset>`` from the source directory.
-
-        Raises:
-            subprocess.CalledProcessError: Any workflow step failed.
-        """
+        """Capture ``cmake --workflow --preset <preset>`` from the source directory."""
         return self._run(self.cmake, "--workflow", "--preset", preset, cwd=self.source_dir)
 
     def captured(self) -> list[CapturedIndex]:
@@ -315,11 +274,7 @@ class CMakeProject:
     def _run(
         self, *command: str | Path, check: bool = True, cwd: Path | None = None
     ) -> subprocess.CompletedProcess[str]:
-        """Run one subprocess with the project's environment, capturing text output.
-
-        Raises:
-            subprocess.CalledProcessError: Non-zero exit and ``check`` is true.
-        """
+        """Run one subprocess with the project's environment, capturing text output."""
         return subprocess.run(
             [str(part) for part in command],
             cwd=cwd or self.build_dir.parent,

@@ -55,17 +55,11 @@ from longpole.database import Connection
 
 @dataclass(frozen=True, kw_only=True)
 class FactType:
-    """Where the facts of one type live, and how an edge and a plugin point at them.
+    """Where the facts of one type live, and how an edge and a plugin point at them."""
 
-    Attributes:
-        column: The column of ``edge_facts`` that holds the id of the fact.
-        table: The table of the fact.
-        pointer: What a plugin's pointer ``<type>:<value>`` gives of the row, as SQL.
-    """
-
-    column: str
+    column: str  # the column of ``edge_facts`` that holds the id of the fact
     table: str
-    pointer: str
+    pointer: str  # what a plugin's pointer ``<type>:<value>`` gives of the row, as SQL
 
 
 FACT_TYPES: Final = {

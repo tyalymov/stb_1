@@ -38,9 +38,6 @@ def pytest_configure(config: pytest.Config) -> None:
 
     A serial run sees every combination that shares an expected file, so it
     catches two that disagree; xdist workers would overwrite each other.
-
-    Raises:
-        pytest.UsageError: Both options were given.
     """
     if config.getoption("--update-expected") and config.getoption("numprocesses", None):
         raise pytest.UsageError("--update-expected runs without -n")
@@ -64,11 +61,7 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
-    """Read ``major.minor.patch`` from ``cmake --version``.
-
-    Raises:
-        RuntimeError: The output did not start with ``cmake version X.Y.Z``.
-    """
+    """Read ``major.minor.patch`` from ``cmake --version``."""
     import subprocess
 
     output = subprocess.run([str(cmake), "--version"], capture_output=True, text=True, check=True)
@@ -138,17 +131,11 @@ def with_tests(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
 
 @dataclass(frozen=True, kw_only=True)
 class BuiltChain:
-    """The ``chain`` project configured and built once with a particular CMake.
-
-    Attributes:
-        project: The build tree; still usable for further CMake invocations.
-        version: Version of the CMake that built it.
-        captures: Indexes the callback saved: ``postGenerate`` then ``postCMakeBuild``.
-    """
+    """The ``chain`` project configured and built once with a particular CMake."""
 
     project: CMakeProject
     version: tuple[int, int, int]
-    captures: tuple[CapturedIndex, ...]
+    captures: tuple[CapturedIndex, ...]  # ``postGenerate``, then ``postCMakeBuild``
 
     @property
     def build_capture(self) -> CapturedIndex:

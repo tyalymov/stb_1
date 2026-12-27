@@ -20,13 +20,7 @@ STORE_FORMAT_VERSION: Final = 1
 
 @dataclass(frozen=True, kw_only=True)
 class ProcessMetrics:
-    """Kernel-reported resource usage of one step's child processes (data 1.2 and later).
-
-    Attributes:
-        max_rss_kib: Peak resident set size in KiB.
-        user_time_us: CPU time spent in user mode, microseconds.
-        system_time_us: CPU time spent in the kernel, microseconds.
-    """
+    """Kernel-reported resource usage of one step's child processes (data 1.2 and later)."""
 
     max_rss_kib: int
     user_time_us: int
@@ -35,42 +29,22 @@ class ProcessMetrics:
 
 @dataclass(frozen=True, kw_only=True)
 class HostLoad:
-    """Host-wide memory and load average sampled around one step.
+    """The whole machine around one step, not the step's own process.
 
     CMake records these when the query asks for ``dynamicSystemInformation``.
-    They describe the whole machine, not the step's own process.
-
-    Attributes:
-        memory_used_before_kib: Host memory in use when the step started.
-        memory_used_after_kib: Host memory in use when the step finished.
-        load_average_before: One-minute load average at start, ``None`` when
-            CMake wrote ``null``: it does so when the average is not above zero,
-            as on an idle machine, or the platform cannot read it.
-        load_average_after: One-minute load average at finish, ``None`` likewise.
     """
 
     memory_used_before_kib: float
     memory_used_after_kib: float
+    # One-minute averages. None when CMake wrote null: it does so when the average is
+    # not above zero, as on an idle machine, or the platform cannot read it.
     load_average_before: float | None
     load_average_after: float | None
 
 
 @dataclass(frozen=True, kw_only=True)
 class SystemInfo:
-    """Static description of the host, from an index's ``staticSystemInformation``.
-
-    CMake fills these from ``cmake_host_system_information()``; any of them
-    may be ``None`` when the platform does not report it.
-
-    Attributes:
-        os_name: Operating system name, e.g. ``macOS`` or ``Linux``.
-        os_version: Operating system version or build id.
-        hostname: Host name.
-        processor_name: Processor model string.
-        logical_cpus: Number of logical cores.
-        physical_cpus: Number of physical cores.
-        total_memory_mib: Total physical memory in MiB.
-    """
+    """Static description of the host, from an index's ``staticSystemInformation``."""
 
     os_name: str | None
     os_version: str | None
@@ -83,24 +57,16 @@ class SystemInfo:
 
 @dataclass(frozen=True, kw_only=True)
 class Manifest:
-    """What the callback knew when it stored an operation, as its ``manifest.json`` holds it.
-
-    Attributes:
-        format_version: Store layout version, :data:`STORE_FORMAT_VERSION`.
-        hook: Hook whose index delivered the operation: ``postCMakeBuild``,
-            ``postCTest`` and so on. A plain ``ninja`` run has no hook of its own
-            and arrives with the next one of any kind.
-        labels: Free-form tags the caller passed, e.g. ``sha:<commit>``.
-        host: The index's ``staticSystemInformation`` as CMake wrote it, or
-            ``None`` when the query did not ask for it.
-        warnings: What could not be stored, such as a missing trace file or the
-            test listing, while the rest of the operation is usable.
-    """
+    """What the callback knew when it stored an operation, as its ``manifest.json`` holds it."""
 
     format_version: int = STORE_FORMAT_VERSION
+    # The hook whose index delivered the operation. A plain ``ninja`` run has no
+    # hook of its own and arrives with the next one of any kind.
     hook: str
     labels: tuple[str, ...] = ()
+    # The index's ``staticSystemInformation`` as CMake wrote it.
     host: dict[str, object] | None = None
+    # What could not be stored while the rest of the operation is usable.
     warnings: tuple[str, ...] = ()
 
 
@@ -109,15 +75,10 @@ class Tree:
     """The build tree a configure key belongs to, as its ``tree.json`` holds it.
 
     Written by the first capture of the key, from the tree's ``CMakeCache.txt``.
-
-    Attributes:
-        build_dir: Build tree from the index, with symlinks resolved so two
-            spellings of one directory compare equal (``/var`` and
-            ``/private/var`` on macOS).
-        cmake_version: Version of the CMake that configured the tree.
-        generator: CMake generator of the tree, e.g. ``Ninja``.
     """
 
+    # From the index, with symlinks resolved so two spellings of one directory
+    # compare equal (``/var`` and ``/private/var`` on macOS).
     build_dir: str
     cmake_version: str | None
     generator: str | None
@@ -125,17 +86,9 @@ class Tree:
 
 @dataclass(frozen=True, kw_only=True)
 class BuildHeader:
-    """Which build a run describes, and where its paths are rooted.
+    """Which build a run describes, and where its paths are rooted."""
 
-    Attributes:
-        build: The build's operation name, such as ``2026-12-20_19-46-45.103``, or
-            ``None`` when the store had no build.
-        key: The configure key the build lies under, or ``None`` without a build.
-        tree: The key's build tree, CMake version and generator, or ``None`` when
-            unknown.
-        source_dir: Top source directory of the project, or ``None`` without a configure.
-    """
-
+    # The build's operation name, such as ``2026-12-20_19-46-45.103``.
     build: str | None
     key: str | None
     tree: Tree | None

@@ -91,21 +91,13 @@ class TargetSpec:
 
 @dataclass(frozen=True, kw_only=True)
 class IndexSpec:
-    """One index to hand to the callback.
-
-    Attributes:
-        hook: The hook that fired.
-        steps: One snippet each, in index order.
-        data_minor: Minor data version the index and snippets claim; the major is 1.
-        targets: Targets of the File API reply to write first, or ``None`` for none.
-        edges: ``(dependent_id, dependency_id)`` pairs over the target ids.
-    """
+    """One index to hand to the callback."""
 
     hook: str
-    steps: tuple[StepSpec, ...]
-    data_minor: int = 2
-    targets: tuple[TargetSpec, ...] | None = None
-    edges: tuple[tuple[str, str], ...] = ()
+    steps: tuple[StepSpec, ...]  # one snippet each, in index order
+    data_minor: int = 2  # the minor data version claimed; the major is 1
+    targets: tuple[TargetSpec, ...] | None = None  # of a File API reply to write first
+    edges: tuple[tuple[str, str], ...] = ()  # (dependent_id, dependency_id)
 
 
 def fake_tree(build_dir: Path, *, generator: str = "Ninja", cmake_version: str = "4.5.0") -> Path:

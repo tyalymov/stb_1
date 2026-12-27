@@ -76,13 +76,6 @@ _SCHEMA_PRAGMAS: Final = frozenset(
 
 @dataclass(frozen=True, kw_only=True)
 class Result:
-    """The rows of a query, with the names of its columns.
-
-    Attributes:
-        columns: Column names, in the order the query gives them.
-        rows: The rows, in the order the query gives them.
-    """
-
     columns: tuple[str, ...]
     rows: list[tuple[Value, ...]]
 
@@ -92,10 +85,7 @@ def create(path: Path) -> Connection:
 
     The lookup tables are filled. The caller fills the rest and closes the
     connection. A failure can leave a partial file behind, which the caller
-    removes.
-
-    Raises:
-        FileExistsError: ``path`` exists; a report is never written over in place.
+    removes. A ``path`` that exists is refused: a report is never written over in place.
     """
     if path.exists():
         raise FileExistsError(f"{path} exists")
@@ -113,10 +103,6 @@ def open_read_only(path: Path) -> Connection:
 
     SQLite refuses every write to the file, and the connection may attach no
     database, which ``ATTACH`` and ``VACUUM INTO`` need.
-
-    Raises:
-        ReportFormatError: ``path`` does not exist, is not a SQLite file, has no
-            ``meta`` row, or holds another schema version.
     """
     if not path.is_file():
         raise ReportFormatError(f"{path} does not exist")
@@ -172,10 +158,6 @@ def read(conn: Connection, sql: str, params: Sequence[Value] = ()) -> Result:
     through ``sqlite_master`` and the schema pragmas. Anything else, such as a
     write, ``COMMIT``, ``SAVEPOINT``, ``ATTACH`` or ``PRAGMA foreign_keys``, is
     refused before it runs, so it changes nothing.
-
-    Raises:
-        QueryError: The statement is refused, is not valid SQL, names what the
-            schema does not have, or is more than one statement.
     """
     refused = False
 

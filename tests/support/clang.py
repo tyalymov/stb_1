@@ -46,21 +46,13 @@ def trace(*events: object, compiler: int = 5000) -> str:
 
 @dataclass(frozen=True, kw_only=True)
 class Read:
-    """A ``discovered`` read in the report.
-
-    Attributes:
-        plugin: The plugin that added it.
-        origin: How it is known.
-        reason: Its reason text.
-        facts: Its facts as ``command:<key>``.
-        ext: The ``ext`` entry of ``clang`` on it, or ``None``.
-    """
+    """A ``discovered`` read in the report."""
 
     plugin: str | None
     origin: str
     reason: str
-    facts: tuple[str, ...]
-    ext: dict[str, Any] | None
+    facts: tuple[str, ...]  # ``command:<key>``
+    ext: dict[str, Any] | None  # the ``ext`` entry of ``clang`` on it
 
 
 _DISCOVERED = """

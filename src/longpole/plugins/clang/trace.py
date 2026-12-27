@@ -28,34 +28,22 @@ from typing import TypeGuard
 
 @dataclass(frozen=True, kw_only=True)
 class Phase:
-    """One kind of work the compiler did, such as ``InstantiateFunction``.
+    """One kind of work the compiler did, such as ``InstantiateFunction``."""
 
-    Attributes:
-        name: The event name without the ``Total `` prefix.
-        us: Time of the outermost events with this name.
-        count: How many events there were.
-    """
-
-    name: str
-    us: int
+    name: str  # the event name without the ``Total `` prefix
+    us: int  # time of the outermost events with this name
     count: int
 
 
 @dataclass(frozen=True, kw_only=True)
 class Include:
-    """One header, summed over every time the translation unit entered it.
+    """One header, summed over every time the translation unit entered it."""
 
-    Attributes:
-        path: The path as the compiler spelled it, normalized with ``os.path.normpath``.
-        us: Inclusive time: the header and everything it includes. A header
-            that includes itself is counted once for the outermost entry.
-        self_us: ``us`` without the time of the headers it includes directly.
-        count: How many times the header was entered.
-    """
-
-    path: str
+    path: str  # as the compiler spelled it, normalized with ``os.path.normpath``
+    # Inclusive: the header and everything it includes. A header that includes itself
+    # is counted once for the outermost entry.
     us: int
-    self_us: int
+    self_us: int  # ``us`` without the time of the headers it includes directly
     count: int
 
 
@@ -64,23 +52,16 @@ class TraceSummary:
     """What one compile spent its time on.
 
     A time is ``None`` when the trace has no ``Total`` event for it.
-
-    Attributes:
-        compiler_us: The whole compiler run (``Total ExecuteCompiler``).
-        frontend_us: Parsing and semantic analysis (``Total Frontend``).
-        backend_us: Optimization and code generation (``Total Backend``).
-        headers_us: Clang's own total for includes (``Total Source``); it may
-            leave out some of them, so it need not equal the sum of ``includes``.
-        phases: All the other ``Total`` events, longest first.
-        includes: Headers, most expensive (inclusive) first.
     """
 
-    compiler_us: int | None
-    frontend_us: int | None
-    backend_us: int | None
+    compiler_us: int | None  # ``Total ExecuteCompiler``
+    frontend_us: int | None  # ``Total Frontend``: parsing and semantic analysis
+    backend_us: int | None  # ``Total Backend``: optimization and code generation
+    # ``Total Source``, Clang's own total for includes. It may leave out some of them,
+    # so it need not equal the sum of ``includes``.
     headers_us: int | None
-    phases: tuple[Phase, ...]
-    includes: tuple[Include, ...]
+    phases: tuple[Phase, ...]  # all the other ``Total`` events, longest first
+    includes: tuple[Include, ...]  # most expensive (inclusive) first
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -95,9 +76,6 @@ def summarize(doc: object) -> TraceSummary:
 
     Events that do not have the expected shape are skipped, and a ``b`` event
     that never gets its ``e`` is dropped.
-
-    Raises:
-        ValueError: ``doc`` is not an object with a ``traceEvents`` list.
     """
     if not isinstance(doc, dict) or not isinstance(events := doc.get("traceEvents"), list):  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
         raise ValueError("not a -ftime-trace document: no traceEvents list")

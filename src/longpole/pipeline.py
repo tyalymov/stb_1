@@ -51,9 +51,6 @@ def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str,
     ``output`` is as it was, and the error goes on. Each warning of the graph
     and the schedule is logged; reading the store logs its own warnings and
     :func:`_run_plugin` those of plugins.
-
-    Raises:
-        OSError: The directory of ``output`` cannot be written.
     """
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(f"{output.name}.{uuid.uuid4().hex}.tmp")

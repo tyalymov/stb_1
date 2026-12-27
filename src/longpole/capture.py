@@ -56,45 +56,29 @@ _MEMBER_HEADS: Final[Mapping[str, frozenset[str]]] = {
 
 @dataclass(frozen=True, kw_only=True)
 class Snippet:
-    """What splitting and storing need from one snippet file of an index.
+    """What splitting and storing need from one snippet file of an index."""
 
-    Attributes:
-        name: Path of the file relative to CMake's data directory, as the index lists it.
-        role: The snippet's ``role``.
-        start_ms: ``timeStart``, milliseconds since the epoch on CMake's clock.
-        duration_ms: ``duration`` in milliseconds.
-        content: ``cmakeContent``, the content file of the configure that generated the build
-            system, or ``None`` when the snippet has none (every ``test`` snippet, and every
-            snippet of a tree configured before recording started).
-        trace_file: ``traceFile``, a compile trace relative to the data directory, or ``None``.
-        result: ``result``, the exit code of the step, or ``None`` when the snippet has none.
-    """
-
-    name: str
+    name: str  # relative to CMake's data directory, as the index lists it
     role: str
     start_ms: int
     duration_ms: int
+    # ``cmakeContent``, the content file of the configure that generated the build
+    # system. No ``test`` snippet has it, nor any snippet of a tree configured before
+    # recording started.
     content: str | None
-    trace_file: str | None
+    trace_file: str | None  # relative to the data directory
     result: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
 class NewOperation:
-    """One operation found in an index, not stored yet.
-
-    Attributes:
-        kind: What the operation is; also the folder it goes to.
-        content: The content file that ties the operation to its configure key.
-        start_ms: When it started: its head's ``timeStart``, or for a configure
-            the earliest of its snippets.
-        snippets: Every snippet of the operation, by start, then name.
-    """
+    """One operation found in an index, not stored yet."""
 
     kind: OperationKind
     content: str
+    # The head's ``timeStart``, or for a configure the earliest of its snippets.
     start_ms: int
-    snippets: tuple[Snippet, ...]
+    snippets: tuple[Snippet, ...]  # by start, then name
 
 
 def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[str, ...]]:
@@ -220,15 +204,11 @@ taken once configured and again once built.
 
 @dataclass(frozen=True, kw_only=True)
 class Recording:
-    """What :func:`record` did with one index.
-
-    Attributes:
-        hook: The hook that fired.
-        warnings: What was not stored, or stored incomplete; a warning about one
-            operation is in its manifest too.
-    """
+    """What :func:`record` did with one index."""
 
     hook: str
+    # What was not stored, or stored incomplete; a warning about one operation is in
+    # its manifest too.
     warnings: tuple[str, ...]
 
 
@@ -251,12 +231,6 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
     after another; an error part way leaves the earlier ones stored. A snippet that
     cannot be read, an operation without a configure key, a configure whose generate
     failed and a configure stored before are left out with a warning.
-
-    Raises:
-        LongpoleError: The index lacks a field the copy needs.
-        FileNotFoundError: The index or a snippet it lists is already gone.
-        ValueError: A snippet name is absolute or climbs out with ``..``.
-        OSError: The store cannot be written.
     """
     source = _read_index(index)
     found, warnings = _read_snippets(source)
@@ -278,12 +252,7 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
 
 
 def _read_index(index: Path) -> _Index:
-    """Read the fields of an index that storing needs.
-
-    Raises:
-        FileNotFoundError: The index is gone.
-        LongpoleError: A field is missing or has the wrong type.
-    """
+    """Read the fields of an index that storing needs."""
     try:
         fields = Fields(load_object(index))
         return _Index(
@@ -298,12 +267,7 @@ def _read_index(index: Path) -> _Index:
 
 
 def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
-    """Read what splitting needs from each snippet; one that cannot be read is a warning.
-
-    Raises:
-        ValueError: A name is absolute or climbs out with ``..``.
-        FileNotFoundError: A snippet is gone.
-    """
+    """Read what splitting needs from each snippet; one that cannot be read is a warning."""
     found: list[Snippet] = []
     warnings: list[str] = []
     for name in index.snippets:
@@ -348,10 +312,6 @@ def _store_operation(
     """Store one operation with its key's tree and content file; returns its warnings.
 
     ``listed`` gets the test listing; ``newest_configure`` keeps the File API reply.
-
-    Raises:
-        FileNotFoundError: A snippet vanished since it was read.
-        OSError: The store cannot be written.
     """
     try:
         key = configure_key(operation.content, index.build_dir)

@@ -37,11 +37,7 @@ JOIN ext x ON x.edge_id = e.id AND x.plugin_id = p.id
 
 @dataclass(frozen=True, kw_only=True)
 class Built:
-    """One build of the test project, reported with ``clang``.
-
-    Attributes:
-        report: The report database.
-    """
+    """One build of the test project, reported with ``clang``."""
 
     report: Path
 

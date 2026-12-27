@@ -25,10 +25,6 @@ def tests_from_listing(
     a relative working directory and for relative file names in backtraces;
     CMake writes those as absolute paths. A test with no ``command`` has no
     ``argv`` and no ``program``.
-
-    Raises:
-        CMakeToolError: The listing lacks a field ``ctest`` promises or a
-            field has the wrong type.
     """
     try:
         listing = Fields(doc)
@@ -42,11 +38,7 @@ def tests_from_listing(
 
 
 def _test(item: Fields, graph: Fields | None, roots: PathRoots, build_dir: str) -> TestDefinition:
-    """One test of the listing.
-
-    Raises:
-        FieldError: A field is missing or has the wrong type.
-    """
+    """One test of the listing."""
     properties: dict[str, object] = {}
     for entry in item.objects("properties"):
         properties[entry.string("name")] = entry.value("value")

@@ -21,12 +21,7 @@ Json = dict[str, object]
 
 
 def load_object(path: Path) -> Json:
-    """Read a file as a JSON object.
-
-    Raises:
-        FileNotFoundError: ``path`` does not exist.
-        FieldError: The content is not UTF-8, not JSON or not a JSON object.
-    """
+    """Read a file as a JSON object."""
     try:
         document: object = json.loads(path.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -43,12 +38,8 @@ def load_dataclass(cls: type[_T], value: object) -> _T:
     A field is ``str``, ``int``, ``tuple[str, ...]``, ``dict[str, object]``,
     whose values stay as parsed, or ``X | None`` of one of them. A field
     without a default must be present, and a key the class does not declare
-    is refused.
-
-    Raises:
-        FieldError: The value does not fit; the message starts with the path of
-            the offending part, such as ``$.labels[1]``.
-        TypeError: ``cls`` has a field of a type this loader does not handle.
+    is refused. A ``FieldError`` message starts with the path of the offending part,
+    such as ``$.labels[1]``.
     """
     document = _object(value, "$")
     fields = dataclasses.fields(cast(Any, cls))  # Any: _T is a dataclass the type cannot say
@@ -120,26 +111,15 @@ class Fields:
     """
 
     def __init__(self, document: Json) -> None:
-        """Wrap a document."""
         self._document = document
 
     def string(self, key: str) -> str:
-        """A required string field.
-
-        Raises:
-            FieldError: When the field is missing or not a string.
-        """
         value = self._document.get(key)
         if not isinstance(value, str):
             raise FieldError(f"field {key!r} must be a string, got {value!r}")
         return value
 
     def optional_string(self, key: str) -> str | None:
-        """A string field that may be absent or ``null``.
-
-        Raises:
-            FieldError: When the field is present but not a string.
-        """
         value = self._document.get(key)
         if value is None:
             return None
@@ -148,22 +128,12 @@ class Fields:
         return value
 
     def integer(self, key: str) -> int:
-        """A required integer field.
-
-        Raises:
-            FieldError: When the field is missing or not an integer.
-        """
         value = self._document.get(key)
         if isinstance(value, bool) or not isinstance(value, int):
             raise FieldError(f"field {key!r} must be an integer, got {value!r}")
         return value
 
     def optional_int(self, key: str) -> int | None:
-        """An integer field that may be absent or ``null``.
-
-        Raises:
-            FieldError: When the field is present but not an integer.
-        """
         value = self._document.get(key)
         if value is None:
             return None
@@ -172,11 +142,6 @@ class Fields:
         return value
 
     def optional_bool(self, key: str) -> bool | None:
-        """A boolean field that may be absent.
-
-        Raises:
-            FieldError: When the field is present but not a boolean.
-        """
         value = self._document.get(key)
         if value is None:
             return None
@@ -185,65 +150,37 @@ class Fields:
         return value
 
     def number(self, key: str) -> float:
-        """A required numeric field; integers are accepted and widened.
-
-        Raises:
-            FieldError: When the field is missing or not a number.
-        """
         value = self._document.get(key)
         if isinstance(value, bool) or not isinstance(value, int | float):
             raise FieldError(f"field {key!r} must be a number, got {value!r}")
         return float(value)
 
     def optional_number(self, key: str) -> float | None:
-        """A numeric field that may be absent or ``null``; integers are widened.
-
-        Raises:
-            FieldError: When the field is present but not a number.
-        """
         if self._document.get(key) is None:
             return None
         return self.number(key)
 
     def strings(self, key: str) -> tuple[str, ...]:
-        """An optional array of strings; absent means empty.
-
-        Raises:
-            FieldError: When the field is not an array of strings.
-        """
+        """Absent means empty."""
         items = self._optional_list(key)
         if not all(isinstance(item, str) for item in items):
             raise FieldError(f"field {key!r} must be an array of strings")
         return tuple(str(item) for item in items)
 
     def integers(self, key: str) -> tuple[int, ...]:
-        """An optional array of integers; absent means empty.
-
-        Raises:
-            FieldError: When the field is not an array of integers.
-        """
+        """Absent means empty."""
         items = self._optional_list(key)
         if not all(isinstance(item, int) and not isinstance(item, bool) for item in items):
             raise FieldError(f"field {key!r} must be an array of integers")
         return tuple(int(cast(int, item)) for item in items)
 
     def object(self, key: str) -> Fields:
-        """A required nested object, wrapped for further typed access.
-
-        Raises:
-            FieldError: When the field is missing or not an object.
-        """
         nested = self.optional_object(key)
         if nested is None:
             raise FieldError(f"field {key!r} must be an object, got null")
         return Fields(nested)
 
     def optional_object(self, key: str) -> Json | None:
-        """A nested object that may be absent or ``null``.
-
-        Raises:
-            FieldError: When the field is present but not an object.
-        """
         value = self._document.get(key)
         if value is None:
             return None
@@ -252,11 +189,6 @@ class Fields:
         return cast(Json, value)
 
     def _optional_list(self, key: str) -> list[object]:
-        """An array field that may be absent; absent means empty.
-
-        Raises:
-            FieldError: When the field is present but not an array.
-        """
         value = self._document.get(key)
         if value is None:
             return []
@@ -269,11 +201,7 @@ class Fields:
         return self._document.get(key)
 
     def objects(self, key: str) -> tuple[Fields, ...]:
-        """An optional array of objects, each wrapped; absent means empty.
-
-        Raises:
-            FieldError: When the field is not an array of objects.
-        """
+        """Absent means empty."""
         items = self._optional_list(key)
         if not all(isinstance(item, dict) for item in items):
             raise FieldError(f"field {key!r} must be an array of objects")

@@ -90,11 +90,6 @@ def write_facts(conn: Connection, run: Run) -> None:
 
     Everything is written in one transaction, so a failure leaves the report as
     it was. Every command must belong to a session of the run.
-
-    Raises:
-        KeyError: A command names a session, or a target edge a target, that the run lacks.
-        IntegrityError: A fact breaks a constraint of the schema, such as two
-            sessions of one kind.
     """
     tables = _Tables(run)
     with database.transaction(conn):

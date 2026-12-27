@@ -21,17 +21,10 @@ from longpole.errors import CMakeToolError
 
 @dataclass(frozen=True, kw_only=True)
 class CacheInfo:
-    """The handful of ``CMakeCache.txt`` entries longpole cares about.
-
-    Attributes:
-        generator: ``CMAKE_GENERATOR``, e.g. ``Ninja`` or ``Unix Makefiles``.
-        ctest_command: ``CMAKE_CTEST_COMMAND``, the ``ctest`` that belongs to it.
-        cmake_version: Version of the CMake that wrote the cache, from the
-            ``CMAKE_CACHE_*_VERSION`` entries.
-    """
+    """The handful of ``CMakeCache.txt`` entries longpole cares about."""
 
     generator: str | None
-    ctest_command: Path | None
+    ctest_command: Path | None  # the ``ctest`` of the CMake that wrote the cache
     cmake_version: str | None
 
 
@@ -98,9 +91,6 @@ def ctest_show_only(ctest: Path, build_dir: Path) -> str:
     instrumentation, and ``ctest`` lists that. Working directories in the
     answer name the copy, so in every string of the parsed answer its path
     is replaced with ``build_dir``.
-
-    Raises:
-        CMakeToolError: ``ctest`` cannot run, fails, times out or prints no JSON.
     """
     with tempfile.TemporaryDirectory() as scratch:
         mirror = Path(scratch)
@@ -143,11 +133,7 @@ def _internal_entries(cache_text: str) -> dict[str, str]:
 
 
 def _run(program: Path, *arguments: str, timeout: float) -> str:
-    """Run ``program`` and return its standard output.
-
-    Raises:
-        CMakeToolError: The process cannot start, exits non-zero or times out.
-    """
+    """Run ``program`` and return its standard output."""
     command = [str(program), *arguments]
     try:
         completed = subprocess.run(

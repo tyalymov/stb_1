@@ -20,15 +20,11 @@ Root = Literal["source", "build", "external"]
 
 @dataclass(frozen=True, kw_only=True)
 class RootedPath:
-    """A path told apart by what it is relative to.
-
-    Attributes:
-        root: ``source`` and ``build`` for the two trees, ``external`` for anything else.
-        path: POSIX path. Relative to the root for ``source`` and ``build``,
-            with ``.`` for the root itself; absolute for ``external``.
-    """
+    """A path told apart by what it is relative to."""
 
     root: Root
+    # POSIX. Relative to the root for ``source`` and ``build``, with ``.`` for the
+    # root itself; absolute for ``external``.
     path: str
 
 
@@ -56,18 +52,14 @@ class PathRoots:
 
     A tree has several spellings when a symlink is involved: CMake writes the
     path as given on the command line, ``tree.json`` holds the resolved one.
-
-    Attributes:
-        source: Spellings of the source directory; empty when it is unknown.
-        build: Spellings of the build directory; empty when it is unknown.
-        resolve: Whether a path that matches no root as written is looked up
-            through symlinks. Reading the records does. The roots a plugin gets
-            do not: a plugin can root many paths, such as every header of every
-            compile trace, and each lookup asks the file system.
     """
 
-    source: tuple[str, ...]
+    source: tuple[str, ...]  # empty when the directory is unknown, as is ``build``
     build: tuple[str, ...]
+    # Whether a path that matches no root as written is looked up through symlinks.
+    # Reading the records does. The roots a plugin gets do not: a plugin can root
+    # many paths, such as every header of every compile trace, and each lookup asks
+    # the file system.
     resolve: bool = True
 
     @classmethod
@@ -87,14 +79,11 @@ class PathRoots:
     def rooted(self, path: str, *, base: str | None = None) -> RootedPath:
         """Classify ``path``.
 
-        A relative path is first joined to ``base``. The path is matched
-        lexically, then, if that fails and :attr:`resolve` is set, by its
+        A relative path is first joined to ``base``, which must then be absolute. The path is
+        matched lexically, then, if that fails and :attr:`resolve` is set, by its
         realpath. The longest root wins, so a build directory inside the source
         tree gives ``build``. A path in neither tree is ``external``: with its
         realpath when :attr:`resolve` is set, else normalized as written.
-
-        Raises:
-            ValueError: The path is relative and ``base`` is missing or relative.
         """
         if not PurePosixPath(path).is_absolute():
             if base is None or not PurePosixPath(base).is_absolute():

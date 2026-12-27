@@ -65,44 +65,27 @@ _written: dict[Path, tuple[str, str]] = {}
 
 @dataclass(frozen=True, kw_only=True)
 class Tools:
-    """The programs one combination runs, as found on ``PATH``, and what Clang prints of itself.
+    """The programs one combination runs, as found on ``PATH``, and what Clang prints of itself."""
 
-    Attributes:
-        cmake: The ``cmake`` of the combination's version, symlinks followed, so
-            ``ctest`` next to it is the same release.
-        cc: The C compiler; ``None`` for a project that compiles nothing.
-        cxx: The C++ compiler of the same family and version.
-        clang_resource_dir: What ``clang++ -print-resource-dir`` prints; ``None``
-            for GCC and for no compiler. Module scans pass it, and it names the
-            Clang version, so placing it lets one expected file serve every Clang.
-    """
-
-    cmake: Path
-    cc: Path | None
+    cmake: Path  # symlinks followed, so ``ctest`` next to it is the same release
+    cc: Path | None  # None for a project that compiles nothing
     cxx: Path | None
+    # What ``clang++ -print-resource-dir`` prints; None for GCC and for no compiler.
+    # Module scans pass it, and it names the Clang version, so placing it lets one
+    # expected file serve every Clang.
     clang_resource_dir: Path | None
 
 
 @dataclass(frozen=True, kw_only=True)
 class Layout:
-    """Where one combination's files go inside its temp directory.
-
-    Attributes:
-        root: The temp directory.
-        source: The copy of the project.
-        build: The build tree.
-        store: The longpole store, given to the CMake module and ``report``.
-        prefix: The install prefix.
-        sleep: The launcher's table of sleeps.
-        report: The ``report.db`` the queries read.
-    """
+    """Where one combination's files go inside its temp directory."""
 
     root: Path
     source: Path
     build: Path
     store: Path
     prefix: Path
-    sleep: Path
+    sleep: Path  # the launcher's table of sleeps
     report: Path
 
     @classmethod
@@ -199,11 +182,7 @@ def _build(
 def _run_step(
     step: Step, project: CMakeProject, combination: Combination, tools: Tools, layout: Layout
 ) -> None:
-    """Run one step of the case.
-
-    Raises:
-        subprocess.CalledProcessError: The step exited non-zero; a test step never raises.
-    """
+    """Run one step of the case."""
     match step:
         case "configure":
             project.configure(

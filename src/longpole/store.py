@@ -69,9 +69,6 @@ def configure_key(content: str, build_dir: Path) -> str:
     The suffix is the first six hex digits of the sha256 of ``build_dir``, so two trees that
     share a store never share a key. The caller resolves ``build_dir`` first: one tree reached
     through a symlink must get one key.
-
-    Raises:
-        ValueError: ``content`` is not the name of a CMake content file.
     """
     match = _CONTENT_NAME.match(content)
     if match is None:
@@ -96,9 +93,6 @@ def key_time(key: str) -> datetime:
     The four digits after the dot are milliseconds, not a fraction: ``.0911`` here and ``.911``
     in an operation name are the same moment. Order keys and operations by these times, never
     by their names.
-
-    Raises:
-        ValueError: ``key`` is not a configure key.
     """
     match = _KEY_NAME.match(key)
     if match is None:
@@ -107,11 +101,7 @@ def key_time(key: str) -> datetime:
 
 
 def operation_time(name: str) -> datetime:
-    """When an operation started, in UTC; the ``-2``, ``-3`` of a repeated name is ignored.
-
-    Raises:
-        ValueError: ``name`` is not an operation name.
-    """
+    """When an operation started, in UTC; the ``-2``, ``-3`` of a repeated name is ignored."""
     match = _OPERATION_NAME.match(name)
     if match is None:
         raise ValueError(f"{name!r} is not an operation name")
@@ -126,22 +116,13 @@ def _utc(seconds: str, millis: str) -> datetime:
 
 @dataclass(frozen=True, kw_only=True)
 class Operation:
-    """One stored configure, build, test run or install.
-
-    Attributes:
-        key: The configure key it lies under.
-        kind: What it is; also the folder it lies in.
-        name: Its folder name, the UTC start of its head; ``None`` for the configure,
-            which is the one ``configure/`` of its key.
-        path: Its folder: the snippets at the top, unchanged, and the files they name.
-        key_dir: The folder of its key; a snippet's ``cmakeContent`` is relative to it.
-    """
+    """One stored configure, build, test run or install."""
 
     key: str
     kind: OperationKind
-    name: str | None
+    name: str | None  # the UTC start of its head, None for the configure
     path: Path
-    key_dir: Path
+    key_dir: Path  # a snippet's ``cmakeContent`` is relative to it
 
     @property
     def id(self) -> str:
@@ -168,33 +149,21 @@ class Operation:
 
 @dataclass(frozen=True, kw_only=True)
 class Pass:
-    """A build and the operations of its key that belong with it.
-
-    Attributes:
-        build: The build.
-        configure: The configure of its key, or ``None`` when it was not recorded.
-        test: The newest test run of the key that started after the build started and
-            before the next build of the key, or ``None``.
-        install: The newest install in the same window, or ``None``.
-    """
+    """A build and the operations of its key that belong with it."""
 
     build: Operation
     configure: Operation | None
+    # The newest test run and install in the build's window, see :meth:`Store.pass_for`.
     test: Operation | None
     install: Operation | None
 
 
 @dataclass(frozen=True, kw_only=True)
 class Pruned:
-    """What a prune did.
+    """What a prune did."""
 
-    Attributes:
-        deleted: The deleted keys and operations as store paths, by key, then by start.
-        failed: One line for each key or operation that could not be deleted, and why.
-    """
-
-    deleted: tuple[str, ...]
-    failed: tuple[str, ...]
+    deleted: tuple[str, ...]  # keys and operations as store paths, by key, then by start
+    failed: tuple[str, ...]  # one line each: what could not be deleted, and why
 
 
 def _by_start(operation: Operation) -> tuple[datetime, str, int, str]:
@@ -241,22 +210,14 @@ def _window(build: Operation, operations: Sequence[Operation]) -> list[Operation
 
 
 def _write_json(path: Path, document: object) -> None:
-    """Write one JSON document with stable key order, atomically.
-
-    Raises:
-        OSError: The file cannot be written.
-    """
+    """Write one JSON document with stable key order, atomically."""
     temporary = path.with_name(f".{path.name}.tmp")
     temporary.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     temporary.replace(path)
 
 
 class Store:
-    """The store on disk: operations by configure key.
-
-    Attributes:
-        root: The store directory.
-    """
+    """The store on disk: operations by configure key."""
 
     root: Path
 
@@ -273,11 +234,8 @@ class Store:
         the folder is renamed into place only then, so a crash never leaves half an operation.
         A build, test run or install whose name is taken gets ``-2``, ``-3``, ...;
         ``name`` is ``None`` for the configure, which goes to ``<key>/configure``. When ``fill``
-        raises, the staging folder is removed and nothing is stored.
-
-        Raises:
-            FileExistsError: The key's configure is already stored; ``fill`` did not run.
-            OSError: A file cannot be written.
+        raises, the staging folder is removed and nothing is stored. A second configure of a key
+        raises ``FileExistsError`` before ``fill`` runs.
         """
         key_dir = self.root / key
         folder = key_dir / kind
@@ -307,11 +265,7 @@ class Store:
         return Operation(key=key, kind=kind, name=stored_name, path=final, key_dir=key_dir)
 
     def keep_tree(self, key: str, tree: Tree) -> None:
-        """Write ``<key>/tree.json`` unless the key has one: the first capture of a key wins.
-
-        Raises:
-            OSError: The file cannot be written.
-        """
+        """Write ``<key>/tree.json`` unless the key has one: the first capture of a key wins."""
         path = self.root / key / TREE
         if path.exists():
             return
@@ -322,9 +276,6 @@ class Store:
         """Copy a configure's content file to ``<key>/content/`` unless it is there already.
 
         Returns whether the key has the file now; ``False`` means ``source`` is missing.
-
-        Raises:
-            OSError: The file cannot be copied.
         """
         target = self.root / key / CONTENT / source.name
         if target.is_file():
@@ -379,11 +330,7 @@ class Store:
         return found
 
     def tree(self, key: str) -> Tree | None:
-        """The build tree of a key, or ``None`` when its ``tree.json`` is missing.
-
-        Raises:
-            StoreFormatError: The file is not the JSON the format promises.
-        """
+        """The build tree of a key, or ``None`` when its ``tree.json`` is missing."""
         path = self.root / key / TREE
         if not path.is_file():
             return None
@@ -393,12 +340,6 @@ class Store:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
     def manifest(self, operation: Operation) -> Manifest:
-        """Read an operation's manifest.
-
-        Raises:
-            StoreFormatError: The file is not the JSON the format promises, or the
-                operation was stored in another format.
-        """
         path = operation.path / MANIFEST
         try:
             document = load_object(path)
@@ -418,10 +359,6 @@ class Store:
         ``latest~N`` counts back from the newest, and ``label:<x>`` takes the newest build
         with that label. Anything else is the build's id (:attr:`Operation.id`, as ``store
         prune`` prints it), or its name or a unique prefix of it.
-
-        Raises:
-            UnknownReferenceError: Nothing matches, or a prefix matches more than one build.
-            StoreFormatError: ``label:`` met a manifest it cannot read.
         """
         found = self.operations(("build",))
         if ref == "latest" and not found:
@@ -456,10 +393,6 @@ class Store:
         build starts, not when it ends, because a plain ``ninja`` run's snippet ends after
         the next command has started; it closes when the next build of the key starts. A
         ``ctest -N`` listing ran no test and is passed over.
-
-        Raises:
-            FileNotFoundError: A snippet of a test run vanished while it was read.
-            SnippetFormatError: A snippet of a test run is not a JSON object.
         """
         configure = next(iter(self._operations_of(build.key, ("configure",))), None)
         mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)

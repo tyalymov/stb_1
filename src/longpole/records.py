@@ -42,11 +42,6 @@ def load(store: Store, build: Operation | None) -> Run:
     the part it holds (targets and source directory, build directory and tests,
     labels) and a warning; the rest of the run stands. A snippet that cannot be read
     stops the whole read, since the store is then broken and must be fixed or pruned.
-
-    Raises:
-        SnippetFormatError: A snippet is not JSON or not v1 data; the message
-            names the file.
-        StoreFormatError: A manifest of the pass is malformed.
     """
     warnings: list[str] = []
     found: Pass | None = None
@@ -163,11 +158,6 @@ def _session(
     Commands are numbered in the order they started, the file name breaking ties.
     A command whose snippet names a trace file gets it when the file is in the
     operation's folder, and a warning when it is not.
-
-    Raises:
-        SnippetFormatError: A snippet is not v1 data, or the operation has none; the
-            message names the file or the operation.
-        StoreFormatError: The host in the manifest has a field of the wrong type.
     """
     documents: list[tuple[Path, Json]] = []
     for path in operation.snippet_paths():

@@ -55,17 +55,12 @@ ENTRY_POINT_GROUP = "longpole.plugins"
 
 @dataclass(frozen=True, kw_only=True)
 class Reason:
-    """Why an edge exists, in words and as pointers to facts of the report.
+    """Why an edge exists, in words and as pointers to facts of the report."""
 
-    Attributes:
-        text: One sentence for a person.
-        facts: At least one pointer, each to one row of the facts:
-            ``command:<commands.key>``, ``target:<target_facts.fileapi_id>``,
-            ``target_edge:<target_edges.id>`` or ``test:<tests.name>`` (a name
-            only one test has).
-    """
-
-    text: str
+    text: str  # one sentence for a person
+    # At least one pointer, each to one row of the facts: ``command:<commands.key>``,
+    # ``target:<target_facts.fileapi_id>``, ``target_edge:<target_edges.id>`` or
+    # ``test:<tests.name>`` (a name only one test has).
     facts: tuple[str, ...]
 
 
@@ -110,9 +105,7 @@ class EnrichContext:
     def rows(self, sql: str, *params: Value) -> list[tuple[Value, ...]]:
         """The rows of one statement that only reads, such as a ``SELECT``.
 
-        Raises:
-            QueryError: The statement would write, end the transaction or open a
-                savepoint, or is not valid SQL; it changed nothing.
+        Any other statement raises ``QueryError`` and changes nothing.
         """
         return database.read(self._conn, sql, params).rows
 
@@ -241,11 +234,7 @@ class EnrichContext:
         return PluginError(f"plugin {self._plugin_id}: {call} was refused: {why}")
 
     def _fact(self, call: str, fact: str) -> tuple[str, Value]:
-        """The fact type and the row id a fact pointer leads to.
-
-        Raises:
-            PluginError: The pointer leads to no row, or to several.
-        """
+        """The fact type and the row id a fact pointer leads to."""
         # A plugin's call is not type-checked.
         if not isinstance(cast("object", fact), str):
             raise self._refused(call, f"fact {fact!r} is not text")

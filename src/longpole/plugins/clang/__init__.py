@@ -170,13 +170,7 @@ class _Command:
 
 
 class Clang:
-    """Plugin that reads the ``-ftime-trace`` documents of compile commands.
-
-    Attributes:
-        id: Plugin id.
-        version: longpole's own version.
-        api_version: Plugin API this plugin was written for.
-    """
+    """Plugin that reads the ``-ftime-trace`` documents of compile commands."""
 
     id = ID
     version = __version__
