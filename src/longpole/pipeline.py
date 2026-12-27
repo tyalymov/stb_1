@@ -100,7 +100,7 @@ def _run_plugin(
 ) -> PluginStatus:
     """Run one plugin's enrich hook, keep what it wrote only if it ended well, and record it.
 
-    Raising, exiting or returning anything but a tuple of strings marks the
+    Raising, exiting or returning anything but a tuple of non-empty strings marks the
     plugin failed: one plugin failing must not stop the others. The
     ``plugins`` row is written first, since the nodes and edges the plugin
     makes point at it as their author. Its warnings are logged; ``report``
@@ -142,13 +142,9 @@ def _run_plugin(
 
 
 def _warnings(result: object) -> tuple[str, ...]:
-    """The warnings a hook returned; plugin code is untyped at runtime, so look.
-
-    Raises:
-        TypeError: The result is not a tuple of strings.
-    """
+    """The warnings a hook returned; plugin code is untyped at runtime, so look."""
     kind = type(result).__name__
     items = cast("tuple[object, ...]", result) if isinstance(result, tuple) else None
-    if items is not None and all(isinstance(item, str) for item in items):
+    if items is not None and all(isinstance(item, str) and item for item in items):
         return cast("tuple[str, ...]", items)
-    raise TypeError(f"enrich hook returned {kind}, not a tuple of warnings")
+    raise TypeError(f"enrich hook returned {kind}, not a tuple of non-empty strings")

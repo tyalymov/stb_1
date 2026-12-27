@@ -180,7 +180,7 @@ of `report.db` reads the entries with SQL, for example
 ## When a plugin fails
 
 A hook fails when it raises, when it calls `sys.exit`, or when it returns
-anything other than a tuple of strings. A call of the context that is refused
+anything other than a tuple of non-empty strings. A call of the context that is refused
 raises `PluginError`, so it fails the plugin unless the plugin catches it.
 longpole then does this:
 

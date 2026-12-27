@@ -262,6 +262,19 @@ class Sloppy:
 PLUGIN = Sloppy()
 """
 
+_BLANK = """
+class Blank:
+    id = "acme.blank"
+    version = "1.0"
+    api_version = 1
+
+    def enrich(self, ctx):
+        ctx.add_resource("acme.blank", 1)
+        return ("",)
+
+PLUGIN = Blank()
+"""
+
 _EXITS = """
 class Exits:
     id = "acme.exits"
@@ -291,10 +304,11 @@ PLUGIN = Loud()
 def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A plugin that raises, exits or returns no warnings is rolled back whole and named."""
+    """A plugin that raises, exits or returns bad warnings is rolled back whole and named."""
     site = tmp_path / "site"
     for plugin_id, source in (
         ("acme.probe", _PROBE),
+        ("acme.blank", _BLANK),
         ("acme.boom", _BOOM),
         ("acme.exits", _EXITS),
         ("acme.sloppy", _SLOPPY),
@@ -306,6 +320,7 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
         capsys,
         store.root,
         "--plugin=acme.probe",
+        "--plugin=acme.blank",
         "--plugin=acme.boom",
         "--plugin=acme.exits",
         "--plugin=acme.sloppy",
@@ -314,6 +329,7 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     )
     assert (code, out) == (1, f"{path}\n")
     err = normalize(err)
+    assert "ERROR: acme.blank failed: TypeError: enrich hook returned tuple" in err
     assert "ERROR: acme.boom failed: RuntimeError: boom" in err
     assert "ERROR: acme.exits failed: SystemExit: 3" in err
     assert "ERROR: acme.sloppy failed: TypeError: enrich hook returned str" in err
@@ -330,11 +346,13 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
             " JOIN edge_facts f ON f.edge_id = e.id WHERE e.type = 'uses'",
         )
         ext = rows(conn, "SELECT data FROM ext")
+    not_warnings = "not a tuple of non-empty strings"
     assert plugins == [
+        ("acme.blank", "failed", f"TypeError: enrich hook returned tuple, {not_warnings}"),
         ("acme.boom", "failed", "RuntimeError: boom"),
         ("acme.exits", "failed", "SystemExit: 3"),
         ("acme.probe", "ok", None),
-        ("acme.sloppy", "failed", "TypeError: enrich hook returned str, not a tuple of warnings"),
+        ("acme.sloppy", "failed", f"TypeError: enrich hook returned str, {not_warnings}"),
     ]
     assert resources == [("acme.pool", "acme.probe")]
     assert uses == [("acme.probe", "command")]
