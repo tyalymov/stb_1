@@ -24,6 +24,7 @@ from tests.support.captures import (
     CONTENT,
     SAMPLE_TARGETS,
     START_MS,
+    SYSTEM,
     IndexSpec,
     fake_tree,
     record_index,
@@ -463,10 +464,9 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
         "format_version": 1,
         "hook": "postGenerate",
         "labels": ["ci"],
-        "host": manifest["host"],
+        "host": SYSTEM,
         "warnings": ["tests not listed: the build cache names no ctest"],
     }
-    assert manifest["host"]["numberOfLogicalCPU"] == 12
 
     assert stored_build.name == operation_name(START_MS + 5000)
     assert len(stored_build.snippet_paths()) == len(sample_steps("build", build_dir))
