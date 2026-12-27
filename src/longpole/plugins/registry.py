@@ -6,34 +6,11 @@ slow down or break a command.
 
 from __future__ import annotations
 
-import logging
-import re
 from collections.abc import Iterable, Sequence
 from importlib.metadata import EntryPoint, entry_points
 
 from longpole.errors import PluginError, UsageError
-from longpole.plugins.api import ENTRY_POINT_GROUP, PLUGIN_API_VERSION, Plugin
-
-log = logging.getLogger(__name__)
-
-ID_PATTERN = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
-
-
-def available() -> dict[str, tuple[EntryPoint, ...]]:
-    """Entry points of every installed plugin, by plugin id, nothing imported.
-
-    Several packages may claim one id; :func:`load` refuses it, so it hurts
-    only a run that selects that id.
-    """
-    found: dict[str, list[EntryPoint]] = {}
-    for ep in entry_points(group=ENTRY_POINT_GROUP):
-        if not ID_PATTERN.fullmatch(ep.name):
-            log.warning(
-                "plugin entry point %r (%s) ignored: not a valid plugin id", ep.name, ep.value
-            )
-        else:
-            found.setdefault(ep.name, []).append(ep)
-    return {plugin_id: tuple(found[plugin_id]) for plugin_id in sorted(found)}
+from longpole.plugins.api import PLUGIN_API_VERSION, Plugin
 
 
 def load(entries: Sequence[EntryPoint]) -> Plugin:
@@ -78,13 +55,13 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
 
 def select(ids: Iterable[str]) -> tuple[Plugin, ...]:
     """Load the plugins with these ids, in id order."""
-    chosen = set(ids)
-    if not chosen:
-        return ()
-    known = available()
-    if unknown := sorted(chosen - known.keys()):
+    known: dict[str, list[EntryPoint]] = {}
+    for ep in entry_points(group="longpole.plugins"):
+        known.setdefault(ep.name, []).append(ep)
+    chosen = sorted(set(ids))
+    if unknown := [plugin_id for plugin_id in chosen if plugin_id not in known]:
         raise UsageError(
             f"--plugin {', '.join(unknown)}: not an installed plugin; "
-            f"installed: {', '.join(known) or 'none'}"
+            f"installed: {', '.join(sorted(known)) or 'none'}"
         )
-    return tuple(load(known[plugin_id]) for plugin_id in sorted(chosen))
+    return tuple(load(known[plugin_id]) for plugin_id in chosen)

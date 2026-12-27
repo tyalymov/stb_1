@@ -49,8 +49,6 @@ from longpole.paths import PathRoots, RootedPath
 PLUGIN_API_VERSION = 1
 """The plugin API this longpole provides; a plugin must declare exactly this."""
 
-ENTRY_POINT_GROUP = "longpole.plugins"
-
 
 @dataclass(frozen=True, kw_only=True)
 class Reason:

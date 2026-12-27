@@ -27,7 +27,7 @@ A plugin is an object, not a class, with these attributes:
 
 | Attribute | Meaning |
 |-----------|---------|
-| `id` | A dotted name that matches `[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*`, for example `acme.slow`. |
+| `id` | The entry point name is the plugin id. |
 | `version` | The plugin's own version, a string. |
 | `api_version` | `1`. It must equal `PLUGIN_API_VERSION` in `longpole.plugins.api`. longpole checks this when it loads the plugin. |
 
@@ -49,7 +49,6 @@ Rules:
 
 - The module must hold an object, such as `PLUGIN = Slow()`, not a class.
 - The `id` of the object must be equal to the entry point name.
-- An entry point whose name is not a valid id is ignored, with a warning.
 - If two packages claim one id, longpole refuses to load it. This matters
   only when `--plugin` selects that id.
 - A plugin must not import another plugin.

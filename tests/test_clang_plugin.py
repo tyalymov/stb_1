@@ -244,8 +244,7 @@ def test_a_compile_waits_for_the_writer_of_a_header_its_trace_names(tmp_path: Pa
 
 def test_clang_is_found_through_the_package_entry_point() -> None:
     """The package registers it like any other installed plugin."""
-    entries = registry.available()["clang"]
-    assert [ep.value for ep in entries] == ["longpole.plugins.clang:PLUGIN"]
+    assert [plugin.id for plugin in registry.select(["clang"])] == ["clang"]
 
 
 def test_selecting_no_plugin_does_not_import_the_plugin() -> None:

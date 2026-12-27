@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import re
 import sys
 from pathlib import Path
@@ -12,7 +11,6 @@ import pytest
 from longpole.errors import PluginError, UsageError
 from longpole.plugins import registry
 from tests.support.plugins import install_plugin, plugin_source
-from tests.support.text import normalize
 
 
 def _install(
@@ -37,7 +35,6 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
 ) -> None:
     """A broken package cannot hurt a run that does not select it."""
     module = _install(tmp_path, monkeypatch, "acme.probe", "raise RuntimeError('imported')\n")
-    assert "acme.probe" in registry.available()
     assert _ids() == []
     assert module not in sys.modules
 
@@ -65,18 +62,6 @@ def test_an_id_that_differs_from_the_entry_point_name_is_refused(
     _install(tmp_path, monkeypatch, "acme.one", plugin_source("acme.other"))
     with pytest.raises(PluginError, match=r"acme\.one.*acme\.other"):
         _ids("acme.one")
-
-
-def test_an_invalid_entry_point_name_is_ignored_with_a_warning(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    _install(tmp_path, monkeypatch, "Not-Valid")
-    with caplog.at_level(logging.WARNING):
-        known = registry.available()
-    assert "clang" in known
-    assert "Not-Valid" not in known
-    logged = [normalize(message) for message in caplog.messages]
-    assert any("'Not-Valid'" in line and "not a valid plugin id" in line for line in logged)
 
 
 def test_a_duplicate_id_is_refused_only_when_it_is_selected(
