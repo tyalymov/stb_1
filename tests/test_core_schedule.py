@@ -114,6 +114,20 @@ def test_a_compile_waits_for_the_custom_that_made_its_source_and_a_link_for_its_
     assert warnings == []
 
 
+def test_a_link_without_outputs_is_named_by_its_target(tmp_path: Path) -> None:
+    """A link that fails before it writes its file records no output."""
+    waits, _ = _scheduled(
+        tmp_path,
+        run_of(
+            command("build:1", "compile", start=0, target="a", source="a.c", outputs=("a.o",)),
+            command("build:2", "link", start=20, target="a"),
+            targets=[target("a::@1", "a", artifacts=("liba.a",))],
+        ),
+    )
+    wait = waits[("link:a::@1", "compile:a::@1:source:a.c")]
+    assert wait.text.startswith("link a reads a.o, written by compile a.c")
+
+
 def _chain() -> Run:
     """A chain: c links b, b links a, a has a custom command; CMake orders c after b after a."""
     return run_of(

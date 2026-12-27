@@ -234,8 +234,8 @@ def _actions(conn: Connection) -> dict[int, _Action]:
     ):
         outputs.setdefault(action_id, {}).setdefault(path_id, path)
     rows = conn.execute(
-        "SELECT n.id, n.key, a.kind, a.session_id, f.id, f.command_line, sp.path, f.test_name,"
-        " s.start_ms, s.end_ms"
+        "SELECT n.id, n.key, a.kind, a.session_id, f.id, f.command_line, sp.path, f.target_name,"
+        " f.test_name, s.start_ms, s.end_ms"
         " FROM actions a JOIN nodes n ON n.id = a.node_id"
         " JOIN (SELECT action_id, MIN(start_ms) AS start_ms,"
         "  MAX(start_ms + duration_ms) AS end_ms FROM commands GROUP BY action_id) s"
@@ -253,8 +253,8 @@ def _actions(conn: Connection) -> dict[int, _Action]:
             end_ms=end_ms,
             label=_label(
                 kind,
-                key=key,
                 source=source,
+                target=target,
                 test=test,
                 outputs=list(outputs.get(node_id, {}).values()),
                 command_line=command_line,
@@ -268,6 +268,7 @@ def _actions(conn: Connection) -> dict[int, _Action]:
             first,
             command_line,
             source,
+            target,
             test,
             start_ms,
             end_ms,
@@ -278,8 +279,8 @@ def _actions(conn: Connection) -> dict[int, _Action]:
 def _label(
     kind: str,
     *,
-    key: str,
     source: str | None,
+    target: str | None,
     test: str | None,
     outputs: list[str],
     command_line: str | None,
@@ -287,15 +288,17 @@ def _label(
     """What an action is called in a reason, such as ``compile main.c``.
 
     A compile, link, custom command or test gets its kind before the name:
-    its source, test name, outputs or command line. Another action is its
-    outputs, or else its kind.
+    its source, test name, outputs or command line. A link without outputs is
+    named by its target. Another action is its outputs, or else its kind.
     """
     if kind == "compile" and source is not None:
         name = source
-    elif kind == "test":
-        name = test or key
+    elif kind == "test" and test is not None:
+        name = test
     elif outputs:
         name = ", ".join(outputs)
+    elif kind == "link" and target is not None:
+        name = target
     elif kind == "custom":
         name = command_line or "(custom command)"
     else:
