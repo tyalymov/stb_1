@@ -31,32 +31,16 @@ from tests.support.captures import (
     sample_steps,
 )
 from tests.support.cmake import (
-    EVERY_HOOK,
     LONGPOLE,
     CMakeProject,
     InstrumentationQuery,
     clang_with_traces,
-    instrumentation_options,
+    recording_options,
 )
 from tests.support.text import normalize
 
 CHAIN_BUILD_ROLES = {"custom": 3, "compile": 3, "link": 3, "cmakeBuild": 1}
 KEY = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d{4}_([0-9a-f]{6})$")
-
-
-def _instrument(project: CMakeProject, store: Path, *hooks: str, label: str | None = None) -> None:
-    """Point a test project at the real callback and at a store of the test's own."""
-    callback = f"{LONGPOLE} capture"
-    if label is not None:
-        callback += f" --label {label}"
-    callback += f' "{store}"'
-    project.write_query(
-        InstrumentationQuery(
-            hooks=hooks,
-            callbacks=(callback,),
-            options=instrumentation_options(cmake_version_of(project.cmake)),
-        )
-    )
 
 
 def _roles(operation: Operation) -> dict[str, int]:
@@ -96,9 +80,7 @@ def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary:
     """Configure, build, ctest and install give one key with all four and the tree's files."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *EVERY_HOOK, label="nightly")
-    project.write_file_api_query()
-    project.configure()
+    project.configure(*recording_options(store_dir), "-DLONGPOLE_LABELS=nightly")
     project.build()
     project.run_ctest()
     project.install(tmp_path / "prefix")
@@ -148,8 +130,7 @@ def test_a_reconfigure_starts_a_new_key(tmp_path: Path, cmake_binary: Path) -> N
     """Each configure writes a new content file, also when nothing changed."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *EVERY_HOOK)
-    project.configure()
+    project.configure(*recording_options(store_dir))
     project.build()
     project.configure()
     project.build()
@@ -173,8 +154,7 @@ def test_a_plain_build_tool_run_is_stored_with_the_next_hook(
     """``ninja`` or ``make`` fires no hook; its build arrives with ctest's and keeps its key."""
     project = make_project("workflow", tmp_path, cmake_binary, generator)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *EVERY_HOOK)
-    project.configure()
+    project.configure(*recording_options(store_dir))
     project.run_build_tool()
     project.waited_snippet("build")
     assert _kinds(Store(store_dir)) == ["configure"]
@@ -202,8 +182,7 @@ def test_a_plain_build_after_a_cmake_build_takes_that_builds_test_listing(
     """
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *EVERY_HOOK)
-    project.configure()
+    project.configure(*recording_options(store_dir))
     project.build()
     source = project.source_dir / "hello.c"
     source.write_text(source.read_text(encoding="utf-8") + "\n/* changed */\n", encoding="utf-8")
@@ -234,8 +213,7 @@ def test_a_plain_build_followed_at_once_by_an_install_loses_its_steps_and_says_s
     """
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *EVERY_HOOK)
-    project.configure()
+    project.configure(*recording_options(store_dir))
     project.run_build_tool()
     installed = project.install(tmp_path / "prefix")
     if "no build, test run or install holds them" not in normalize(installed.stderr):
@@ -266,8 +244,7 @@ def test_a_plain_build_and_the_reconfigure_it_runs_land_under_their_own_keys(
     """
     project = make_project("workflow", tmp_path, cmake_binary, generator)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *EVERY_HOOK)
-    project.configure()
+    project.configure(*recording_options(store_dir))
     project.run_build_tool()
     project.waited_snippet("build")
     with (project.source_dir / "CMakeLists.txt").open("a", encoding="utf-8") as cmakelists:
@@ -297,8 +274,9 @@ def test_an_install_through_the_build_is_stored_with_its_build(
     """``cmake --build --target install`` writes its install step inside the build."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *EVERY_HOOK)
-    project.configure(f"-DCMAKE_INSTALL_PREFIX={tmp_path / 'prefix'}")
+    project.configure(
+        *recording_options(store_dir), f"-DCMAKE_INSTALL_PREFIX={tmp_path / 'prefix'}"
+    )
     installed = project.build("--target", "install")
 
     (build,) = Store(store_dir).operations(("build",))
@@ -312,7 +290,13 @@ def test_a_workflow_stores_its_steps(tmp_path: Path, cmake_binary: Path) -> None
     """`cmake --workflow` stores each step from its own hook."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, *EVERY_HOOK)
+    # `cmake --workflow` takes no -D, so the configure preset sets the module's variables.
+    presets_file = project.source_dir / "CMakePresets.json"
+    presets = json.loads(presets_file.read_text("utf-8"))
+    presets["configurePresets"][0]["cacheVariables"] = dict(
+        option.removeprefix("-D").split("=", 1) for option in recording_options(store_dir)
+    )
+    presets_file.write_text(json.dumps(presets), encoding="utf-8")
     project.workflow("all")
 
     store = Store(store_dir)
@@ -333,7 +317,13 @@ def test_a_tree_configured_before_the_query_records_nothing_until_configured_aga
     project = make_project("chain", tmp_path, cmake_binary)
     project.configure()
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, "postGenerate", "postCMakeBuild")
+    # The module takes a configure to switch on, so this query is written by hand.
+    project.write_query(
+        InstrumentationQuery(
+            hooks=("postGenerate", "postCMakeBuild"),
+            callbacks=(f'{LONGPOLE} capture "{store_dir}"',),
+        )
+    )
     built = project.build()
 
     assert Store(store_dir).keys() == []
@@ -364,13 +354,10 @@ def test_a_build_tree_with_a_space_in_its_path_is_recorded(
         capture_root=root / "capture",
     )
     store_dir = root / "store"
-    _instrument(project, store_dir, "postCMakeBuild")
-    project.write_file_api_query()
-    project.configure()
+    project.configure(*recording_options(store_dir))
     project.build()
 
     store = Store(store_dir)
-    # Only the build hook is registered, so the configure arrives in its index too.
     configure, build = store.operations()
     assert (configure.kind, build.kind) == ("configure", "build")
     assert _roles(build) == CHAIN_BUILD_ROLES
@@ -388,8 +375,7 @@ def test_compile_traces_are_stored_with_their_build(tmp_path: Path, cmake_binary
         pytest.skip("compileTrace needs CMake 4.4")
     project = make_project("chain", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, "postGenerate", "postCMakeBuild")
-    project.configure(*clang_with_traces())
+    project.configure(*recording_options(store_dir), *clang_with_traces())
     project.build()
 
     (build,) = Store(store_dir).operations(("build",))
@@ -402,8 +388,7 @@ def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path)
     """The configure of a project with tests holds ctest's listing for the tree."""
     project = make_project("with_tests", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    _instrument(project, store_dir, "postGenerate")
-    project.configure()
+    project.configure(*recording_options(store_dir))
 
     store = Store(store_dir)
     (configure,) = store.operations()
