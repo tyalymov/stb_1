@@ -263,6 +263,8 @@ def test_a_folder_in_place_of_the_tree_file_is_refused(tmp_path: Path) -> None:
     ("change", "message"),
     [
         ({"format_version": 2}, "is store format 2; this longpole reads format 1"),
+        ({"format_version": True}, "field 'format_version' must be an integer"),
+        ({"format_version": 1.0}, "field 'format_version' must be an integer"),
         ({"hook": 7}, "field 'hook' must be a string"),
         ({"labels": ["a", 4]}, "field 'labels' must be an array of strings"),
         ({"host": []}, "field 'host' must be an object"),

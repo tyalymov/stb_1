@@ -293,7 +293,8 @@ class Store:
         path = operation.path / MANIFEST
         try:
             document = load_object(path)
-            found = document.get("format_version")
+            values = Fields(document)
+            found = values.integer("format_version")
             if found != STORE_FORMAT_VERSION:
                 raise StoreFormatError(
                     f"{operation.id} is store format {found}; "
@@ -302,7 +303,6 @@ class Store:
             unknown = document.keys() - {field.name for field in fields(Manifest)}
             if unknown:
                 raise FieldError(f"unknown field {min(unknown)!r}")
-            values = Fields(document)
             return Manifest(
                 hook=values.string("hook"),
                 labels=values.strings("labels"),
