@@ -115,18 +115,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 ```
 
-This is `longpole/cli.py` verbatim, minus the full docstring.
+This is `longpole/cli.py` verbatim.
 
 The rules behind that shape:
 
 - `argv` never contains the program name. Tests pass a list. The `None` branch exists only for the
   console script entry point, which calls `main()` without arguments.
 - The command line is parsed by [cyclopts](https://cyclopts.readthedocs.io/).
-  One option comes before the command word, `--log-level`, because it is
-  the one thing every command shares and it has to take effect before any
-  command runs. It belongs to the app's *meta* app, the `launcher` function
-  in `cli.py`, which sets the logger level and hands the remaining tokens to
-  the app that holds the commands. Nothing exits the process:
+  `--log-level` is a global option: every command shares it, and it has to
+  take effect before any command runs. It belongs to the app's *meta* app,
+  the `launcher` function in `cli.py`, which sets the logger level and hands
+  the remaining tokens to the app that holds the commands. Nothing exits the
+  process:
   `exit_on_error=False` turns parse errors into exceptions, and
   `result_action="return_int_as_exit_code_else_zero"` makes `--help` and
   `--version` return 0 after printing. Otherwise `main` could not be called

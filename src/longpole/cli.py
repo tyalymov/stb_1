@@ -65,14 +65,11 @@ app.command(store.app)
 @app.meta.default
 def launcher(
     *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
-    log_level: Literal["debug", "info", "warning", "error"] = "warning",
+    log_level: Annotated[
+        Literal["debug", "info", "warning", "error"],
+        Parameter(help="How much to say on stderr: debug, info, warning (the default) or error."),
+    ] = "warning",
 ) -> int:
-    """Set the log level, then run the command.
-
-    Args:
-        *tokens: The command and its arguments.
-        log_level: How much to say on stderr: debug, info, warning (the default) or error.
-    """
     logging.getLogger("longpole").setLevel(log_level.upper())
     return app(tokens, exit_on_error=False, print_error=False)
 

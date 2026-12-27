@@ -138,7 +138,7 @@ A plain `ninja` or `make` in the build tree is recorded, but it reaches the
 store only when the next `cmake` or `ctest` command fires a hook. Until then
 `report` does not see it.
 
-Every command takes `--log-level` before the command word, such as
+Every command takes the global option `--log-level`, such as
 `longpole --log-level debug report build/.longpole`. The levels are `debug`,
 `info`, `warning` (the default) and `error`.
 
