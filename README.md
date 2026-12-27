@@ -3,20 +3,22 @@
 Find the long pole in your CMake build.
 
 CMake 4.3 and later can record every step of a build: each configure,
-compile, link, custom command and test. For each step it records the
-command line, the duration, the exit status and the size of what it wrote.
-The longpole CMake module turns that recording on, and longpole stores what
-CMake delivers. Then it writes a report of one build: a SQLite file with the
-facts CMake recorded and the graph of what waited for what. You ask the
-report with SQL: the chain of steps that gated the build, the slowest
-translation units and targets, who reads a header. Your build does not
-change. There is no wrapper around it.
+compile, link, custom command and test. Which of the command line, the
+duration, the exit status and the size of the output a step has depends on
+its role and on the CMake version. The longpole CMake module turns that
+recording on, and longpole stores what CMake delivers. Then it writes a
+report of one build: a SQLite file with the facts CMake recorded and the
+graph of what waited for what. You ask the report with SQL: the chain of
+steps that gated the build, the slowest translation units and targets, who
+reads a header. You build as before. CMake puts its instrumentation
+launchers in the generated build system, and there is no separate build
+wrapper.
 
-It works through CMake's instrumentation API. CMake calls `longpole capture`
-after each configure, build, install and test run. The callback copies what
-CMake recorded into the store before CMake deletes it. `longpole
-report` turns what is stored into `report.db`, and `longpole query` or any
-SQLite client reads it. Plugins can add to the graph that `report` builds.
+CMake calls `longpole capture` after each configure, build, install and test
+run, and the callback copies what CMake recorded into the store before CMake
+deletes it. `longpole report` turns what is stored into `report.db`, and
+`longpole query` or any SQLite client reads it. Plugins can add to the graph
+that `report` builds.
 
 ## Install
 
@@ -42,16 +44,14 @@ Plugins from other packages go into the same environment. For example:
 Recording has one switch: the CMake module `longpole.cmake`. When CMake
 includes it, it registers the callback with `cmake_instrumentation()` and
 asks for the File API reply with `cmake_file_api()`. Every configure of the
-tree is then recorded.
+tree that generates is then recorded.
 
-How the module is distributed is not decided yet. For now, take the file
-from the longpole repository, where it is `src/longpole/cmake/longpole.cmake`,
-or from an installed longpole. To find it there, run this with the Python
-that the first line of the `longpole` script names
-(`head -1 "$(command -v longpole)"`):
+Take the module from the longpole repository, where it is
+`src/longpole/cmake/longpole.cmake`, or from an installed longpole. To find
+it there, run the Python of the `longpole` script:
 
 ```sh
-python -c "import longpole, pathlib; print(pathlib.Path(longpole.__file__).parent / 'cmake' / 'longpole.cmake')"
+"$(sed -n '1s/^#!//p' "$(command -v longpole)")" -c 'import pathlib, longpole; print(pathlib.Path(longpole.__file__).parent / "cmake")'
 ```
 
 There are two ways to include it.
@@ -61,7 +61,7 @@ keep it in the repository:
 
 ```sh
 mkdir -p cmake
-cp <the path it printed> cmake/
+cp <the directory it printed>/longpole.cmake cmake/
 ```
 
 Then add one line to the top-level `CMakeLists.txt`, after `project()`:
@@ -84,8 +84,17 @@ Either way, CMake prints where the store is:
 -- longpole: recording into /tmp/lpd/build/.longpole
 ```
 
-The store is inside the build tree, not in the current directory. Pass it to
-every later command as the first argument.
+Then build, write the report and ask it a question:
+
+```sh
+cmake --build build
+longpole report build/.longpole
+longpole query report.db "SELECT build FROM meta"
+```
+
+The store is inside the build tree, not in the current directory. `store` and
+`report` take the store path as the first argument. `query` takes the path of
+the report.
 
 These cache variables change what the module does:
 
@@ -107,26 +116,20 @@ The module never breaks the build. When it cannot record, it gives one
 warning and registers nothing:
 
 ```
-CMake Warning at cmake/longpole.cmake:66 (message):
+CMake Warning at cmake/longpole.cmake (message):
   longpole: disabled: longpole not found; install it or set
   LONGPOLE_EXECUTABLE
 ```
 
-The other reasons are a `LONGPOLE_EXECUTABLE` that is not an executable file,
-CMake older than 4.3 and the Visual Studio or Xcode generators.
+The other reasons are CMake older than 4.3, the Visual Studio or Xcode
+generators, and a longpole path, store or label with a quote, a backslash, a
+semicolon, a tab or a newline in it.
 
-The module registers this callback, with one `--label` for each label:
-
-```sh
-longpole capture --module-protocol 1 --label=sha:abc STORE INDEX
-```
-
-CMake appends `INDEX`, the index file of the hook, and you never run the
-command yourself. The module and longpole must speak the same protocol. At
-every hook `capture` compares the protocol of the module with its own. When
-they differ, it stores nothing and names the module file to copy again.
-Without `--module-protocol` it assumes its own protocol. Copy the module
-again after you upgrade longpole.
+CMake runs `longpole capture --module-protocol 1 [--label=...] STORE INDEX`
+after each configure, build, test and install. The module and longpole must
+speak the same protocol. When they differ, `capture` stores nothing and names
+the module file to copy again. Copy the module again after you upgrade
+longpole.
 
 With `--log-level info`, each configure and build prints one line on standard
 error when it is stored:
@@ -246,17 +249,13 @@ use of the cores and every other total are queries over the graph.
 ## Plugins
 
 Plugins add to the graph that `report` builds. They run after the graph
-of the core and before the waits. What ships with longpole:
-
-| Part | What it does | How it runs |
-|------|--------------|-------------|
-| core | write the facts and the execution graph, then add the waits | always, in `report` |
-| `clang` | adds the headers each compile read, from Clang's `-ftime-trace` | when selected: `--plugin clang` |
+of the core and before the waits. `clang` ships with longpole: it adds the
+headers each compile read, from Clang's `-ftime-trace`.
 
 `report` takes `--plugin ID`, once for each plugin to run. With none, only the
-core runs. longpole runs the `enrich` hook of each selected plugin. Both
-failures exit with 1. A plugin that is not installed or cannot be loaded stops
-the command and leaves an existing `report.db` as it was. When a hook fails,
+core runs. longpole runs the `enrich` hook of each selected plugin. A plugin
+that is not installed or cannot be loaded stops the command with exit code 1
+and leaves an existing `report.db` as it was. When a hook fails,
 the report is still written without what the plugin added, and its row in the
 `plugins` table says why
 ([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
@@ -266,8 +265,8 @@ longpole report build/.longpole --plugin clang                       # the core 
 longpole report build/.longpole --plugin clang --plugin acme.slow    # and a plugin of a package
 ```
 
-The `clang` plugin needs CMake 4.4 or newer and
-`-DCMAKE_CXX_FLAGS=-ftime-trace`; [docs/plugins/clang.md](docs/plugins/clang.md)
+The `clang` plugin needs CMake 4.4 or newer and `-ftime-trace` in the
+compiler flags of each language; [docs/plugins/clang.md](docs/plugins/clang.md)
 describes it.
 
 A package can add plugins. It registers them in the entry point group
@@ -277,7 +276,7 @@ it. [docs/plugins.md](docs/plugins.md) says how to write one.
 ## The store
 
 `longpole store` lists the store: one configure key per configure of the
-tree, named by the configure's time, with its operations, oldest first.
+tree that generated, named by the configure's time, with its operations, oldest first.
 
 ```console
 $ longpole store build/.longpole
@@ -306,8 +305,9 @@ file and the File API reply the target graph comes from. Next to them are
 the list of the tree's tests (from `ctest`) and a manifest per operation.
 The manifest holds what is only knowable at capture time: the hook, the
 machine, your labels and warnings about files that could not be copied.
-The callback copies and stops. Parsing happens later, in `report`, which
-puts the warnings of `capture` into the report. The layout is described in
+`capture` reads the snippets only as far as it needs to group and copy the
+operations. `report` parses them and puts the warnings of `capture` into the
+report. The layout is described in
 [docs/store-format.md](docs/store-format.md), and
 [docs/graph.md](docs/graph.md) describes the graph the core builds.
 
@@ -342,7 +342,7 @@ measured by this project's tests, is in
 ```sh
 make image   # build the dev image with every CMake and compiler the tests use
 make up      # start a container of this checkout; the targets below start it too
-make check   # ruff, types, docstrings and every test, in the container
+make check   # format with ruff, typecheck and run the default tests, in the container
 make ci      # what CI runs; it changes no file and runs more tests
 make shell   # a shell in the container
 ```

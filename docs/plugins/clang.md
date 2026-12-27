@@ -13,9 +13,12 @@ you select it.
    `compileTrace`, and the callback stores each compile's trace
    with its build. Older CMake writes no trace file, and the plugin then
    warns.
-2. Pass `-ftime-trace` to Clang yourself, for example
-   `-DCMAKE_CXX_FLAGS=-ftime-trace`. CMake never adds the flag. AppleClang
-   accepts it too.
+2. Pass `-ftime-trace` to Clang yourself, in the flags of each language the
+   project compiles, for example `-DCMAKE_C_FLAGS=-ftime-trace
+   -DCMAKE_CXX_FLAGS=-ftime-trace`. CMake never adds the flag. AppleClang
+   accepts it too. Clang keeps only includes that took longer than
+   `-ftime-trace-granularity`, so not every header appears
+   ([Granularity](#granularity)).
 3. Select `clang` in `report`:
 
    ```console
