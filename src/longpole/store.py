@@ -8,9 +8,6 @@ tree. Under it lie ``tree.json``, the configure's ``content/`` file, the one
 by its UTC start. This module is the only one that knows the layout: the
 callback writes through it and every reader finds operations through it.
 
-Every command that reads or writes a store gets its path as the first argument;
-nothing looks for it in the environment or the working directory.
-
 Builds are addressed by references: ``latest``, ``latest~N``,
 ``label:<name>``, a build's id or a prefix of its name. Names are compared by
 the times they hold, never as strings (:func:`key_time`,

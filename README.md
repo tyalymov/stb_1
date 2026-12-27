@@ -92,9 +92,8 @@ longpole report build/.longpole
 longpole query report.db "SELECT build FROM meta"
 ```
 
-The store is inside the build tree, not in the current directory. `store` and
-`report` take the store path as the first argument. `query` takes the path of
-the report.
+The store is inside the build tree. `store` and `report` take the store path as
+the first argument. `query` takes the path of the report.
 
 These cache variables change what the module does:
 

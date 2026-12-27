@@ -66,7 +66,7 @@ jobs:
           docker run --rm --init -v "$PWD:$PWD" -w "$PWD"
           -e PYTEST_ADDOPTS='-vv --tb=long --durations=30 -o faulthandler_timeout=300'
           longpole-dev sh -c 'uv sync --locked --quiet && make ci'
-      # The e2e test writes the actual report next to the expected one when
+      # The e2e test writes the actual answers next to the expected file when
       # they differ; keep those to diff them by hand.
       - if: failure()
         uses: actions/upload-artifact@v4

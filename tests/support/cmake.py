@@ -53,7 +53,7 @@ def recording_options(store: Path) -> list[str]:
 
     ``CMAKE_PROJECT_TOP_LEVEL_INCLUDES`` includes the module in the first
     ``project()`` of the top-level directory, so the test
-    projects stay as they are and the line numbers in their reports do not move.
+    projects stay as they are and the line numbers in their backtraces do not move.
     """
     return [
         f"-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={MODULE}",

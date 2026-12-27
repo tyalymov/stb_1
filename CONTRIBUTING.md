@@ -261,8 +261,9 @@ These are the rules for plugins in this repository.
   built and tested with real CMake versions.
 - Behaviour of CMake that the documentation does not spell out is pinned
   by a test that records what we observed, with the date and version.
-- Mock only at the boundary with the outside world (network, GitHub API).
-  Our own modules are cheap to call for real.
+- Mock only at the boundary with the outside world, such as a file system
+  that refuses a delete. The tests run CMake for real, and our own modules
+  are cheap to call for real.
 
 Where tests go (a convention):
 
