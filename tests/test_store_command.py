@@ -212,9 +212,7 @@ def test_prune_goes_on_past_a_key_in_use_and_exits_1(
     "arguments",
     [["--older-than=-1d"], ["--older-than", "99999999d"], ["--older-than", "soon"]],
 )
-def test_prune_refuses_a_value_out_of_range(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str]
-) -> None:
+def test_prune_refuses_a_value_out_of_range(tmp_path: Path, arguments: list[str]) -> None:
     """A malformed, negative or excessive age deletes nothing; exit code 1."""
     store, _, _ = _store(tmp_path)
     _old_key(store, tmp_path)
