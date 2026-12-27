@@ -57,12 +57,12 @@ build:9,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -std=c++20 | -MD
 build:10,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Xlinker | --dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.cpp.o | -o | app | libshapes.a
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-build,compile:app::@<hash>:source:main.cpp,compile,app,executed,local,build:3 build:9,
-build,compile:shapes::@<hash>:source:shapes.cppm,compile,shapes,executed,local,build:2 build:5,
-build,compile:shapes::@<hash>:source:units.cppm,compile,shapes,executed,local,build:1 build:4,
-build,link:app::@<hash>,link,app,executed,local,build:10,
-build,link:shapes::@<hash>,link,shapes,executed,local,build:6 build:7 build:8,
+session,key,kind,targets,outcome,commands,plugin
+build,compile:app::@<hash>:source:main.cpp,compile,app,executed,build:3 build:9,
+build,compile:shapes::@<hash>:source:shapes.cppm,compile,shapes,executed,build:2 build:5,
+build,compile:shapes::@<hash>:source:units.cppm,compile,shapes,executed,build:1 build:4,
+build,link:app::@<hash>,link,app,executed,build:10,
+build,link:shapes::@<hash>,link,shapes,executed,build:6 build:7 build:8,
 
 -- files
 key,generated,plugin

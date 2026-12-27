@@ -49,13 +49,13 @@ build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Winvalid-pch | 
 build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Wl,--dependency-file=CMakeFiles/tool.dir/link.d | CMakeFiles/tool.dir/tool.cpp.o | -o | tool"
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-build,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,compile,app,executed,local,build:1,
-build,compile:app::@<hash>:source:a.cpp,compile,app,executed,local,build:3,
-build,compile:app::@<hash>:source:main.cpp,compile,app,executed,local,build:2,
-build,compile:tool::@<hash>:source:tool.cpp,compile,tool,executed,local,build:5,
-build,link:app::@<hash>,link,app,executed,local,build:4,
-build,link:tool::@<hash>,link,tool,executed,local,build:6,
+session,key,kind,targets,outcome,commands,plugin
+build,compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,compile,app,executed,build:1,
+build,compile:app::@<hash>:source:a.cpp,compile,app,executed,build:3,
+build,compile:app::@<hash>:source:main.cpp,compile,app,executed,build:2,
+build,compile:tool::@<hash>:source:tool.cpp,compile,tool,executed,build:5,
+build,link:app::@<hash>,link,app,executed,build:4,
+build,link:tool::@<hash>,link,tool,executed,build:6,
 
 -- files
 key,generated,plugin

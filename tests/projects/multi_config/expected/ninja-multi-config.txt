@@ -49,11 +49,11 @@ build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -DBUILD_CONFIG=Re
 build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -O3 | -DNDEBUG | -Wl,--dependency-file=CMakeFiles/app.dir/Release/link.d | CMakeFiles/app.dir/Release/main.c.o | -o | Release/app | Release/libcore.a"
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:5,
-build,compile:core::@<hash>:source:core.c,compile,core,executed,local,build:1,
-build,link:app::@<hash>,link,app,executed,local,build:6,
-build,link:core::@<hash>,link,core,executed,local,build:2 build:3 build:4,
+session,key,kind,targets,outcome,commands,plugin
+build,compile:app::@<hash>:source:main.c,compile,app,executed,build:5,
+build,compile:core::@<hash>:source:core.c,compile,core,executed,build:1,
+build,link:app::@<hash>,link,app,executed,build:6,
+build,link:core::@<hash>,link,core,executed,build:2 build:3 build:4,
 
 -- files
 key,generated,plugin

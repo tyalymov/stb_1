@@ -52,11 +52,11 @@ test:1,<build>/hello
 install:0,<cmake-bin>/cmake | --install | <build> | --prefix | <prefix>
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-build,compile:hello::@<hash>:source:hello.c,compile,hello,executed,local,build:1,
-build,link:hello::@<hash>,link,hello,executed,local,build:2,
-test,test:hello_runs,test,hello,executed,local,test:1,
-install,install,install,,executed,local,install:0,
+session,key,kind,targets,outcome,commands,plugin
+build,compile:hello::@<hash>:source:hello.c,compile,hello,executed,build:1,
+build,link:hello::@<hash>,link,hello,executed,build:2,
+test,test:hello_runs,test,hello,executed,test:1,
+install,install,install,,executed,install:0,
 
 -- files
 key,generated,plugin

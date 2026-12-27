@@ -27,9 +27,7 @@ LOOKUPS = {
         "test",
     ],
     "action_kinds": ["compile", "link", "custom", "test", "install"],
-    "outcomes": ["executed", "cache_hit", "failed"],
-    "placements": ["local", "remote"],
-    "phase_names": ["queued", "running", "transferring"],
+    "outcomes": ["executed", "failed"],
     "node_types": ["action", "file", "target"],
     "edge_types": ["belongs_to", "writes", "reads", "artifact_of", "defined_in", "waited_for"],
     "read_kinds": ["explicit", "discovered", "order_only", "tool"],
@@ -224,9 +222,9 @@ def test_another_schema_version_is_refused(tmp_path: Path) -> None:
 def test_read_returns_the_columns_and_the_rows(conn: database.Connection) -> None:
     """Parameters bind with ``?``, and the rows keep the order the query gives."""
     result = database.read(
-        conn, "SELECT name, id FROM placements WHERE name <> ? ORDER BY id DESC", ("x",)
+        conn, "SELECT name, id FROM outcomes WHERE name <> ? ORDER BY id DESC", ("x",)
     )
-    assert result == database.Result(columns=("name", "id"), rows=[("remote", 2), ("local", 1)])
+    assert result == database.Result(columns=("name", "id"), rows=[("failed", 2), ("executed", 1)])
 
 
 @pytest.mark.parametrize(
@@ -413,7 +411,6 @@ def graph(facts: database.Connection) -> database.Connection:
             ('file', 'file:build:a.o', NULL), ('target', 'target:app::@1', NULL),
             ('action', 'link:app::@1', 1);
         INSERT INTO actions (node_id, kind, session_id) VALUES (1, 'compile', 1), (5, 'link', 1);
-        INSERT INTO action_phases (action_id, phase, duration_ms) VALUES (5, 'queued', 20);
         INSERT INTO files (node_id, path_id, generated) VALUES (2, 2, 0), (3, 3, 1);
         INSERT INTO targets (node_id, target_fact_id) VALUES (4, 1);
         UPDATE commands SET action_id = 1;
@@ -643,7 +640,6 @@ NUMBERS = [
         ("frames", "line", "BIGINT", 1),
         ("command_args", "position", "BIGINT", 0),
         ("plugins", "elapsed_ms", "BIGINT", 0),
-        ("action_phases", "duration_ms", "BIGINT", 0),
         ("command_host_load", "memory_used_before_kib", "REAL", 0),
         ("command_host_load", "memory_used_after_kib", "REAL", 0),
         ("command_host_load", "load_average_before", "REAL", 0),
@@ -886,11 +882,6 @@ DUPLICATES = [
         " INSERT INTO files (node_id, path_id, generated) VALUES (7, 3, 1)",
         "UNIQUE constraint failed: files.path_id",
         id="file-path",
-    ),
-    pytest.param(
-        "INSERT INTO action_phases (action_id, phase, duration_ms) VALUES (5, 'queued', 30)",
-        "UNIQUE constraint failed: action_phases.action_id, action_phases.phase",
-        id="action-phase",
     ),
     pytest.param(
         "INSERT INTO plugins (name, version, status, elapsed_ms) VALUES ('probe', '2', 'ok', 0)",

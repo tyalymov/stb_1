@@ -48,11 +48,11 @@ test:3,<cmake-bin>/cmake | -E | sleep | 0.9
 test:4,<cmake-bin>/cmake | -P | <src>/fail.cmake
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-test,test:failing,test,,failed,local,test:4,
-test,test:fast,test,,executed,local,test:1,
-test,test:medium,test,,executed,local,test:2,
-test,test:slow,test,,executed,local,test:3,
+session,key,kind,targets,outcome,commands,plugin
+test,test:failing,test,,failed,test:4,
+test,test:fast,test,,executed,test:1,
+test,test:medium,test,,executed,test:2,
+test,test:slow,test,,executed,test:3,
 
 -- files
 key,generated,plugin

@@ -1,4 +1,4 @@
--- Every action by session and key: the targets it belongs to, how and where it ran,
+-- Every action by session and key: the targets it belongs to, how it ended,
 -- its commands, and the plugin that added it.
 SELECT s.kind AS session, n.key, a.kind,
        (SELECT group_concat(tf.name, ' ' ORDER BY tf.name)
@@ -6,7 +6,7 @@ SELECT s.kind AS session, n.key, a.kind,
         JOIN targets t ON t.node_id = e.target_id
         JOIN target_facts tf ON tf.id = t.target_fact_id
         WHERE e.source_id = a.node_id AND e.type = 'belongs_to') AS targets,
-       a.outcome, a.placement,
+       a.outcome,
        (SELECT group_concat(c.key, ' ' ORDER BY c.id)
         FROM commands c WHERE c.action_id = a.node_id) AS commands,
        plugin.name AS plugin

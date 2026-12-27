@@ -142,7 +142,6 @@ def test_tests_of_one_name_in_two_directories_are_one_action_of_the_first_listed
 
 
 def test_an_action_failed_when_its_last_command_exited_non_zero(tmp_path: Path) -> None:
-    """The rule of ``outcome``, for every kind; the core knows no cache, placement or phases."""
     run = run_of(
         command("build:1", "compile", target="a", source="a.c", outputs=("a.o",), result=1),
         command("build:2", "link", start=10, target="a", outputs=("liba.a",), result=None),
@@ -158,8 +157,6 @@ def test_an_action_failed_when_its_last_command_exited_non_zero(tmp_path: Path) 
             "test:t": "executed",
             "test:u": "failed",
         }
-        assert rows(conn, "SELECT DISTINCT placement FROM actions") == [("local",)]
-        assert rows(conn, "SELECT count(*) FROM action_phases") == [(0,)]
 
 
 def test_custom_commands_are_keyed_by_their_outputs(tmp_path: Path) -> None:

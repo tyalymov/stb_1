@@ -56,16 +56,16 @@ build:8,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMake
 build:9,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/c.dir/link.d | CMakeFiles/c.dir/gen_c.c.o | -o | c | -Wl,-rpath,<build>: | libb.so | liba.so"
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-build,compile:a::@<hash>:build:gen_a.c,compile,a,executed,local,build:2,
-build,compile:b::@<hash>:build:gen_b.c,compile,b,executed,local,build:5,
-build,compile:c::@<hash>:build:gen_c.c,compile,c,executed,local,build:8,
-build,custom:build:gen_a.c,custom,a,executed,local,build:1,
-build,custom:build:gen_b.c,custom,b,executed,local,build:4,
-build,custom:build:gen_c.c,custom,c,executed,local,build:7,
-build,link:a::@<hash>,link,a,executed,local,build:3,
-build,link:b::@<hash>,link,b,executed,local,build:6,
-build,link:c::@<hash>,link,c,executed,local,build:9,
+session,key,kind,targets,outcome,commands,plugin
+build,compile:a::@<hash>:build:gen_a.c,compile,a,executed,build:2,
+build,compile:b::@<hash>:build:gen_b.c,compile,b,executed,build:5,
+build,compile:c::@<hash>:build:gen_c.c,compile,c,executed,build:8,
+build,custom:build:gen_a.c,custom,a,executed,build:1,
+build,custom:build:gen_b.c,custom,b,executed,build:4,
+build,custom:build:gen_c.c,custom,c,executed,build:7,
+build,link:a::@<hash>,link,a,executed,build:3,
+build,link:b::@<hash>,link,b,executed,build:6,
+build,link:c::@<hash>,link,c,executed,build:9,
 
 -- files
 key,generated,plugin

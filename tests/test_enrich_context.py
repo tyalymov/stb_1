@@ -137,10 +137,10 @@ def test_add_action_takes_commands_no_action_has_and_records_its_author(
     node = ctx.add_action("custom:wrapped", "custom", ["build:0"])
     assert _one(
         conn,
-        "SELECT n.type, n.key, p.name, a.kind, s.kind, a.outcome, a.placement FROM nodes n"
+        "SELECT n.type, n.key, p.name, a.kind, s.kind, a.outcome FROM nodes n"
         " JOIN plugins p ON p.id = n.plugin_id JOIN actions a ON a.node_id = n.id"
         f" JOIN sessions s ON s.id = a.session_id WHERE n.id = {node}",
-    ) == ("action", "custom:wrapped", "acme", "custom", "build", "executed", "local")
+    ) == ("action", "custom:wrapped", "acme", "custom", "build", "executed")
     assert rows(conn, f"SELECT key FROM commands WHERE action_id = {node}") == [("build:0",)]
 
 
@@ -246,20 +246,6 @@ def test_every_kind_of_fact_pointer_leads_to_its_row(conn: Connection) -> None:
         f" LEFT JOIN commands c ON c.id = ef.command_id WHERE ef.edge_id = {edge}"
         " ORDER BY ef.position",
     ) == [(fact.partition(":")[0], fact.partition(":")[2]) for fact in facts]
-
-
-def test_set_action_sets_what_is_given_and_replaces_the_phases(conn: Connection) -> None:
-    """The second call keeps the outcome and gives the action one phase."""
-    ctx = _context(conn)
-    action = _node(conn, COMPILE)
-    ctx.set_action(action, outcome="cache_hit", phases={"queued": 3, "running": 40})
-    ctx.set_action(action, placement="remote", phases={"transferring": 5})
-    assert _one(conn, f"SELECT outcome, placement FROM actions WHERE node_id = {action}") == (
-        "cache_hit",
-        "remote",
-    )
-    phases = f"SELECT phase, duration_ms FROM action_phases WHERE action_id = {action}"
-    assert rows(conn, phases) == [("transferring", 5)]
 
 
 def test_notes_are_set_and_cleared_on_nodes_and_edges_of_the_core(conn: Connection) -> None:
@@ -459,29 +445,6 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
         "an unknown target",
         lambda _, ctx: ctx.target("c::@1"),
         "target('c::@1') was refused: the report has no such target",
-    ),
-    (
-        "attributes of a file",
-        lambda conn, ctx: ctx.set_action(_node(conn, "file:build:a.o"), outcome="failed"),
-        "the report has no action",
-    ),
-    (
-        "an unknown outcome",
-        _on_compile(lambda ctx, node: ctx.set_action(node, outcome="lost")),
-        "FOREIGN KEY constraint failed",
-    ),
-    # The outcome is written before the phase is refused.
-    (
-        "a negative phase",
-        _on_compile(
-            lambda ctx, node: ctx.set_action(node, outcome="cache_hit", phases={"running": -1})
-        ),
-        "CHECK constraint failed",
-    ),
-    (
-        "an unknown phase",
-        _on_compile(lambda ctx, node: ctx.set_action(node, phases={"waiting": 1})),
-        "FOREIGN KEY constraint failed",
     ),
     (
         "a note on no node",

@@ -47,11 +47,11 @@ build:4,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMake
 build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMakeFiles/app.dir/broken.c.o | -MF | CMakeFiles/app.dir/broken.c.o.d | -o | CMakeFiles/app.dir/broken.c.o | -c | <src>/broken.c
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-build,compile:app::@<hash>:source:broken.c,compile,app,failed,local,build:5,
-build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:4,
-build,compile:good::@<hash>:source:good.c,compile,good,executed,local,build:1,
-build,link:good::@<hash>,link,good,executed,local,build:2 build:3,
+session,key,kind,targets,outcome,commands,plugin
+build,compile:app::@<hash>:source:broken.c,compile,app,failed,build:5,
+build,compile:app::@<hash>:source:main.c,compile,app,executed,build:4,
+build,compile:good::@<hash>:source:good.c,compile,good,executed,build:1,
+build,link:good::@<hash>,link,good,executed,build:2 build:3,
 
 -- files
 key,generated,plugin

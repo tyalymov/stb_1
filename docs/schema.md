@@ -155,7 +155,6 @@ nodes                    every node: its type, a stable key, a note and its auth
   plugin_id --> plugins (NULL: the core)
   actions                  an action node    (node_id, node_type) --> nodes (id, type)
     session_id --> sessions, test_id --> tests
-    action_phases            time it spent in each phase
   files                    a file node       path_id --> paths
   targets                  a target node     target_fact_id --> target_facts
 edges                    every edge, so one recursive query walks the graph
@@ -215,9 +214,7 @@ value of one enumeration. These are the values of schema version 1:
 | `session_kinds` | configure, build, test, install | `sessions.kind` |
 | `roles` | configure, generate, compile, link, custom, build, cmakeBuild, cmakeInstall, install, ctest, test | `commands.role` |
 | `action_kinds` | compile, link, custom, test, install | `actions.kind` |
-| `outcomes` | executed, cache_hit, failed | `actions.outcome` |
-| `placements` | local, remote | `actions.placement` |
-| `phase_names` | queued, running, transferring | `action_phases.phase` |
+| `outcomes` | executed, failed | `actions.outcome` |
 | `node_types` | action, file, target | `nodes.type`, `edge_ends` |
 | `edge_types` | belongs_to, writes, reads, artifact_of, defined_in, waited_for | `edges.type`, `edge_ends` |
 | `read_kinds` | explicit, discovered, order_only, tool | `edge_reads.kind` |
@@ -284,7 +281,6 @@ The facts hold what CMake recorded and nothing derived from it.
 |---|---|
 | `nodes` | One node of any type: its `type`, its stable `key`, a `note` for a person and the plugin that made it (`plugin_id`, `NULL` for the core). |
 | `actions` | An action node: something the build did, made of the commands whose `action_id` is this node. Its span runs from the earliest start to the latest end of those commands. `test_id` and `passed` are set only for a test. |
-| `action_phases` | The time an action spent in one phase, as remote execution reports it. |
 | `files` | A file node, with its path and whether the build produces it. |
 | `targets` | A target node, with its facts in `target_facts`. |
 | `edges` | One edge. There is at most one per type, source and target. Its `origin` says how it is known, its `reason_text` says why in one sentence, and its `reason_backtrace_id` points at the CMake call behind it, when there is one. |
@@ -337,9 +333,8 @@ SQL can, and the writers of the report hold the rest.
    `UNIQUE` holds the keys.
 3. No lists and no JSON inside a column. Each list is a table with a
    `position` column that counts from 0. Such lists are the words of a
-   command line, labels, phases, the frames of a backtrace and the facts of
-   an edge. A
-   `UNIQUE` constraint on the owner and the position keeps the order
+   command line, labels, the frames of a backtrace and the facts of an edge.
+   A `UNIQUE` constraint on the owner and the position keeps the order
    unambiguous. Three columns hold JSON on purpose. `ext.data` holds what a
    plugin keeps, in its own shape. The writer serializes it from an object,
    and a `CHECK` refuses text that is not wrapped in braces.

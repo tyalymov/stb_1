@@ -127,7 +127,6 @@ recorded. The calls:
 | `file(path)` | Gives the id of the node of a file, a `RootedPath`. The node is made if it is new; it is `generated` when a command wrote the file or a target lists it as a generated source. |
 | `target(fileapi_id)` | Gives the id of the node of a target. The core made one for every target. |
 | `add_edge(type, source, target, origin=..., reason=..., kind=None)` | Adds an edge of any type but `waited_for` and returns its id. `reason` is a `Reason(text=..., facts=...)`, and a `reads` edge has a `kind`. |
-| `set_action(node, outcome=, placement=, phases=)` | Sets what is given of an action's outcome, placement and phases, for what the commands do not show, such as a cache hit or remote execution. The rest stays. |
 | `set_node_note(node, note)`, `set_edge_note(edge, note)` | Replace the note of a node or an edge; `None` clears it. |
 | `set_node_ext(node, data)`, `set_edge_ext(edge, data)` | Replace this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). |
 
@@ -152,8 +151,6 @@ call. For example:
   node, or the ends have the wrong types. A `reads` edge has no `kind`, or
   another edge has one. The origin is unknown. The reason has no facts, or a
   fact leads to no row or to several. The edge already exists.
-- `set_action`: the node is no action, or a value is one the schema refuses,
-  such as an unknown phase or a negative duration.
 - `set_node_note`, `set_edge_note`: the node or edge does not exist, or the
   note is not text or `None`.
 - `set_node_ext`, `set_edge_ext`: the node or edge does not exist, or `data`

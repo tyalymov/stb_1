@@ -105,25 +105,25 @@ build:33,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMak
 build:34,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.c.o | -o | app | libw1.a | libw2.a | libw3.a | libw4.a | libw5.a | libw6.a | libw7.a | libw8.a"
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-build,compile:app::@<hash>:source:main.c,compile,app,executed,local,build:33,
-build,compile:w1::@<hash>:build:w1.c,compile,w1,executed,local,build:1,
-build,compile:w2::@<hash>:build:w2.c,compile,w2,executed,local,build:2,
-build,compile:w3::@<hash>:build:w3.c,compile,w3,executed,local,build:3,
-build,compile:w4::@<hash>:build:w4.c,compile,w4,executed,local,build:4,
-build,compile:w5::@<hash>:build:w5.c,compile,w5,executed,local,build:5,
-build,compile:w6::@<hash>:build:w6.c,compile,w6,executed,local,build:6,
-build,compile:w7::@<hash>:build:w7.c,compile,w7,executed,local,build:7,
-build,compile:w8::@<hash>:build:w8.c,compile,w8,executed,local,build:8,
-build,link:app::@<hash>,link,app,executed,local,build:34,
-build,link:w1::@<hash>,link,w1,executed,local,build:9 build:10 build:11,
-build,link:w2::@<hash>,link,w2,executed,local,build:12 build:13 build:14,
-build,link:w3::@<hash>,link,w3,executed,local,build:15 build:16 build:17,
-build,link:w4::@<hash>,link,w4,executed,local,build:18 build:19 build:20,
-build,link:w5::@<hash>,link,w5,executed,local,build:21 build:22 build:23,
-build,link:w6::@<hash>,link,w6,executed,local,build:24 build:25 build:26,
-build,link:w7::@<hash>,link,w7,executed,local,build:27 build:28 build:29,
-build,link:w8::@<hash>,link,w8,executed,local,build:30 build:31 build:32,
+session,key,kind,targets,outcome,commands,plugin
+build,compile:app::@<hash>:source:main.c,compile,app,executed,build:33,
+build,compile:w1::@<hash>:build:w1.c,compile,w1,executed,build:1,
+build,compile:w2::@<hash>:build:w2.c,compile,w2,executed,build:2,
+build,compile:w3::@<hash>:build:w3.c,compile,w3,executed,build:3,
+build,compile:w4::@<hash>:build:w4.c,compile,w4,executed,build:4,
+build,compile:w5::@<hash>:build:w5.c,compile,w5,executed,build:5,
+build,compile:w6::@<hash>:build:w6.c,compile,w6,executed,build:6,
+build,compile:w7::@<hash>:build:w7.c,compile,w7,executed,build:7,
+build,compile:w8::@<hash>:build:w8.c,compile,w8,executed,build:8,
+build,link:app::@<hash>,link,app,executed,build:34,
+build,link:w1::@<hash>,link,w1,executed,build:9 build:10 build:11,
+build,link:w2::@<hash>,link,w2,executed,build:12 build:13 build:14,
+build,link:w3::@<hash>,link,w3,executed,build:15 build:16 build:17,
+build,link:w4::@<hash>,link,w4,executed,build:18 build:19 build:20,
+build,link:w5::@<hash>,link,w5,executed,build:21 build:22 build:23,
+build,link:w6::@<hash>,link,w6,executed,build:24 build:25 build:26,
+build,link:w7::@<hash>,link,w7,executed,build:27 build:28 build:29,
+build,link:w8::@<hash>,link,w8,executed,build:30 build:31 build:32,
 
 -- files
 key,generated,plugin

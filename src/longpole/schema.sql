@@ -47,7 +47,6 @@
 --     plugin_id --> plugins (NULL: the core)
 --     actions                  an action node    (node_id, node_type) --> nodes (id, type)
 --       session_id --> sessions, test_id --> tests
---       action_phases            time it spent in each phase
 --     files                    a file node       path_id --> paths
 --     targets                  a target node     target_fact_id --> target_facts
 --   edges                    every edge, so one recursive query walks the graph
@@ -68,7 +67,7 @@
 --   holds a name from that lookup.
 --
 --   lookups                  the vocabulary of the model, one table per enumeration:
---     session_kinds  roles        action_kinds  outcomes     placements  phase_names
+--     session_kinds  roles        action_kinds  outcomes
 --     node_types     edge_types   read_kinds    wait_causes  origins     roots
 --     target_types   target_edge_kinds          fact_types   warning_sources
 --     plugin_statuses
@@ -131,20 +130,6 @@ CREATE TABLE action_kinds (
 
 CREATE TABLE outcomes (
     -- Lookup: how an action ended.
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE,
-    description TEXT NOT NULL CHECK (description <> '')
-);
-
-CREATE TABLE placements (
-    -- Lookup: where an action ran.
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE,
-    description TEXT NOT NULL CHECK (description <> '')
-);
-
-CREATE TABLE phase_names (
-    -- Lookup: the phases an action can report time for; each at most once per action.
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
     description TEXT NOT NULL CHECK (description <> '')
@@ -265,17 +250,7 @@ INSERT INTO action_kinds (name, description) VALUES
 
 INSERT INTO outcomes (name, description) VALUES
     ('executed', 'The action ran. The core gives it to every action whose last command did not exit non-zero.'),
-    ('cache_hit', 'A cache gave the outputs and the tool did not run. Only a plugin sets it.'),
     ('failed', 'The last command of the action exited non-zero.');
-
-INSERT INTO placements (name, description) VALUES
-    ('local', 'The action ran on the machine of the build. This is the default.'),
-    ('remote', 'The action ran on a remote executor. Only a plugin sets it.');
-
-INSERT INTO phase_names (name, description) VALUES
-    ('queued', 'Time the action waited for an executor before it ran.'),
-    ('running', 'Time the action ran.'),
-    ('transferring', 'Time spent moving the inputs or outputs of the action to or from a remote executor.');
 
 INSERT INTO node_types (name, description) VALUES
     ('action', 'Something the build did: one or more commands that belong together, such as the compile of one source.'),
@@ -538,20 +513,10 @@ CREATE TABLE actions (
     kind TEXT NOT NULL REFERENCES action_kinds (name),
     session_id INTEGER NOT NULL REFERENCES sessions (id), -- the session its commands ran in
     outcome TEXT NOT NULL DEFAULT 'executed' REFERENCES outcomes (name),
-    placement TEXT NOT NULL DEFAULT 'local' REFERENCES placements (name),
     test_id INTEGER REFERENCES tests (id), -- for a test: the first row of its name in the listing; NULL when the listing lacks it
     passed INTEGER CHECK (passed IN (0, 1)), -- for a test: 1 when its last run exited with 0
     FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type),
     CHECK (kind = 'test' OR (test_id IS NULL AND passed IS NULL))
-);
-
-CREATE TABLE action_phases (
-    -- Time an action spent in a phase, as remote execution reports it. No rows when nothing did.
-    id INTEGER PRIMARY KEY,
-    action_id INTEGER NOT NULL REFERENCES actions (node_id),
-    phase TEXT NOT NULL REFERENCES phase_names (name),
-    duration_ms BIGINT NOT NULL CHECK (duration_ms = CAST(duration_ms AS BIGINT) AND duration_ms >= 0),
-    UNIQUE (action_id, phase)
 );
 
 CREATE TABLE files (

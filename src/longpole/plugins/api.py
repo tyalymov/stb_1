@@ -3,10 +3,10 @@
 A plugin gets an :class:`EnrichContext` over the report database. It
 reads with ordinary SQL through :meth:`EnrichContext.rows`, which refuses any
 statement that would write or end the transaction. It writes only through the
-methods of the context: new action and file nodes, edges, an action's
-outcome, placement and phases, notes, and its own ``ext`` entry. The context
-records the plugin as the author of each node and edge it makes, so the
-plugin cannot change what the core recorded or write as another plugin.
+methods of the context: new action and file nodes, edges, notes, and its own
+``ext`` entry. The context records the plugin as the author of each node and
+edge it makes, so the plugin cannot change what the core recorded or write as
+another plugin.
 
 Each write is atomic. When a call breaks a rule, of the schema or one the
 context checks itself, it raises :class:`~longpole.errors.PluginError` that
@@ -270,40 +270,6 @@ class EnrichContext:
                 [(edge, position, *fact) for position, fact in enumerate(facts)],
             )
         return cast(int, edge)
-
-    def set_action(
-        self,
-        node: int,
-        *,
-        outcome: str | None = None,
-        placement: str | None = None,
-        phases: Mapping[str, int] | None = None,
-    ) -> None:
-        """Set what is given of an action's outcome, placement and phases; the rest stays.
-
-        ``phases`` replaces every phase of the action, in milliseconds per phase name.
-        """
-        call = f"set_action({node!r})"
-        with self._write(call):
-            found = self._conn.execute(
-                "SELECT 1 FROM actions WHERE node_id = ?", (node,)
-            ).fetchone()
-            if found is None:
-                raise self._refused(call, f"the report has no action {node!r}")
-            if outcome is not None:
-                self._conn.execute(
-                    "UPDATE actions SET outcome = ? WHERE node_id = ?", (outcome, node)
-                )
-            if placement is not None:
-                self._conn.execute(
-                    "UPDATE actions SET placement = ? WHERE node_id = ?", (placement, node)
-                )
-            if phases is not None:
-                self._conn.execute("DELETE FROM action_phases WHERE action_id = ?", (node,))
-                self._conn.executemany(
-                    "INSERT INTO action_phases (action_id, phase, duration_ms) VALUES (?, ?, ?)",
-                    [(node, phase, ms) for phase, ms in phases.items()],
-                )
 
     def set_node_note(self, node: int, note: str | None) -> None:
         """Replace the note of a node, made by anyone; ``None`` clears it."""

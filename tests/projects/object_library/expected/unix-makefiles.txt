@@ -49,13 +49,13 @@ build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMake
 build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/tool2.dir/link.d | CMakeFiles/tool2.dir/tool2.c.o | CMakeFiles/common.dir/util.c.o | CMakeFiles/common.dir/log.c.o | -o | tool2"
 
 -- actions
-session,key,kind,targets,outcome,placement,commands,plugin
-build,compile:common::@<hash>:source:log.c,compile,common,executed,local,build:2,
-build,compile:common::@<hash>:source:util.c,compile,common,executed,local,build:1,
-build,compile:tool1::@<hash>:source:tool1.c,compile,tool1,executed,local,build:3,
-build,compile:tool2::@<hash>:source:tool2.c,compile,tool2,executed,local,build:5,
-build,link:tool1::@<hash>,link,tool1,executed,local,build:4,
-build,link:tool2::@<hash>,link,tool2,executed,local,build:6,
+session,key,kind,targets,outcome,commands,plugin
+build,compile:common::@<hash>:source:log.c,compile,common,executed,build:2,
+build,compile:common::@<hash>:source:util.c,compile,common,executed,build:1,
+build,compile:tool1::@<hash>:source:tool1.c,compile,tool1,executed,build:3,
+build,compile:tool2::@<hash>:source:tool2.c,compile,tool2,executed,build:5,
+build,link:tool1::@<hash>,link,tool1,executed,build:4,
+build,link:tool2::@<hash>,link,tool2,executed,build:6,
 
 -- files
 key,generated,plugin

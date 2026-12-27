@@ -152,17 +152,12 @@ An action has these attributes:
 
 - `kind`: `compile`, `link`, `custom`, `test` or `install`.
 - `session_id`: the session its commands ran in.
-- `outcome`: `executed`, `cache_hit` or `failed`. The core gives `failed`
-  when the last command exited non-zero, and `executed` otherwise. Only a
-  plugin sets `cache_hit`.
-- `placement`: `local` (the default) or `remote`. Only a plugin sets
-  `remote`.
+- `outcome`: `executed` or `failed`. The core gives `failed` when the last
+  command exited non-zero, and `executed` otherwise. An action that a plugin
+  adds is `executed`.
 - `test_id` and `passed`: for a test only. `test_id` points at the first
   test of its name in the listing, and `passed` is 1 when its last run
   exited with 0.
-- `action_phases`: the time spent in `queued`, `running` or
-  `transferring`, each at most once. A plugin writes them; the core
-  writes none.
 
 The commands of an action are the rows of `commands` whose `action_id` is
 the action. Its source, outputs, language and configuration are those of
