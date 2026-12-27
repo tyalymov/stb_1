@@ -14,11 +14,11 @@ reads a header. You build as before. CMake puts its instrumentation
 launchers in the generated build system, and there is no separate build
 wrapper.
 
-CMake calls `longpole capture` after each configure, build, install and test
-run, and the callback copies what CMake recorded into the store before CMake
-deletes it. `longpole report` turns what is stored into `report.db`, and
-`longpole query` or any SQLite client reads it. Plugins can add to the graph
-that `report` builds.
+CMake calls `longpole capture` after each configure that generates, and after
+each build, install and test run. The callback copies what CMake recorded into
+the store before CMake deletes it. `longpole report` turns what is stored into
+`report.db`, and `longpole query` or any SQLite client reads it. Plugins can
+add to the graph that `report` builds.
 
 ## Install
 
@@ -121,13 +121,14 @@ CMake Warning at cmake/longpole.cmake (message):
   LONGPOLE_EXECUTABLE
 ```
 
-The other reasons are CMake older than 4.3, the Visual Studio or Xcode
-generators, and a longpole path, store or label with a quote, a backslash, a
-semicolon, a tab or a newline in it.
+The other reasons are a `LONGPOLE_EXECUTABLE` path that is not an executable
+file, CMake older than 4.3, the Visual Studio or Xcode generators, and a
+longpole path, store or label with a quote, a backslash, a semicolon, a tab or
+a newline in it.
 
 CMake runs `longpole capture --module-protocol 1 [--label=...] STORE INDEX`
-after each configure, build, test and install. The module and longpole must
-speak the same protocol. When they differ, `capture` stores nothing and names
+after each configure that generates, and after each build, test and install.
+The module and longpole must speak the same protocol. When they differ, `capture` stores nothing and names
 the module file to copy again. Copy the module again after you upgrade
 longpole.
 
@@ -245,7 +246,7 @@ use of the cores and every other total are queries over the graph.
 
 Plugins add to the graph that `report` builds. They run after the graph
 of the core and before the waits. `clang` ships with longpole: it adds the
-headers each compile read, from Clang's `-ftime-trace`.
+headers present in each compile's `-ftime-trace` file.
 
 `report` takes `--plugin ID`, once for each plugin to run. With none, only the
 core runs. longpole runs the `enrich` hook of each selected plugin. A plugin

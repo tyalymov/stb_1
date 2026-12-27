@@ -3,9 +3,9 @@
 How plugins work in general: [../plugins.md](../plugins.md).
 
 `clang` reads the `-ftime-trace` file of each compile and adds what it
-measured to the execution graph in `report.db`: the headers each compile
-read, and where Clang spent its time. It is installed with longpole and off by default, so
-you select it.
+measured to the execution graph in `report.db`: the headers present in the
+trace, and where Clang spent its time. It is installed with longpole and off by
+default, so you select it.
 
 ## Turn it on
 
@@ -34,7 +34,7 @@ kept ([../plugins.md](../plugins.md#when-a-plugin-fails)).
 The plugin opens the trace the store keeps for each compile command
 ([../graph.md](../graph.md#compile-traces)) and writes:
 
-- A `file` node for each header a compile read. A header in the source or
+- A `file` node for each header in a trace. A header in the source or
   the build tree is rooted there, so a header the build wrote is the node of
   that output. A header outside both trees, such as a system header, is rooted
   `external`.
