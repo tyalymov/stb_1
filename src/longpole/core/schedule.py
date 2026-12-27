@@ -90,14 +90,10 @@ _RULES: Final[tuple[_Rule, ...]] = ("file", "target", "session")
 _CAUSES: Final[dict[_Rule, str]] = {"file": "data", "target": "order", "session": "session"}
 """The wait cause each rule gives."""
 
-_DIRECT: Final = ("links", "orders", "compiles_with")
-"""Kinds of target edge that name a call in a ``CMakeLists.txt``."""
-
 _PHRASE: Final = {
     "links": "links",
     "orders": "is ordered after",
     "compiles_with": "compiles with",
-    "depends": "depends on",
 }
 
 _Fact = tuple[str, int]
@@ -427,7 +423,7 @@ def _target_waits(
             continue
         if edge.kind == "depends":
             ordered_after.setdefault(edge.dependent, []).append(edge)
-        elif edge.kind in _DIRECT:
+        else:
             direct.setdefault((edge.dependent, edge.dependency), edge)
     waits: list[_Wait] = []
     for owner in rule.members:
@@ -598,13 +594,13 @@ def _reason(
 ) -> _Reason:
     """Why the first target of a chain of edges waits for the last: the edges, and a sentence.
 
-    The sentence names the nearest call in a ``CMakeLists.txt`` when the first
-    edge is one, or when one joins the same two targets; otherwise it says
+    The sentence names a call in a ``CMakeLists.txt`` only when the chain is
+    one edge and a ``direct`` edge joins its two targets; otherwise it says
     that CMake orders them.
     """
     first, last = hops[0], hops[-1]
     assert first.dependency is not None and last.dependency is not None  # chained edges have one
-    nearest = first if first.kind in _DIRECT else direct.get((first.dependent, first.dependency))
+    nearest = direct.get((first.dependent, first.dependency))
     name, end = names[first.dependent], names[last.dependency]
     if len(hops) == 1 and nearest is not None:
         text = f"{name} {_PHRASE[nearest.kind]} {end}{nearest.where}"
@@ -616,7 +612,7 @@ def _reason(
     ids = [hop.id for hop in hops] + ([nearest.id] if nearest is not None else [])
     return _Reason(
         text=text,
-        facts=tuple(("target_edge", edge_id) for edge_id in dict.fromkeys(ids)),
+        facts=tuple(("target_edge", edge_id) for edge_id in ids),
         backtrace=nearest.backtrace if nearest is not None else None,
     )
 
