@@ -712,7 +712,7 @@ def _index(build: Path, *snippets: tuple[str, Mapping[str, object]], minor: int 
 def test_a_newer_data_version_is_stored_unchanged(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Data the vendored schema does not know is copied anyway, byte for byte."""
+    """A data version longpole does not know is copied anyway, byte for byte."""
     build = tmp_path / "build"
     snippet: dict[str, object] = {
         "version": {"major": 1, "minor": 3},

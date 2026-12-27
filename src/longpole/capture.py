@@ -239,7 +239,7 @@ class Recording:
 
 @dataclass(frozen=True, kw_only=True)
 class _Index:
-    """What :func:`record` reads from an index; the vendored schema is not consulted."""
+    """What :func:`record` reads from an index."""
 
     hook: str
     build_dir: Path

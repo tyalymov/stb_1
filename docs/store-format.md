@@ -148,12 +148,8 @@ copied and leaves a warning in the manifest. A reader does not follow an
 absolute name or one with `..` either. The index itself is not stored:
 the manifest keeps its hook and its `staticSystemInformation`.
 
-Neither the callback nor the readers validate against the vendored schema. A
-CMake newer than the schema writes fields and versions it forbids. Such data is
-still stored and still reads. A snippet field this longpole has no column
-for lands in the table `command_extra` of the report
-([schema.md](schema.md)). The schema serves the tests, which check
-longpole's reading of the format against CMake's own description of it.
+A snippet field this longpole has no column for lands in the table
+`command_extra` of the report ([schema.md](schema.md)).
 
 ### configure/fileapi/
 

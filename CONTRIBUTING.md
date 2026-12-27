@@ -253,8 +253,6 @@ These are the rules for plugins in this repository.
   `STORE_FORMAT_VERSION` in `longpole/model.py`; `longpole/store.py` is the
   only module that knows the layout. The store holds only what `capture`
   wrote; a report never goes into it.
-- The vendored CMake schemas in `src/longpole/cmake/schemas/` are refreshed
-  with `scripts/refresh-schemas.sh`, which also records the CMake tag.
 
 ## Tests
 
@@ -306,7 +304,6 @@ Helpers in `tests/support/`:
   breaks and runs of spaces, for assertions with `in`.
 - `plugins.py`: `Probe`, an enrich plugin made in the test, and
   `install_plugin`, which installs a test plugin package onto `sys.path`.
-- `schemas.py`: checks a document against the vendored CMake schemas.
 - `clang.py`: traces and runs for the `clang` plugin tests.
 - `capture_stub.py`: a callback that copies an index and its snippets aside.
 

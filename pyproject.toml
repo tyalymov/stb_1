@@ -4,7 +4,7 @@ dynamic = ["version"]
 description = "Find the long pole in your CMake build: collects CMake instrumentation data and shows what actually gates the build."
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Timur Ialymov", email = "yalymov.tm@gmail.com" }]
 keywords = ["cmake", "build", "instrumentation", "telemetry", "critical-path"]
@@ -46,7 +46,6 @@ packages = ["src/longpole"]
 
 [dependency-groups]
 dev = [
-    "jsonschema>=4.26.0",
     "ninja>=1.13.2",
     "pre-commit>=4.7.0",
     "pyright>=1.1.414",
