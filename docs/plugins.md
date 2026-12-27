@@ -6,8 +6,7 @@ The `report` command reads what was recorded for one build and writes
 the execution graph of the core, then the waits. All of that is the core, and it
 runs every time. `report` calls the `enrich` method of each selected plugin
 after the graph of the core and before the waits. A plugin adds to the graph
-what it knows of the build: nodes, edges, attributes of the model and its own
-`ext` data.
+what it knows of the build: file nodes, edges and its own `ext` data.
 
 A plugin fills the model and nothing else. It has no node or edge types of
 its own. What it adds changes the waits: an edge a plugin adds can make an
