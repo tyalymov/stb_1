@@ -1,12 +1,11 @@
--- The tests by name: those of the listing, with where add_test was called, and the
--- action that ran each (none when no session ran it), then the tests that ran but are
--- missing from the listing. runs counts the commands, which ctest --repeat makes more of,
--- and result is the exit code of the last.
+-- The tests by name: those of the listing, with where add_test was called and the action
+-- that ran each, then the actions tied to no listed test. Such a row has listed 1 when the
+-- listing has the name, as for a shared name or another configuration. runs counts the
+-- commands, which ctest --repeat makes more of, and result is the exit code of the last.
 WITH ran AS (
-  SELECT a.node_id, n.key, a.test_id, a.outcome,
+  SELECT a.node_id, n.key, a.test_id, a.outcome, latest.test_name, latest.config,
+         latest.result,
          (SELECT count(*) FROM commands c WHERE c.action_id = a.node_id) AS runs,
-         (SELECT c.result FROM commands c WHERE c.action_id = a.node_id
-          ORDER BY c.id DESC LIMIT 1) AS result,
          (SELECT group_concat(tf.name, ' ' ORDER BY tf.name)
           FROM edges e
           JOIN targets t ON t.node_id = e.target_id
@@ -14,6 +13,8 @@ WITH ran AS (
           WHERE e.source_id = a.node_id AND e.type = 'belongs_to') AS targets
   FROM actions a
   JOIN nodes n ON n.id = a.node_id
+  JOIN commands latest
+    ON latest.id = (SELECT max(c.id) FROM commands c WHERE c.action_id = a.node_id)
   WHERE a.kind = 'test')
 SELECT t.name, t.config, 1 AS listed,
        (SELECT p.path || ':' || fr.line || ' ' || fr.command
@@ -23,8 +24,9 @@ SELECT t.name, t.config, 1 AS listed,
 FROM tests t
 LEFT JOIN ran ON ran.test_id = t.id
 UNION ALL
-SELECT substr(ran.key, length('test:') + 1), NULL, 0, NULL,
+SELECT ran.test_name, ran.config,
+       EXISTS (SELECT 1 FROM tests t WHERE t.name = ran.test_name), NULL,
        ran.key, ran.runs, ran.result, ran.outcome, ran.targets
 FROM ran
 WHERE ran.test_id IS NULL
-ORDER BY 1, 2;
+ORDER BY 1, 2, 4, 5;

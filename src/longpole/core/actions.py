@@ -46,8 +46,8 @@ class _Command:
     target_name: str | None
     source: str | None
     test_name: str | None
-    # The tests of the listing with the name and configuration of the run; the id is of one
-    # only when it is the only one.
+    # The tests of the listing with the name of the run; test_id is set only when there is one
+    # and it has the configuration of the run.
     listed: int
     test_id: int | None
     outputs: tuple[str, ...]
@@ -110,11 +110,11 @@ def _commands(conn: Connection) -> list[_Command]:
     rows = conn.execute(
         "SELECT c.id, c.key, c.session_id, s.kind, c.start_ms, c.role, c.result, c.target_name,"
         " p.root || ':' || p.path, c.test_name, COUNT(t.id),"
-        " CASE WHEN COUNT(t.id) = 1 THEN MIN(t.id) END"
+        " CASE WHEN COUNT(t.id) = 1"
+        " AND COALESCE(MIN(t.config) = c.config COLLATE NOCASE, TRUE) THEN MIN(t.id) END"
         " FROM commands c JOIN sessions s ON s.id = c.session_id"
         " LEFT JOIN paths p ON p.id = c.source_path_id"
-        " LEFT JOIN tests t ON t.name = c.test_name"
-        " AND COALESCE(t.config = c.config COLLATE NOCASE, TRUE)"
+        " LEFT JOIN tests t ON t.name = c.test_name AND c.role = 'test'"
         " GROUP BY c.id ORDER BY c.start_ms, c.id"
     )
     return [
@@ -219,7 +219,8 @@ def _key_and_kind(
         if command.test_name is None:
             warnings[f"{command.key}: a test command without a test name; no action"] = None
             return None
-        key = f"test:{command.test_name}"
+        name = command.test_name.replace("\\", "\\\\").replace("#", "\\#")
+        key = f"test:{name}"
         if command.listed > 1:
             # Nothing in the record of a run says which of them it is.
             warnings[f"{key} is listed several times; runs kept apart, no program or target"] = None

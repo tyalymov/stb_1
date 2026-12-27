@@ -191,9 +191,11 @@ source `gen.c` and a build `gen.c` are different files.
 | install | `install` |
 | file | `file:<root>:<path>` |
 
-In a custom command key, a `,` or `\` in a path has a `\` before it.
+In a custom command key, a `,` or `\` in a path has a `\` before it. In a
+test key, a `#` or `\` in the name has one too.
 
-Every run of a test is one action, also when `ctest --repeat` makes several.
+All runs of a test in a session are one action, as when `ctest --repeat`
+runs it several times.
 
 Four exceptions. A custom command with no outputs has no stable key: it
 gets `custom:#<command key>`, one action per command. Each run of a test

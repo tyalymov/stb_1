@@ -1,17 +1,21 @@
-# Four tests run one at a time: fast, medium, slow and failing take 0.1,
-# 0.6, 0.9 and 0.3 s, and failing then fails. The gaps are at least
-# 200 ms, so slowest_tests is always slow, medium, failing, fast; the
-# second cmake that failing starts only adds to its lead over fast.
+# Five tests run one at a time: fast, medium, slow, failing and the fast of
+# again/ take 0.1, 0.6, 0.9, 0.3 and 1.2 s, and failing then fails. The gaps
+# are at least 200 ms, so slowest_tests is always the second fast, slow,
+# medium, failing, the first fast; the second cmake that failing starts only
+# adds to its lead over that one. ctest gives both tests named fast the
+# add_test call of the second.
 # Nothing compiles, so there is no compiler axis. The build step builds
 # nothing, but a test run belongs to the build before it: without one, the
 # store holds no build to report.
 # The failing test is part of the expected answers: here ctest's exit code
-# is data. tests pins the four tests of the listing with their add_test
-# lines, each run once, and failing as failed; unattributed that they
-# belong to no target, as they run no program the build makes. ctest runs
-# them in listing order and each waits for the one before, so
-# critical_path is fast, medium, slow, failing.
+# is data. tests pins the five tests of the listing with their add_test
+# lines, each run once, failing as failed, and the runs of the two named
+# fast as tied to neither; unattributed that they belong to no target, as
+# they run no program the build makes. ctest runs them in listing order and
+# each waits for the one before, so critical_path is fast, medium, slow,
+# failing, fast.
 steps = ["configure", "build", "test"]
+configure = ["-DSAME_NAME=ON"]
 queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
            "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",

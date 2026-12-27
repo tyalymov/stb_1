@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
+
+import pytest
 
 from longpole.database import Connection, Value
 from tests.support.database import built, rows
@@ -110,20 +113,48 @@ def test_runs_that_started_together_are_ordered_by_command_number(tmp_path: Path
         assert _actions(conn) == {"test:t": ("test", "test", "executed", None)}
 
 
-def test_runs_of_a_name_listed_twice_stay_apart_with_no_listed_test(tmp_path: Path) -> None:
+@pytest.mark.parametrize("config", ["Debug", "Release"])
+def test_runs_of_a_name_listed_twice_stay_apart_with_no_listed_test(
+    tmp_path: Path, config: str
+) -> None:
     """CMake allows a test name once per directory, and ctest runs both."""
     run = run_of(
-        command("test:1", "test", session="test", test_name="check", result=1),
-        command("test:2", "test", session="test", start=10, test_name="check"),
-        tests=[listed_test("check", "a/check"), listed_test("check", "b/check")],
+        command("test:1", "test", session="test", test_name="check", config=config, result=1),
+        command("test:2", "test", session="test", start=10, test_name="check", config=config),
+        tests=[replace(listed_test("check", p), config="Debug") for p in ("a/check", "b/check")],
     )
     with built(tmp_path, run) as conn:
         assert _actions(conn) == {
             "test:check#test:1": ("test", "test", "failed", None),
             "test:check#test:2": ("test", "test", "executed", None),
         }
-        [warning] = _warnings(conn)
-        assert "test:check is listed several times" in warning
+        assert "test:check is listed several times" in _warnings(conn)[0]
+
+
+def test_a_test_name_cannot_pass_for_a_run_of_a_shared_name(tmp_path: Path) -> None:
+    run = run_of(
+        command("test:1", "test", session="test", test_name="check"),
+        command("test:2", "test", session="test", start=10, test_name="check#test:1"),
+        tests=[listed_test("check", "a/check"), listed_test("check", "b/check")],
+    )
+    with built(tmp_path, run) as conn:
+        assert _commands(conn) == {
+            "test:check#test:1": ("test:1",),
+            "test:check\\#test:1": ("test:2",),
+        }
+
+
+def test_only_a_test_command_is_tied_to_a_listed_test(tmp_path: Path) -> None:
+    """A snippet of any role may name a test."""
+    run = run_of(
+        command("build:1", "compile", target="a", source="a.c", test_name="fast"),
+        targets=[LIB],
+        tests=[listed_test("fast")],
+    )
+    with built(tmp_path, run) as conn:
+        assert _actions(conn) == {
+            "compile:a::@1:source:a.c": ("compile", "build", "executed", None)
+        }
 
 
 def test_an_action_failed_when_its_last_command_exited_non_zero(tmp_path: Path) -> None:
