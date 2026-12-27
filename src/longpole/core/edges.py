@@ -327,9 +327,13 @@ WHERE NOT EXISTS (
 """A warning for each custom command that names a target the run lacks. A name that several
 targets share is warned about once, when the actions are written."""
 
-_UNLISTED_TESTS: Final = """
+_UNTIED_TESTS: Final = """
 SELECT a.node_id AS first_action_id,
-    'test ' || f.test_name || ' ran but is not in the test listing' AS text
+    'test ' || f.test_name || COALESCE(
+        ' ran in configuration ' || f.config || ' but is listed for '
+            || (SELECT MIN(config) FROM tests WHERE name = f.test_name)
+            || '; no program or target',
+        ' ran but is not in the test listing') AS text
 FROM actions a JOIN first_commands f ON f.action_id = a.node_id
 WHERE a.kind = 'test' AND a.test_id IS NULL
 """
@@ -358,7 +362,7 @@ def add_edges(conn: Connection) -> None:
     _add_edges(conn, _TEST_DEFINITIONS)
     _add_edges(conn, _TEST_PROGRAMS)
     _add_edges(conn, _TEST_TARGETS)
-    _add_warnings(conn, _UNLISTED_TESTS)
+    _add_warnings(conn, _UNTIED_TESTS)
 
 
 def _add_edges(conn: Connection, rule: str) -> None:

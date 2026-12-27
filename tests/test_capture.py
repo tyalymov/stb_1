@@ -440,6 +440,7 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(tmp_path: Path) ->
         "labels": ["ci"],
         "host": SYSTEM,
         "warnings": ["tests not listed: the build cache names no ctest"],
+        "listing_config": None,
     }
 
     assert stored_build.name == operation_name(START_MS + 5000)

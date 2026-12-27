@@ -433,6 +433,9 @@ def _write_listing(operation: Path, command: list[str] | None, config: str | Non
         test["config"] = config
     listing = {"kind": "ctestInfo", "tests": [test]}
     (operation / "ctest.json").write_text(json.dumps(listing), encoding="utf-8")
+    path = operation / "manifest.json"
+    manifest = json.loads(path.read_text("utf-8")) | {"listing_config": config}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
 
 
 def test_a_build_without_a_listing_takes_the_newest_one_taken_before_it(tmp_path: Path) -> None:

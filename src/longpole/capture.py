@@ -303,15 +303,17 @@ def _store_operation(
         reply = fileapi.reply_dir(index.build_dir)
         if operation is newest_configure and reply.is_dir():
             shutil.copytree(reply, staging / FILEAPI)
+        listing_config: str | None = None
         if operation is listed:
             configs = {s.config for s in operation.snippets if s.config is not None}
+            listing_config = configs.pop() if len(configs) == 1 else None
             notes.extend(
                 _list_tests(
                     cache.ctest_command,
                     index.build_dir,
                     staging,
                     store_dir=store.root,
-                    config=configs.pop() if len(configs) == 1 else None,
+                    config=listing_config,
                 )
             )
         return Manifest(
@@ -319,6 +321,7 @@ def _store_operation(
             labels=labels,
             host=index.host,
             warnings=tuple(notes),
+            listing_config=listing_config,
         )
 
     name = None if operation.kind == "configure" else operation_name(operation.start_ms)

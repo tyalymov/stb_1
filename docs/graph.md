@@ -112,12 +112,12 @@ other kinds to explain why.
 
 The tests come from the newest `ctest.json` of the key taken at or before
 the build: the build's own, else that of the newest earlier build, else the
-configure's. A listing taken for another configuration than the build's is
-passed over. A plain `ninja` or `make` build arrives with a later hook and
-has no listing of its own. The configure's listing is the last choice,
-because it was taken before anything was built. A test whose program did
-not exist yet has no command in it ([cmake-behaviors.md](cmake-behaviors.md),
-row 16).
+configure's. A listing taken with `-C` of another configuration than the
+build's is passed over, also when it holds no test. A plain `ninja` or
+`make` build arrives with a later hook and has no listing of its own. The
+configure's listing is the last choice, because it was taken before anything
+was built. A test whose program did not exist yet has no command in it
+([cmake-behaviors.md](cmake-behaviors.md), row 16).
 
 ### Compile traces
 
@@ -154,7 +154,9 @@ An action has these attributes:
   command exited non-zero, and `executed` otherwise.
 - `test_id` and `passed`: for a test only. `test_id` points at the first
   test of its name in the listing, and `passed` is 1 when its last run
-  exited with 0.
+  exited with 0. When the run and the listing name different configurations,
+  as after `ctest -C Release` on a listing of Debug, `test_id` is `NULL`.
+  The test then gets no edge to a program, a target or its `add_test`.
 
 The commands of an action are the rows of `commands` whose `action_id` is
 the action. Its source, outputs, language and configuration are those of
@@ -403,7 +405,8 @@ each warning once. These are its warnings:
 - a key that repeats in a later session;
 - a custom command that names a target the run lacks;
 - a file that two actions write;
-- a test that ran but is not in the test listing.
+- a test that ran but is not in the test listing, or is listed for another
+  configuration.
 
 The schedule warns about waits that the measured times rule out and about
 cycles it broke.

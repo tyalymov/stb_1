@@ -50,7 +50,7 @@ def load(store: Store, build: Operation) -> Run:
     targets = TargetGraph()
     if configure is not None and reply is not None:
         targets = _targets(configure, reply, commands, config, roots, warnings)
-    tests = _tests(found, tree, config, roots, warnings)
+    tests = _tests(store, found, tree, config, roots, warnings)
     capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
     for warning in (*capture_warnings, *warnings):
         _LOG.warning("%s", warning)
@@ -177,6 +177,7 @@ def _labels(
 
 
 def _tests(
+    store: Store,
     found: Pass,
     tree: Tree | None,
     config: str | None,
@@ -187,12 +188,12 @@ def _tests(
         return ()
     for operation in found.listings:
         try:
+            # A listing of another configuration names other programs.
+            if config and store.manifest(operation).listing_config not in (None, config):
+                continue
             listing = load_object(operation.path / CTEST)
-            tests = ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
-        except (FieldError, OSError) as exc:
+            return ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
+        except (FieldError, OSError, StoreFormatError) as exc:
             warnings.append(f"{operation.id}: tests not read: {exc}")
             return ()
-        # A listing of another configuration names other programs.
-        if config is None or all(test.config in (None, config) for test in tests):
-            return tests
     return ()

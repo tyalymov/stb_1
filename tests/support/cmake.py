@@ -206,7 +206,7 @@ class CMakeProject:
 
     def run_build_tool(self) -> None:
         """Build with ninja or make directly, the way a user does without ``cmake --build``."""
-        tool = "ninja" if self.generator == "Ninja" else "make"
+        tool = "make" if "Makefiles" in self.generator else "ninja"
         subprocess.run([tool, "-C", str(self.build_dir)], capture_output=True, check=True)
 
     def waited_snippet(self, role: str) -> Json:

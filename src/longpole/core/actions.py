@@ -26,7 +26,8 @@ it is the install action.
 
 An action ``failed`` when its last command exited non-zero and was
 ``executed`` otherwise. A test action points at the first test of its name in
-the listing, and ``passed`` tells whether its last run exited with 0.
+the listing, unless the run and the listing name different configurations, and
+``passed`` tells whether its last run exited with 0.
 
 :func:`add_targets` gives each row of ``target_facts`` a node, ``target:<File
 API id>``, so that later steps and plugins can join to any target.
@@ -91,6 +92,7 @@ class _Command:
     target_name: str | None
     source: str | None
     test_name: str | None
+    config: str | None
     outputs: tuple[str, ...]
 
 
@@ -165,7 +167,7 @@ def _commands(conn: Connection) -> list[_Command]:
         outputs.setdefault(command_id, []).append(output)
     rows = conn.execute(
         "SELECT c.id, c.key, c.session_id, s.kind, c.start_ms, c.role, c.result, c.target_name,"
-        " p.root || ':' || p.path, c.test_name"
+        " p.root || ':' || p.path, c.test_name, c.config"
         " FROM commands c JOIN sessions s ON s.id = c.session_id"
         " LEFT JOIN paths p ON p.id = c.source_path_id ORDER BY c.start_ms, c.id"
     )
@@ -181,6 +183,7 @@ def _commands(conn: Connection) -> list[_Command]:
             target_name=target_name,
             source=source,
             test_name=test_name,
+            config=config,
             outputs=tuple(outputs.get(command_id, ())),
         )
         for (
@@ -194,6 +197,7 @@ def _commands(conn: Connection) -> list[_Command]:
             target_name,
             source,
             test_name,
+            config,
         ) in rows
     ]
 
@@ -277,10 +281,12 @@ def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
         "INSERT INTO nodes (type, key) VALUES ('action', ?)", [(key,) for key, _ in actions]
     )
     # Tests of two directories may share a name, and their runs make one action; it points at
-    # the first of them in the listing, whose ids follow the listing.
+    # the first of them in the listing, whose ids follow the listing. A listing of another
+    # configuration names another program. CMake ignores the case of a configuration name.
     conn.executemany(
         "INSERT INTO actions (node_id, kind, session_id, outcome, test_id, passed)"
-        " SELECT id, ?, ?, ?, (SELECT MIN(id) FROM tests WHERE name = ?), ?"
+        " SELECT id, ?, ?, ?, (SELECT MIN(id) FROM tests WHERE name = ?"
+        " AND COALESCE(config = ? COLLATE NOCASE, TRUE)), ?"
         " FROM nodes WHERE key = ?",
         [_action_row(key, group) for key, group in actions],
     )
@@ -299,6 +305,7 @@ def _action_row(key: str, group: _Group) -> tuple[str | int | None, ...]:
         first.session_id,
         "failed" if last.result not in (0, None) else "executed",
         first.test_name if is_test else None,
+        first.config,
         None if not is_test or last.result is None else int(last.result == 0),
         key,
     )

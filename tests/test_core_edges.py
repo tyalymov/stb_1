@@ -7,6 +7,8 @@ from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from longpole import core
 from longpole.database import Connection
 from tests.support.database import built, edge_facts, report_db, rows
@@ -361,6 +363,20 @@ def test_defined_in_points_at_the_add_test_frame(tmp_path: Path) -> None:
             "the test listing puts add_test at CMakeLists.txt:12"
             in (_reasons(conn, "defined_in")[0])
         )
+
+
+@pytest.mark.parametrize(("ran", "tied"), [(None, True), ("release", True), ("Debug", False)])
+def test_a_test_run_is_tied_unless_its_configuration_differs_from_the_listed_one(
+    tmp_path: Path, ran: str | None, tied: bool
+) -> None:
+    """``ctest`` without ``-C`` records none, and CMake ignores the case of a name."""
+    run = run_of(
+        command("test:1", "test", session="test", test_name="smoke", config=ran),
+        targets=[APP],
+        tests=[replace(listed_test("smoke", "app"), config="Release")],
+    )
+    with built(tmp_path, run) as conn:
+        assert bool(_edges(conn, "reads", "test")) == tied
 
 
 def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge(tmp_path: Path) -> None:

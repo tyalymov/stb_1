@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
+import json
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from longpole import records
+from longpole import database, records
+from longpole.cli import main
 from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, clang_with_traces, recording_options
+from tests.support.database import rows
 from tests.support.text import normalize
+from tests.support.tools import require_tool
 
 
 def _records(store: Path) -> Run:
@@ -57,6 +62,74 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_bin
     assert [s.operation for s in run.sessions if s.kind == "test"] == [ran.id]
     assert listed.id not in [s.operation for s in run.sessions]
     assert run.warnings == ()
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_a_test_run_of_another_configuration_is_not_tied_to_the_listing(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """The Debug build is the latest, so its window holds the Release test run."""
+    require_tool("ninja")
+    project = make_project("workflow", tmp_path, cmake_binary, "Ninja Multi-Config")
+    store = tmp_path / "store"
+    project.configure(*recording_options(store))
+    project.build("--config", "Release")
+    project.build("--config", "Debug")
+    project.run_ctest("-C", "Release")
+
+    report = tmp_path / "report.db"
+    assert main(["report", str(store), "--output", str(report)]) == 0
+    with closing(database.open_read_only(report)) as conn:
+        assert list(rows(conn, "SELECT config FROM tests")) == [("Debug",)]
+        assert list(
+            rows(
+                conn,
+                "SELECT a.test_id, a.passed, c.config FROM actions a"
+                " JOIN commands c ON c.action_id = a.node_id WHERE a.kind = 'test'",
+            )
+        ) == [(None, 1, "Release")]
+        assert (
+            list(
+                rows(
+                    conn,
+                    "SELECT e.type FROM edges e JOIN nodes n ON n.id IN (e.source_id, e.target_id)"
+                    " WHERE n.key = 'test:hello_runs'",
+                )
+            )
+            == []
+        )
+        ((warning,),) = rows(conn, "SELECT text FROM warnings")
+    assert "test hello_runs ran in configuration Release but is listed for Debug" in str(warning)
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
+def test_an_empty_listing_of_another_configuration_does_not_hide_the_tests(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    require_tool("ninja")
+    project = make_project("workflow", tmp_path, cmake_binary, "Ninja Multi-Config")
+    lists = project.source_dir / "CMakeLists.txt"
+    text = lists.read_text("utf-8")
+    lists.write_text(
+        text.replace("NAME hello_runs", "NAME hello_runs CONFIGURATIONS Debug"), encoding="utf-8"
+    )
+    store_dir = tmp_path / "store"
+    project.configure(*recording_options(store_dir))
+    project.build("--config", "Debug")
+    project.build("--config", "Release")
+    source = project.source_dir / "hello.c"
+    source.write_text(source.read_text(encoding="utf-8") + "\n/* changed */\n", encoding="utf-8")
+    project.run_build_tool()  # Debug, the first configuration
+    project.waited_snippet("build")
+    project.run_ctest("-C", "Debug")
+
+    store = Store(store_dir)
+    _, release, plain = store.operations(("build",))
+    assert json.loads((release.path / "ctest.json").read_text("utf-8"))["tests"] == []
+    (test,) = records.load(store, plain).tests
+    assert test.program == RootedPath(root="build", path="Debug/hello")
 
 
 def _built(project: CMakeProject, store: Path) -> Run:

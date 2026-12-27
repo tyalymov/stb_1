@@ -140,6 +140,7 @@ One per operation, written last.
 | `labels` | array of strings | What `LONGPOLE_LABELS` gave the callback. |
 | `host` | object or null | The index's `staticSystemInformation` as CMake wrote it: OS, host name, processor, `numberOfLogicalCPU`, memory. |
 | `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. A build of a plain `ninja` or `make` run without a `compile`, `link` or `custom` snippet gets a note. Either nothing was out of date, or the steps reached an earlier hook before the run's `build` snippet and were dropped there (`docs/cmake-behaviors.md`, row 22). `report` copies the warnings of the operations it reads into the report. |
+| `listing_config` | string or null | The `-C` of the operation's `ctest.json`, null when `ctest` got none or the operation has no listing of its own. |
 
 ## The files of an operation
 

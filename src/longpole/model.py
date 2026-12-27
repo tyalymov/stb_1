@@ -54,6 +54,8 @@ class Manifest:
     host: dict[str, object] | None = None
     # What could not be stored while the rest of the operation is usable.
     warnings: tuple[str, ...] = ()
+    # The ``-C`` of the test listing, which may hold no test to tell it by.
+    listing_config: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

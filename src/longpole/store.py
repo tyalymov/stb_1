@@ -300,6 +300,7 @@ class Store:
                 labels=values.strings("labels"),
                 host=values.optional_object("host"),
                 warnings=values.strings("warnings"),
+                listing_config=values.optional_string("listing_config"),
             )
         except (FieldError, OSError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
