@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import pytest
+
 from longpole.core.schedule import add_waits
 from longpole.database import Connection
 from longpole.run import Command, Run
@@ -325,6 +327,62 @@ def test_a_build_event_waits_for_the_link_of_its_target(tmp_path: Path) -> None:
     assert wait.facts == ("command:build:2", "target:a::@1")
 
 
+@pytest.mark.parametrize(
+    ("event", "link", "pair"),
+    [
+        ((0, 1), (1, 1), ("link:a::@1", "custom:build:a.stamp")),
+        ((1, 1), (0, 1), ("custom:build:a.stamp", "link:a::@1")),
+        ((0, 2), (1, 2), ("link:a::@1", "custom:build:a.stamp")),
+        ((1, 2), (0, 2), ("custom:build:a.stamp", "link:a::@1")),
+        ((0, 1), (0, 1), None),
+    ],
+)
+def test_a_short_build_event_and_link_wait_in_their_measured_order(
+    tmp_path: Path,
+    event: tuple[int, int],
+    link: tuple[int, int],
+    pair: tuple[str, str] | None,
+) -> None:
+    """Each command is (start, duration), so short that the tolerance allows both directions."""
+    waits, warnings = _scheduled(
+        tmp_path,
+        run_of(
+            command("build:1", "link", start=link[0], duration=link[1], target="a"),
+            command(
+                "build:2",
+                "custom",
+                start=event[0],
+                duration=event[1],
+                target="a",
+                outputs=("a.stamp",),
+            ),
+            targets=[target("a::@1", "a")],
+        ),
+    )
+    assert list(waits) == ([] if pair is None else [pair])
+    assert warnings == []
+
+
+@pytest.mark.parametrize("duration", [1, 10])
+def test_a_custom_command_of_two_dependent_targets_does_not_wait_for_itself(
+    tmp_path: Path, duration: int
+) -> None:
+    """Gen.h is a command of b and also what a, which b depends on, ends with."""
+    waits, warnings = _scheduled(
+        tmp_path,
+        run_of(
+            command("build:1", "custom", duration=duration, outputs=("gen.h",)),
+            targets=[
+                target("a::@1", "a", generated=("gen.h",)),
+                target("b::@1", "b", generated=("gen.h",)),
+            ],
+            edges=[target_edge("depends", "b::@1", "a::@1")],
+        ),
+    )
+    assert waits == {}
+    assert warnings == []
+
+
 def _tests(second_start: int) -> Run:
     return run_of(
         command("test:1", "test", session="test", start=0, test_name="one"),
@@ -468,7 +526,7 @@ def test_a_compile_waits_for_the_writer_of_a_header_a_plugin_found(tmp_path: Pat
 
 
 def test_a_compile_that_reads_a_file_it_writes_does_not_wait_for_itself(tmp_path: Path) -> None:
-    """A plugin finds that the compile read a header it wrote itself; the file rule skips it."""
+    """A plugin finds that the compile read a header it wrote itself."""
     run = run_of(
         command("build:1", "compile", target="a", source="a.c", outputs=("gen.h",)),
         targets=[target("a::@1", "a")],

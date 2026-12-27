@@ -84,11 +84,8 @@ commands can disagree by that much."""
 
 _Rule = Literal["file", "target", "session"]
 
-_RULES: Final[tuple[_Rule, ...]] = ("file", "target", "session")
-"""Rules from the strongest reason to the weakest."""
-
 _CAUSES: Final[dict[_Rule, str]] = {"file": "data", "target": "order", "session": "session"}
-"""The wait cause each rule gives."""
+"""The wait cause each rule gives, strongest rule first."""
 
 _PHRASE: Final = {
     "links": "links",
@@ -207,19 +204,20 @@ def add_waits(conn: Connection) -> None:
         actions = _actions(conn)
         edges = _edges(conn)
         found: dict[tuple[int, int], _Wait] = {}
+        # Strongest rule first, so the first reason of a pair stays.
         for wait in [
             *_file_waits(conn, edges, actions),
             *_target_waits(_targets(conn), edges.get("belongs_to", []), actions),
             *_session_waits(actions),
         ]:
-            key = (wait.waiter, wait.waited)
-            if key not in found or _RULES.index(wait.rule) < _RULES.index(found[key].rule):
-                found[key] = wait
+            # A custom command of two targets meets itself when one depends on the other.
+            if wait.waiter != wait.waited:
+                found.setdefault((wait.waiter, wait.waited), wait)
         kept = {key: w for key, w in found.items() if _could_wait(actions, w.waiter, w.waited)}
         dropped = [w.rule for key, w in found.items() if key not in kept]
         warnings = [
             f"{dropped.count(rule)} {rule} waits dropped: the measured times rule them out"
-            for rule in _RULES
+            for rule in _CAUSES
             if rule in dropped
         ]
         warnings += _break_cycles(kept, actions)
@@ -355,8 +353,6 @@ def _file_waits(
     for read in edges.get("reads", []):
         reader = actions[read.target].label
         for write in writers.get(read.source, []):
-            if write.source == read.target:
-                continue
             text = f"{reader} reads {paths[read.source]}, written by {actions[write.source].label}"
             waits.append(
                 _Wait(
@@ -496,7 +492,7 @@ class _TargetRule:
         return waits
 
     def build_events(self, owner: int) -> list[_Wait]:
-        """A build event runs before or after the link of its target, whichever the times allow.
+        """A build event runs before or after the link of its target, as their times say.
 
         Which side of the link it is on is not in the facts, so the times decide.
         """
@@ -504,11 +500,13 @@ class _TargetRule:
         waits: list[_Wait] = []
         for event in own.build_events:
             for link in own.links:
-                if _could_wait(self.actions, event, link):
-                    side, waiter, waited = "after", event, link
-                elif _could_wait(self.actions, link, event):
-                    side, waiter, waited = "before", link, event
-                else:
+                event_first = _ran_first(self.actions[event], self.actions[link])
+                if event_first == _ran_first(self.actions[link], self.actions[event]):
+                    continue
+                side, waiter, waited = (
+                    ("before", link, event) if event_first else ("after", event, link)
+                )
+                if not _could_wait(self.actions, waiter, waited):
                     continue
                 label, name = self.actions[event].label, self.targets.names[owner]
                 waits.append(
@@ -589,6 +587,11 @@ def _could_wait(actions: dict[int, _Action], waiter: int, waited: int) -> bool:
     return actions[waited].end_ms - actions[waiter].start_ms <= _SLACK_MS
 
 
+def _ran_first(first: _Action, second: _Action) -> bool:
+    """Whether ``first`` ended by the start of ``second``, or at least started before it."""
+    return first.end_ms <= second.start_ms or first.start_ms < second.start_ms
+
+
 def _reason(
     hops: list[_TargetEdge], names: dict[int, str], direct: dict[tuple[int, int], _TargetEdge]
 ) -> _Reason:
@@ -664,7 +667,7 @@ def _break_cycles(kept: dict[tuple[int, int], _Wait], actions: dict[int, _Action
         on_cycle = [(cycle[i + 1], cycle[i]) for i in range(len(cycle) - 1)]
         weakest = max(
             (key for key in on_cycle if key in kept),
-            key=lambda key: _RULES.index(kept[key].rule),
+            key=lambda key: list(_CAUSES).index(kept[key].rule),
         )
         del kept[weakest]
         waiter, waited = (actions[end].label for end in weakest)

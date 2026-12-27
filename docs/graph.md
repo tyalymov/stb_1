@@ -364,8 +364,11 @@ strongest reason is kept, and it gives the cause:
    - A build event of T is ordered by the measured times. One that ended
      before the link started is something the link waits for (`PRE_BUILD`,
      `PRE_LINK`). One that started after the link ended waits for it
-     (`POST_BUILD`). The rule proposes only the direction the times allow,
-     so a build event never causes a dropped-wait warning.
+     (`POST_BUILD`). When the two overlap, the one that started first goes
+     first, if it ended at most 2 ms after the other started. When the
+     times do not tell which ran first, there is no wait. The rule
+     proposes only a wait the times allow, so a build event never causes a
+     dropped-wait warning.
 
    The facts are the `target_edges` of the chain. When a `links`, `orders`
    or `compiles_with` edge joins the two targets, `reason_backtrace_id` is
