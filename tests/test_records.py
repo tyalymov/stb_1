@@ -132,8 +132,49 @@ def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
     (tmp_path / "store" / key / "tree.json").unlink()
     run = _records(Store(tmp_path / "store"))
     assert (run.header.tree, run.tests) == (None, ())
+    assert (run.roots.source, run.roots.build) == ((), ())
     (warning,) = run.warnings
     assert f"{key} has no tree.json" in normalize(warning)
+
+
+def test_a_tree_without_a_source_dir_has_no_source_root(tmp_path: Path) -> None:
+    """The File API's spelling alone would give relative paths that nothing can be joined to."""
+    ids = _pass(tmp_path)
+    path = tmp_path / "store" / ids["build"].split("/")[0] / "tree.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps(document | {"source_dir": None}), encoding="utf-8")
+    run = _records(Store(tmp_path / "store"))
+    assert run.roots.source == ()
+    assert run.roots.build == (document["build_dir"],)
+
+
+@pytest.mark.parametrize(
+    ("name", "field", "lost"),
+    [
+        ("tree.json", "build_dir", "the source and build directories and the tests are unknown"),
+        ("tree.json", "source_dir", "the source and build directories and the tests are unknown"),
+        ("codemodel", "build", "no targets"),
+        ("codemodel", "source", "no targets"),
+    ],
+)
+def test_a_relative_root_costs_its_file_only(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str, field: str, lost: str
+) -> None:
+    ids = _pass(tmp_path)
+    if name == "tree.json":
+        path = tmp_path / "store" / ids["build"].split("/")[0] / name
+    else:
+        (path,) = (tmp_path / "store" / ids["configure"] / "fileapi").glob("codemodel-*.json")
+    document = json.loads(path.read_text(encoding="utf-8"))
+    (document if name == "tree.json" else document["paths"])[field] = "relative"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    report = tmp_path / "report.db"
+    assert main(["report", str(tmp_path / "store"), "--output", str(report)]) == 0
+    capsys.readouterr()
+    with closing(sqlite3.connect(report)) as conn:
+        ((warning,),) = conn.execute("SELECT text FROM warnings WHERE source = 'store'")
+    assert lost in warning
+    assert f"field '{field}' must be an absolute path" in warning
 
 
 def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Path) -> None:
@@ -291,7 +332,10 @@ def test_an_unreadable_test_listing_costs_the_tests_only(
 
 @pytest.mark.parametrize(
     ("name", "lost"),
-    [("tree.json", "the build tree and the tests are unknown"), ("ctest.json", "tests not read")],
+    [
+        ("tree.json", "the source and build directories and the tests are unknown"),
+        ("ctest.json", "tests not read"),
+    ],
 )
 def test_a_malformed_or_refused_tree_or_listing_is_a_warning(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, lost: str

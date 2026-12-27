@@ -42,8 +42,8 @@ def read_reply(reply_dir: Path) -> Reply | None:
         return Reply(
             reply_dir=reply_dir,
             codemodel=codemodel,
-            source_dir=paths.string("source"),
-            build_dir=paths.string("build"),
+            source_dir=paths.absolute_path("source"),
+            build_dir=paths.absolute_path("build"),
         )
     except (FieldError, OSError) as exc:
         raise FileApiError(f"File API reply in {reply_dir}: {exc}") from exc

@@ -331,11 +331,10 @@ def test_another_machine_is_another_host(tmp_path: Path) -> None:
     assert count == [(2,)]
 
 
-def test_the_resolved_root_comes_first_among_its_spellings(tmp_path: Path) -> None:
-    """Position 0 is the directory the header resolved; the spellings as written follow."""
+def test_root_spellings_are_numbered_in_their_order(tmp_path: Path) -> None:
     run = replace(
         _rich_run(),
-        roots=PathRoots(source=("/home/u/s", "/s"), build=("/b", "/home/u/s/build")),
+        roots=PathRoots(source=("/s", "/home/u/s"), build=("/b", "/home/u/s/build")),
     )
     with closing(report_db(tmp_path, run)) as conn:
         spellings = rows(

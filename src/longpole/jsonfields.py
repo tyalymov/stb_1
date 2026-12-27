@@ -48,6 +48,12 @@ class Fields:
             raise FieldError(f"field {key!r} must be a string, got {value!r}")
         return value
 
+    def absolute_path(self, key: str) -> str:
+        value = self.string(key)
+        if not value.startswith("/"):
+            raise FieldError(f"field {key!r} must be an absolute path, got {value!r}")
+        return value
+
     def integer(self, key: str) -> int:
         value = self._document.get(key)
         if isinstance(value, bool) or not isinstance(value, int):

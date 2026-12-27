@@ -32,11 +32,21 @@ def load(store: Store, build: Operation) -> Run:
     try:
         tree = store.tree(build.key)
         if tree is None:
-            warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
+            warnings.append(
+                f"{build.key} has no {TREE}: the source and build directories and the tests "
+                "are unknown"
+            )
     except StoreFormatError as exc:
-        warnings.append(f"the build tree and the tests are unknown: {exc}")
+        warnings.append(f"the source and build directories and the tests are unknown: {exc}")
     reply = _reply(configure, warnings)
-    roots = _roots(tree, reply)
+    source_dir = tree.source_dir if tree is not None else None
+    build_dir = tree.build_dir if tree is not None else None
+    # The reply's spelling of a directory counts only beside the resolved one: without that,
+    # ``root_spellings`` has nothing to join a relative path to.
+    roots = PathRoots.of(
+        source=[source_dir, reply.source_dir if reply and source_dir else None],
+        build=[build_dir, reply.build_dir if reply and build_dir else None],
+    )
     sessions: list[Session] = []
     commands: list[Command] = []
     operations = (found.configure, found.build, found.test, found.install)
@@ -77,15 +87,6 @@ def _reply(configure: Operation | None, warnings: list[str]) -> fileapi.Reply | 
     if reply is None:
         warnings.append(f"{configure.id} has no File API reply: no targets")
     return reply
-
-
-def _roots(tree: Tree | None, reply: fileapi.Reply | None) -> PathRoots:
-    return PathRoots.of(
-        build_dir=tree.build_dir if tree is not None else None,
-        source_dir=tree.source_dir if tree is not None else None,
-        build_spellings=[reply.build_dir if reply is not None else None],
-        source_spellings=[reply.source_dir if reply is not None else None],
-    )
 
 
 def _session(

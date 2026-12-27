@@ -78,7 +78,8 @@ Each path is a row of `paths`: a root and a path under it.
 - `source` and `build`: the path is relative to the source directory or
   the build directory, with `/` between parts and `.` for the root itself.
 - `external`: anything in neither tree, such as a system header. The path
-  is absolute and normalized as written.
+  is absolute and normalized as written. When `tree.json` does not give a
+  directory, the paths under it are `external` too.
 
 A build directory inside the source tree is `build`: the longest root wins.
 `capture` resolves the symlinks of both roots, and `report` resolves no

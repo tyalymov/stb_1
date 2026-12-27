@@ -277,8 +277,10 @@ class Store:
                 raise FieldError(f"missing or unknown field {min(wrong)!r}")
             values = Fields(document)
             return Tree(
-                build_dir=values.string("build_dir"),
-                source_dir=values.optional_string("source_dir"),
+                build_dir=values.absolute_path("build_dir"),
+                source_dir=(
+                    None if document["source_dir"] is None else values.absolute_path("source_dir")
+                ),
                 cmake_version=values.optional_string("cmake_version"),
                 generator=values.optional_string("generator"),
             )

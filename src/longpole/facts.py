@@ -129,21 +129,9 @@ class _Tables:
         self.rows[table].append(columns)
 
     def _root_spellings(self, run: Run) -> None:
-        """Add each root's spellings; position 0 is the resolved one that paths are relative to.
-
-        A root whose resolved path the tree does not know gets no rows, since a
-        client could not tell which spelling to join a path to.
-        """
-        tree = run.header.tree
-        trees = (
-            ("source", tree.source_dir if tree is not None else None, run.roots.source),
-            ("build", tree.build_dir if tree is not None else None, run.roots.build),
-        )
-        for root, resolved, spellings in trees:
-            if resolved is not None:
-                ordered = dict.fromkeys((resolved, *spellings))
-                for position, spelling in enumerate(ordered):
-                    self.add("root_spellings", root=root, position=position, spelling=spelling)
+        for root, spellings in (("source", run.roots.source), ("build", run.roots.build)):
+            for position, spelling in enumerate(spellings):
+                self.add("root_spellings", root=root, position=position, spelling=spelling)
 
     def _sessions(self, run: Run) -> dict[str, int]:
         """Return the session ids by kind."""

@@ -105,7 +105,7 @@ def _write_reply(
 
 
 def _roots() -> PathRoots:
-    return PathRoots.of(build_dir="/build", source_dir="/src")
+    return PathRoots.of(source=["/src"], build=["/build"])
 
 
 def test_an_index_without_the_codemodel_is_no_reply(tmp_path: Path) -> None:
@@ -251,7 +251,7 @@ def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
     """On a real CMake: b links a, c links b, with the CMakeLists lines of the chain project."""
     reply = read_reply(reply_dir(built_chain.project.build_dir))
     assert reply is not None
-    roots = PathRoots.of(build_dir=reply.build_dir, source_dir=reply.source_dir)
+    roots = PathRoots.of(source=[reply.source_dir], build=[reply.build_dir])
     graph, warnings = target_graph(reply, roots, labels={})
     assert warnings == ()
     by_name = {node.name: node for node in graph.nodes}
@@ -374,7 +374,7 @@ def test_real_interface_library_is_a_node_and_the_generator_looks_through_it(
     project.configure()
     reply = read_reply(reply_dir(project.build_dir))
     assert reply is not None
-    roots = PathRoots.of(build_dir=reply.build_dir, source_dir=reply.source_dir)
+    roots = PathRoots.of(source=[reply.source_dir], build=[reply.build_dir])
     graph, _ = target_graph(reply, roots, labels={})
 
     by_id = {node.id: node for node in graph.nodes}

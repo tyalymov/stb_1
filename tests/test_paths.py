@@ -12,7 +12,7 @@ def rooted(root: Root, path: str) -> RootedPath:
 
 
 def test_paths_are_source_build_or_external() -> None:
-    roots = PathRoots.of(build_dir="/w/build", source_dir="/w/src")
+    roots = PathRoots.of(source=["/w/src"], build=["/w/build"])
     assert roots.rooted("/w/src/lib/a.c") == rooted("source", "lib/a.c")
     assert roots.rooted("/w/build/bin/app") == rooted("build", "bin/app")
     assert roots.rooted("/usr/include/stdio.h") == rooted("external", "/usr/include/stdio.h")
@@ -20,19 +20,19 @@ def test_paths_are_source_build_or_external() -> None:
 
 
 def test_a_root_itself_is_a_dot_and_a_sibling_prefix_is_not_inside() -> None:
-    roots = PathRoots.of(build_dir=None, source_dir="/w/src")
+    roots = PathRoots.of(source=["/w/src"], build=[])
     assert roots.rooted("/w/src") == rooted("source", ".")
     assert roots.rooted("/w/src2/a.c") == rooted("external", "/w/src2/a.c")
 
 
 def test_a_build_dir_inside_the_source_dir_is_build() -> None:
-    roots = PathRoots.of(build_dir="/w/src/build", source_dir="/w/src")
+    roots = PathRoots.of(source=["/w/src"], build=["/w/src/build"])
     assert roots.rooted("/w/src/build/app") == rooted("build", "app")
     assert roots.rooted("/w/src/main.c") == rooted("source", "main.c")
 
 
 def test_a_relative_path_is_joined_to_its_base() -> None:
-    roots = PathRoots.of(build_dir="/w/build", source_dir="/w/src")
+    roots = PathRoots.of(source=["/w/src"], build=["/w/build"])
     assert roots.rooted("../src/a.c", base="/w/build") == rooted("source", "a.c")
     assert roots.rooted("obj/a.o", base="/w/build") == rooted("build", "obj/a.o")
 
@@ -40,12 +40,11 @@ def test_a_relative_path_is_joined_to_its_base() -> None:
 @pytest.mark.parametrize("base", [None, "build"])
 def test_a_relative_path_without_an_absolute_base_is_refused(base: str | None) -> None:
     """Guessing a base would put a path under the wrong root."""
-    roots = PathRoots.of(build_dir="/w/build", source_dir="/w/src")
+    roots = PathRoots.of(source=["/w/src"], build=["/w/build"])
     with pytest.raises(ValueError, match=r"'a\.c' needs an absolute base"):
         roots.rooted("a.c", base=base)
 
 
 def test_unknown_roots_leave_everything_external() -> None:
-    """A run without a configure capture knows no source dir."""
-    roots = PathRoots.of(build_dir=None, source_dir=None)
+    roots = PathRoots.of(source=[], build=[])
     assert roots.rooted("/w/src/a.c") == rooted("external", "/w/src/a.c")

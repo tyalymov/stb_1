@@ -6,7 +6,7 @@ So a path in it is a root and a path under it. Windows paths are out of scope.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Literal
@@ -41,23 +41,13 @@ class PathRoots:
     path as given on the command line, ``tree.json`` holds the resolved one.
     """
 
-    # Empty when the directory is unknown, as is ``build``.
+    # The resolved spelling first. Empty when the directory is unknown, as is ``build``.
     source: tuple[str, ...]
     build: tuple[str, ...]
 
     @classmethod
-    def of(
-        cls,
-        *,
-        build_dir: str | None,
-        source_dir: str | None,
-        build_spellings: Sequence[str | None] = (),
-        source_spellings: Sequence[str | None] = (),
-    ) -> PathRoots:
-        return cls(
-            source=_spellings([source_dir, *source_spellings]),
-            build=_spellings([build_dir, *build_spellings]),
-        )
+    def of(cls, *, source: Iterable[str | None], build: Iterable[str | None]) -> PathRoots:
+        return cls(source=_spellings(source), build=_spellings(build))
 
     def rooted(self, path: str, *, base: str | None = None) -> RootedPath:
         """By the text alone, without the file system.

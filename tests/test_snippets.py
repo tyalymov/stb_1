@@ -61,7 +61,7 @@ def test_a_missing_or_mistyped_snippet_is_an_error_when_asking_show_only(tmp_pat
         read_show_only(bad)
 
 
-ROOTS = PathRoots.of(build_dir="/build", source_dir="/src")
+ROOTS = PathRoots.of(source=["/src"], build=["/build"])
 
 
 def _command(snippet: Json) -> Command:
@@ -199,7 +199,7 @@ def test_a_build_snippet_has_no_command_line() -> None:
 def test_real_build_snippets_become_commands(built_chain: BuiltChain) -> None:
     capture = built_chain.build_capture
     project = built_chain.project
-    roots = PathRoots.of(build_dir=str(project.build_dir), source_dir=str(project.source_dir))
+    roots = PathRoots.of(source=[str(project.source_dir)], build=[str(project.build_dir)])
     expected_minor = {3: 0, 4: 1, 5: 2}[built_chain.version[1]]
     commands: list[Command] = []
     for number, document in enumerate(capture.snippets):

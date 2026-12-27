@@ -157,11 +157,11 @@ def test_two_spellings_of_one_header_are_one_read_with_the_times_added(
 
 
 def test_a_relative_header_without_a_compile_directory_is_skipped(tmp_path: Path) -> None:
-    """With no build tree in the header, a relative path has nothing to be joined to."""
+    """With no build root in the run, a relative path has nothing to be joined to."""
     file = tmp_path / "trace.json"
     file.write_text(trace(*pair("x.h", 0, 10), *pair(LIGHT, 20, 30)), encoding="utf-8")
     run = run_of(command("build:1", "compile", target="app", source="a.cpp", trace=file))
-    report = with_clang(tmp_path, replace(run, header=replace(run.header, tree=None)))
+    report = with_clang(tmp_path, replace(run, roots=PathRoots(source=("/s",), build=())))
     assert report.clang_status == "ok"
     (warning,) = report.clang_warnings
     assert "build:1: header x.h skipped" in normalize(warning)
