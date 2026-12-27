@@ -164,11 +164,11 @@ class Pruned:
     failed: tuple[str, ...]
 
 
-def _by_start(operation: Operation) -> tuple[datetime, str, int, str]:
-    """Sort key of operations: start, then key, then the number of a repeated name."""
+def _by_start(operation: Operation) -> tuple[datetime, str, int, int, str]:
+    """Sort key of operations: start, then key, kind and the number of a repeated name."""
     name = operation.name or ""
-    # Names of one start and key differ only in that number: the longer one has the larger.
-    return (operation.started, operation.key, len(name), name)
+    # Names of one start, key and kind differ only in that number: the longer one has the larger.
+    return (operation.started, operation.key, ALL_KINDS.index(operation.kind), len(name), name)
 
 
 def _listed(operations: Sequence[Operation]) -> list[Operation]:
@@ -182,7 +182,7 @@ def _listed(operations: Sequence[Operation]) -> list[Operation]:
     for op in operations:
         first[op.key] = min(first.get(op.key, op.started), op.started)
 
-    def order(op: Operation) -> tuple[datetime, bool, tuple[datetime, str, int, str]]:
+    def order(op: Operation) -> tuple[datetime, bool, tuple[datetime, str, int, int, str]]:
         configure = op.kind == "configure"
         return (first[op.key] if configure else op.started, not configure, _by_start(op))
 

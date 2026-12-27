@@ -24,6 +24,7 @@ from longpole.errors import CMakeToolError, LongpoleError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import Manifest, Tree
 from longpole.store import (
+    ALL_KINDS,
     CTEST,
     FILEAPI,
     OperationKind,
@@ -137,7 +138,7 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
         operations.append(
             NewOperation(kind=kind, content=content, start_ms=ordered[0].start_ms, snippets=ordered)
         )
-    operations.sort(key=lambda operation: (operation.start_ms, operation.kind))
+    operations.sort(key=lambda operation: (operation.start_ms, ALL_KINDS.index(operation.kind)))
 
     if orphans:
         warnings.append(

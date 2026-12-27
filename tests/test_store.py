@@ -289,6 +289,7 @@ def test_a_pass_window_opens_at_its_build_and_closes_at_the_next(tmp_path: Path)
     twin = _write(store, KEY_A, "build", START + 9000)
     later_test = _write(store, KEY_A, "test", START + 9000)
     later_install = _write(store, KEY_A, "install", START + 9000)
+    assert store.operations() == [build, test, install, later, twin, later_test, later_install]
     found = store.pass_for(build)
     assert (found.test, found.install) == (test, install)
     shadowed = store.pass_for(later)
