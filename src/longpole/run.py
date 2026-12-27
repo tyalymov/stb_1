@@ -18,10 +18,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from longpole.model import BuildHeader, HostLoad, ProcessMetrics, SystemInfo
+from longpole.model import BuildHeader, HostLoad, OperationKind, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots, RootedPath
 
-SessionKind = Literal["configure", "build", "test", "install"]
 EdgeKind = Literal["links", "orders", "compiles_with", "depends"]
 
 
@@ -38,7 +37,7 @@ Backtrace = tuple[Frame, ...]
 
 @dataclass(frozen=True, kw_only=True)
 class Session:
-    kind: SessionKind
+    kind: OperationKind
     # <key>/<kind>/<name> in the store.
     operation: str
     # The earliest start among its commands.
@@ -107,7 +106,7 @@ class Output:
 class Command:
     # <session>:<n>, n counting the session's commands in start order.
     id: str
-    session: SessionKind
+    session: OperationKind
     role: str
     # Exactly as CMake wrote it, None for the ``build`` role. CMake does not
     # shell-quote it (an argument is wrapped in ``"`` only when it has a space, and

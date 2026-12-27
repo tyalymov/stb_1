@@ -229,12 +229,15 @@ def test_a_corrupt_snippet_stops_the_read_and_names_the_file(tmp_path: Path) -> 
         _records(Store(tmp_path / "store"))
 
 
-def test_a_snippet_without_a_field_stops_the_read_and_names_the_file(tmp_path: Path) -> None:
+@pytest.mark.parametrize("field", ["role", "timeStart"])
+def test_a_snippet_without_a_field_stops_the_read_and_names_the_file(
+    tmp_path: Path, field: str
+) -> None:
     """A snippet that is JSON but not v1 data is as broken as one that is not JSON."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     victim = sorted((tmp_path / "store" / ids["build"]).glob("*.json"))[1]
     document = json.loads(victim.read_text(encoding="utf-8"))
-    del document["role"]
+    del document[field]
     victim.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(SnippetFormatError, match=re.escape(str(victim))):
         _records(Store(tmp_path / "store"))

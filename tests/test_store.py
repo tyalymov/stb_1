@@ -15,10 +15,9 @@ from pathlib import Path
 import pytest
 
 from longpole.errors import StoreFormatError, UnknownReferenceError
-from longpole.model import Manifest, Tree
+from longpole.model import Manifest, OperationKind, Tree
 from longpole.store import (
     Operation,
-    OperationKind,
     Pruned,
     Store,
     configure_key,

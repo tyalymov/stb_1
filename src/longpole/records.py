@@ -19,14 +19,7 @@ from longpole.errors import FileApiError, SnippetFormatError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import BuildHeader, Manifest, Tree
 from longpole.paths import PathRoots
-from longpole.run import (
-    Command,
-    Run,
-    Session,
-    SessionKind,
-    TargetGraph,
-    TestDefinition,
-)
+from longpole.run import Command, Run, Session, TargetGraph, TestDefinition
 from longpole.store import CTEST, FILEAPI, TREE, Operation, Pass, Store
 
 _LOG = logging.getLogger(__name__)
@@ -59,9 +52,10 @@ def load(store: Store, build: Operation) -> Run:
     roots = _roots(tree, written)
     sessions: list[Session] = []
     commands: list[Command] = []
-    for kind, operation in _operations(found):
+    operations = (found.configure, found.build, found.test, found.install)
+    for operation in [op for op in operations if op is not None]:
         manifest = store.manifest(operation)
-        session, read = _session(kind, operation, manifest, roots, warnings)
+        session, read = _session(operation, manifest, roots, warnings)
         sessions.append(session)
         commands.extend(read)
     built = {c.config for c in commands if c.session == "build"} - {None}
@@ -83,17 +77,6 @@ def load(store: Store, build: Operation) -> Run:
         tests=tests,
         warnings=tuple(warnings),
     )
-
-
-def _operations(found: Pass) -> list[tuple[SessionKind, Operation]]:
-    """The operations of the pass with their session kind, in pipeline order."""
-    chosen: list[tuple[SessionKind, Operation | None]] = [
-        ("configure", found.configure),
-        ("build", found.build),
-        ("test", found.test),
-        ("install", found.install),
-    ]
-    return [(kind, operation) for kind, operation in chosen if operation is not None]
 
 
 def _reply(
@@ -125,7 +108,6 @@ def _roots(tree: Tree | None, written: tuple[str, str] | None) -> PathRoots:
 
 
 def _session(
-    kind: SessionKind,
     operation: Operation,
     manifest: Manifest,
     roots: PathRoots,
@@ -136,20 +118,21 @@ def _session(
     A command whose snippet names a trace file gets it when the file is in the
     operation's folder, and a warning when it is not.
     """
-    documents: list[tuple[Path, Json]] = []
+    documents: list[tuple[int, Path, Json]] = []
     for path in operation.snippet_paths():
         try:
-            documents.append((path, load_object(path)))
+            document = load_object(path)
+            documents.append((Fields(document).integer("timeStart"), path, document))
         except FieldError as exc:
             raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
     if not documents:
         raise SnippetFormatError(f"{operation.id} has no snippets")
-    documents.sort(key=lambda found: _start(found[1]))
+    documents.sort(key=lambda found: found[:2])
     commands: list[Command] = []
-    for position, (path, document) in enumerate(documents):
+    for position, (_, path, document) in enumerate(documents):
         try:
             command = snippets.command_from_snippet(
-                document, id=f"{kind}:{position}", session=kind, roots=roots
+                document, id=f"{operation.kind}:{position}", session=operation.kind, roots=roots
             )
         except SnippetFormatError as exc:
             raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
@@ -164,7 +147,7 @@ def _session(
     start = min(c.start_ms for c in commands)
     end = max(c.start_ms + c.duration_ms for c in commands)
     session = Session(
-        kind=kind,
+        kind=operation.kind,
         operation=operation.id,
         start_ms=start,
         duration_ms=end - start,
@@ -173,17 +156,6 @@ def _session(
         labels=manifest.labels,
     )
     return session, tuple(commands)
-
-
-def _start(document: Json) -> int:
-    """A snippet's ``timeStart``, or 0 when it has none; the command then fails with the field.
-
-    Sorting must not raise, so a snippet without a start sorts first and the
-    error comes from :func:`~longpole.cmake.snippets.command_from_snippet`, which
-    names the snippet.
-    """
-    start = document.get("timeStart")
-    return start if isinstance(start, int) else 0
 
 
 def _targets(

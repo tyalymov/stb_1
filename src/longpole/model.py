@@ -1,6 +1,6 @@
 """Value types the store and the run share.
 
-The per-command metrics, the static host description
+The kind of an operation, the per-command metrics, the static host description
 from an index, the two files the store keeps beside CMake's (the manifest of
 an operation and the tree of a configure key), and the header that names the
 build a run describes. The run has a module of its own.
@@ -12,10 +12,12 @@ data versions carry are ``None`` when the data predates them.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 STORE_FORMAT_VERSION: Final = 1
 """Version of the store layout described in ``docs/store-format.md``."""
+
+OperationKind = Literal["configure", "build", "test", "install"]
 
 
 @dataclass(frozen=True, kw_only=True)

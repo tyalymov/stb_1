@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from longpole.model import BuildHeader, SystemInfo, Tree
+from longpole.model import BuildHeader, OperationKind, SystemInfo, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import (
     Command,
@@ -20,7 +20,6 @@ from longpole.run import (
     Output,
     Run,
     Session,
-    SessionKind,
     Source,
     Target,
     TargetEdge,
@@ -48,7 +47,7 @@ def command(
     *,
     start: int = 0,
     duration: int = 10,
-    session: SessionKind = "build",
+    session: OperationKind = "build",
     target: str | None = None,
     source: str | None = None,
     outputs: Sequence[str] = (),
@@ -170,7 +169,7 @@ def run_of(
 EPOCH_MS = 1_700_000_000_000
 
 
-def _session(kind: SessionKind, start: int, duration: int) -> Session:
+def _session(kind: OperationKind, start: int, duration: int) -> Session:
     """A session of one kind, starting ``start`` ms after the epoch of the samples."""
     name = "" if kind == "configure" else f"/{operation_name(EPOCH_MS + start)}"
     return Session(

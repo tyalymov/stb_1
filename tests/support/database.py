@@ -11,7 +11,8 @@ from typing import get_args
 from longpole import core, database
 from longpole.database import Connection, Value
 from longpole.facts import write_facts
-from longpole.run import Run, Session, SessionKind
+from longpole.model import OperationKind
+from longpole.run import Run, Session
 
 
 def report_db(tmp_path: Path, run: Run) -> Connection:
@@ -70,7 +71,7 @@ def with_sessions(run: Run) -> Run:
     refers every command to its session. Each session spans its commands.
     """
     sessions: list[Session] = []
-    for kind in get_args(SessionKind):
+    for kind in get_args(OperationKind):
         commands = [c for c in run.commands if c.session == kind]
         if commands:
             start = min(c.start_ms for c in commands)

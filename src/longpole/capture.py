@@ -22,12 +22,11 @@ from longpole.cmake import fileapi, tooling
 from longpole.cmake.snippets import inside_data_dir
 from longpole.errors import CMakeToolError, LongpoleError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.model import Manifest, Tree
+from longpole.model import Manifest, OperationKind, Tree
 from longpole.store import (
     ALL_KINDS,
     CTEST,
     FILEAPI,
-    OperationKind,
     Store,
     configure_key,
     operation_name,

@@ -10,9 +10,9 @@ from pathlib import Path, PurePosixPath
 
 from longpole.errors import SnippetFormatError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.model import HostLoad, ProcessMetrics, SystemInfo
+from longpole.model import HostLoad, OperationKind, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
-from longpole.run import Command, Output, SessionKind
+from longpole.run import Command, Output
 
 MAPPED_FIELDS = frozenset(
     {
@@ -58,7 +58,7 @@ def read_show_only(path: Path) -> bool:
 
 
 def command_from_snippet(
-    snippet: Json, *, id: str, session: SessionKind, roots: PathRoots
+    snippet: Json, *, id: str, session: OperationKind, roots: PathRoots
 ) -> Command:
     """Pure: no I/O, and no join with the target graph, so ``target`` stays the snippet's name.
 

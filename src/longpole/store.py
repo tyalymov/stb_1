@@ -26,12 +26,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Final, Literal, get_args
+from typing import Final, get_args
 
 from longpole.cmake import snippets
 from longpole.errors import StoreFormatError, UnknownReferenceError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import STORE_FORMAT_VERSION, Manifest, Tree
+from longpole.model import STORE_FORMAT_VERSION, Manifest, OperationKind, Tree
 
 MANIFEST: Final = "manifest.json"
 """An operation's manifest, written last: a folder that has one is complete."""
@@ -46,9 +46,6 @@ FILEAPI: Final = "fileapi"
 
 CONTENT: Final = "content"
 """A key's folder with its configure's content file; a snippet's ``cmakeContent`` starts with it."""
-
-OperationKind = Literal["configure", "build", "test", "install"]
-"""What an operation under a configure key is; also the name of the folder it lies in."""
 
 ALL_KINDS: Final[tuple[OperationKind, ...]] = get_args(OperationKind)
 
