@@ -134,11 +134,10 @@ says `<command key>: trace file <name> is not in <operation id>`.
 ## The graph
 
 The graph has nodes and edges of the types below and no others. A plugin
-adds nodes and edges of these types only. Every node and edge has a `note`,
-free text for a person that longpole never reads, and may have one `ext`
-entry per plugin ([plugins.md](plugins.md#ext)). Every node and edge also
-records its author: `plugin_id` is `NULL` for the core and names the plugin
-otherwise.
+adds nodes and edges of these types only. Every node and edge may have one
+`ext` entry per plugin ([plugins.md](plugins.md#ext)). Every node and edge
+also records its author: `plugin_id` is `NULL` for the core and names the
+plugin otherwise.
 
 ### Nodes
 

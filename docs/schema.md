@@ -151,7 +151,7 @@ tests                    one per test of the test listing
 The execution graph over the facts. It copies no fact and refers to them instead:
 
 plugins                  one per plugin chosen for the report, with how it ended
-nodes                    every node: its type, a stable key, a note and its author
+nodes                    every node: its type, a stable key and its author
   plugin_id --> plugins (NULL: the core)
   actions                  an action node    (node_id, node_type) --> nodes (id, type)
     session_id --> sessions, test_id --> tests
@@ -278,7 +278,7 @@ The facts hold what CMake recorded and nothing derived from it.
 
 | Table | One row is |
 |---|---|
-| `nodes` | One node of any type: its `type`, its stable `key`, a `note` for a person and the plugin that made it (`plugin_id`, `NULL` for the core). |
+| `nodes` | One node of any type: its `type`, its stable `key` and the plugin that made it (`plugin_id`, `NULL` for the core). |
 | `actions` | An action node: something the build did, made of the commands whose `action_id` is this node. Its span runs from the earliest start to the latest end of those commands. `test_id` and `passed` are set only for a test. |
 | `files` | A file node, with its path and whether the build produces it. |
 | `targets` | A target node, with its facts in `target_facts`. |

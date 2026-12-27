@@ -43,7 +43,7 @@
 --   The execution graph over the facts. It copies no fact and refers to them instead:
 --
 --   plugins                  one per plugin chosen for the report, with how it ended
---   nodes                    every node: its type, a stable key, a note and its author
+--   nodes                    every node: its type, a stable key and its author
 --     plugin_id --> plugins (NULL: the core)
 --     actions                  an action node    (node_id, node_type) --> nodes (id, type)
 --       session_id --> sessions, test_id --> tests
@@ -496,7 +496,6 @@ CREATE TABLE nodes (
     id INTEGER PRIMARY KEY,
     type TEXT NOT NULL REFERENCES node_types (name),
     key TEXT NOT NULL UNIQUE, -- stable between two reports of one build, such as compile:app::@6890:source:a.c or file:build:app
-    note TEXT, -- free text for a person; longpole never reads it
     plugin_id INTEGER REFERENCES plugins (id), -- the plugin that made the node; NULL for the core
     UNIQUE (id, type)
 );
@@ -615,7 +614,6 @@ CREATE TABLE edges (
     origin TEXT NOT NULL REFERENCES origins (name),
     reason_text TEXT NOT NULL CHECK (reason_text <> ''), -- why the edge exists, one sentence for a person
     reason_backtrace_id INTEGER REFERENCES backtraces (id), -- where its fact was declared, such as the add_test call
-    note TEXT, -- free text for a person; longpole never reads it
     plugin_id INTEGER REFERENCES plugins (id), -- the plugin that made the edge; NULL for the core
     UNIQUE (type, source_id, target_id),
     UNIQUE (id, type),

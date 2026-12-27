@@ -246,25 +246,6 @@ def test_every_kind_of_fact_pointer_leads_to_its_row(conn: Connection) -> None:
     ) == [(fact.partition(":")[0], fact.partition(":")[2]) for fact in facts]
 
 
-def test_notes_are_set_and_cleared_on_nodes_and_edges_of_the_core(conn: Connection) -> None:
-    """A note is free text; the node and the edge keep their author, the core."""
-    ctx = _context(conn)
-    action = _node(conn, COMPILE)
-    (edge,) = rows(conn, f"SELECT id FROM edges WHERE source_id = {action} AND type = 'writes'")
-    ctx.set_node_note(action, "slow on Mondays")
-    ctx.set_edge_note(int(str(edge[0])), "seen in the trace")
-    assert _one(conn, f"SELECT note, plugin_id FROM nodes WHERE id = {action}") == (
-        "slow on Mondays",
-        None,
-    )
-    assert _one(conn, f"SELECT note, plugin_id FROM edges WHERE id = {edge[0]}") == (
-        "seen in the trace",
-        None,
-    )
-    ctx.set_node_note(action, None)
-    assert _one(conn, f"SELECT note FROM nodes WHERE id = {action}") == (None,)
-
-
 def test_ext_is_replaced_whole_and_only_for_its_own_plugin(conn: Connection) -> None:
     """Each plugin has one entry per element; a client reads it with ``json_extract``."""
     acme, other = _context(conn), _context(conn, "other")
@@ -443,21 +424,6 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
         "an unknown target",
         lambda _, ctx: ctx.target("c::@1"),
         "target('c::@1') was refused: the report has no such target",
-    ),
-    (
-        "a note on no node",
-        lambda _, ctx: ctx.set_node_note(999, "x"),
-        "set_node_note(999) was refused: nodes has no row 999",
-    ),
-    (
-        "a note on no edge",
-        lambda _, ctx: ctx.set_edge_note(999, "x"),
-        "set_edge_note(999) was refused: edges has no row 999",
-    ),
-    (
-        "a note that is not text",
-        _on_compile(lambda ctx, node: ctx.set_node_note(node, 5)),  # pyright: ignore[reportArgumentType]
-        "a note is text or None",
     ),
     (
         "ext that is a list",

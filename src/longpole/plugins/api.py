@@ -3,7 +3,7 @@
 A plugin gets an :class:`EnrichContext` over the report database. It
 reads with ordinary SQL through :meth:`EnrichContext.rows`, which refuses any
 statement that would write or end the transaction. It writes only through the
-methods of the context: new action and file nodes, edges, notes, and its own
+methods of the context: new action and file nodes, edges, and its own
 ``ext`` entry. The context records the plugin as the author of each node and
 edge it makes, so the plugin cannot change what the core recorded or write as
 another plugin.
@@ -271,14 +271,6 @@ class EnrichContext:
             )
         return cast(int, edge)
 
-    def set_node_note(self, node: int, note: str | None) -> None:
-        """Replace the note of a node, made by anyone; ``None`` clears it."""
-        self._set_note("nodes", node, note, f"set_node_note({node!r})")
-
-    def set_edge_note(self, edge: int, note: str | None) -> None:
-        """Replace the note of an edge, made by anyone; ``None`` clears it."""
-        self._set_note("edges", edge, note, f"set_edge_note({edge!r})")
-
     def set_node_ext(self, node: int, data: dict[str, object]) -> None:
         """Replace this plugin's ``ext`` entry on a node with ``data`` as a JSON object."""
         self._set_ext("node_id", node, data, f"set_node_ext({node!r})")
@@ -331,15 +323,6 @@ class EnrichContext:
         if len(found) != 1:
             raise self._refused(call, f"fact {fact!r} leads to {len(found)} rows of {table}")
         return kind, found[0][0]
-
-    def _set_note(self, table: str, element: int, note: str | None, call: str) -> None:
-        with self._write(call):
-            if note is not None and not isinstance(cast("object", note), str):
-                raise self._refused(call, "a note is text or None")
-            found = self._conn.execute(f"SELECT 1 FROM {table} WHERE id = ?", (element,))
-            if found.fetchone() is None:
-                raise self._refused(call, f"{table} has no row {element!r}")
-            self._conn.execute(f"UPDATE {table} SET note = ? WHERE id = ?", (note, element))
 
     def _set_ext(self, column: str, element: int, data: dict[str, object], call: str) -> None:
         # A plugin's call is not type-checked, and JSON would turn a key 1 into "1".

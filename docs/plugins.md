@@ -6,8 +6,8 @@ The `report` command reads what was recorded for one build and writes
 the execution graph of the core, then the waits. All of that is the core, and it
 runs every time. `report` calls the `enrich` method of each selected plugin
 after the graph of the core and before the waits. A plugin adds to the graph
-what it knows of the build: nodes, edges, attributes of the model, notes and
-its own `ext` data.
+what it knows of the build: nodes, edges, attributes of the model and its own
+`ext` data.
 
 A plugin fills the model and nothing else. It has no node or edge types of
 its own. What it adds changes the waits: an edge a plugin adds can make an
@@ -127,7 +127,6 @@ recorded. The calls:
 | `file(path)` | Gives the id of the node of a file, a `RootedPath`. The node is made if it is new; it is `generated` when a command wrote the file or a target lists it as a generated source. |
 | `target(fileapi_id)` | Gives the id of the node of a target. The core made one for every target. |
 | `add_edge(type, source, target, origin=..., reason=..., kind=None)` | Adds an edge of any type but `waited_for` and returns its id. `reason` is a `Reason(text=..., facts=...)`, and a `reads` edge has a `kind`. |
-| `set_node_note(node, note)`, `set_edge_note(edge, note)` | Replace the note of a node or an edge; `None` clears it. |
 | `set_node_ext(node, data)`, `set_edge_ext(edge, data)` | Replace this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). |
 
 A fact of a reason points at one row of the facts: `command:<key>`,
@@ -151,8 +150,6 @@ call. For example:
   node, or the ends have the wrong types. A `reads` edge has no `kind`, or
   another edge has one. The origin is unknown. The reason has no facts, or a
   fact leads to no row or to several. The edge already exists.
-- `set_node_note`, `set_edge_note`: the node or edge does not exist, or the
-  note is not text or `None`.
 - `set_node_ext`, `set_edge_ext`: the node or edge does not exist, or `data`
   is not a dict with text keys that JSON can hold.
 
@@ -232,8 +229,8 @@ These errors stop the whole command before any plugin runs:
 
 `acme.slow` flags the slow compiles. Its enrich hook adds up the time of the
 commands of each compile action and stores it in `ext` for other plugins and
-clients to read. A compile over 20 ms gets a note, and a warning that lands
-in the report's `warnings` with the plugin. It reads the `actions` and
+clients to read. A compile over 20 ms also gets a `note` in that entry, and a
+warning that lands in the report's `warnings` with the plugin. It reads the `actions` and
 `commands` that the core writes before any plugin runs.
 
 ```python
@@ -263,10 +260,11 @@ class Slow:
         warnings: list[str] = []
         for node, key, ms in ctx.rows(COMPILES):
             assert isinstance(node, int) and isinstance(ms, int)
-            ctx.set_node_ext(node, {"ms": ms})
+            data: dict[str, object] = {"ms": ms}
             if ms > LIMIT_MS:
-                ctx.set_node_note(node, f"over {LIMIT_MS} ms")
+                data["note"] = f"over {LIMIT_MS} ms"
                 warnings.append(f"{key} took {ms} ms")
+            ctx.set_node_ext(node, data)
         return tuple(warnings)
 
 

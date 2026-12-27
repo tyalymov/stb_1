@@ -1,7 +1,7 @@
 """The plugin guide says what the code does.
 
 The example in ``docs/plugins.md`` installs, runs through ``report``, and
-writes its ``ext`` and notes.
+writes its ``ext``.
 """
 
 from __future__ import annotations
@@ -114,9 +114,10 @@ def test_the_guides_example_writes_ext_and_a_note(
     write_report(with_sessions(run), plugins, path)
     assert _one(
         path,
-        "SELECT group_concat(n.key || ' ' || COALESCE(n.note, '-') || ' ' || x.data, '; ')"
+        "SELECT group_concat(n.key || ' ' || COALESCE(json_extract(x.data, '$.note'), '-')"
+        " || ' ' || json_extract(x.data, '$.ms'), '; ')"
         " FROM nodes n JOIN ext x ON x.node_id = n.id",
-    ) == ('compile:a::@1:source:a.c over 20 ms {"ms": 30}; compile:a::@1:source:b.c - {"ms": 5}',)
+    ) == ("compile:a::@1:source:a.c over 20 ms 30; compile:a::@1:source:b.c - 5",)
 
 
 def test_a_failed_hook_is_logged_with_the_guides_line(
