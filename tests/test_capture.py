@@ -18,7 +18,7 @@ from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.jsonfields import Fields
 from longpole.paths import RootedPath
-from longpole.store import Operation, Store, operation_name
+from longpole.store import Operation, Store, configure_key, operation_name
 from tests.conftest import PROJECTS, cmake_version_of, make_project
 from tests.support.captures import (
     CONTENT,
@@ -798,6 +798,20 @@ def test_a_missing_snippet_stores_nothing_and_fails(
     assert main(["capture", str(store_dir), str(index)]) == 1
     assert "ghost-1.json" in normalize(capsys.readouterr().err)
     assert not store_dir.exists()
+
+
+def test_a_file_where_the_builds_go_fails_the_capture(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    build = (tmp_path / "build").resolve()
+    step = {"role": "cmakeBuild", "timeStart": START_MS, "duration": 1, "cmakeContent": CONTENT}
+    index = _index(build, ("cmakeBuild-1.json", step))
+    store_dir = tmp_path / "store"
+    taken = store_dir / configure_key(CONTENT, build) / "build"
+    taken.parent.mkdir(parents=True)
+    taken.touch()
+    assert main(["capture", str(store_dir), str(index)]) == 1
+    assert str(taken) in normalize(capsys.readouterr().err)
 
 
 def test_a_content_file_that_is_gone_is_a_warning(

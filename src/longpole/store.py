@@ -223,20 +223,20 @@ class Store:
 
     def write_operation(
         self, key: str, kind: OperationKind, name: str | None, fill: Callable[[Path], Manifest]
-    ) -> None:
+    ) -> bool:
         """Store an operation under its key; ``fill`` writes its files and returns its manifest.
 
         ``fill`` gets an empty staging folder inside the key; the manifest is written last and
         the folder is renamed into place only then, so a crash never leaves half an operation.
         A build, test run or install whose name is taken gets ``-2``, ``-3``, ...;
         ``name`` is ``None`` for the configure, which goes to ``<key>/configure``. When ``fill``
-        raises, the staging folder is removed and nothing is stored. A second configure of a key
-        raises ``FileExistsError`` before ``fill`` runs.
+        raises, the staging folder is removed and nothing is stored. Returns ``False``, without
+        running ``fill``, when the key's configure is stored already.
         """
         key_dir = self.root / key
         folder = key_dir / kind
-        if name is None and folder.exists():
-            raise FileExistsError(f"the configure of {key} is already stored")
+        if name is None and (folder / MANIFEST).is_file():
+            return False
         key_dir.mkdir(parents=True, exist_ok=True)
         # Not mkdtemp: its folder is private (0700), and the rename would keep that mode.
         staging = key_dir / f".staging-{uuid.uuid4().hex}"
@@ -257,6 +257,7 @@ class Store:
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
             raise
+        return True
 
     def keep_tree(self, key: str, tree: Tree) -> None:
         """Write ``<key>/tree.json`` unless the key has one: the first capture of a key wins."""

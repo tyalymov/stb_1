@@ -96,9 +96,7 @@ def test_a_second_configure_of_a_key_is_refused_before_anything_is_written(
     def fill(staging: Path) -> Manifest:
         raise AssertionError("fill ran")
 
-    message = f"the configure of {KEY_A} is already stored"
-    with pytest.raises(FileExistsError, match=re.escape(message)):
-        store.write_operation(KEY_A, "configure", None, fill)
+    assert not store.write_operation(KEY_A, "configure", None, fill)
 
 
 def test_an_operation_folder_follows_the_umask(tmp_path: Path) -> None:
