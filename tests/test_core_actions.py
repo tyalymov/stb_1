@@ -41,7 +41,7 @@ def _commands(conn: Connection) -> dict[str, tuple[str, ...]]:
     for action, key in rows(
         conn,
         "SELECT n.key, c.key FROM commands c JOIN nodes n ON n.id = c.action_id"
-        " ORDER BY c.start_ms, c.key",
+        " ORDER BY c.start_ms, c.id",
     ):
         found[str(action)] = (*found.get(str(action), ()), str(key))
     return found
@@ -111,6 +111,15 @@ def test_a_repeated_test_is_one_action_and_the_last_run_decides(tmp_path: Path) 
             "test:u": ("test", "test", "failed", 0, "u"),
             "test:v": ("test", "test", "executed", None, None),
         }
+
+
+def test_runs_that_started_together_are_ordered_by_command_number(tmp_path: Path) -> None:
+    run = run_of(
+        command("test:9", "test", session="test", test_name="t", result=1),
+        command("test:10", "test", session="test", test_name="t", result=0),
+    )
+    with _built(tmp_path, run) as conn:
+        assert _actions(conn) == {"test:t": ("test", "test", "executed", 1, None)}
 
 
 def test_tests_of_one_name_in_two_directories_are_one_action_of_the_first_listed(
@@ -242,10 +251,10 @@ def test_commands_that_cannot_be_grouped_are_named_in_warnings(tmp_path: Path) -
     """A compile with no source, a test with no name and an unknown role warn; the rest goes on."""
     run = run_of(
         command("build:1", "compile", target="a"),
-        command("test:1", "test", session="test"),
         command("build:2", "mystery"),
         command("build:3", "mystery"),
         command("build:4", "link", target="a"),
+        command("test:1", "test", session="test"),
         targets=[LIB],
     )
     with _built(tmp_path, run) as conn:

@@ -236,7 +236,7 @@ def _actions(conn: Connection) -> dict[int, _Action]:
     for action_id, path_id, path in conn.execute(
         "SELECT c.action_id, p.id, p.path FROM commands c"
         " JOIN command_outputs o ON o.command_id = c.id JOIN paths p ON p.id = o.path_id"
-        " WHERE c.action_id IS NOT NULL ORDER BY c.action_id, c.start_ms, c.key, o.position"
+        " WHERE c.action_id IS NOT NULL ORDER BY c.action_id, c.start_ms, c.id, o.position"
     ):
         outputs.setdefault(action_id, {}).setdefault(path_id, path)
     rows = conn.execute(

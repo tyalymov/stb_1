@@ -229,14 +229,14 @@ JOIN frames fr ON fr.backtrace_id = t.defined_at_backtrace_id AND fr.position = 
 # Unlike action_outputs, each command that wrote the file is a row, since each is a fact.
 _WRITES: Final = """
 , writers AS (
-    SELECT DISTINCT c.action_id, o.path_id, c.id AS command_id, c.start_ms, c.key
+    SELECT DISTINCT c.action_id, o.path_id, c.id AS command_id, c.start_ms
     FROM command_outputs o JOIN commands c ON c.id = o.command_id
     WHERE c.action_id IS NOT NULL
 )
 SELECT 'writes' AS type, w.action_id AS source_id, fl.node_id AS target_id,
     'measured' AS origin, n.key || ' wrote ' || p.path AS reason_text,
     NULL AS read_kind, NULL AS backtrace_id,
-    ROW_NUMBER() OVER (PARTITION BY w.action_id, w.path_id ORDER BY w.start_ms, w.key) - 1
+    ROW_NUMBER() OVER (PARTITION BY w.action_id, w.path_id ORDER BY w.start_ms, w.command_id) - 1
         AS position,
     'command' AS fact_type, w.command_id AS fact_id
 FROM writers w JOIN nodes n ON n.id = w.action_id JOIN paths p ON p.id = w.path_id

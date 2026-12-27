@@ -129,7 +129,7 @@ _Times = tuple[int, int, int]
 _COMMANDS = """
 WITH first AS (
     SELECT action_id, source_path_id,
-        ROW_NUMBER() OVER (PARTITION BY action_id ORDER BY start_ms, key) AS place
+        ROW_NUMBER() OVER (PARTITION BY action_id ORDER BY start_ms, id) AS place
     FROM commands WHERE action_id IS NOT NULL
 )
 SELECT c.key,

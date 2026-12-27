@@ -72,14 +72,14 @@ target by name, so only such a name ties the command to a target."""
 
 
 def first_commands(condition: str = "TRUE") -> str:
-    """A ``SELECT`` of the first command of each action, by start time and then key.
+    """A ``SELECT`` of the first command of each action, by start time and then id.
 
     Only the commands that meet ``condition``, over ``commands c``, count. The
     rows have every column of ``commands``.
     """
     return (
         "SELECT * FROM (SELECT c.*, ROW_NUMBER() OVER"
-        " (PARTITION BY c.action_id ORDER BY c.start_ms, c.key) AS place FROM commands c"
+        " (PARTITION BY c.action_id ORDER BY c.start_ms, c.id) AS place FROM commands c"
         f" WHERE c.action_id IS NOT NULL AND {condition}) ordered WHERE place = 1"
     )
 
@@ -163,7 +163,7 @@ def add_targets(conn: Connection) -> None:
 
 
 def _commands(conn: Connection) -> list[_Command]:
-    """Every command in start order, ties broken by key, with its outputs as ``root:path``."""
+    """Every command in start order, ties broken by id, with its outputs as ``root:path``."""
     outputs: dict[int, list[str]] = {}
     for command_id, output in conn.execute(
         "SELECT o.command_id, p.root || ':' || p.path FROM command_outputs o"
@@ -174,7 +174,7 @@ def _commands(conn: Connection) -> list[_Command]:
         "SELECT c.id, c.key, c.session_id, s.kind, c.start_ms, c.role, c.result, c.target_name,"
         " p.root || ':' || p.path, c.test_name"
         " FROM commands c JOIN sessions s ON s.id = c.session_id"
-        " LEFT JOIN paths p ON p.id = c.source_path_id ORDER BY c.start_ms, c.key"
+        " LEFT JOIN paths p ON p.id = c.source_path_id ORDER BY c.start_ms, c.id"
     )
     return [
         _Command(
@@ -244,7 +244,7 @@ def _groups(
         _Group(key=key, kind=kind, commands=tuple(group))
         for (_, key), (kind, group) in (stand_ins | groups).items()
     ]
-    return sorted(made, key=lambda g: (g.commands[0].start_ms, g.commands[0].key))
+    return sorted(made, key=lambda g: (g.commands[0].start_ms, g.commands[0].id))
 
 
 def _key_and_kind(
