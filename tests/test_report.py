@@ -205,12 +205,12 @@ class Probe:
 
     def enrich(self, ctx):
         [(action, command)] = ctx.rows(
-            "SELECT a.node_id, MIN(c.key) FROM actions a JOIN commands c"
+            "SELECT a.node_id, MIN(c.id) FROM actions a JOIN commands c"
             " ON c.action_id = a.node_id WHERE a.kind = 'compile'"
             " GROUP BY a.node_id ORDER BY a.node_id LIMIT 1"
         )
         header = ctx.file(RootedPath(root="build", path="acme.h"))
-        why = Reason(text="the compile read the header", facts=(f"command:{command}",))
+        why = Reason(text="the compile read the header", facts=(("command", command),))
         ctx.add_edge("reads", header, action, origin="matched", kind="discovered", reason=why)
         ctx.set_node_ext(action, {"seen": True})
         return (f"saw {ctx.rows('SELECT data FROM ext')}",)
@@ -455,7 +455,7 @@ class Careful:
 
     def enrich(self, ctx):
         kept = ctx.file(RootedPath(root="build", path="acme.h"))
-        why = Reason(text="a guess", facts=("command:build:0",))
+        why = Reason(text="a guess", facts=(("command", 1),))
         [(action,)] = ctx.rows("SELECT MIN(node_id) FROM actions")
         try:
             ctx.add_edge("reads", kept, action, origin="matched", reason=why, kind="guessed")

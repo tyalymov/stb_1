@@ -15,13 +15,13 @@ names the call, and the report is as it was before the call.
 Example, a plugin ``acme`` that learned from a compile trace that the compile
 ``build:1`` of ``a.c`` read ``version.h``:
 
-    rows = ctx.rows("SELECT action_id FROM commands WHERE key = ?", "build:1")
-    # [(7,)]
+    rows = ctx.rows("SELECT id, action_id FROM commands WHERE key = ?", "build:1")
+    # [(3, 7)]
     header = ctx.file(RootedPath(root="build", path="version.h"))
     # 12, the node file:build:version.h, made by acme since no step had made it
     edge = ctx.add_edge(
         "reads", header, 7, origin="measured", kind="discovered",
-        reason=Reason(text="build:1 included version.h", facts=("command:build:1",)),
+        reason=Reason(text="build:1 included version.h", facts=(("command", 3),)),
     )
     ctx.set_edge_ext(edge, {"us": 120})
     ctx.rows("SELECT data FROM ext WHERE edge_id = ?", edge)
@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 from longpole import database
-from longpole.core.edges import FACT_TYPES, GENERATED, insert_edge_facts
+from longpole.core.edges import GENERATED, insert_edge_facts
 from longpole.database import Connection, Value
 from longpole.errors import PluginError
 from longpole.paths import PathRoots, RootedPath
@@ -58,10 +58,9 @@ class Reason:
 
     # One sentence for a person.
     text: str
-    # At least one pointer, each to one row of the facts: ``command:<commands.key>``,
-    # ``target:<target_facts.fileapi_id>``, ``target_edge:<target_edges.id>`` or
-    # ``test:<tests.name>`` (a name only one test has).
-    facts: tuple[str, ...]
+    # At least one, each a name in ``fact_types`` and an id in its table: ``commands``,
+    # ``target_facts``, ``target_edges`` or ``tests``.
+    facts: tuple[tuple[str, int], ...]
 
 
 class EnrichContext:
@@ -171,7 +170,6 @@ class EnrichContext:
                 raise self._refused(call, "a reads edge has a kind, and no other edge has one")
             if not isinstance(cast("object", reason), Reason) or not reason.facts:
                 raise self._refused(call, "its reason is a Reason with at least one fact")
-            facts = [self._fact(call, fact) for fact in reason.facts]
             ends = dict(
                 self._conn.execute(
                     "SELECT id, type FROM nodes WHERE id IN (?, ?)", (source, target)
@@ -202,7 +200,7 @@ class EnrichContext:
                 insert_edge_facts(
                     "SELECT ? AS edge_id, ? AS position, ? AS fact_type, ? AS fact_id"
                 ),
-                [(edge, position, *fact) for position, fact in enumerate(facts)],
+                [(edge, position, *fact) for position, fact in enumerate(reason.facts)],
             )
         return cast(int, edge)
 
@@ -229,23 +227,6 @@ class EnrichContext:
 
     def _refused(self, call: str, why: str) -> PluginError:
         return PluginError(f"plugin {self._plugin_id}: {call} was refused: {why}")
-
-    def _fact(self, call: str, fact: str) -> tuple[str, Value]:
-        """The fact type and the row id a fact pointer leads to."""
-        # A plugin's call is not type-checked.
-        if not isinstance(cast("object", fact), str):
-            raise self._refused(call, f"fact {fact!r} is not text")
-        kind, _, value = fact.partition(":")
-        if kind not in FACT_TYPES:
-            raise self._refused(call, f"fact {fact!r} is not <{'|'.join(FACT_TYPES)}>:<value>")
-        # The table and the pointer come from FACT_TYPES, never from the plugin.
-        table = FACT_TYPES[kind].table
-        found = self._conn.execute(
-            f"SELECT id FROM {table} WHERE {FACT_TYPES[kind].pointer} = ?", (value,)
-        ).fetchall()
-        if len(found) != 1:
-            raise self._refused(call, f"fact {fact!r} leads to {len(found)} rows of {table}")
-        return kind, found[0][0]
 
     def _set_ext(self, column: str, element: int, data: dict[str, object], call: str) -> None:
         # A plugin's call is not type-checked, and JSON would turn a key 1 into "1".

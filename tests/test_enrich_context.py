@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Generator
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,7 +19,7 @@ from tests.support.text import normalize
 
 COMPILE = "compile:a::@1:source:a.c"
 TRACE = Path("/store/build/trace-build-1.json")
-FACT = ("command:build:1",)
+FACT = (("command", 2),)  # build:1
 
 
 @pytest.fixture
@@ -28,9 +27,7 @@ def conn(tmp_path: Path) -> Generator[Connection]:
     """A report after the core, with the plugins ``acme`` and ``other`` in ``plugins``.
 
     The build compiled ``a.c`` and linked ``liba.a`` for target ``a``; ``a``
-    links ``b``; the wrapper ``build:0`` has no action;
-    the test ``t`` is listed twice, for two configurations, ``u`` once, and ``v``
-    twice, from two directories.
+    links ``b``; the wrapper ``build:0`` has no action; two tests are named ``v``.
     """
     run = run_of(
         command("build:0", "cmakeBuild", start=0, duration=100),
@@ -41,13 +38,7 @@ def conn(tmp_path: Path) -> Generator[Connection]:
             target("b::@1", "b"),
         ],
         edges=[target_edge("links", "a::@1", "b::@1")],
-        tests=[
-            listed_test("t"),
-            replace(listed_test("t"), config="Debug"),
-            listed_test("u"),
-            listed_test("v", "a/v"),
-            listed_test("v", "b/v"),
-        ],
+        tests=[listed_test("v", "a/v"), listed_test("v", "b/v")],
     )
     with built(tmp_path, run) as db:
         add_plugin_row(db, "acme", "1")
@@ -183,16 +174,11 @@ def test_add_edge_writes_a_reads_edge_with_its_kind_facts_and_author(conn: Conne
     ) == [(0, "command", "build:1")]
 
 
-def test_every_kind_of_fact_pointer_leads_to_its_row(conn: Connection) -> None:
-    """One pointer of each kind, kept in the order given."""
+def test_a_fact_of_each_type_points_at_its_row(conn: Connection) -> None:
+    """Facts keep the order given; the test is the second of two named ``v``."""
     ctx = _context(conn)
-    (target_edge_row,) = rows(conn, "SELECT id FROM target_edges")
-    facts = (
-        "test:u",
-        f"target_edge:{target_edge_row[0]}",
-        "target:b::@1",
-        "command:build:0",
-    )
+    _, (second_v,) = rows(conn, "SELECT id FROM tests WHERE name = 'v' ORDER BY id")
+    facts = (("test", int(str(second_v))), ("target_edge", 1), ("target", 2), ("command", 1))
     edge = ctx.add_edge(
         "belongs_to",
         _node(conn, COMPILE),
@@ -202,13 +188,9 @@ def test_every_kind_of_fact_pointer_leads_to_its_row(conn: Connection) -> None:
     )
     assert rows(
         conn,
-        "SELECT ef.fact_type, COALESCE(t.name, CAST(te.id AS TEXT), tf.fileapi_id,"
-        " c.key) FROM edge_facts ef LEFT JOIN tests t ON t.id = ef.test_id"
-        " LEFT JOIN target_edges te ON te.id = ef.target_edge_id"
-        " LEFT JOIN target_facts tf ON tf.id = ef.target_fact_id"
-        f" LEFT JOIN commands c ON c.id = ef.command_id WHERE ef.edge_id = {edge}"
-        " ORDER BY ef.position",
-    ) == [(fact.partition(":")[0], fact.partition(":")[2]) for fact in facts]
+        "SELECT fact_type, COALESCE(test_id, target_edge_id, target_fact_id, command_id)"
+        f" FROM edge_facts WHERE edge_id = {edge} ORDER BY position",
+    ) == list(facts)
 
 
 def test_ext_is_replaced_whole_and_only_for_its_own_plugin(conn: Connection) -> None:
@@ -236,7 +218,7 @@ def _edge(
     target_: str,
     *,
     origin: str = "matched",
-    facts: tuple[str, ...] = FACT,
+    facts: tuple[tuple[str, int], ...] = FACT,
     text: str = "why",
     kind: str | None = None,
 ) -> Callable[[Connection, EnrichContext], object]:
@@ -285,23 +267,13 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
     ),
     (
         "a command the report lacks",
-        _edge("belongs_to", COMPILE, "target:b::@1", facts=("command:build:9",)),
-        "fact 'command:build:9' leads to 0 rows of commands",
+        _edge("belongs_to", COMPILE, "target:b::@1", facts=(("command", 999),)),
+        "FOREIGN KEY constraint failed",
     ),
     (
-        "a test name two tests share",
-        _edge("belongs_to", COMPILE, "target:b::@1", facts=("test:t",)),
-        "fact 'test:t' leads to 2 rows of tests",
-    ),
-    (
-        "a test name two directories share",
-        _edge("belongs_to", COMPILE, "target:b::@1", facts=("test:v",)),
-        "fact 'test:v' leads to 2 rows of tests",
-    ),
-    (
-        "a pointer of no kind",
-        _edge("belongs_to", COMPILE, "target:b::@1", facts=("file:a.c",)),
-        "fact 'file:a.c' is not <command|target|target_edge|test>:<value>",
+        "a fact of no type",
+        _edge("belongs_to", COMPILE, "target:b::@1", facts=(("file", 1),)),
+        "FOREIGN KEY constraint failed",
     ),
     (
         "an end that is no node",

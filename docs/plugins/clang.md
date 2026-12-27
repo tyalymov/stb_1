@@ -39,7 +39,7 @@ The plugin opens the trace the store keeps for each compile command
   that output. A header outside both trees, such as a system header, is rooted
   `external`.
 - A `reads` edge of kind `discovered` from each header to each compile that
-  read it. Its origin is `measured`, its fact is `command:<key>` of the
+  read it. Its origin is `measured`, its fact is the command of the
   compile, and its reason names the command, the header and the trace:
   `build:3 included hdr.h (-ftime-trace)`. A header that is the compile's own
   source gets no edge, because the core already has that read as

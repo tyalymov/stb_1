@@ -100,7 +100,7 @@ def test_a_header_read_an_earlier_plugin_added_keeps_that_edge(tmp_path: Path) -
             int(str(compile_)),
             origin="matched",
             kind="discovered",
-            reason=Reason(text="a.cpp includes light.hpp", facts=("command:build:1",)),
+            reason=Reason(text="a.cpp includes light.hpp", facts=(("command", 1),)),
         )
 
     run = run_of(command("build:1", "compile", target="app", source="a.cpp", trace=file))

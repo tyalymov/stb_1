@@ -120,9 +120,15 @@ recorded. The calls:
 | `add_edge(type, source, target, origin=..., reason=..., kind=None)` | Adds an edge of any type but `waited_for` and returns its id. `reason` is a `Reason(text=..., facts=...)`, and a `reads` edge has a `kind`. |
 | `set_node_ext(node, data)`, `set_edge_ext(edge, data)` | Replace this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). |
 
-A fact of a reason points at one row of the facts: `command:<key>`,
-`target:<File API id>`, `target_edge:<target_edges.id>` or `test:<name>` (a
-name only one test has).
+A fact of a reason is a pair `(fact_type, row_id)` that points at one row of
+the facts:
+
+| `fact_type` | `row_id` is an id of |
+|-------------|----------------------|
+| `command` | `commands` |
+| `target` | `target_facts` |
+| `target_edge` | `target_edges` |
+| `test` | `tests` |
 
 The context records the plugin as the author of each node and edge it makes.
 A plugin cannot change what the core recorded, write the `ext` entry of
@@ -136,7 +142,7 @@ call. For example:
 - `add_edge`: the type is `waited_for` or not in the model. An end is not a
   node, or the ends have the wrong types. A `reads` edge has no `kind`, or
   another edge has one. The origin is unknown. The reason has no facts, or a
-  fact leads to no row or to several. The edge already exists.
+  fact has an unknown type or points at no row. The edge already exists.
 - `set_node_ext`, `set_edge_ext`: the node or edge does not exist, or `data`
   is not a dict with text keys that JSON can hold.
 
@@ -189,13 +195,13 @@ ERROR: acme.bad failed: PluginError: plugin acme.bad: add_edge('reads', 8, 2) wa
 The correct call names the compile command as its fact:
 
 ```python
-[(compile_,)] = ctx.rows("SELECT action_id FROM commands WHERE key = ?", "build:3")
+[(command, compile_)] = ctx.rows("SELECT id, action_id FROM commands WHERE key = ?", "build:3")
 ctx.add_edge(
     "reads",
     ctx.file(RootedPath(root="build", path="hdr.h")),
     compile_,
     origin="measured",
-    reason=Reason(text="main.c includes hdr.h", facts=("command:build:3",)),
+    reason=Reason(text="main.c includes hdr.h", facts=(("command", command),)),
     kind="discovered",
 )
 ```

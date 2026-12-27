@@ -141,7 +141,7 @@ def test_a_wait_from_a_plugin_is_refused_with_the_guides_message(tmp_path: Path)
 
     def body(ctx: EnrichContext) -> None:
         [(link,)] = ctx.rows("SELECT id FROM nodes WHERE key = 'link:a::@1'")
-        reason = Reason(text="guessed", facts=("command:build:1",))
+        reason = Reason(text="guessed", facts=(("command", 1),))
         try:
             ctx.add_edge("waited_for", int(str(link)), 2, origin="modeled", reason=reason)
         except PluginError as exc:

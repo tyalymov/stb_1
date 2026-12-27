@@ -49,7 +49,7 @@ The plugin roots ``/tmp/lp-g0/build/hdr.h`` as ``build:hdr.h``, the node the
 core made for the custom command's output, and writes:
 
     reads edge 10: file:build:hdr.h -> compile:...main.c
-        kind discovered, origin measured, plugin clang, fact command:build:3
+        kind discovered, origin measured, plugin clang, fact the command build:3
         reason "build:3 included hdr.h (-ftime-trace)"
         ext {"us": 2, "self_us": 2, "count": 1}
     ext of compile:...main.c
@@ -133,7 +133,7 @@ WITH first AS (
         ROW_NUMBER() OVER (PARTITION BY action_id ORDER BY start_ms, id) AS place
     FROM commands WHERE action_id IS NOT NULL
 )
-SELECT c.key,
+SELECT c.id, c.key,
     CASE
         WHEN wd.root = 'external' OR spelling.spelling IS NULL THEN wd.path
         WHEN wd.path = '.' THEN spelling.spelling
@@ -160,6 +160,7 @@ class _Compile:
 
 @dataclass(frozen=True, kw_only=True)
 class _Command:
+    id: int
     key: str
     trace: Path
     working_dir: str
@@ -196,7 +197,7 @@ class Clang:
             if found is None:
                 continue
             summary, headers = found
-            _add_trace(ctx, action, command.key, summary, headers)
+            _add_trace(ctx, action, command, summary, headers)
             traced.add(action.node)
             any_headers = any_headers or bool(headers)
             any_include_time = any_include_time or bool(summary.headers_us)
@@ -213,7 +214,7 @@ class Clang:
 def _traced_commands(ctx: EnrichContext) -> list[_Command]:
     """The commands that have a trace in the store, in the order of the report."""
     found: list[_Command] = []
-    for key, working_dir, node, action_key, root, path in ctx.rows(_COMMANDS):
+    for command_id, key, working_dir, node, action_key, root, path in ctx.rows(_COMMANDS):
         trace = ctx.trace(str(key))
         if trace is None:
             continue
@@ -224,7 +225,13 @@ def _traced_commands(ctx: EnrichContext) -> list[_Command]:
                 source = RootedPath(root=cast("Root", root), path=str(path))
             action = _Compile(node=int(node), key=str(action_key), source=source)
         found.append(
-            _Command(key=str(key), trace=trace, working_dir=str(working_dir), action=action)
+            _Command(
+                id=cast("int", command_id),
+                key=str(key),
+                trace=trace,
+                working_dir=str(working_dir),
+                action=action,
+            )
         )
     return found
 
@@ -272,7 +279,7 @@ def _read_trace(
 def _add_trace(
     ctx: EnrichContext,
     action: _Compile,
-    command: str,
+    command: _Command,
     summary: TraceSummary,
     headers: dict[RootedPath, _Times],
 ) -> None:
@@ -312,8 +319,8 @@ def _add_trace(
             reason=Reason(
                 # The times stay in ext: a reason says why the edge holds, and a measured
                 # number in it would make each run's text differ.
-                text=f"{command} included {path.path} (-ftime-trace)",
-                facts=(f"command:{command}",),
+                text=f"{command.key} included {path.path} (-ftime-trace)",
+                facts=(("command", command.id),),
             ),
         )
         ctx.set_edge_ext(edge, {"us": us, "self_us": self_us, "count": count})

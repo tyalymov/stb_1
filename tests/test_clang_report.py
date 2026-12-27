@@ -56,12 +56,12 @@ def test_a_failure_after_the_graph_is_filled_leaves_nothing_of_the_plugin(
     def boom(
         ctx: EnrichContext,
         action: object,
-        command: str,
+        command: clang._Command,  # pyright: ignore[reportPrivateUsage]
         summary: TraceSummary,
         headers: dict[RootedPath, tuple[int, int, int]],
     ) -> None:
         add_trace(ctx, action, command, summary, headers)  # pyright: ignore[reportArgumentType]
-        if command == "build:2":  # the last trace is in the report
+        if command.key == "build:2":  # the last trace is in the report
             raise RuntimeError("boom")
 
     monkeypatch.setattr(clang, "_add_trace", boom)
