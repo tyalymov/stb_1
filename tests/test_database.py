@@ -162,20 +162,6 @@ def test_a_read_only_report_refuses_any_write(report: Path) -> None:
     assert conn.execute("SELECT build FROM meta").fetchone() == ("b",)
 
 
-@pytest.mark.parametrize("sql", ["VACUUM INTO 'copy.db'", "ATTACH 'copy.db' AS copy"])
-def test_a_read_only_report_creates_no_other_file(
-    report: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sql: str
-) -> None:
-    """Both need a second database on the connection, and a read-only one may attach none."""
-    monkeypatch.chdir(tmp_path)
-    conn = database.open_read_only(report)
-    with pytest.raises(sqlite3.OperationalError, match="too many attached databases"):
-        conn.execute(sql)
-    with pytest.raises(QueryError, match="a query may only read"):
-        database.read(conn, sql)
-    assert not (tmp_path / "copy.db").exists()
-
-
 def test_a_missing_report_is_refused(tmp_path: Path) -> None:
     """Opening read-only creates nothing."""
     with pytest.raises(ReportFormatError, match=r"nothing\.db does not exist"):
@@ -269,6 +255,16 @@ def test_read_refuses_anything_but_reading(
     assert conn.execute("SELECT longpole_version FROM meta").fetchone() == (__version__,)
     assert conn.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert not (tmp_path / "other.db").exists()
+
+
+def test_read_refuses_vacuum_into(
+    conn: database.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Outside a transaction, inside which SQLite refuses any ``VACUUM`` by itself."""
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(QueryError, match="a query may only read"):
+        database.read(conn, "VACUUM INTO 'copy.db'")
+    assert not (tmp_path / "copy.db").exists()
 
 
 def test_read_refuses_a_write_the_connection_ran_before(conn: database.Connection) -> None:

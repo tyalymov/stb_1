@@ -46,10 +46,8 @@ test       2026-12-26_09-29-15.0031_58af42/test/2026-12-26_09-29-15.456
 `--output-format` is `table` (the default), `json` or `csv`.
 
 `query` opens the report read-only, so it can never change it. SQLite
-refuses every write to the file, and the connection may attach no other
-database, so neither `ATTACH` nor `VACUUM INTO` can create a file. An
-authorizer also refuses any statement that does more than read, before it
-runs:
+refuses every write to the file. An authorizer also refuses any statement
+that does more than read, before it runs:
 
 ```console
 $ longpole query report.db "DELETE FROM warnings"

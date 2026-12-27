@@ -12,8 +12,7 @@ here:
   through it, so they cannot change the facts or end the transaction around
   them, and so does the ``query`` command, which runs any SQL a user gives;
 - a read-only open for ``query``, the second line behind :func:`read`: SQLite
-  refuses to write the report, and the connection may attach no database,
-  so neither ``ATTACH`` nor ``VACUUM INTO`` can create another file.
+  refuses to write the report.
 
 Example, with the values a first report gets:
 
@@ -101,7 +100,6 @@ def open_read_only(path: Path) -> Connection:
     if not path.is_file():
         raise ReportFormatError(f"{path} does not exist")
     conn = _connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
-    conn.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
     try:
         row = conn.execute("SELECT schema_version FROM meta").fetchone()
     except sqlite3.Error as exc:
