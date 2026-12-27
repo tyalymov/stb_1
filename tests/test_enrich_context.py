@@ -407,13 +407,8 @@ def test_a_refused_write_inside_a_savepoint_keeps_what_came_before(conn: Connect
     ctx = _context(conn)
     conn.execute("SAVEPOINT plugin")
     header = ctx.file(RootedPath(root="build", path="acme.h"))
-    with pytest.raises(PluginError):
-        ctx.add_edge(
-            "guessed",
-            header,
-            _node(conn, COMPILE),
-            origin="matched",
-            reason=Reason(text="why", facts=FACT),
-        )
+    with pytest.raises(PluginError, match="FOREIGN KEY constraint failed"):
+        _edge("reads", "file:build:acme.h", COMPILE, kind="guessed")(conn, ctx)
     conn.execute("RELEASE plugin")
     assert _node(conn, "file:build:acme.h") == header
+    assert rows(conn, f"SELECT id FROM edges WHERE source_id = {header}") == []

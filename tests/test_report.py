@@ -460,8 +460,9 @@ class Careful:
     def enrich(self, ctx):
         kept = ctx.file(RootedPath(root="build", path="acme.h"))
         why = Reason(text="a guess", facts=("command:build:0",))
+        [(action,)] = ctx.rows("SELECT MIN(node_id) FROM actions")
         try:
-            ctx.add_edge("guessed", kept, kept, origin="matched", reason=why)
+            ctx.add_edge("reads", kept, action, origin="matched", reason=why, kind="guessed")
         except PluginError as exc:
             return (str(exc),)
         return ()
@@ -482,6 +483,7 @@ def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
     with _opened(path) as conn:
         status = rows(conn, "SELECT status, message FROM plugins")
         kept = rows(conn, "SELECT key FROM nodes WHERE plugin_id IS NOT NULL")
+        edges = rows(conn, "SELECT id FROM edges WHERE plugin_id IS NOT NULL")
         warnings = [
             normalize(str(text))
             for (text,) in rows(
@@ -490,8 +492,9 @@ def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
         ]
     assert status == [("ok", None)]
     assert kept == [("file:build:acme.h",)]
+    assert edges == []
     assert len(warnings) == 1
-    assert "add_edge('guessed'" in warnings[0] and "was refused" in warnings[0]
+    assert "add_edge('reads'" in warnings[0] and "FOREIGN KEY constraint failed" in warnings[0]
 
 
 def test_the_core_needs_no_plugin_and_none_runs_unless_chosen(
