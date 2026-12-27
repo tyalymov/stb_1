@@ -15,7 +15,15 @@ from longpole.model import HostLoad, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
 from longpole.run import Frame, Run, Source, TargetGraph
 from longpole.store import Store
-from tests.support.captures import SYSTEM, sample_pass
+from tests.support.captures import (
+    HOOKS,
+    SYSTEM,
+    IndexSpec,
+    fake_tree,
+    record_index,
+    sample_pass,
+    sample_steps,
+)
 from tests.support.database import report_db, rows
 from tests.support.runs import (
     BUILD,
@@ -82,9 +90,9 @@ def _rich_run() -> Run:
                 load_average_before=None,
                 load_average_after=3.6,
             ),
+            stdout="warning: unused variable",
+            stderr="",
             extra={
-                "stdout": "warning: unused variable",
-                "stderr": "",
                 "cmakeContent": "content/cmake-2026-12-01T00-00-00-0000.json",
                 "traceFile": "trace/a.json",
                 "targetLabels": ["core"],
@@ -247,6 +255,20 @@ def test_output_goes_to_columns_and_the_rest_of_extra_to_json(tmp_path: Path) ->
         ("showOnly", False),
     ]
     assert depth == [(2,)]
+
+
+def test_a_null_output_is_no_extra_field(tmp_path: Path) -> None:
+    store = Store(tmp_path / "store")
+    tree = fake_tree(tmp_path / "build")
+    first, *others = sample_steps("build", tree)
+    silent = replace(first, extra={"stdout": None, "stderr": None})
+    record_index(store, tree, IndexSpec(hook=HOOKS["build"], steps=(silent, *others)))
+    run = records.load(store, store.find_build("latest"))
+    with closing(report_db(tmp_path, run)) as conn:
+        output = rows(conn, "SELECT stdout, stderr FROM commands WHERE key = 'build:0'")
+        extra = rows(conn, "SELECT name FROM command_extra")
+    assert output == [(None, None)]
+    assert extra == [("futureField",)]
 
 
 def test_capture_warnings_name_their_session_and_store_warnings_none(

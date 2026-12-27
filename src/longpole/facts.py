@@ -8,11 +8,8 @@ facts, tests and warnings. It runs first on a report fresh from
 their ids itself and writes each table with one ``executemany``. A path or a
 host is written once and referred to by every row that names it.
 
-Snippet fields without a column of their own: ``stdout`` and ``stderr`` go to
-columns of ``commands``; ``cmakeContent`` and ``traceFile`` name files in the
-store and ``targetLabels`` repeats the labels of a target, all of which the run
-holds already, so they are dropped; every other field goes to
-``command_extra`` as JSON.
+``command_extra`` leaves out ``cmakeContent`` and ``traceFile``, which name
+files in the store, and ``targetLabels``, which repeats the labels of a target.
 
 A target type that ``target_types`` does not list, such as one of a newer CMake,
 does not cost the report. The writer adds it with the description "not known to
@@ -47,10 +44,6 @@ from longpole.run import Backtrace, Command, Run
 
 UNKNOWN: Final = "not known to this longpole"
 """The description of a lookup value the writer had to add."""
-
-_COLUMN_FIELDS: Final = ("stdout", "stderr")
-
-_DROPPED_FIELDS: Final = frozenset({"cmakeContent", "targetLabels", "traceFile"})
 
 _TABLES: Final = (
     "root_spellings",
@@ -213,11 +206,6 @@ class _Tables:
                 )
 
     def _command(self, command_id: int, session_id: int, command: Command) -> None:
-        columns = {
-            name: value
-            for name in _COLUMN_FIELDS
-            if isinstance(value := command.extra.get(name), str)
-        }
         self.add(
             "commands",
             id=command_id,
@@ -234,8 +222,8 @@ class _Tables:
             language=command.language,
             config=command.config,
             test_name=command.test_name,
-            stdout=columns.get("stdout"),
-            stderr=columns.get("stderr"),
+            stdout=command.stdout,
+            stderr=command.stderr,
         )
         for position, output in enumerate(command.outputs):
             self.add(
@@ -265,7 +253,7 @@ class _Tables:
                 load_average_after=load.load_average_after,
             )
         for name, value in command.extra.items():
-            if name not in columns and name not in _DROPPED_FIELDS:
+            if name not in {"cmakeContent", "targetLabels", "traceFile"}:
                 self.add(
                     "command_extra", command_id=command_id, name=name, value_json=json.dumps(value)
                 )

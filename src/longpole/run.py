@@ -102,6 +102,8 @@ class Command:
     working_dir: RootedPath
     # None when CMake could not tell.
     result: int | None
+    stdout: str | None
+    stderr: str | None
     start_ms: int
     duration_ms: int
     outputs: tuple[Output, ...]

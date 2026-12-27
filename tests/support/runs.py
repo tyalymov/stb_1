@@ -65,6 +65,8 @@ def command(
         command_line=None if role == "build" else f"cmd {id_}",
         working_dir=BUILD,
         result=result,
+        stdout=None,
+        stderr=None,
         start_ms=start,
         duration_ms=duration,
         outputs=tuple(Output(path=build_file(path), size=100) for path in outputs),

@@ -14,6 +14,8 @@ MAPPED_FIELDS = frozenset(
         "command",
         "workingDir",
         "result",
+        "stdout",
+        "stderr",
         "timeStart",
         "duration",
         "target",
@@ -68,6 +70,8 @@ def command_from_snippet(
             command_line=fields.optional_string("command"),
             working_dir=roots.rooted(working_dir),
             result=fields.optional_int("result"),
+            stdout=fields.optional_string("stdout"),
+            stderr=fields.optional_string("stderr"),
             start_ms=fields.integer("timeStart"),
             duration_ms=fields.integer("duration"),
             outputs=tuple(

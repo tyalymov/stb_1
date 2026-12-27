@@ -97,15 +97,11 @@ def test_an_empty_config_is_none() -> None:
 def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
     snippet = _compile_snippet(
         minor=1,
-        stdout="out",
-        stderr="",
         traceFile="compile-trace/a.json",
         futureField={"nested": [1]},
     )
     command = _command(snippet)
     assert command.extra == {
-        "stdout": "out",
-        "stderr": "",
         "traceFile": "compile-trace/a.json",
         "futureField": {"nested": [1]},
         "targetLabels": ["core"],
@@ -144,6 +140,7 @@ def test_metrics_and_host_load_are_mapped() -> None:
         pytest.param({"outputSizes": []}, id="sizes-differ"),
         pytest.param({"workingDir": "build"}, id="relative-working-dir"),
         pytest.param({"duration": "fast"}, id="wrong-type"),
+        pytest.param({"stdout": 1}, id="output-not-a-string"),
     ],
 )
 def test_a_snippet_that_does_not_fit_is_a_format_error(overrides: Json) -> None:
