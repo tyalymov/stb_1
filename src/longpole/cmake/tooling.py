@@ -72,11 +72,16 @@ def ctest_show_only(
 
     On the tree itself it waits forever on the instrumentation lock inside a callback.
     """
-    with tempfile.TemporaryDirectory() as scratch:
-        mirror = Path(scratch)
-        skipped = {build_dir / ".cmake", store_dir.resolve()}
-        try:
-            for directory, subdirectories, files in os.walk(build_dir):
+
+    def fail(error: OSError) -> None:
+        raise error
+
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            mirror = Path(scratch)
+            skipped = {build_dir / ".cmake", store_dir.resolve()}
+            # Without onerror, os.walk skips a directory it cannot read.
+            for directory, subdirectories, files in os.walk(build_dir, onerror=fail):
                 subdirectories[:] = [d for d in subdirectories if Path(directory, d) not in skipped]
                 wanted = [
                     f
@@ -89,26 +94,28 @@ def ctest_show_only(
                     target.mkdir(parents=True, exist_ok=True)
                     for name in wanted:
                         shutil.copy2(Path(directory) / name, target / name)
-        except OSError as exc:
-            raise CMakeToolError(f"cannot copy the test files: {exc}") from exc
-        command = [str(ctest), "--show-only=json-v1", "--test-dir", str(mirror)]
-        if config is not None:
-            command += ["-C", config]
-        timeout = 30
-        try:
-            completed = subprocess.run(
-                command, capture_output=True, text=True, timeout=timeout, check=False
-            )
-        except OSError as exc:
-            raise CMakeToolError(f"cannot run {ctest}: {exc}") from exc
-        except subprocess.TimeoutExpired as exc:
-            raise CMakeToolError(f"{' '.join(command)} did not finish within {timeout} s") from exc
-        if completed.returncode != 0:
-            detail = completed.stderr.strip() or f"exit code {completed.returncode}"
-            raise CMakeToolError(f"{' '.join(command)} failed: {detail}")
-        # ctest may print the resolved spelling; the longer one first, since it can contain
-        # the shorter (/private/var/x holds /var/x).
-        spellings = tuple(sorted({str(mirror.resolve()), str(mirror)}, key=len, reverse=True))
+            command = [str(ctest), "--show-only=json-v1", "--test-dir", str(mirror)]
+            if config is not None:
+                command += ["-C", config]
+            timeout = 30
+            try:
+                completed = subprocess.run(
+                    command, capture_output=True, text=True, timeout=timeout, check=False
+                )
+            except OSError as exc:
+                raise CMakeToolError(f"cannot run {ctest}: {exc}") from exc
+            except subprocess.TimeoutExpired as exc:
+                raise CMakeToolError(
+                    f"{' '.join(command)} did not finish within {timeout} s"
+                ) from exc
+            if completed.returncode != 0:
+                detail = completed.stderr.strip() or f"exit code {completed.returncode}"
+                raise CMakeToolError(f"{' '.join(command)} failed: {detail}")
+            # ctest may print the resolved spelling; the longer one first, since it can contain
+            # the shorter (/private/var/x holds /var/x).
+            spellings = tuple(sorted({str(mirror.resolve()), str(mirror)}, key=len, reverse=True))
+    except OSError as exc:
+        raise CMakeToolError(f"cannot list a copy of the test files: {exc}") from exc
     try:
         document: object = json.loads(completed.stdout)
     except json.JSONDecodeError as exc:

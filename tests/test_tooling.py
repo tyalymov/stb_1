@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -96,6 +98,32 @@ def test_ctest_show_only_lists_a_copy_and_names_the_build_tree(
         "in_.tests": str(build / ".tests"),
         "in_Testing": str(build / "Testing"),
     }
+
+
+def test_a_directory_that_cannot_be_read_is_a_tool_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Mocked, because the tests run as root and no mode bit stops root."""
+    closed = tmp_path / "closed"
+    closed.mkdir()
+    scandir = os.scandir
+
+    def deny(path: str) -> object:
+        if path == str(closed):
+            raise PermissionError(f"denied: {path}")
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", deny)
+    with pytest.raises(CMakeToolError, match=re.escape(f"denied: {closed}")):
+        ctest_show_only(tmp_path / "ctest", tmp_path, store_dir=tmp_path / "store")
+
+
+def test_a_temporary_directory_that_cannot_be_made_is_a_tool_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "gone"))
+    with pytest.raises(CMakeToolError, match=re.escape(str(tmp_path / "gone"))):
+        ctest_show_only(tmp_path / "ctest", tmp_path, store_dir=tmp_path / "store")
 
 
 def test_ctest_show_only_that_prints_no_json_is_a_tool_error(tmp_path: Path) -> None:

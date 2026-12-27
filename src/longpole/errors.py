@@ -22,11 +22,7 @@ class SnippetFormatError(LongpoleError):
 
 
 class CMakeToolError(LongpoleError):
-    """Running ``ctest`` to list the tests of a build tree failed.
-
-    Raised when it cannot be started, exits non-zero, times out or prints
-    something that is not JSON.
-    """
+    """Listing the tests of a build tree failed."""
 
 
 class FileApiError(LongpoleError):

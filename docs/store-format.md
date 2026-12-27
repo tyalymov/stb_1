@@ -179,8 +179,9 @@ lists the tests of it (`-C`). The listing is taken from a copy of the tree's
 `CTestTestfile.cmake` files, because `ctest` run inside the callback waits forever on CMake's
 instrumentation lock. Working directories in it name the build tree, not the
 copy. A test whose program was not built yet has no `command` in the configure's
-listing, so the build's is the complete one. When `ctest` cannot be found or
-fails, the file is absent and the manifest's `warnings` say why.
+listing, so the build's is the complete one. When the test files cannot be
+copied, or `ctest` cannot be found or fails, the file is absent and the
+manifest's `warnings` say why.
 
 A plain `ninja` or `make` build arrives with the hook of the next command, so
 it has no listing of its own. [graph.md](graph.md#targets-and-tests) says
