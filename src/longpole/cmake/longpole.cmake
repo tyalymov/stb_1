@@ -89,7 +89,7 @@ function(_longpole_register)
     endif()
   endforeach()
 
-  # Every option this CMake accepts; CMake fails the configure on one it does not know.
+  # The data longpole stores; CMake fails the configure on an option it does not know.
   set(data_version 1.0)
   set(options staticSystemInformation dynamicSystemInformation)
   if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.4)

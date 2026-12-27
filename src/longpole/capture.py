@@ -12,7 +12,6 @@ CMake newer than longpole is stored all the same.
 
 from __future__ import annotations
 
-import logging
 import shutil
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -34,8 +33,6 @@ from longpole.store import (
     configure_key,
     operation_name,
 )
-
-log = logging.getLogger(__name__)
 
 _HEAD_KIND: Final[Mapping[str, OperationKind]] = {
     "cmakeBuild": "build",
@@ -388,7 +385,6 @@ def _store_operation(
     def fill(staging: Path) -> Manifest:
         for snippet in operation.snippets:
             shutil.copy2(index.data_dir / snippet.name, staging / snippet.name)
-        for snippet in operation.snippets:
             if snippet.trace_file is not None:
                 warning = _copy_referenced(index.data_dir, staging, snippet.trace_file)
                 if warning is not None:
@@ -423,7 +419,7 @@ def _inside_data_dir(path: str) -> bool:
 
 
 def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
-    """Copy one file a snippet or the index points at; the warning says why not.
+    """Copy one file a snippet points at; the warning says why not.
 
     Paths in CMake's data are relative to its data directory. An absolute
     path or one climbing out of it is not copied: the callback must not read

@@ -63,7 +63,7 @@ def recording_options(store: Path) -> list[str]:
 
 
 def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:
-    """Every query option a CMake of ``version`` accepts, the list the CMake module asks for.
+    """The query options a CMake of ``version`` accepts, the list the CMake module asks for.
 
     CMake fails the configure on an option it does not know.
     """
