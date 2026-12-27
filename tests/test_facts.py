@@ -20,7 +20,6 @@ from tests.support.database import report_db, rows
 from tests.support.runs import (
     BUILD,
     build_file,
-    command,
     listed_test,
     sample_run,
     source_file,
@@ -457,27 +456,22 @@ def test_a_core_count_below_one_is_written_as_none(tmp_path: Path, cores: int) -
     assert hosts == [("ci", None, None)]
 
 
-def test_a_value_the_lookups_lack_is_added_and_named_in_a_warning(tmp_path: Path) -> None:
-    """A role and a target type of a newer CMake keep the report, marked as unknown."""
+def test_a_target_type_of_a_newer_cmake_is_added_and_named_in_a_warning(tmp_path: Path) -> None:
     base = _rich_run()
     run = replace(
         base,
         sessions=base.sessions[1:2],
-        commands=(command("build:0", "precompile", session="build"),),
+        commands=(),
         targets=TargetGraph(nodes=(target("m::@1", "m", type_="SWIFT_MODULE"),)),
         tests=(),
         warnings=(),
     )
     with closing(report_db(tmp_path, run)) as conn:
-        roles = rows(conn, "SELECT description FROM roles WHERE name = 'precompile'")
         types = rows(conn, "SELECT description FROM target_types WHERE name = 'SWIFT_MODULE'")
-        role = rows(conn, "SELECT role FROM commands")
         type_ = rows(conn, "SELECT type FROM target_facts")
         warnings = rows(conn, "SELECT source, text FROM warnings WHERE source = 'store'")
-    assert roles == [(UNKNOWN,)]
     assert types == [(UNKNOWN,)]
-    assert (role, type_) == ([("precompile",)], [("SWIFT_MODULE",)])
-    assert [source for source, _ in warnings] == ["store", "store"]
-    texts = [normalize(str(text)) for _, text in warnings]
-    assert "snippet role precompile is not known to this longpole" in texts[0]
-    assert "target type SWIFT_MODULE is not known to this longpole" in texts[1]
+    assert type_ == [("SWIFT_MODULE",)]
+    [(source, text)] = warnings
+    assert source == "store"
+    assert "target type SWIFT_MODULE is not known to this longpole" in normalize(str(text))

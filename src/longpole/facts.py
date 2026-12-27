@@ -14,10 +14,9 @@ store and ``targetLabels`` repeats the labels of a target, all of which the run
 holds already, so they are dropped; every other field goes to
 ``command_extra`` as JSON.
 
-A snippet role or a target type that the lookup does not list, such as one of a
-newer CMake, does not cost the report. The writer adds it to its lookup with
-the description "not known to this longpole" and raises a ``store`` warning
-that names it.
+A target type that ``target_types`` does not list, such as one of a newer CMake,
+does not cost the report. The writer adds it with the description "not known to
+this longpole" and raises a ``store`` warning that names it.
 
 Example, a stored build whose compile ``build:1`` of target ``a`` wrote a
 552-byte object, and whose compile ``build:5`` carried a field ``futureField``
@@ -36,7 +35,6 @@ that this longpole does not know:
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
 from dataclasses import replace
 from typing import Final
 
@@ -93,11 +91,12 @@ def write_facts(conn: Connection, run: Run) -> None:
     """
     tables = _Tables(run)
     with database.transaction(conn):
-        new_values = [
-            *_add_unknown(conn, "roles", "snippet role", (c.role for c in run.commands)),
-            *_add_unknown(conn, "target_types", "target type", (t.type for t in run.targets.nodes)),
-        ]
-        for warning in new_values:
+        known = {name for (name,) in conn.execute("SELECT name FROM target_types")}
+        for new in sorted({t.type for t in run.targets.nodes} - known):
+            conn.execute(
+                "INSERT INTO target_types (name, description) VALUES (?, ?)", (new, UNKNOWN)
+            )
+            warning = f"target type {new} is {UNKNOWN}; the report keeps it as written"
             tables.add("warnings", source="store", session_id=None, text=warning)
         tree = run.header.tree
         conn.execute(
@@ -110,18 +109,6 @@ def write_facts(conn: Connection, run: Run) -> None:
             ),
         )
         tables.insert(conn)
-
-
-def _add_unknown(conn: Connection, lookup: str, what: str, values: Iterable[str]) -> list[str]:
-    """Add the values the lookup lacks, and return a warning for each."""
-    # The table name comes from write_facts, never from the run.
-    known = {name for (name,) in conn.execute(f"SELECT name FROM {lookup}")}
-    new = sorted(set(values) - known)
-    conn.executemany(
-        f"INSERT INTO {lookup} (name, description) VALUES (?, ?)",
-        [(name, UNKNOWN) for name in new],
-    )
-    return [f"{what} {name} is {UNKNOWN}; the report keeps it as written" for name in new]
 
 
 class _Tables:

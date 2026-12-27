@@ -401,7 +401,6 @@ each warning once. These are its warnings:
 - a target name that several targets share, or one the run lacks;
 - a compile or link without a target or source, or a test command without
   a test name, which makes no action;
-- a snippet role that makes no action and is no wrapper;
 - a key that repeats in a later session;
 - a custom command that names a target the run lacks;
 - a file that two actions write;

@@ -233,20 +233,17 @@ def test_a_target_the_run_does_not_know_falls_back_to_its_name_with_a_warning(
 
 
 def test_commands_that_cannot_be_grouped_are_named_in_warnings(tmp_path: Path) -> None:
-    """A compile with no source, a test with no name and an unknown role warn; the rest goes on."""
+    """A compile with no source and a test with no name warn; the rest goes on."""
     run = run_of(
         command("build:1", "compile", target="a"),
-        command("build:2", "mystery"),
-        command("build:3", "mystery"),
-        command("build:4", "link", target="a"),
+        command("build:2", "link", target="a"),
         command("test:1", "test", session="test"),
         targets=[LIB],
     )
     with built(tmp_path, run) as conn:
         assert set(_actions(conn)) == {"link:a::@1"}
-        compile_, mystery, test = _warnings(conn)
+        compile_, test = _warnings(conn)
         assert "build:1: a compile without a target or source" in compile_
-        assert "role 'mystery'" in mystery
         assert "test:1: a test command without a test name" in test
 
 

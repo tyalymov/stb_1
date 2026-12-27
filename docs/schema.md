@@ -213,10 +213,9 @@ value of one enumeration. These are the values of schema version 1:
 | `warning_sources` | capture, store, graph, schedule, plugin | `warnings.source` |
 | `plugin_statuses` | ok, failed | `plugins.status` |
 
-A newer CMake can write a snippet role or a target type that this longpole
-does not know. The report keeps it: the writer adds the value to `roles` or
-`target_types` with the description "not known to this longpole", and a
-`store` warning names it.
+A newer CMake can write a target type that this longpole does not know. The
+report keeps it: the writer adds the value to `target_types` with the
+description "not known to this longpole", and a `store` warning names it.
 
 `edge_ends` lists the node types each edge type may join:
 
