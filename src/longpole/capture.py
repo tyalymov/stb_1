@@ -292,12 +292,8 @@ def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
 
 
 def _newest(operations: Sequence[NewOperation], kind: OperationKind | None) -> NewOperation | None:
-    """The operation of a kind that started last, or ``None``."""
-    return max(
-        (operation for operation in operations if operation.kind == kind),
-        key=lambda operation: operation.start_ms,
-        default=None,
-    )
+    """The last in :func:`split`'s order: of equal starts, the one the store lists as newer."""
+    return next((operation for operation in reversed(operations) if operation.kind == kind), None)
 
 
 def _store_operation(
