@@ -40,13 +40,10 @@ would double the load.
 the CMake tests outside the e2e matrix on CMake 4.3.6 and 4.4.5. It takes
 about a minute and a half on 16 cores.
 
-Tests find their tools by name on `PATH`. A test whose tool is missing
-skips, and so does a test whose CMake is older than 4.3. The image sets
-`LONGPOLE_REQUIRE_TOOLS=1`, which turns such a skip into a failure, so a
-broken image cannot pass. Any value other than empty or `0` counts as on.
+Tests find their tools by name on `PATH`, and a missing tool fails the test.
 Tests outside the e2e matrix use the `cmake` on `PATH`, which in the image
-is 4.5.1. `LONGPOLE_CMAKE` selects another one: the executable, its
-directory, or a name on `PATH`. For example, in `make shell`:
+is 4.5.1. `LONGPOLE_CMAKE` selects another one, by path or by a name on
+`PATH`. For example, in `make shell`:
 
 ```sh
 LONGPOLE_CMAKE=cmake-4.3.6 uv run pytest -m cmake
@@ -289,8 +286,8 @@ Helpers in `tests/support/`:
   it recorded.
 - `isolation.py`: the private home, XDG, CMake config and ccache directories
   every test runs with, and the build settings it drops from the environment.
-- `tools.py`: `require_tool`, which finds a tool on `PATH` and skips or fails
-  the test when it is missing.
+- `tools.py`: `require_tool`, which finds a tool on `PATH` and fails the test
+  when it is missing.
 - `captures.py`: a fake build tree and the CMake files of an index, stored
   through the real callback code. `sample_pass` records one index of each
   kind it is given, ten seconds apart.
@@ -307,9 +304,7 @@ Helpers in `tests/support/`:
 
 Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`):
 
-- `cmake`: the test needs CMake. When there is no CMake 4.3 or newer, from
-  `LONGPOLE_CMAKE` or `PATH`, the test skips, or fails if
-  `LONGPOLE_REQUIRE_TOOLS` is on.
+- `cmake`: the test needs CMake.
 - `slow`: the test runs whole builds. Deselect with `-m 'not slow'`.
 - `e2e`: one combination of the e2e matrix. Deselect with `-m 'not e2e'`.
 - A test that needs a newer CMake line skips itself on `cmake_version_of`, as

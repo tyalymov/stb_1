@@ -17,12 +17,11 @@ from tests.support.cmake import (
     instrumentation_options,
 )
 from tests.support.isolation import isolated_environment
-from tests.support.tools import missing_tool, require_tool
+from tests.support.tools import require_tool
 
 PROJECTS = Path(__file__).parent / "projects"
 # The e2e case and its expected outputs sit in a project's folder but are not part of it.
 NOT_PROJECT_FILES = shutil.ignore_patterns("case.toml", "expected", "*.actual.*")
-MINIMUM_VERSION = (4, 3)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -53,34 +52,15 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     Tests call longpole in-process and CMake through subprocesses that inherit
     ``os.environ``, so the change goes there. Session fixtures run before it:
-    ``cmake_binary`` and ``cmake_version`` only ask ``cmake --version``, which
-    reads no user state; ``built_chain`` is function-scoped and builds under
-    the first test that asks for it.
+    ``cmake_version`` only asks ``cmake --version``, which reads no user state;
+    ``built_chain`` is function-scoped and builds under the first test that
+    asks for it.
     """
     environment = isolated_environment(tmp_path / "isolated", os.environ)
     for name in os.environ.keys() - environment.keys():
         monkeypatch.delenv(name)
     for name, value in environment.items():
         monkeypatch.setenv(name, value)
-
-
-def _cmake_from_environment() -> Path:
-    """Resolve the CMake binary the suite should use, symlinks followed.
-
-    ``LONGPOLE_CMAKE`` names the ``cmake`` executable or its directory; a
-    value without a slash is a program on ``PATH``, as in a shell, such as
-    ``cmake-4.4.5``. The default is ``cmake``. Following the symlinks puts
-    the ``ctest`` next to it in the same release as the binary.
-    """
-    configured = os.environ.get("LONGPOLE_CMAKE", "cmake")
-    if "/" not in configured:
-        return require_tool(configured).resolve()
-    candidate = Path(configured).expanduser()
-    if candidate.is_dir():
-        candidate = candidate / "cmake"
-    if not candidate.is_file():
-        missing_tool(f"LONGPOLE_CMAKE={configured} is not a cmake executable")
-    return candidate.resolve()
 
 
 def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
@@ -100,12 +80,8 @@ def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
 
 @pytest.fixture(scope="session")
 def cmake_binary() -> Path:
-    """The CMake executable for this session; skips when none is usable."""
-    cmake = _cmake_from_environment()
-    version = cmake_version_of(cmake)
-    if version[:2] < MINIMUM_VERSION:
-        missing_tool(f"cmake {'.'.join(map(str, version))} predates the instrumentation API")
-    return cmake
+    """Symlinks followed, so that the ``ctest`` next to it is of the same release."""
+    return require_tool(os.environ.get("LONGPOLE_CMAKE", "cmake")).resolve()
 
 
 @pytest.fixture(scope="session")
@@ -118,8 +94,6 @@ def cmake_version(cmake_binary: Path) -> tuple[int, int, int]:
 def generator(request: pytest.FixtureRequest) -> str:
     """Each generator that supports instrumentation, one test run per value."""
     name: str = request.param
-    if name == "Ninja":
-        require_tool("ninja")
     return name
 
 

@@ -37,7 +37,7 @@ EVERY_HOOK = (
 
 
 def clang_with_traces(*, every_event: bool = False) -> tuple[str, str]:
-    """Configure arguments that compile C with Clang and ``-ftime-trace``; skip without Clang.
+    """Configure arguments that compile C with Clang and ``-ftime-trace``.
 
     The flag is Clang's, and GCC, the default compiler on Linux, fails the configure on it.
     ``every_event`` adds ``-ftime-trace-granularity=0``, so that the trace keeps the

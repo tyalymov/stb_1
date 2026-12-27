@@ -29,7 +29,7 @@ from tests.support.cmake import (
 )
 from tests.support.database import rows
 from tests.support.text import normalize
-from tests.support.tools import missing_tool, require_tool
+from tests.support.tools import require_tool
 
 NO_QUERY = "no .cmake/instrumentation/v1/query/generated and no .cmake/api"
 
@@ -408,7 +408,7 @@ def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
     assert "LONGPOLE" not in cache
 
 
-# The module's CMAKE_VERSION < 4.3 branch cannot run here: the suite skips every session
+# The module's CMAKE_VERSION < 4.3 branch cannot run here: the dev image has no CMake
 # below 4.3. It was checked by hand with CMake 3.31.6 and 4.2.3: one warning, nothing registered.
 
 
@@ -440,9 +440,6 @@ def test_module_says_so_when_the_generator_records_no_steps(
     """Xcode builds do not go through the launcher, so the module warns and registers nothing."""
     if sys.platform != "darwin":
         pytest.skip("Xcode runs only on macOS")
-    # The Command Line Tools ship an xcodebuild that only says Xcode is missing.
-    if subprocess.run([require_tool("xcodebuild"), "-version"], capture_output=True).returncode:
-        missing_tool("Xcode is not installed")
     project = make_project("module", tmp_path, cmake_binary, "Xcode")
     cmake_dir = project.source_dir / "cmake"
     cmake_dir.mkdir()

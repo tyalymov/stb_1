@@ -33,10 +33,6 @@ concurrency:
 #
 # CI runs neither on macOS nor on Python 3.12 and 3.13. Every test runs on
 # Python 3.11, the oldest supported, and the unit tests also run on 3.14.
-# macOS and Windows cannot run this Linux image. On a host, make sends every
-# check into the container, so such a job installs CMake and the compilers
-# with setup actions and runs the `uv run` commands from the Makefile's
-# container branch directly.
 jobs:
   checks:
     name: checks / ${{ matrix.runner }}

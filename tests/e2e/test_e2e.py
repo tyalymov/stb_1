@@ -141,7 +141,6 @@ def test_e2e(
 
 
 def _tools(combination: Combination) -> Tools:
-    """Find every program the combination needs; a missing one skips or fails the test."""
     cmake = require_tool(f"cmake-{combination.cmake}").resolve()
     require_tool(BUILD_TOOLS[combination.generator])
     if combination.launcher is not None:

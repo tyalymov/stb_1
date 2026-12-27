@@ -110,7 +110,7 @@ xfail_strict = true
 # slowest e2e combination takes about 20 s, also on 2 cores.
 timeout = 300
 markers = [
-    "cmake: needs a CMake binary; set LONGPOLE_CMAKE or have cmake on PATH",
+    "cmake: needs a CMake binary",
     "slow: runs real configure/build/test cycles; deselect with -m 'not slow'",
     "e2e: one combination of the e2e matrix; deselect with -m 'not e2e'",
 ]
