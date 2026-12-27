@@ -25,9 +25,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Copy one index file and the snippets it references into the capture root.
 
     Each invocation creates the next numbered directory (``000``, ``001``, ...)
-    containing ``index.json``, ``argv.json`` with the exact arguments CMake
-    passed, and ``snippets/`` with a copy of every listed snippet. Nothing in
-    the build tree is modified; CMake's own cleanup runs after we return.
+    containing ``index.json`` and ``snippets/`` with a copy of every listed
+    snippet. Nothing in the build tree is modified; CMake's own cleanup runs
+    after we return.
     """
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) != 2:
@@ -42,7 +42,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     index = json.loads(index_path.read_text(encoding="utf-8"))
     shutil.copy2(index_path, entry / "index.json")
-    (entry / "argv.json").write_text(json.dumps(args), encoding="utf-8")
 
     data_dir = Path(index["dataDir"])
     for relative in index.get("snippets", []):

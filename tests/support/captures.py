@@ -90,27 +90,24 @@ class TargetSpec:
 class IndexSpec:
     hook: str
     steps: tuple[StepSpec, ...]
-    # The minor data version claimed; the major is 1.
-    data_minor: int = 2
     # Of a File API reply to write first.
     targets: tuple[TargetSpec, ...] | None = None
     # (dependent_id, dependency_id).
     edges: tuple[tuple[str, str], ...] = ()
 
 
-def fake_tree(build_dir: Path, *, generator: str = "Ninja", cmake_version: str = "4.5.0") -> Path:
+def fake_tree(build_dir: Path) -> Path:
     """Make ``build_dir`` look configured: a ``CMakeCache.txt`` that names no ``ctest``.
 
     Returns the build tree with symlinks resolved, the spelling the store keeps.
     """
     build_dir.mkdir(parents=True, exist_ok=True)
-    major, minor, patch = cmake_version.split(".")
     (build_dir / "CMakeCache.txt").write_text(
-        f"CMAKE_GENERATOR:INTERNAL={generator}\n"
+        "CMAKE_GENERATOR:INTERNAL=Ninja\n"
         f"CMAKE_HOME_DIRECTORY:INTERNAL={build_dir.parent}\n"
-        f"CMAKE_CACHE_MAJOR_VERSION:INTERNAL={major}\n"
-        f"CMAKE_CACHE_MINOR_VERSION:INTERNAL={minor}\n"
-        f"CMAKE_CACHE_PATCH_VERSION:INTERNAL={patch}\n",
+        "CMAKE_CACHE_MAJOR_VERSION:INTERNAL=4\n"
+        "CMAKE_CACHE_MINOR_VERSION:INTERNAL=5\n"
+        "CMAKE_CACHE_PATCH_VERSION:INTERNAL=0\n",
         encoding="utf-8",
     )
     return build_dir.resolve()
@@ -127,7 +124,7 @@ def record_index(
     """
     data = build_dir / ".cmake" / "instrumentation" / "v1" / "data"
     data.mkdir(parents=True, exist_ok=True)
-    version: Json = {"major": 1, "minor": spec.data_minor}
+    version: Json = {"major": 1, "minor": 2}
     names: list[str] = []
     for position, step in enumerate(spec.steps):
         name = f"{step.role}-{position:03d}.json"

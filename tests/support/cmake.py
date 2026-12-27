@@ -112,8 +112,6 @@ class CapturedIndex:
     index: Json
     # In the order the index lists them.
     snippets: tuple[Json, ...]
-    # What CMake passed to the callback, the index path last.
-    argv: tuple[str, ...]
 
     @property
     def hook(self) -> str:
@@ -168,10 +166,10 @@ class CMakeProject:
         """Add environment variables to every subsequent CMake invocation."""
         self._env.update(variables)
 
-    def write_query(self, query: InstrumentationQuery, name: str = "test") -> Path:
+    def write_query(self, query: InstrumentationQuery) -> Path:
         query_dir = self.instrumentation_dir / "query"
         query_dir.mkdir(parents=True, exist_ok=True)
-        path = query_dir / f"{name}.json"
+        path = query_dir / "test.json"
         path.write_text(json.dumps(query.to_json(), indent=2), encoding="utf-8")
         return path
 
@@ -251,12 +249,11 @@ class CMakeProject:
         captures: list[CapturedIndex] = []
         for entry in sorted(self.capture_root.iterdir()):
             index: Json = json.loads((entry / "index.json").read_text(encoding="utf-8"))
-            argv: list[str] = json.loads((entry / "argv.json").read_text(encoding="utf-8"))
             snippets = tuple(
                 json.loads((entry / "snippets" / Path(rel).name).read_text(encoding="utf-8"))
                 for rel in index.get("snippets", [])
             )
-            captures.append(CapturedIndex(index=index, snippets=snippets, argv=tuple(argv)))
+            captures.append(CapturedIndex(index=index, snippets=snippets))
         return captures
 
     def _run(
