@@ -77,15 +77,6 @@ def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str,
     return failures
 
 
-def add_plugin_row(conn: Connection, plugin_id: str, version: str) -> None:
-    """Write the ``plugins`` row of a plugin about to run, ``failed`` until it ends well."""
-    conn.execute(
-        "INSERT INTO plugins (name, version, status, elapsed_ms, message)"
-        " VALUES (?, ?, 'failed', 0, 'did not finish')",
-        (plugin_id, version),
-    )
-
-
 def _run_plugin(
     conn: Connection, plugin: Plugin, roots: PathRoots, traces: dict[str, Path]
 ) -> str | None:
@@ -97,8 +88,12 @@ def _run_plugin(
     plugin makes point at it as their author. Its warnings are logged. Why it
     failed is returned, for ``report`` to print.
     """
-    add_plugin_row(conn, plugin.id, plugin.version)
-    context = EnrichContext(plugin.id, conn, roots=roots, traces=traces)
+    (author,) = conn.execute(
+        "INSERT INTO plugins (name, version, status, elapsed_ms, message)"
+        " VALUES (?, ?, 'failed', 0, 'did not finish') RETURNING id",
+        (plugin.id, plugin.version),
+    ).fetchone()
+    context = EnrichContext(plugin.id, author, conn, roots=roots, traces=traces)
     started = time.monotonic()
     message: str | None = None
     try:
@@ -107,9 +102,8 @@ def _run_plugin(
         with database.savepoint(conn):
             warnings = _warnings(plugin.enrich(context))
             conn.executemany(
-                "INSERT INTO warnings (source, plugin_id, text)"
-                " SELECT 'plugin', id, ? FROM plugins WHERE name = ?",
-                [(warning, plugin.id) for warning in warnings],
+                "INSERT INTO warnings (source, plugin_id, text) VALUES ('plugin', ?, ?)",
+                [(author, warning) for warning in warnings],
             )
     except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
         # SQLite refuses an unpaired surrogate, which a file name in the message can hold.
@@ -121,8 +115,8 @@ def _run_plugin(
     for warning in warnings:
         log.warning("%s: %s", plugin.id, warning)
     conn.execute(
-        "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE name = ?",
-        (status, elapsed_ms, message, plugin.id),
+        "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE id = ?",
+        (status, elapsed_ms, message, author),
     )
     return message
 

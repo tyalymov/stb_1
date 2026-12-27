@@ -73,20 +73,18 @@ class EnrichContext:
     def __init__(
         self,
         plugin_id: str,
+        author: int,
         conn: Connection,
         *,
         roots: PathRoots,
         traces: Mapping[str, Path],
     ) -> None:
-        """Make the context of a plugin whose row in ``plugins`` the caller wrote.
+        """``author`` is the plugin's ``plugins.id``.
 
         ``traces`` maps a command key to its compile trace in the store.
         """
-        row = conn.execute("SELECT id FROM plugins WHERE name = ?", (plugin_id,)).fetchone()
-        if row is None:
-            raise ValueError(f"the report has no plugins row for {plugin_id}")
         self._plugin_id = plugin_id
-        self._author: int = row[0]
+        self._author = author
         self._conn = conn
         self._roots = roots
         self._traces = traces

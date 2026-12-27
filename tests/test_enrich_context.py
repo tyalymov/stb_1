@@ -11,7 +11,6 @@ import pytest
 from longpole.database import Connection, Value
 from longpole.errors import PluginError, QueryError
 from longpole.paths import PathRoots, RootedPath
-from longpole.pipeline import add_plugin_row
 from longpole.plugins.api import EnrichContext, Reason
 from tests.support.database import built, rows
 from tests.support.runs import command, listed_test, run_of, target, target_edge
@@ -20,6 +19,7 @@ from tests.support.text import normalize
 COMPILE = "compile:a::@1:source:a.c"
 TRACE = Path("/store/build/trace-build-1.json")
 FACT = (("command", 2),)  # build:1
+AUTHORS = {"acme": 1, "other": 2}  # plugins.id by name
 
 
 @pytest.fixture
@@ -41,14 +41,18 @@ def conn(tmp_path: Path) -> Generator[Connection]:
         tests=[listed_test("v", "a/v"), listed_test("v", "b/v")],
     )
     with built(tmp_path, run) as db:
-        add_plugin_row(db, "acme", "1")
-        add_plugin_row(db, "other", "1")
+        db.executemany(
+            "INSERT INTO plugins (name, id, version, status, elapsed_ms)"
+            " VALUES (?, ?, '1', 'ok', 0)",
+            AUTHORS.items(),
+        )
         yield db
 
 
 def _context(conn: Connection, plugin_id: str = "acme") -> EnrichContext:
     return EnrichContext(
         plugin_id,
+        AUTHORS[plugin_id],
         conn,
         roots=PathRoots(source=("/s",), build=("/b",)),
         traces={"build:1": TRACE},
@@ -98,12 +102,6 @@ def test_rows_refuses_what_would_write_or_touch_the_transaction(conn: Connection
         _context(conn).rows(sql)
     assert list(conn.iterdump()) == before
     assert not conn.in_transaction
-
-
-def test_a_context_needs_the_row_of_its_plugin(conn: Connection) -> None:
-    """The pipeline writes the ``plugins`` row first; the authors point at it."""
-    with pytest.raises(ValueError, match="no plugins row for ghost"):
-        _context(conn, "ghost")
 
 
 def test_file_returns_the_node_the_core_made_and_leaves_its_author(conn: Connection) -> None:
