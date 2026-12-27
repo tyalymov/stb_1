@@ -174,9 +174,9 @@ and every relation is an edge.
 Commands that wrap other commands make no action: `configure`, `generate`,
 `build`, `cmakeBuild` and `ctest`. Their `action_id` stays `NULL`. A
 wrapper spans its children and would dominate any longest path. The
-exception is `cmakeInstall`: when no session recorded per-script `install`
-commands, the `cmakeInstall` command is the install action, because it is
-all there is.
+exception is `cmakeInstall`: when its session recorded no per-script
+`install` command, the `cmakeInstall` command is the install action, because
+it is all there is.
 
 ### Keys
 

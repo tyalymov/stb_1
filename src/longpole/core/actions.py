@@ -21,8 +21,8 @@ after the key.
 Wrappers (``configure``, ``generate``, ``build``, ``cmakeBuild``, ``ctest``)
 make no action, since a wrapper spans its children and would outweigh them on
 a longest path; their ``commands.action_id`` stays NULL. The exception is
-``cmakeInstall``: when no session recorded per-script ``install`` commands, it
-is the install action.
+``cmakeInstall``: when its session recorded no per-script ``install`` command,
+it is the install action.
 
 An action ``failed`` when its last command exited non-zero and was
 ``executed`` otherwise. A test action points at the first test of its name in
@@ -228,7 +228,7 @@ def _groups(
 ) -> list[_Group]:
     """Group the commands, each of a session and a key, in order of their first command.
 
-    A ``cmakeInstall`` command joins a group only when no session has an
+    A ``cmakeInstall`` command joins a group only when its session has no
     ``install`` command, so the per-script commands win over their wrapper.
     """
     groups: dict[tuple[int, str], tuple[str, list[_Command]]] = {}
@@ -240,11 +240,9 @@ def _groups(
         key, kind = found
         where = stand_ins if command.role == "cmakeInstall" else groups
         where.setdefault((command.session_id, key), (kind, []))[1].append(command)
-    if not any(kind == "install" for kind, _ in groups.values()):
-        groups.update(stand_ins)
     made = [
         _Group(key=key, kind=kind, commands=tuple(group))
-        for (_, key), (kind, group) in groups.items()
+        for (_, key), (kind, group) in (stand_ins | groups).items()
     ]
     return sorted(made, key=lambda g: (g.commands[0].start_ms, g.commands[0].key))
 

@@ -208,6 +208,17 @@ def test_install_is_one_action_and_a_wrapper_stands_in_only_without_script_comma
         assert rows(conn, "SELECT action_id FROM commands WHERE key = 'install:0'") == [(None,)]
 
 
+def test_an_install_script_of_the_build_leaves_the_wrapper_of_a_later_install(
+    tmp_path: Path,
+) -> None:
+    run = run_of(
+        command("build:0", "install"),
+        command("install:0", "cmakeInstall", session="install", start=10),
+    )
+    with _built(tmp_path, run) as conn:
+        assert _commands(conn) == {"install": ("build:0",), "install@install": ("install:0",)}
+
+
 def test_a_target_the_run_does_not_know_falls_back_to_its_name_with_a_warning(
     tmp_path: Path,
 ) -> None:

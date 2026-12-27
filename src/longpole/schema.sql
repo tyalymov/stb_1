@@ -252,7 +252,7 @@ INSERT INTO roles (name, description) VALUES
     ('custom', 'A command of add_custom_command or add_custom_target, build events (PRE_BUILD, PRE_LINK, POST_BUILD) included.'),
     ('build', 'A run of the build tool, such as ninja or make, that encloses the commands of a build. It has no command line and makes no action.'),
     ('cmakeBuild', 'A cmake --build run that encloses the commands of a build. It makes no action.'),
-    ('cmakeInstall', 'A cmake --install run that encloses the install scripts. When no install command was recorded, it is the install action.'),
+    ('cmakeInstall', 'A cmake --install run that encloses the install scripts. When its session recorded no install command, it is the install action.'),
     ('install', 'One install script that cmake --install ran.'),
     ('ctest', 'A ctest run that encloses the tests. It makes no action.'),
     ('test', 'One test that ctest ran.');
@@ -262,7 +262,7 @@ INSERT INTO action_kinds (name, description) VALUES
     ('link', 'The link of one target: the link command and the archive steps around it.'),
     ('custom', 'A custom command, keyed by the files it produces. One without outputs is one action per command.'),
     ('test', 'One test, keyed by its name.'),
-    ('install', 'The install of the build tree, one per install session.');
+    ('install', 'The install of the build tree, one per session that installed.');
 
 INSERT INTO outcomes (name, description) VALUES
     ('executed', 'The action ran. The core gives it to every action whose last command did not exit non-zero.'),
