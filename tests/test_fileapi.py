@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from longpole.cmake.fileapi import read_graph, read_reply, reply_dir, target_graph, walk
+from longpole.cmake.fileapi import backtrace, read_graph, read_reply, reply_dir, target_graph
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots, RootedPath
@@ -238,9 +238,10 @@ def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path:
     ],
 )
 def test_a_backtrace_that_does_not_fit_its_graph_is_a_field_error(node: Json) -> None:
-    graph = Fields({"files": ["CMakeLists.txt"], "commands": ["add_library"], "nodes": [node]})
+    graph: Json = {"files": ["CMakeLists.txt"], "commands": ["add_library"], "nodes": [node]}
+    owner = Fields({"backtrace": 0, "backtraceGraph": graph})
     with pytest.raises(FieldError):
-        walk(read_graph(graph), 0, _roots(), base="/src")
+        backtrace(read_graph(owner), owner, _roots(), base="/src", owner_name="target 'a'")
 
 
 @pytest.mark.cmake

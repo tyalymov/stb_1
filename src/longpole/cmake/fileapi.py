@@ -132,17 +132,8 @@ def _target(
 ) -> tuple[Target, tuple[TargetEdge, ...]]:
     target_id = target.string("id")
     name = target.string("name")
-    trace = target.optional_object("backtraceGraph")
-    graph = read_graph(Fields(trace)) if trace is not None else None
-
-    def trace_of(owner: Fields) -> Backtrace:
-        index = owner.optional_int("backtrace")
-        if index is None:
-            return ()
-        if graph is None:
-            raise FieldError(f"target {name!r} has a backtrace but no backtraceGraph")
-        return walk(graph, index, roots, base=source_dir)
-
+    graph = read_graph(target)
+    owner_name = f"target {name!r}"
     groups = target.objects("compileGroups")
     sources: list[Source] = []
     for item in target.objects("sources"):
@@ -163,7 +154,7 @@ def _target(
         type=target.string("type"),
         imported=target.optional_bool("imported") or False,
         labels=labels.get(name, ()),
-        defined_at=trace_of(target),
+        defined_at=backtrace(graph, target, roots, base=source_dir, owner_name=owner_name),
         artifacts=tuple(
             roots.rooted(item.string("path"), base=build_dir)
             for item in target.objects("artifacts")
@@ -183,7 +174,7 @@ def _target(
                     target=target_id,
                     dependency=dependency,
                     fragment=fragment,
-                    backtrace=trace_of(item),
+                    backtrace=backtrace(graph, item, roots, base=source_dir, owner_name=owner_name),
                 )
             )
     return node, tuple(edges)
@@ -198,7 +189,11 @@ class BacktraceGraph:
     commands: tuple[str, ...]
 
 
-def read_graph(graph: Fields) -> BacktraceGraph:
+def read_graph(owner: Fields) -> BacktraceGraph | None:
+    trace = owner.optional_object("backtraceGraph")
+    if trace is None:
+        return None
+    graph = Fields(trace)
     return BacktraceGraph(
         nodes=graph.objects("nodes"),
         files=graph.strings("files"),
@@ -206,8 +201,19 @@ def read_graph(graph: Fields) -> BacktraceGraph:
     )
 
 
-def walk(graph: BacktraceGraph, node: int, roots: PathRoots, *, base: str) -> Backtrace:
-    """The calls from ``node`` up, innermost first; a relative file name is under ``base``."""
+def backtrace(
+    graph: BacktraceGraph | None, owner: Fields, roots: PathRoots, *, base: str, owner_name: str
+) -> Backtrace:
+    """The calls that made ``owner``, innermost first; a relative file name is under ``base``."""
+    node = owner.optional_int("backtrace")
+    if node is None:
+        return ()
+    if graph is None:
+        raise FieldError(f"{owner_name} has a backtrace but no backtraceGraph")
+    return _walk(graph, node, roots, base=base)
+
+
+def _walk(graph: BacktraceGraph, node: int, roots: PathRoots, *, base: str) -> Backtrace:
     nodes, files, commands = graph.nodes, graph.files, graph.commands
     frames: list[Frame] = []
     current: int | None = node
