@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import sqlite3
 from contextlib import closing
@@ -115,6 +117,29 @@ def test_csv_quotes_what_needs_it(report: Path, capsys: pytest.CaptureFixture[st
         "1,graph,,no writer for out/gen.h\n"
         '2,store,,"tree ""b"", no fileapi"\n'
     )
+
+
+@pytest.mark.parametrize("number", ["1e999", "-1e999"])
+def test_json_refuses_an_infinite_number(
+    report: Path, capsys: pytest.CaptureFixture[str], number: str
+) -> None:
+    sql = f"SELECT {number} AS value"
+    code, out, err = run(capsys, "query", str(report), sql, "--output-format", "json")
+    assert code == 1
+    assert out == ""
+    assert "cannot hold an infinite number" in normalize(err)
+
+
+def test_csv_keeps_line_breaks_inside_a_value(
+    report: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sql = "SELECT 'a' || char(13) || 'b' AS cr, 'c' || char(10) || 'd' AS lf, 'e\r\nf' AS crlf"
+    code, out, _ = run(capsys, "query", str(report), sql, "--output-format", "csv")
+    assert code == 0
+    assert list(csv.reader(io.StringIO(out, newline=""))) == [
+        ["cr", "lf", "crlf"],
+        ["a\rb", "c\nd", "e\r\nf"],
+    ]
 
 
 @pytest.mark.parametrize(

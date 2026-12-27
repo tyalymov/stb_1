@@ -41,13 +41,21 @@ def rows(found: Result, output_format: RowsFormat) -> None:
             {column: _plain(value) for column, value in zip(found.columns, row, strict=True)}
             for row in found.rows
         ]
-        stdout(json.dumps(objects, indent=2))
+        try:
+            text = json.dumps(objects, indent=2, allow_nan=False)
+        except ValueError as exc:
+            raise QueryError(
+                "JSON output cannot hold an infinite number; use --output-format table or csv"
+            ) from exc
+        stdout(text)
         return
     lines = [found.columns, *(tuple(_cell(value) for value in row) for row in found.rows)]
     if output_format == "csv":
-        buffer = io.StringIO()
-        csv.writer(buffer, lineterminator="\n").writerows(lines)
-        stdout(buffer.getvalue())
+        for line in lines:
+            record = io.StringIO()
+            # csv quotes "\r" only when the line terminator holds it, so end with "\n" afterwards.
+            csv.writer(record, lineterminator="\r\n").writerow(line)
+            sys.stdout.write(record.getvalue().removesuffix("\r\n") + "\n")
         return
     widths = [max(map(len, column)) for column in zip(*lines, strict=True)]
     for line in lines:
