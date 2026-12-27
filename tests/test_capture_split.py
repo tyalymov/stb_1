@@ -157,8 +157,12 @@ def test_steps_of_a_build_interrupted_before_4_5_are_one_summary_warning() -> No
     assert normalize(warning).endswith("holds them: 5 compile, 1 custom")
 
 
-def test_nested_builds_give_a_step_to_the_one_that_started_last() -> None:
-    """Never observed; the inner build is the closer owner."""
+def test_overlapping_builds_give_a_step_to_the_one_that_started_last() -> None:
+    """Two heads can hold one start, and the one that started last ran the step.
+
+    The ``build`` snippet of a plain ninja or make run ends after the tool returned
+    (docs/cmake-behaviors.md, row 22).
+    """
     operations, _ = split(
         [
             _snippet("outer", "cmakeBuild", 1000, 1000),
@@ -171,6 +175,52 @@ def test_nested_builds_give_a_step_to_the_one_that_started_last() -> None:
         ("build", 1000, ["outer", "compile-outer"]),
         ("build", 1200, ["inner", "compile-inner"]),
     ]
+
+
+def test_a_step_joins_only_a_build_of_its_own_configure() -> None:
+    """The newer head started later and holds the start of the older configure's compile too."""
+    operations, warnings = split(
+        [
+            _snippet("build-old", "build", 1000, 1000),
+            _snippet("cmakeBuild-new", "cmakeBuild", 1500, 1000, content=NEW),
+            _snippet("compile-old", "compile", 1600, 10),
+            _snippet("compile-new", "compile", 1700, 10, content=NEW),
+        ]
+    )
+    assert _shape(operations) == [
+        ("build", 1000, ["build-old", "compile-old"]),
+        ("build", 1500, ["cmakeBuild-new", "compile-new"]),
+    ]
+    assert warnings == ()
+
+
+def test_a_plain_build_takes_the_step_that_was_running_when_it_started() -> None:
+    """The build still starts when its head says."""
+    operations, warnings = split(
+        [
+            _snippet("compile", "compile", 999, 101),
+            _snippet("build", "build", 1000, 500),
+        ]
+    )
+    assert _shape(operations) == [("build", 1000, ["compile", "build"])]
+    assert warnings == ()
+
+
+def test_a_step_that_started_before_its_head_needs_one_plain_build_of_its_configure() -> None:
+    """Not a ``cmakeBuild``, not two builds, not a build of another configure."""
+    _, warnings = split(
+        [
+            _snippet("compile-before-cmake-build", "compile", 999, 100),
+            _snippet("cmakeBuild", "cmakeBuild", 1000, 500),
+            _snippet("compile-before-two", "compile", 2999, 100),
+            _snippet("build-1", "build", 3000, 500),
+            _snippet("build-2", "build", 3050, 500),
+            _snippet("compile-of-another", "compile", 4999, 100, content=NEW),
+            _snippet("build-3", "build", 5000, 500),
+        ]
+    )
+    (warning,) = warnings
+    assert normalize(warning).endswith("holds them: 3 compile")
 
 
 def test_an_operation_without_a_content_file_is_skipped_with_one_warning() -> None:

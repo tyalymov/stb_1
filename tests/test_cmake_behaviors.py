@@ -243,8 +243,7 @@ def test_a_plain_build_tool_run_arrives_with_the_next_hook(
     next, here a ctest run's postCTest. The `build` interval holds the steps.
 
     Under Ninja and load the `build` snippet sometimes starts a few ms after
-    the compile (row 18). Up to 10 ms that is an expected failure, because
-    capture then leaves the compile out of the build; a larger lag fails.
+    the compile (row 18); a lag over 10 ms fails.
     """
     project = make_project("workflow", tmp_path, cmake_binary, generator)
     project.write_query(
@@ -267,10 +266,7 @@ def test_a_plain_build_tool_run_arrives_with_the_next_hook(
     (build,) = swept.with_role("build")
     starts = [step["timeStart"] for step in swept.with_role("compile") + swept.with_role("link")]
     assert max(starts) <= end_of(build)
-    late_ms = build["timeStart"] - min(starts)
-    if generator == "Ninja" and 0 < late_ms <= 10:
-        pytest.xfail(f"the ninja build snippet started {late_ms} ms after its first step")
-    assert late_ms <= 0
+    assert build["timeStart"] - min(starts) <= (10 if generator == "Ninja" else 0)
 
 
 def test_a_plain_ninja_run_ends_after_ninja_has_returned(

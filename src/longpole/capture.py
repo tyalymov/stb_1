@@ -84,9 +84,10 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
     """Group the snippets of one index into operations, ordered by start, then kind.
 
     A configure is all ``configure`` and ``generate`` snippets that name one content file. A
-    build, test run or install is a head snippet plus each member whose start lies in the
-    head's ``[timeStart, timeStart + duration]``. An index may hold operations of several
-    configures; each carries its own content file. A configure whose ``generate`` failed is
+    build, test run or install is a head snippet plus each member of its content file, or of
+    none, whose start lies in the head's ``[timeStart, timeStart + duration]``. A member no
+    head holds so joins the one ``build`` head that started while it ran. An index may hold
+    operations of several configures. A configure whose ``generate`` failed is
     dropped: it names the content file of the configure before it, or none when no configure
     generated yet. Returns the operations and one warning for each kind of loss: members no
     head holds, operations that name no content file, a failed configure, roles this module
@@ -135,8 +136,9 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
         if content is None:
             unkeyed += group
             continue
+        start_ms = ordered[0].start_ms if kind == "configure" else group[0].start_ms
         operations.append(
-            NewOperation(kind=kind, content=content, start_ms=ordered[0].start_ms, snippets=ordered)
+            NewOperation(kind=kind, content=content, start_ms=start_ms, snippets=ordered)
         )
     operations.sort(key=lambda operation: (operation.start_ms, ALL_KINDS.index(operation.kind)))
 
@@ -157,13 +159,23 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
 def _holder(member: Snippet, heads: Sequence[Snippet]) -> int | None:
     """Position in ``heads`` of the head that holds ``member``, or ``None`` when none does."""
     holders: list[int] = []
+    late: list[int] = []
     for position, head in enumerate(heads):
-        can_hold = head.role in _MEMBER_HEADS[member.role]
-        started_inside = head.start_ms <= member.start_ms <= head.start_ms + head.duration_ms
-        if can_hold and started_inside:
+        same_configure = member.content in (None, head.content)
+        if head.role not in _MEMBER_HEADS[member.role] or not same_configure:
+            continue
+        if head.start_ms <= member.start_ms <= head.start_ms + head.duration_ms:
             holders.append(position)
-    # Nested heads were never observed; the one that started last is the innermost.
-    return max(holders, key=lambda position: heads[position].start_ms, default=None)
+        # Ninja can record the start of a plain build a few ms after its first step started
+        # (docs/cmake-behaviors.md, row 18).
+        elif head.role == "build" and 0 <= head.start_ms - member.start_ms <= member.duration_ms:
+            late.append(position)
+    if holders:
+        # The ``build`` snippet of a plain ninja or make run ends after the tool returned
+        # (docs/cmake-behaviors.md, row 22), so two heads can hold one start; the head that
+        # started last ran the step.
+        return max(holders, key=lambda position: heads[position].start_ms)
+    return late[0] if len(late) == 1 else None
 
 
 def _failed_generate(configure: Sequence[Snippet]) -> int | None:

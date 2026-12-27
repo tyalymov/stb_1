@@ -74,7 +74,13 @@ arrive with the next hook of any kind. Each snippet goes by its `role`:
 The key of an operation comes from the `cmakeContent` of its snippets. Every
 snippet but a `test` names the content file of the configure that generated
 the build system. So a build whose configure was not recorded still lands under
-the right key.
+the right key. A build or install holds only the snippets that name its own
+content file.
+
+Under Ninja a build can record its start a few milliseconds after its first
+step started (`docs/cmake-behaviors.md`, row 18). So a step that no interval
+holds joins the `build` of its content file that started while the step ran,
+when there is exactly one. The operation time stays that of the head.
 
 These are left out, with a warning on standard error:
 
