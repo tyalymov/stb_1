@@ -150,7 +150,7 @@ edges                    every edge, so one recursive query walks the graph
   edge_reads               how the action read the file, for a reads edge
   edge_waits               why the action waited, for a waited_for edge
   edge_facts               the facts that make the edge true, each pointing at one row
-                           of commands, target_facts, target_edges, tests or sessions
+                           of commands, target_facts, target_edges or tests
 ext                      data of a plugin on one node or edge, a JSON object
   node_id --> nodes, edge_id --> edges, plugin_id --> plugins
 warnings                 what longpole noticed while it wrote the report
