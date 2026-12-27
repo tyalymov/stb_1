@@ -51,8 +51,8 @@ def read_reply(reply_dir: Path) -> Reply | None:
     ``jsonFile`` is CMake's report of an error and counts as no answer.
 
     Raises:
-        FileApiError: A reply file exists but is not the JSON the File API
-            promises.
+        FileApiError: A reply file cannot be read or is not the JSON the File
+            API promises.
     """
     indexes = sorted(reply_dir.glob("index-*.json")) if reply_dir.is_dir() else []
     if not indexes:
@@ -63,7 +63,7 @@ def read_reply(reply_dir: Path) -> Reply | None:
         if not isinstance(codemodel_file, str):
             return None
         return Reply(reply_dir=reply_dir, codemodel=load_object(reply_dir / codemodel_file))
-    except FieldError as exc:
+    except (FieldError, OSError) as exc:
         raise FileApiError(f"File API reply in {reply_dir}: {exc}") from exc
 
 
@@ -128,7 +128,8 @@ def target_graph(
     warning.
 
     Raises:
-        FileApiError: The codemodel or a target file lacks a promised field.
+        FileApiError: A target file cannot be read, or it or the codemodel lacks
+            a promised field.
     """
     warnings: list[str] = []
     nodes: list[Target] = []
@@ -153,7 +154,7 @@ def target_graph(
             )
             nodes.append(node)
             edges.extend(target_edges)
-    except FieldError as exc:
+    except (FieldError, OSError) as exc:
         raise FileApiError(f"File API codemodel in {reply.reply_dir}: {exc}") from exc
     return TargetGraph(nodes=tuple(nodes), edges=tuple(edges)), tuple(warnings)
 

@@ -230,7 +230,7 @@ def _targets(
 ) -> TargetGraph:
     """The target graph of the configure's File API reply, labels included.
 
-    A reply that lacks a promised field gives no targets and a warning.
+    A reply that cannot be read gives no targets and a warning.
     """
     source_dir, build_dir = written
     labels = _labels(configure, commands, warnings)

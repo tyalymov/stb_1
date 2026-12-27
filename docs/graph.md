@@ -50,8 +50,8 @@ fixed or pruned. Other problems cost only the part they hold, and each
 gives a warning with source `store`:
 
 - the build's configure was not recorded, so the report has no targets;
-- a File API reply that cannot be read, which leaves no targets and no
-  source directory;
+- a File API reply that cannot be read, which leaves no targets and, unless
+  only a target file is at fault, no source directory;
 - the key has no `tree.json`, so the build directory and the tests are
   unknown;
 - a test listing that cannot be read, which leaves no tests;

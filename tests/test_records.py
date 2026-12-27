@@ -222,12 +222,17 @@ def test_a_snippet_without_a_field_stops_the_read_and_names_the_file(tmp_path: P
         _records(Store(tmp_path / "store"))
 
 
-def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(tmp_path: Path) -> None:
+@pytest.mark.parametrize("content", ["{not json", None], ids=["not-json", "missing"])
+def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(
+    tmp_path: Path, content: str | None
+) -> None:
     """A broken File API reply is a warning; sessions and commands stand."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     reply = tmp_path / "store" / ids["configure"] / "fileapi"
-    for target in reply.glob("codemodel-*.json"):
-        target.write_text("{not json", encoding="utf-8")
+    for codemodel in reply.glob("codemodel-*.json"):
+        codemodel.unlink()
+        if content is not None:
+            codemodel.write_text(content, encoding="utf-8")
     run = _records(Store(tmp_path / "store"))
     assert run.header.source_dir is None
     assert run.targets.nodes == ()
@@ -236,12 +241,17 @@ def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(tmp_path:
     assert "no targets and no source directory" in normalize(warning)
 
 
-def test_a_target_file_without_a_field_costs_the_targets_only(tmp_path: Path) -> None:
+@pytest.mark.parametrize("content", ["{}", None], ids=["no-field", "missing"])
+def test_an_unreadable_target_file_costs_the_targets_only(
+    tmp_path: Path, content: str | None
+) -> None:
     """The source dir comes from the codemodel, so it stays; the targets go with a warning."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     reply = tmp_path / "store" / ids["configure"] / "fileapi"
     for target in reply.glob("target-*.json"):
-        target.write_text("{}", encoding="utf-8")
+        target.unlink()
+        if content is not None:
+            target.write_text(content, encoding="utf-8")
     run = _records(Store(tmp_path / "store"))
     assert run.header.source_dir == str(tmp_path.resolve())
     assert run.targets.nodes == ()
