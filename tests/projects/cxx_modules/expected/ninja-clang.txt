@@ -61,14 +61,14 @@ build:11,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -std=c++20 | -M
 build:12,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Xlinker | --dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.cpp.o | -o | app | libshapes.a
 
 -- actions
-session,key,kind,targets,outcome,commands,plugin
-build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,compile,@cmake_cxx_std@synth_0,executed,build:1,
-build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,compile,@cmake_cxx_std@synth_0,executed,build:2,
-build,compile:app::@<hash>:source:main.cpp,compile,app,executed,build:5 build:11,
-build,compile:shapes::@<hash>:source:shapes.cppm,compile,shapes,executed,build:4 build:7,
-build,compile:shapes::@<hash>:source:units.cppm,compile,shapes,executed,build:3 build:6,
-build,link:app::@<hash>,link,app,executed,build:12,
-build,link:shapes::@<hash>,link,shapes,executed,build:8 build:9 build:10,
+session,key,kind,targets,outcome,commands
+build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,compile,@cmake_cxx_std@synth_0,executed,build:1
+build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,compile,@cmake_cxx_std@synth_0,executed,build:2
+build,compile:app::@<hash>:source:main.cpp,compile,app,executed,build:5 build:11
+build,compile:shapes::@<hash>:source:shapes.cppm,compile,shapes,executed,build:4 build:7
+build,compile:shapes::@<hash>:source:units.cppm,compile,shapes,executed,build:3 build:6
+build,link:app::@<hash>,link,app,executed,build:12
+build,link:shapes::@<hash>,link,shapes,executed,build:8 build:9 build:10
 
 -- files
 key,generated,plugin

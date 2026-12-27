@@ -74,25 +74,25 @@ build:17,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMak
 build:18,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/fanout.dir/link.d | CMakeFiles/fanout.dir/main.c.o | CMakeFiles/fanout.dir/part0.c.o | CMakeFiles/fanout.dir/part1.c.o | CMakeFiles/fanout.dir/part2.c.o | CMakeFiles/fanout.dir/part3.c.o | CMakeFiles/fanout.dir/part4.c.o | CMakeFiles/fanout.dir/part5.c.o | CMakeFiles/fanout.dir/part6.c.o | CMakeFiles/fanout.dir/part7.c.o | -o | fanout"
 
 -- actions
-session,key,kind,targets,outcome,commands,plugin
-build,compile:fanout::@<hash>:build:part0.c,compile,fanout,executed,build:10,
-build,compile:fanout::@<hash>:build:part1.c,compile,fanout,executed,build:11,
-build,compile:fanout::@<hash>:build:part2.c,compile,fanout,executed,build:12,
-build,compile:fanout::@<hash>:build:part3.c,compile,fanout,executed,build:13,
-build,compile:fanout::@<hash>:build:part4.c,compile,fanout,executed,build:14,
-build,compile:fanout::@<hash>:build:part5.c,compile,fanout,executed,build:15,
-build,compile:fanout::@<hash>:build:part6.c,compile,fanout,executed,build:16,
-build,compile:fanout::@<hash>:build:part7.c,compile,fanout,executed,build:17,
-build,compile:fanout::@<hash>:source:main.c,compile,fanout,executed,build:9,
-build,custom:build:part0.c,custom,fanout,executed,build:2,
-build,custom:build:part1.c,custom,fanout,executed,build:3,
-build,custom:build:part2.c,custom,fanout,executed,build:4,
-build,custom:build:part3.c,custom,fanout,executed,build:5,
-build,custom:build:part4.c,custom,fanout,executed,build:6,
-build,custom:build:part5.c,custom,fanout,executed,build:7,
-build,custom:build:part6.c,custom,fanout,executed,build:8,
-build,custom:build:part7.c,custom,fanout,executed,build:1,
-build,link:fanout::@<hash>,link,fanout,executed,build:18,
+session,key,kind,targets,outcome,commands
+build,compile:fanout::@<hash>:build:part0.c,compile,fanout,executed,build:10
+build,compile:fanout::@<hash>:build:part1.c,compile,fanout,executed,build:11
+build,compile:fanout::@<hash>:build:part2.c,compile,fanout,executed,build:12
+build,compile:fanout::@<hash>:build:part3.c,compile,fanout,executed,build:13
+build,compile:fanout::@<hash>:build:part4.c,compile,fanout,executed,build:14
+build,compile:fanout::@<hash>:build:part5.c,compile,fanout,executed,build:15
+build,compile:fanout::@<hash>:build:part6.c,compile,fanout,executed,build:16
+build,compile:fanout::@<hash>:build:part7.c,compile,fanout,executed,build:17
+build,compile:fanout::@<hash>:source:main.c,compile,fanout,executed,build:9
+build,custom:build:part0.c,custom,fanout,executed,build:2
+build,custom:build:part1.c,custom,fanout,executed,build:3
+build,custom:build:part2.c,custom,fanout,executed,build:4
+build,custom:build:part3.c,custom,fanout,executed,build:5
+build,custom:build:part4.c,custom,fanout,executed,build:6
+build,custom:build:part5.c,custom,fanout,executed,build:7
+build,custom:build:part6.c,custom,fanout,executed,build:8
+build,custom:build:part7.c,custom,fanout,executed,build:1
+build,link:fanout::@<hash>,link,fanout,executed,build:18
 
 -- files
 key,generated,plugin

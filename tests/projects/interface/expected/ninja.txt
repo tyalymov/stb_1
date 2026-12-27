@@ -49,11 +49,11 @@ build:5,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMake
 build:6,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/app.c.o | -o | app | libdeep.a"
 
 -- actions
-session,key,kind,targets,outcome,commands,plugin
-build,compile:app::@<hash>:source:app.c,compile,app,executed,build:5,
-build,compile:deep::@<hash>:source:deep.c,compile,deep,executed,build:1,
-build,link:app::@<hash>,link,app,executed,build:6,
-build,link:deep::@<hash>,link,deep,executed,build:2 build:3 build:4,
+session,key,kind,targets,outcome,commands
+build,compile:app::@<hash>:source:app.c,compile,app,executed,build:5
+build,compile:deep::@<hash>:source:deep.c,compile,deep,executed,build:1
+build,link:app::@<hash>,link,app,executed,build:6
+build,link:deep::@<hash>,link,deep,executed,build:2 build:3 build:4
 
 -- files
 key,generated,plugin

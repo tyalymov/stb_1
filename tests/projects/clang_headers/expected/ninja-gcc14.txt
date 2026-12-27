@@ -45,11 +45,11 @@ build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -I<src>/include 
 build:4,"<python> | -S | <launcher> | <tmp>/sleep.json | <cxx> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/a.cpp.o | CMakeFiles/app.dir/b.cpp.o | CMakeFiles/app.dir/c.cpp.o | -o | app"
 
 -- actions
-session,key,kind,targets,outcome,commands,plugin
-build,compile:app::@<hash>:source:a.cpp,compile,app,executed,build:1,
-build,compile:app::@<hash>:source:b.cpp,compile,app,executed,build:2,
-build,compile:app::@<hash>:source:c.cpp,compile,app,executed,build:3,
-build,link:app::@<hash>,link,app,executed,build:4,
+session,key,kind,targets,outcome,commands
+build,compile:app::@<hash>:source:a.cpp,compile,app,executed,build:1
+build,compile:app::@<hash>:source:b.cpp,compile,app,executed,build:2
+build,compile:app::@<hash>:source:c.cpp,compile,app,executed,build:3
+build,link:app::@<hash>,link,app,executed,build:4
 
 -- files
 key,generated,plugin

@@ -46,10 +46,10 @@ build:3,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -I<build> | -MD |
 build:4,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/uses_hdr.dir/link.d | CMakeFiles/uses_hdr.dir/main.c.o | -o | uses_hdr"
 
 -- actions
-session,key,kind,targets,outcome,commands,plugin
-build,compile:uses_hdr::@<hash>:source:main.c,compile,uses_hdr,executed,build:3,
-build,custom:build:hdr.h,custom,headers,executed,build:1 build:2,
-build,link:uses_hdr::@<hash>,link,uses_hdr,executed,build:4,
+session,key,kind,targets,outcome,commands
+build,compile:uses_hdr::@<hash>:source:main.c,compile,uses_hdr,executed,build:3
+build,custom:build:hdr.h,custom,headers,executed,build:1 build:2
+build,link:uses_hdr::@<hash>,link,uses_hdr,executed,build:4
 
 -- files
 key,generated,plugin

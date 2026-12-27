@@ -105,25 +105,25 @@ build:33,<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -MD | -MT | CMak
 build:34,"<python> | -S | <launcher> | <tmp>/sleep.json | <cc> | -Wl,--dependency-file=CMakeFiles/app.dir/link.d | CMakeFiles/app.dir/main.c.o | -o | app | libl8.a | libl7.a | libl6.a | libl5.a | libl4.a | libl3.a | libl2.a | libl1.a"
 
 -- actions
-session,key,kind,targets,outcome,commands,plugin
-build,compile:app::@<hash>:source:main.c,compile,app,executed,build:33,
-build,compile:l1::@<hash>:build:l1.c,compile,l1,executed,build:1,
-build,compile:l2::@<hash>:build:l2.c,compile,l2,executed,build:5,
-build,compile:l3::@<hash>:build:l3.c,compile,l3,executed,build:9,
-build,compile:l4::@<hash>:build:l4.c,compile,l4,executed,build:13,
-build,compile:l5::@<hash>:build:l5.c,compile,l5,executed,build:17,
-build,compile:l6::@<hash>:build:l6.c,compile,l6,executed,build:21,
-build,compile:l7::@<hash>:build:l7.c,compile,l7,executed,build:25,
-build,compile:l8::@<hash>:build:l8.c,compile,l8,executed,build:29,
-build,link:app::@<hash>,link,app,executed,build:34,
-build,link:l1::@<hash>,link,l1,executed,build:2 build:3 build:4,
-build,link:l2::@<hash>,link,l2,executed,build:6 build:7 build:8,
-build,link:l3::@<hash>,link,l3,executed,build:10 build:11 build:12,
-build,link:l4::@<hash>,link,l4,executed,build:14 build:15 build:16,
-build,link:l5::@<hash>,link,l5,executed,build:18 build:19 build:20,
-build,link:l6::@<hash>,link,l6,executed,build:22 build:23 build:24,
-build,link:l7::@<hash>,link,l7,executed,build:26 build:27 build:28,
-build,link:l8::@<hash>,link,l8,executed,build:30 build:31 build:32,
+session,key,kind,targets,outcome,commands
+build,compile:app::@<hash>:source:main.c,compile,app,executed,build:33
+build,compile:l1::@<hash>:build:l1.c,compile,l1,executed,build:1
+build,compile:l2::@<hash>:build:l2.c,compile,l2,executed,build:5
+build,compile:l3::@<hash>:build:l3.c,compile,l3,executed,build:9
+build,compile:l4::@<hash>:build:l4.c,compile,l4,executed,build:13
+build,compile:l5::@<hash>:build:l5.c,compile,l5,executed,build:17
+build,compile:l6::@<hash>:build:l6.c,compile,l6,executed,build:21
+build,compile:l7::@<hash>:build:l7.c,compile,l7,executed,build:25
+build,compile:l8::@<hash>:build:l8.c,compile,l8,executed,build:29
+build,link:app::@<hash>,link,app,executed,build:34
+build,link:l1::@<hash>,link,l1,executed,build:2 build:3 build:4
+build,link:l2::@<hash>,link,l2,executed,build:6 build:7 build:8
+build,link:l3::@<hash>,link,l3,executed,build:10 build:11 build:12
+build,link:l4::@<hash>,link,l4,executed,build:14 build:15 build:16
+build,link:l5::@<hash>,link,l5,executed,build:18 build:19 build:20
+build,link:l6::@<hash>,link,l6,executed,build:22 build:23 build:24
+build,link:l7::@<hash>,link,l7,executed,build:26 build:27 build:28
+build,link:l8::@<hash>,link,l8,executed,build:30 build:31 build:32
 
 -- files
 key,generated,plugin
