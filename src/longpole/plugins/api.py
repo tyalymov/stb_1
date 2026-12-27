@@ -3,10 +3,10 @@
 A plugin gets an :class:`EnrichContext` over the report database. It
 reads with ordinary SQL through :meth:`EnrichContext.rows`, which refuses any
 statement that would write or end the transaction. It writes only through the
-methods of the context: new action, resource and file nodes, edges, an
-action's outcome, placement and phases, notes, and its own ``ext`` entry. The
-context records the plugin as the author of each node and edge it makes, so
-the plugin cannot change what the core recorded or write as another plugin.
+methods of the context: new action and file nodes, edges, an action's
+outcome, placement and phases, notes, and its own ``ext`` entry. The context
+records the plugin as the author of each node and edge it makes, so the
+plugin cannot change what the core recorded or write as another plugin.
 
 Each write is atomic. When a call breaks a rule, of the schema or one the
 context checks itself, it raises :class:`~longpole.errors.PluginError` that
@@ -164,16 +164,6 @@ class EnrichContext:
             self._conn.executemany(
                 "UPDATE commands SET action_id = ? WHERE key = ?",
                 [(node, command) for command in commands],
-            )
-        return node
-
-    def add_resource(self, name: str, capacity: int | None = None) -> int:
-        """Add the resource ``resource:<name>``, held by at most ``capacity`` actions at once."""
-        with self._write(f"add_resource({name!r}, {capacity!r})"):
-            node = self._add_node("resource", f"resource:{name}")
-            self._conn.execute(
-                "INSERT INTO resources (node_id, name, capacity) VALUES (?, ?, ?)",
-                (node, name, capacity),
             )
         return node
 

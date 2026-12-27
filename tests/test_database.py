@@ -30,18 +30,10 @@ LOOKUPS = {
     "outcomes": ["executed", "cache_hit", "failed"],
     "placements": ["local", "remote"],
     "phase_names": ["queued", "running", "transferring"],
-    "node_types": ["action", "file", "target", "resource"],
-    "edge_types": [
-        "belongs_to",
-        "writes",
-        "reads",
-        "artifact_of",
-        "defined_in",
-        "waited_for",
-        "uses",
-    ],
+    "node_types": ["action", "file", "target"],
+    "edge_types": ["belongs_to", "writes", "reads", "artifact_of", "defined_in", "waited_for"],
     "read_kinds": ["explicit", "discovered", "order_only", "tool"],
-    "wait_causes": ["data", "order", "session", "resource"],
+    "wait_causes": ["data", "order", "session"],
     "origins": ["measured", "matched", "modeled"],
     "roots": ["source", "build", "external"],
     "target_types": [
@@ -118,7 +110,6 @@ def test_the_allowed_edge_ends_are_those_of_the_model(conn: database.Connection)
         ("defined_in", "action", "file"),
         ("defined_in", "target", "file"),
         ("waited_for", "action", "action"),
-        ("uses", "action", "resource"),
     ]
     with pytest.raises(database.IntegrityError, match="UNIQUE constraint failed: edge_ends"):
         conn.execute(
@@ -411,7 +402,7 @@ def graph(facts: database.Connection) -> database.Connection:
     """The facts with a small graph over them, made by the core and one plugin.
 
     Nodes: 1 the compile of a.c, 2 the file a.c, 3 the file a.o, 4 the target app,
-    5 the link of app, 6 a pool. Edges: 1 a.c reads into 1, 2 1 writes a.o, 3 1 belongs to
+    5 the link of app. Edges: 1 a.c reads into 1, 2 1 writes a.o, 3 1 belongs to
     app, 4 the link waited for 1, 5 a.o reads into the link (by the plugin).
     """
     facts.executescript(
@@ -420,12 +411,11 @@ def graph(facts: database.Connection) -> database.Connection:
         INSERT INTO nodes (type, key, plugin_id) VALUES
             ('action', 'compile:app::@1:source:a.c', NULL), ('file', 'file:source:a.c', NULL),
             ('file', 'file:build:a.o', NULL), ('target', 'target:app::@1', NULL),
-            ('action', 'link:app::@1', 1), ('resource', 'resource:pool', 1);
+            ('action', 'link:app::@1', 1);
         INSERT INTO actions (node_id, kind, session_id) VALUES (1, 'compile', 1), (5, 'link', 1);
         INSERT INTO action_phases (action_id, phase, duration_ms) VALUES (5, 'queued', 20);
         INSERT INTO files (node_id, path_id, generated) VALUES (2, 2, 0), (3, 3, 1);
         INSERT INTO targets (node_id, target_fact_id) VALUES (4, 1);
-        INSERT INTO resources (node_id, name, capacity) VALUES (6, 'pool', 2);
         UPDATE commands SET action_id = 1;
         INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,
                            reason_text, plugin_id) VALUES
@@ -449,7 +439,7 @@ def graph(facts: database.Connection) -> database.Connection:
     return facts
 
 
-NODE_TYPES = {1: "action", 2: "file", 3: "file", 4: "target", 5: "action", 6: "resource"}
+NODE_TYPES = {1: "action", 2: "file", 3: "file", 4: "target", 5: "action"}
 """The type of each node of the ``graph`` fixture."""
 
 
@@ -478,11 +468,10 @@ def test_a_graph_walks_from_a_file_to_its_readers_and_their_waits(
 
 
 def test_an_edge_between_the_right_node_types_is_taken(graph: database.Connection) -> None:
-    """``defined_in`` joins both an action and a target to a file, and ``uses`` a resource."""
+    """``defined_in`` joins both an action and a target to a file."""
     graph.execute(edge("defined_in", 4, 2))
     graph.execute(edge("defined_in", 1, 2))
-    graph.execute(edge("uses", 5, 6))
-    assert graph.execute("SELECT count(*) FROM edges").fetchone() == (8,)
+    assert graph.execute("SELECT count(*) FROM edges").fetchone() == (7,)
 
 
 def test_a_number_is_taken_in_any_spelling(graph: database.Connection) -> None:
@@ -563,7 +552,7 @@ MISSING_ROWS = [
         FOREIGN_KEY,
         id="missing-test",
     ),
-    pytest.param("UPDATE nodes SET plugin_id = 9 WHERE id = 6", FOREIGN_KEY, id="missing-plugin"),
+    pytest.param("UPDATE nodes SET plugin_id = 9 WHERE id = 5", FOREIGN_KEY, id="missing-plugin"),
     pytest.param(
         "UPDATE edges SET reason_backtrace_id = 9 WHERE id = 1",
         FOREIGN_KEY,
@@ -589,14 +578,9 @@ NODE_AND_EDGE_TYPES = [
         id="subtype-file-on-action",
     ),
     pytest.param(
-        "INSERT INTO targets (node_id, target_fact_id) VALUES (6, 2)",
+        "INSERT INTO targets (node_id, target_fact_id) VALUES (2, 2)",
         FOREIGN_KEY,
-        id="subtype-target-on-resource",
-    ),
-    pytest.param(
-        "INSERT INTO resources (node_id, name) VALUES (4, 'other')",
-        FOREIGN_KEY,
-        id="subtype-resource-on-target",
+        id="subtype-target-on-file",
     ),
     pytest.param(
         "INSERT INTO edge_reads (edge_id, kind) VALUES (2, 'explicit')",
@@ -617,7 +601,6 @@ NODE_AND_EDGE_TYPES = [
     pytest.param(edge("reads", 1, 2), FOREIGN_KEY, id="edge-reads-action-to-file"),
     pytest.param(edge("writes", 3, 1), FOREIGN_KEY, id="edge-writes-file-to-action"),
     pytest.param(edge("belongs_to", 4, 1), FOREIGN_KEY, id="edge-belongs_to-target-to-action"),
-    pytest.param(edge("uses", 1, 4), FOREIGN_KEY, id="edge-uses-action-to-target"),
     pytest.param(edge("defined_in", 2, 3), FOREIGN_KEY, id="edge-defined_in-file-to-file"),
 ]
 """Writes that join a node or an edge to a row of the wrong type.
@@ -660,7 +643,6 @@ NUMBERS = [
         ("frames", "line", "BIGINT", 1),
         ("command_args", "position", "BIGINT", 0),
         ("plugins", "elapsed_ms", "BIGINT", 0),
-        ("resources", "capacity", "BIGINT", 1),
         ("action_phases", "duration_ms", "BIGINT", 0),
         ("command_host_load", "memory_used_before_kib", "REAL", 0),
         ("command_host_load", "memory_used_after_kib", "REAL", 0),

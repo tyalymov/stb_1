@@ -147,7 +147,6 @@ otherwise.
 | `action` | `actions` | Something the build did: one or more commands that belong together, such as the compile of one source. |
 | `file` | `files` | A file the build read or wrote. `generated` says whether the build makes it. |
 | `target` | `targets` | A CMake target, with its facts in `target_facts`. |
-| `resource` | `resources` | A shared capacity an action must get before it starts, such as a job pool or a remote executor. `capacity` is how many actions may hold it at once. Nothing in longpole makes one yet. |
 
 An action has these attributes:
 
@@ -194,7 +193,6 @@ source `gen.c` and a build `gen.c` are different files.
 | test | `test:<name>` |
 | install | `install` |
 | file | `file:<root>:<path>` |
-| resource | `resource:<name>` |
 
 Three exceptions. A custom command with no outputs has no stable key: it
 gets `custom:#<command key>`, one action per command. A target name that
@@ -214,7 +212,6 @@ There is at most one edge of a type between two nodes.
 | `artifact_of` | file to target | The file is an artifact of the target. |
 | `defined_in` | action or target to file | The `CMakeLists.txt` that holds the `add_test` of a test, or that defines the target. The core makes it for tests; for a target, nothing makes it yet. |
 | `waited_for` | action to action | The waiter, at the source, could not start before the action it waited for ended. Only the schedule makes it. |
-| `uses` | action to resource | The action held the resource while it ran. Nothing in longpole makes one yet. |
 
 The schema refuses an edge whose ends have other types than the table
 gives.
@@ -239,7 +236,6 @@ waited ([Waits](#waits)):
   rule).
 - `session`: it ran after the other action in one session, as tests do
   without `-j` (the session rule).
-- `resource`: both needed one resource. Nothing sets it yet.
 
 `origin` says how an edge is known:
 

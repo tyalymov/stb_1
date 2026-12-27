@@ -445,8 +445,7 @@ def test_every_reads_edge_has_a_kind_and_every_edge_a_fact(tmp_path: Path) -> No
                 "SELECT n.key FROM nodes n"
                 " WHERE (SELECT count(*) FROM actions WHERE node_id = n.id)"
                 " + (SELECT count(*) FROM files WHERE node_id = n.id)"
-                " + (SELECT count(*) FROM targets WHERE node_id = n.id)"
-                " + (SELECT count(*) FROM resources WHERE node_id = n.id) <> 1",
+                " + (SELECT count(*) FROM targets WHERE node_id = n.id) <> 1",
             )
             == []
         )

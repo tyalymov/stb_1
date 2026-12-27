@@ -124,7 +124,6 @@ recorded. The calls:
 | Call | What it does |
 |------|--------------|
 | `add_action(key, kind, commands)` | Adds an action of the commands with these keys, such as wrappers the core leaves out, and returns its id. |
-| `add_resource(name, capacity=None)` | Adds the resource `resource:<name>`, held by at most `capacity` actions at once, and returns its id. |
 | `file(path)` | Gives the id of the node of a file, a `RootedPath`. The node is made if it is new; it is `generated` when a command wrote the file or a target lists it as a generated source. |
 | `target(fileapi_id)` | Gives the id of the node of a target. The core made one for every target. |
 | `add_edge(type, source, target, origin=..., reason=..., kind=None)` | Adds an edge of any type but `waited_for` and returns its id. `reason` is a `Reason(text=..., facts=...)`, and a `reads` edge has a `kind`. |
@@ -147,7 +146,6 @@ call. For example:
 - `add_action`: no commands, or a command the report does not have. A
   command that an action already has, or commands of two sessions. A key
   that does not start with the kind, or a kind or a key the schema refuses.
-- `add_resource`: a name that is taken, or a capacity under 1.
 - `file`: the path is not a `RootedPath`, or an `external` path is relative.
 - `target`: the report has no target with the File API id.
 - `add_edge`: the type is `waited_for` or not in the model. An end is not a

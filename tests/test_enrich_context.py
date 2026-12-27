@@ -122,7 +122,7 @@ def test_a_context_never_writes_as_another_plugin(conn: Connection) -> None:
     ctx = _context(conn)
     with pytest.raises(AttributeError):
         ctx.plugin_id = "other"  # pyright: ignore[reportAttributeAccessIssue]
-    node = ctx.add_resource("pool")
+    node = ctx.file(RootedPath(root="build", path="acme.h"))
     assert _one(
         conn,
         f"SELECT p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id WHERE n.id = {node}",
@@ -142,21 +142,6 @@ def test_add_action_takes_commands_no_action_has_and_records_its_author(
         f" JOIN sessions s ON s.id = a.session_id WHERE n.id = {node}",
     ) == ("action", "custom:wrapped", "acme", "custom", "build", "executed", "local")
     assert rows(conn, f"SELECT key FROM commands WHERE action_id = {node}") == [("build:0",)]
-
-
-def test_add_resource_writes_the_node_and_its_row(conn: Connection) -> None:
-    """The key is ``resource:<name>``; the capacity may be unknown."""
-    ctx = _context(conn)
-    pool = ctx.add_resource("link_pool", 2)
-    ctx.add_resource("anything")
-    assert rows(
-        conn,
-        "SELECT n.id, n.key, n.plugin_id IS NOT NULL, r.name, r.capacity FROM nodes n"
-        " JOIN resources r ON r.node_id = n.id ORDER BY n.id",
-    ) == [
-        (pool, "resource:link_pool", 1, "link_pool", 2),
-        (pool + 1, "resource:anything", 1, "anything", None),
-    ]
 
 
 def test_file_returns_the_node_the_core_made_and_leaves_its_author(conn: Connection) -> None:
@@ -461,11 +446,6 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
         "UNIQUE constraint failed: nodes.key",
     ),
     (
-        "a capacity of 0",
-        lambda _, ctx: ctx.add_resource("pool", 0),
-        "add_resource('pool', 0) was refused: CHECK constraint failed",
-    ),
-    (
         "a file that is no RootedPath",
         lambda _, ctx: ctx.file("/b/a.o"),  # pyright: ignore[reportArgumentType]
         "a file is a RootedPath",
@@ -575,8 +555,14 @@ def test_a_refused_write_inside_a_savepoint_keeps_what_came_before(conn: Connect
     """Inside the pipeline's savepoint a refusal undoes only that call; earlier writes stay."""
     ctx = _context(conn)
     conn.execute("SAVEPOINT plugin")
-    pool = ctx.add_resource("pool")
+    header = ctx.file(RootedPath(root="build", path="acme.h"))
     with pytest.raises(PluginError):
-        ctx.add_resource("pool")
+        ctx.add_edge(
+            "guessed",
+            header,
+            _node(conn, COMPILE),
+            origin="matched",
+            reason=Reason(text="why", facts=FACT),
+        )
     conn.execute("RELEASE plugin")
-    assert rows(conn, "SELECT node_id FROM resources") == [(pool,)]
+    assert _node(conn, "file:build:acme.h") == header

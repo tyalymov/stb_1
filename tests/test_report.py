@@ -214,6 +214,7 @@ def test_a_failed_core_step_leaves_no_report_and_keeps_the_old_one(
 
 
 _PROBE = """
+from longpole.paths import RootedPath
 from longpole.plugins.api import Reason
 
 class Probe:
@@ -227,9 +228,9 @@ class Probe:
             " ON c.action_id = a.node_id WHERE a.kind = 'compile'"
             " GROUP BY a.node_id ORDER BY a.node_id LIMIT 1"
         )
-        pool = ctx.add_resource("acme.pool", 2)
-        why = Reason(text="the compile held the pool", facts=(f"command:{command}",))
-        ctx.add_edge("uses", action, pool, origin="matched", reason=why)
+        header = ctx.file(RootedPath(root="build", path="acme.h"))
+        why = Reason(text="the compile read the header", facts=(f"command:{command}",))
+        ctx.add_edge("reads", header, action, origin="matched", kind="discovered", reason=why)
         ctx.set_node_ext(action, {"seen": True})
         return (f"saw {ctx.rows('SELECT data FROM ext')}",)
 
@@ -237,52 +238,60 @@ PLUGIN = Probe()
 """
 
 _BOOM = """
+from longpole.paths import RootedPath
+
 class Boom:
     id = "acme.boom"
     version = "1.0"
     api_version = 1
 
     def enrich(self, ctx):
-        ctx.add_resource("acme.boom", 1)
+        ctx.file(RootedPath(root="build", path="acme.h"))
         raise RuntimeError("boom")
 
 PLUGIN = Boom()
 """
 
 _SLOPPY = """
+from longpole.paths import RootedPath
+
 class Sloppy:
     id = "acme.sloppy"
     version = "1.0"
     api_version = 1
 
     def enrich(self, ctx):
-        ctx.add_resource("acme.sloppy", 1)
+        ctx.file(RootedPath(root="build", path="acme.h"))
         return "done"
 
 PLUGIN = Sloppy()
 """
 
 _BLANK = """
+from longpole.paths import RootedPath
+
 class Blank:
     id = "acme.blank"
     version = "1.0"
     api_version = 1
 
     def enrich(self, ctx):
-        ctx.add_resource("acme.blank", 1)
+        ctx.file(RootedPath(root="build", path="acme.h"))
         return ("",)
 
 PLUGIN = Blank()
 """
 
 _EXITS = """
+from longpole.paths import RootedPath
+
 class Exits:
     id = "acme.exits"
     version = "1.0"
     api_version = 1
 
     def enrich(self, ctx):
-        ctx.add_resource("acme.exits", 1)
+        ctx.file(RootedPath(root="build", path="acme.h"))
         raise SystemExit(3)
 
 PLUGIN = Exits()
@@ -335,15 +344,14 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     assert "ERROR: acme.sloppy failed: TypeError: enrich hook returned str" in err
     with _opened(path) as conn:
         plugins = rows(conn, "SELECT name, status, message FROM plugins ORDER BY id")
-        resources = rows(
+        files = rows(
             conn,
-            "SELECT r.name, p.name FROM resources r JOIN nodes n ON n.id = r.node_id"
-            " JOIN plugins p ON p.id = n.plugin_id",
+            "SELECT n.key, p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id",
         )
-        uses = rows(
+        reads = rows(
             conn,
             "SELECT p.name, f.fact_type FROM edges e JOIN plugins p ON p.id = e.plugin_id"
-            " JOIN edge_facts f ON f.edge_id = e.id WHERE e.type = 'uses'",
+            " JOIN edge_facts f ON f.edge_id = e.id",
         )
         ext = rows(conn, "SELECT data FROM ext")
     not_warnings = "not a tuple of non-empty strings"
@@ -354,8 +362,8 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
         ("acme.probe", "ok", None),
         ("acme.sloppy", "failed", f"TypeError: enrich hook returned str, {not_warnings}"),
     ]
-    assert resources == [("acme.pool", "acme.probe")]
-    assert uses == [("acme.probe", "command")]
+    assert files == [("file:build:acme.h", "acme.probe")]
+    assert reads == [("acme.probe", "command")]
     assert ext == [('{"seen": true}',)]
 
 
@@ -424,6 +432,8 @@ def test_plugin_warnings_are_warnings_of_the_report_with_their_plugin(
 
 _CAREFUL = """
 from longpole.errors import PluginError
+from longpole.paths import RootedPath
+from longpole.plugins.api import Reason
 
 class Careful:
     id = "acme.careful"
@@ -431,14 +441,13 @@ class Careful:
     api_version = 1
 
     def enrich(self, ctx):
-        ctx.add_resource("acme.kept", 2)
-        refused = []
-        for name, capacity in (("acme.kept", 1), ("acme.empty", 0)):
-            try:
-                ctx.add_resource(name, capacity)
-            except PluginError as exc:
-                refused.append(str(exc))
-        return tuple(refused)
+        kept = ctx.file(RootedPath(root="build", path="acme.h"))
+        why = Reason(text="a guess", facts=("session:build",))
+        try:
+            ctx.add_edge("guessed", kept, kept, origin="matched", reason=why)
+        except PluginError as exc:
+            return (str(exc),)
+        return ()
 
 PLUGIN = Careful()
 """
@@ -447,10 +456,7 @@ PLUGIN = Careful()
 def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A refused call leaves none of its rows; the plugin goes on, and returning makes it ok.
-
-    The empty pool is refused by its second statement, after its node row.
-    """
+    """A refused call leaves none of its rows; the plugin goes on, and returning makes it ok."""
     install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.careful", source=_CAREFUL)
     store = _store(tmp_path)
     path = tmp_path / "report.db"
@@ -458,11 +464,7 @@ def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
     assert code == 0
     with _opened(path) as conn:
         status = rows(conn, "SELECT status, message FROM plugins")
-        resources = rows(
-            conn,
-            "SELECT n.key, r.capacity FROM nodes n LEFT JOIN resources r ON r.node_id = n.id"
-            " WHERE n.type = 'resource'",
-        )
+        kept = rows(conn, "SELECT key FROM nodes WHERE plugin_id IS NOT NULL")
         warnings = [
             normalize(str(text))
             for (text,) in rows(
@@ -470,10 +472,9 @@ def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
             )
         ]
     assert status == [("ok", None)]
-    assert resources == [("resource:acme.kept", 2)]
-    assert len(warnings) == 2
-    assert "add_resource('acme.kept', 1) was refused" in warnings[0]
-    assert "add_resource('acme.empty', 0) was refused" in warnings[1]
+    assert kept == [("file:build:acme.h",)]
+    assert len(warnings) == 1
+    assert "add_edge('guessed'" in warnings[0] and "was refused" in warnings[0]
 
 
 def test_the_core_needs_no_plugin_and_none_runs_unless_chosen(
@@ -522,8 +523,7 @@ _BROKEN_RULES = {
         SELECT n.key FROM nodes n
         WHERE (SELECT COUNT(*) FROM actions WHERE node_id = n.id)
             + (SELECT COUNT(*) FROM files WHERE node_id = n.id)
-            + (SELECT COUNT(*) FROM targets WHERE node_id = n.id)
-            + (SELECT COUNT(*) FROM resources WHERE node_id = n.id) <> 1
+            + (SELECT COUNT(*) FROM targets WHERE node_id = n.id) <> 1
     """,
     "a reads edge without a kind": """
         SELECT e.id FROM edges e LEFT JOIN edge_reads r ON r.edge_id = e.id
@@ -566,7 +566,7 @@ def test_a_report_keeps_the_rules_its_writers_guarantee(
             " (SELECT COUNT(*) FROM edges WHERE type = 'waited_for')",
         )
     ((node_types, reads, waits),) = present
-    assert node_types == 4
+    assert node_types == 3
     assert isinstance(reads, int) and reads > 0
     assert isinstance(waits, int) and waits > 0
     assert _broken_rules(path) == {}

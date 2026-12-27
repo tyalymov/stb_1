@@ -50,7 +50,6 @@
 --       action_phases            time it spent in each phase
 --     files                    a file node       path_id --> paths
 --     targets                  a target node     target_fact_id --> target_facts
---     resources                a resource node
 --   edges                    every edge, so one recursive query walks the graph
 --     (source_id, source_type), (target_id, target_type) --> nodes (id, type)
 --     (type, source_type, target_type) --> edge_ends
@@ -281,8 +280,7 @@ INSERT INTO phase_names (name, description) VALUES
 INSERT INTO node_types (name, description) VALUES
     ('action', 'Something the build did: one or more commands that belong together, such as the compile of one source.'),
     ('file', 'A file the build read or wrote.'),
-    ('target', 'A CMake target, built here or not.'),
-    ('resource', 'A shared capacity an action must hold while it runs, such as a job pool or a remote executor. Nothing in longpole makes one yet.');
+    ('target', 'A CMake target, built here or not.');
 
 INSERT INTO edge_types (name, description) VALUES
     ('belongs_to', 'From an action to a target: the action builds or tests the target.'),
@@ -290,8 +288,7 @@ INSERT INTO edge_types (name, description) VALUES
     ('reads', 'From a file to an action: the action consumed the file. The read kind says how.'),
     ('artifact_of', 'From a file to a target: the file is an artifact of the target.'),
     ('defined_in', 'From an action or a target to a file: the CMakeLists.txt that holds the add_test call of a test, or that defines the target.'),
-    ('waited_for', 'From an action to an action: the source could not start before the target ended. Only the schedule of the core makes it, and the wait cause says why. A longest path over these edges is a lower bound of the build time.'),
-    ('uses', 'From an action to a resource: the action held the resource while it ran.');
+    ('waited_for', 'From an action to an action: the source could not start before the target ended. Only the schedule of the core makes it, and the wait cause says why. A longest path over these edges is a lower bound of the build time.');
 
 INSERT INTO read_kinds (name, description) VALUES
     ('explicit', 'An input the build declares, such as the source of a compile, the objects of a link or the program of a test.'),
@@ -302,8 +299,7 @@ INSERT INTO read_kinds (name, description) VALUES
 INSERT INTO wait_causes (name, description) VALUES
     ('data', 'The waiter read a file the other action wrote.'),
     ('order', 'The build tool ordered the waiter after the other action, as the target dependencies say.'),
-    ('session', 'The session ran the two one after another, as ctest without -j does.'),
-    ('resource', 'Both needed a resource the build had too little of. Nothing sets it yet.');
+    ('session', 'The session ran the two one after another, as ctest without -j does.');
 
 INSERT INTO origins (name, description) VALUES
     ('measured', 'Read off a command, such as an output a command wrote.'),
@@ -356,8 +352,7 @@ INSERT INTO edge_ends (edge_type, source_type, target_type) VALUES
     ('artifact_of', 'file', 'target'),
     ('defined_in', 'action', 'file'),
     ('defined_in', 'target', 'file'),
-    ('waited_for', 'action', 'action'),
-    ('uses', 'action', 'resource');
+    ('waited_for', 'action', 'action');
 
 -- The facts of the build. They hold what CMake recorded and nothing derived from it. The
 -- commands follow the nodes of the graph below, because each names its action.
@@ -525,8 +520,8 @@ CREATE TABLE plugins (
 );
 
 CREATE TABLE nodes (
-    -- Every node of the graph. Its attributes are in the table of its type: actions, files,
-    -- targets or resources. The report writer writes one row there for each node here.
+    -- Every node of the graph. Its attributes are in the table of its type: actions, files or
+    -- targets. The report writer writes one row there for each node here.
     id INTEGER PRIMARY KEY,
     type TEXT NOT NULL REFERENCES node_types (name),
     key TEXT NOT NULL UNIQUE, -- stable between two reports of one build, such as compile:app::@6890:source:a.c or file:build:app
@@ -573,15 +568,6 @@ CREATE TABLE targets (
     node_id INTEGER PRIMARY KEY,
     node_type TEXT NOT NULL DEFAULT 'target' CHECK (node_type = 'target'),
     target_fact_id INTEGER NOT NULL UNIQUE REFERENCES target_facts (id),
-    FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type)
-);
-
-CREATE TABLE resources (
-    -- A resource node: a shared capacity an action holds while it runs, such as a job pool.
-    node_id INTEGER PRIMARY KEY,
-    node_type TEXT NOT NULL DEFAULT 'resource' CHECK (node_type = 'resource'),
-    name TEXT NOT NULL UNIQUE, -- such as a Ninja pool
-    capacity BIGINT CHECK (capacity = CAST(capacity AS BIGINT) AND capacity >= 1), -- how many actions may hold it at once; NULL when unknown
     FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type)
 );
 

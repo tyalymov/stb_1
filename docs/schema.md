@@ -80,11 +80,10 @@ the report:
 
 ```console
 $ longpole query report.db "SELECT name, description FROM wait_causes ORDER BY id"
-name      description
-data      The waiter read a file the other action wrote.
-order     The build tool ordered the waiter after the other action, as the target dependencies say.
-session   The session ran the two one after another, as ctest without -j does.
-resource  Both needed a resource the build had too little of. Nothing sets it yet.
+name     description
+data     The waiter read a file the other action wrote.
+order    The build tool ordered the waiter after the other action, as the target dependencies say.
+session  The session ran the two one after another, as ctest without -j does.
 ```
 
 The table definitions keep their comments:
@@ -159,7 +158,6 @@ nodes                    every node: its type, a stable key, a note and its auth
     action_phases            time it spent in each phase
   files                    a file node       path_id --> paths
   targets                  a target node     target_fact_id --> target_facts
-  resources                a resource node
 edges                    every edge, so one recursive query walks the graph
   (source_id, source_type), (target_id, target_type) --> nodes (id, type)
   (type, source_type, target_type) --> edge_ends
@@ -220,10 +218,10 @@ value of one enumeration. These are the values of schema version 1:
 | `outcomes` | executed, cache_hit, failed | `actions.outcome` |
 | `placements` | local, remote | `actions.placement` |
 | `phase_names` | queued, running, transferring | `action_phases.phase` |
-| `node_types` | action, file, target, resource | `nodes.type`, `edge_ends` |
-| `edge_types` | belongs_to, writes, reads, artifact_of, defined_in, waited_for, uses | `edges.type`, `edge_ends` |
+| `node_types` | action, file, target | `nodes.type`, `edge_ends` |
+| `edge_types` | belongs_to, writes, reads, artifact_of, defined_in, waited_for | `edges.type`, `edge_ends` |
 | `read_kinds` | explicit, discovered, order_only, tool | `edge_reads.kind` |
-| `wait_causes` | data, order, session, resource | `edge_waits.cause` |
+| `wait_causes` | data, order, session | `edge_waits.cause` |
 | `origins` | measured, matched, modeled | `edges.origin` |
 | `roots` | source, build, external | `paths.root`, `root_spellings.root` |
 | `target_types` | EXECUTABLE, STATIC_LIBRARY, SHARED_LIBRARY, MODULE_LIBRARY, OBJECT_LIBRARY, INTERFACE_LIBRARY, UTILITY, UNKNOWN_LIBRARY | `target_facts.type` |
@@ -248,7 +246,6 @@ does not know. The report keeps it: the writer adds the value to `roles` or
 | `defined_in` | action | file |
 | `defined_in` | target | file |
 | `waited_for` | action | action |
-| `uses` | action | resource |
 
 [graph.md](graph.md) says what each node and edge means and which step of
 longpole makes it.
@@ -290,7 +287,6 @@ The facts hold what CMake recorded and nothing derived from it.
 | `action_phases` | The time an action spent in one phase, as remote execution reports it. |
 | `files` | A file node, with its path and whether the build produces it. |
 | `targets` | A target node, with its facts in `target_facts`. |
-| `resources` | A resource node: a capacity an action holds while it runs, such as a job pool. Nothing in longpole makes one yet. |
 | `edges` | One edge. There is at most one per type, source and target. Its `origin` says how it is known, its `reason_text` says why in one sentence, and its `reason_backtrace_id` points at the CMake call behind it, when there is one. |
 | `edge_reads` | How the action read the file, for a `reads` edge. |
 | `edge_waits` | Why the action waited, for a `waited_for` edge. |
@@ -356,9 +352,8 @@ SQL can, and the writers of the report hold the rest.
    an enumeration is `TEXT` and refers to the `name` of the lookup. So a
    query or a `CHECK` reads `kind = 'compile'` with no join.
 5. Nodes are a supertype with subtypes. `nodes` has the columns all
-   nodes share. The attributes of each type are in `actions`, `files`,
-   `targets` or `resources`, so no table has a column that only some types
-   use. Each subtype table has a `node_type` column fixed by a `CHECK`, such
+   nodes share. The attributes of each type are in `actions`, `files` or
+   `targets`, so no table has a column that only some types use. Each subtype table has a `node_type` column fixed by a `CHECK`, such
    as `node_type = 'action'`, and a foreign key `(node_id, node_type)` to
    `nodes (id, type)`. With these, plain standard SQL refuses an `actions`
    row on a file node.

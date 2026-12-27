@@ -317,8 +317,7 @@ def test_every_node_has_one_subtype_row_and_every_action_a_command(tmp_path: Pat
                 "SELECT n.key FROM nodes n"
                 " WHERE (SELECT count(*) FROM actions WHERE node_id = n.id)"
                 " + (SELECT count(*) FROM files WHERE node_id = n.id)"
-                " + (SELECT count(*) FROM targets WHERE node_id = n.id)"
-                " + (SELECT count(*) FROM resources WHERE node_id = n.id) <> 1",
+                " + (SELECT count(*) FROM targets WHERE node_id = n.id) <> 1",
             )
             == []
         )
