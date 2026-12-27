@@ -229,14 +229,12 @@ class Recording:
 
     Attributes:
         hook: The hook that fired.
-        listed: How many snippets the index listed.
         stored: The operations stored, by start.
         warnings: What was not stored, or stored incomplete; a warning about one
             operation is in its manifest too.
     """
 
     hook: str
-    listed: int
     stored: tuple[Operation, ...]
     warnings: tuple[str, ...]
 
@@ -272,9 +270,7 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
     operations, notes = split(found)
     warnings += notes
     if not operations:
-        return Recording(
-            hook=source.hook, listed=len(source.snippets), stored=(), warnings=tuple(warnings)
-        )
+        return Recording(hook=source.hook, stored=(), warnings=tuple(warnings))
 
     cache = tooling.read_cache(source.build_dir)
     listed = _newest(operations, _LISTING_KIND.get(source.hook))
@@ -289,12 +285,7 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
         warnings += notes
         if written is not None:
             stored.append(written)
-    return Recording(
-        hook=source.hook,
-        listed=len(source.snippets),
-        stored=tuple(stored),
-        warnings=tuple(warnings),
-    )
+    return Recording(hook=source.hook, stored=tuple(stored), warnings=tuple(warnings))
 
 
 def _read_index(index: Path) -> _Index:

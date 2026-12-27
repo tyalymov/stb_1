@@ -687,27 +687,6 @@ def test_a_snippet_that_is_not_utf8_is_left_out_with_a_warning(
     assert [path.name for path in stored.snippet_paths()] == ["configure-1.json"]
 
 
-def test_an_empty_index_records_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """An index without snippets, as postCMakeWorkflow produces, leaves the store untouched."""
-    index = tmp_path / "index-1.json"
-    index.write_text(
-        json.dumps(
-            {
-                "version": {"major": 1, "minor": 2},
-                "buildDir": str(tmp_path / "build"),
-                "dataDir": str(tmp_path / "build" / ".cmake" / "instrumentation" / "v1" / "data"),
-                "hook": "postCMakeWorkflow",
-                "snippets": [],
-            }
-        ),
-        encoding="utf-8",
-    )
-    assert main(["--log-level", "info", "capture", str(tmp_path / "store"), str(index)]) == 0
-    assert not (tmp_path / "store").exists()
-    said = normalize(capsys.readouterr().err)
-    assert said == "INFO: postCMakeWorkflow: empty index, nothing recorded"
-
-
 def _index(build: Path, *snippets: tuple[str, Mapping[str, object]], minor: int = 2) -> Path:
     """Write snippets and an index naming them into ``build``'s data directory."""
     data = build / ".cmake" / "instrumentation" / "v1" / "data"
@@ -750,8 +729,7 @@ def test_a_newer_data_version_is_stored_unchanged(
     }
     index = _index(build, ("configure-1.json", snippet), minor=3)
     store_dir = tmp_path / "store"
-    assert main(["--log-level", "info", "capture", str(store_dir), str(index)]) == 0
-    assert "postGenerate: recorded" in normalize(capsys.readouterr().err)
+    assert main(["capture", str(store_dir), str(index)]) == 0
 
     (configure,) = Store(store_dir).operations()
     (path,) = configure.snippet_paths()

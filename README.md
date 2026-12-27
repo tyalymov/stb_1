@@ -131,13 +131,8 @@ speak the same protocol. When they differ, `capture` stores nothing and names
 the module file to copy again. Copy the module again after you upgrade
 longpole.
 
-With `--log-level info`, each configure and build prints one line on standard
-error when it is stored:
-
-```
-INFO: postGenerate: recorded 2026-12-26_09-35-19.0631_182231/configure (2 snippets)
-INFO: postCMakeBuild: recorded 2026-12-26_09-35-19.0631_182231/build/2026-12-26_09-35-19.740 (10 snippets)
-```
+The callback reports warnings and errors only. `longpole store` shows what was
+stored.
 
 A plain `ninja` or `make` in the build tree is recorded, but it reaches the
 store only when the next `cmake` or `ctest` command fires a hook. Until then

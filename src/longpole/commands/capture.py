@@ -26,8 +26,8 @@ def capture(
     """Store what an instrumentation index delivers.
 
     The CMake module longpole.cmake registers this command as the callback and puts the store
-    and the labels on its command line; nobody runs it by hand. One line per stored operation
-    goes to standard error, and what could not be stored is a warning. A snippet that is gone
+    and the labels on its command line; nobody runs it by hand. What could not be stored is a
+    warning on standard error. A snippet that is gone
     when capture reads or copies it ends the capture with exit code 1; operations stored before
     it stay.
 
@@ -44,14 +44,6 @@ def capture(
             "and configure again"
         )
     recording = record(index, Store(store), labels=label)
-    hook = recording.hook
     for warning in recording.warnings:
-        log.warning("%s: %s", hook, warning)
-    for operation in recording.stored:
-        count = len(operation.snippet_paths())
-        snippets = f"{count} snippet{'s' if count != 1 else ''}"
-        log.info("%s: recorded %s (%s)", hook, operation.id, snippets)
-    if not recording.stored:
-        empty = "empty index, " if recording.listed == 0 else ""
-        log.info("%s: %snothing recorded", hook, empty)
+        log.warning("%s: %s", recording.hook, warning)
     return 0
