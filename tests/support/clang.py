@@ -22,9 +22,9 @@ from tests.support.runs import command, run_of
 LIGHT = "/s/include/light.hpp"
 
 
-def pair(path: str, start: int, end: int) -> list[dict[str, object]]:
+def pair(path: str, start: int, end: int, *, tid: int = 1) -> list[dict[str, object]]:
     """A ``Source`` async pair, as Clang 21 writes an include."""
-    common: dict[str, object] = {"pid": 1, "tid": 1, "cat": "Source", "id": 0, "name": "Source"}
+    common: dict[str, object] = {"pid": 1, "tid": tid, "cat": "Source", "id": 0, "name": "Source"}
     return [
         {**common, "ph": "b", "ts": start, "args": {"detail": path}},
         {**common, "ph": "e", "ts": end},

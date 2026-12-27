@@ -7,31 +7,7 @@ from typing import Any
 import pytest
 
 from longpole.plugins.clang.trace import Include, Phase, summarize
-
-
-def pair(
-    path: str, start: int, end: int, *, tid: int = 1, ident: int = 0
-) -> list[dict[str, object]]:
-    """A ``Source`` async pair, the two events next to each other as Clang 21 writes them."""
-    common: dict[str, object] = {
-        "pid": 7,
-        "tid": tid,
-        "cat": "Source",
-        "id": ident,
-        "name": "Source",
-    }
-    return [
-        {**common, "ph": "b", "ts": start, "args": {"detail": path}},
-        {**common, "ph": "e", "ts": end},
-    ]
-
-
-def total(name: str, us: int, count: int = 1) -> dict[str, object]:
-    """A ``Total <name>`` event."""
-    return {
-        "pid": 7, "tid": 9, "ph": "X", "ts": 0, "dur": us, "name": f"Total {name}",
-        "args": {"count": count, "avg ms": us // count // 1000},
-    }  # fmt: skip
+from tests.support.clang import pair, total
 
 
 def doc(*events: object) -> dict[str, object]:
@@ -60,13 +36,8 @@ def test_self_time_takes_only_direct_children_off() -> None:
 
 def test_nested_order_of_begin_and_end_events_matches_through_the_stack() -> None:
     """``b b e e`` works as well as ``b e b e``."""
-    common: dict[str, object] = {"pid": 7, "tid": 1, "cat": "Source", "id": 0, "name": "Source"}
-    events = [
-        {**common, "ph": "b", "ts": 0, "args": {"detail": "outer.h"}},
-        {**common, "ph": "b", "ts": 10, "args": {"detail": "inner.h"}},
-        {**common, "ph": "e", "ts": 30},
-        {**common, "ph": "e", "ts": 100},
-    ]
+    outer, inner = pair("outer.h", 0, 100), pair("inner.h", 10, 30)
+    events = [outer[0], inner[0], inner[1], outer[1]]
     by_path = {i.path: i for i in summarize(doc(*events)).includes}
     assert (by_path["outer.h"].us, by_path["outer.h"].self_us) == (100, 80)
     assert (by_path["inner.h"].us, by_path["inner.h"].self_us) == (20, 20)
@@ -85,7 +56,7 @@ def test_x_events_are_read_as_the_older_form() -> None:
 
     def complete(path: str, start: int, dur: int) -> dict[str, object]:
         return {
-            "pid": 7, "tid": 1, "ph": "X", "ts": start, "dur": dur, "name": "Source",
+            "pid": 1, "tid": 1, "ph": "X", "ts": start, "dur": dur, "name": "Source",
             "args": {"detail": path},
         }  # fmt: skip
 
@@ -120,12 +91,7 @@ def test_paths_are_normalized() -> None:
 
 def test_an_unmatched_begin_or_end_is_ignored() -> None:
     """A trace cut short leaves a ``b`` without an ``e``; the other headers are still read."""
-    common: dict[str, object] = {"pid": 7, "tid": 1, "cat": "Source", "id": 0, "name": "Source"}
-    events = [
-        {**common, "ph": "e", "ts": 1},
-        *pair("ok.h", 10, 20),
-        {**common, "ph": "b", "ts": 30, "args": {"detail": "cut.h"}},
-    ]
+    events = [pair("lost.h", 0, 1)[1], *pair("ok.h", 10, 20), pair("cut.h", 30, 40)[0]]
     assert [i.path for i in summarize(doc(*events)).includes] == ["ok.h"]
 
 
