@@ -15,6 +15,14 @@ def doc(*events: object) -> dict[str, object]:
     return {"traceEvents": list(events), "beginningOfTime": 1}
 
 
+def complete(path: str, start: int, dur: int) -> dict[str, object]:
+    """A ``Source`` complete event, as older Clang versions write an include."""
+    return {
+        "pid": 1, "tid": 1, "ph": "X", "ts": start, "dur": dur, "name": "Source",
+        "args": {"detail": path},
+    }  # fmt: skip
+
+
 def test_nested_pairs_in_completion_order_give_inclusive_and_self_time() -> None:
     """The inner header is written before the outer one; the outer one holds it."""
     events = [*pair("/inc/inner.h", 20, 50), *pair("/inc/outer.h", 10, 100)]
@@ -55,13 +63,6 @@ def test_pairs_of_different_threads_do_not_mix() -> None:
 
 def test_x_events_are_read_as_the_older_form() -> None:
     """Older Clang versions wrote ``Source`` as complete events."""
-
-    def complete(path: str, start: int, dur: int) -> dict[str, object]:
-        return {
-            "pid": 1, "tid": 1, "ph": "X", "ts": start, "dur": dur, "name": "Source",
-            "args": {"detail": path},
-        }  # fmt: skip
-
     events = [complete("o.h", 10, 90), complete("i.h", 20, 30)]
     assert summarize(doc(*events)).includes == (
         Include(path="o.h", us=90, self_us=60, count=1),
@@ -166,6 +167,26 @@ def test_numbers_that_int_cannot_take_are_skipped(bad: Any) -> None:
     assert summary.frontend_us is None
     assert summary.backend_us == 4
     assert summary.phases == (Phase(name="Odd", us=7, count=0),)
+
+
+def test_booleans_negative_numbers_and_reversed_pairs_are_skipped() -> None:
+    events = [
+        *pair("ok.h", 50, 150),
+        complete("negative.h", 100, -20),
+        complete("boolean.h", 100, True),
+        *pair("reversed.h", 100, 80),
+        total("Frontend", -1),
+        total("Backend", True),
+        total("Negative", 7, -1),
+        total("Boolean", 6, True),
+    ]
+    summary = summarize(doc(*events))
+    assert summary.includes == (Include(path="ok.h", us=100, self_us=100, count=1),)
+    assert (summary.frontend_us, summary.backend_us) == (None, None)
+    assert summary.phases == (
+        Phase(name="Negative", us=7, count=0),
+        Phase(name="Boolean", us=6, count=0),
+    )
 
 
 def test_a_missing_total_is_none() -> None:

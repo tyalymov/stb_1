@@ -129,8 +129,8 @@ def _phases(totals: dict[str, Phase]) -> tuple[Phase, ...]:
 
 
 def _finite(value: object) -> TypeGuard[int | float]:
-    """Whether ``value`` is a number that ``int()`` can take; ``Infinity`` and ``1e999`` are not."""
-    return isinstance(value, int | float) and math.isfinite(value)
+    """``Infinity``, ``1e999`` and ``true`` are not numbers to count with."""
+    return not isinstance(value, bool) and isinstance(value, int | float) and math.isfinite(value)
 
 
 def _total(name: str, fields: dict[str, object]) -> Phase | None:
@@ -140,9 +140,9 @@ def _total(name: str, fields: dict[str, object]) -> Phase | None:
     if isinstance(args, dict):
         fields_of_args: dict[str, object] = args  # pyright: ignore[reportUnknownVariableType]
         count = fields_of_args.get("count")
-    if not _finite(us):
+    if not _finite(us) or us < 0:
         return None
-    return Phase(name=name, us=int(us), count=int(count) if _finite(count) else 0)
+    return Phase(name=name, us=int(us), count=int(count) if _finite(count) and count >= 0 else 0)
 
 
 def _detail(fields: dict[str, object]) -> str | None:
@@ -159,24 +159,26 @@ def _read_source(
 ) -> None:
     """Add the interval of one ``Source`` event, or finish an open ``b``/``e`` pair."""
     ts = fields.get("ts")
-    if not _finite(ts):
-        return
     thread = (fields.get("pid"), fields.get("tid"))
-    if phase == "X":
-        dur, detail = fields.get("dur"), _detail(fields)
-        if _finite(dur) and _finite(ts + dur) and detail is not None and not detail.startswith("<"):
-            intervals.append(
-                _Interval(path=detail, start=int(ts), end=int(ts + dur), thread=thread)
-            )
-        return
     # Async events are matched per track; pairs from one thread may nest or follow each other.
     key = (*thread, fields.get("cat"), fields.get("id"))
+    # A list or an object cannot be part of a dictionary key.
+    if not _finite(ts) or any(isinstance(part, list | dict) for part in key):
+        return
+    if phase == "X":
+        dur, detail = fields.get("dur"), _detail(fields)
+        if _finite(dur) and dur >= 0 and detail is not None and not detail.startswith("<"):
+            start = int(ts)
+            intervals.append(
+                _Interval(path=detail, start=start, end=start + int(dur), thread=thread)
+            )
+        return
     if phase == "b":
         # A ``<...>`` detail is still pushed, so that its ``e`` does not pop a real header.
         open_pairs.setdefault(key, []).append((_detail(fields) or "<unknown>", int(ts)))
     elif phase == "e" and (stack := open_pairs.get(key)):
         path, start = stack.pop()
-        if not path.startswith("<"):
+        if not path.startswith("<") and int(ts) >= start:
             intervals.append(_Interval(path=path, start=start, end=int(ts), thread=thread))
 
 

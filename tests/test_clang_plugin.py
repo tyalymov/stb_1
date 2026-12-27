@@ -265,20 +265,47 @@ def test_all_phases_of_a_compile_are_stored(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "warnings", "extended"),
     [
-        '{"traceEvents": [{"name": "Total X", "ph": "X", "dur": 1e999, "args": {"count": 1}}]}',
-        '{"traceEvents": [{"name": "Source", "ph": "X", "ts": Infinity, "dur": 1}]}',
-        "[" * 100_000 + "]" * 100_000,
+        (
+            '{"traceEvents": [{"name": "Total X", "ph": "X", "dur": 1e999, "args": {"count": 1}}]}',
+            [],
+            [(A_CPP,), (B_CPP,)],
+        ),
+        (
+            '{"traceEvents": [{"name": "Source", "ph": "X", "ts": Infinity, "dur": 1}]}',
+            [],
+            [(A_CPP,), (B_CPP,)],
+        ),
+        ("[" * 100_000 + "]" * 100_000, ["trace of build:1 skipped"], [(B_CPP,)]),
     ],
     ids=["huge-total", "infinite-ts", "deep-nesting"],
 )
-def test_an_odd_trace_is_a_warning_for_that_trace_only(tmp_path: Path, text: str) -> None:
-    """A number or nesting that cannot be read does not fail the plugin or the other traces."""
+def test_an_odd_event_is_skipped_and_an_unreadable_trace_warns(
+    tmp_path: Path, text: str, warnings: list[str], extended: list[tuple[str]]
+) -> None:
     report = traced(tmp_path, {1: text, 2: two_traces()[2]})
     assert report.clang_status == "ok"
-    assert len(report.clang_warnings) <= 1
+    assert [normalize(w).split(": ")[0] for w in report.clang_warnings] == warnings
+    found = report.rows("SELECT n.key FROM ext x JOIN nodes n ON n.id = x.node_id ORDER BY n.key")
+    assert found == extended
     assert ("file:source:include/heavy.hpp", B_CPP) in report.discovered()
+
+
+def test_a_list_or_object_in_the_track_of_an_event_skips_only_that_event(tmp_path: Path) -> None:
+    fields: tuple[tuple[str, object], ...] = (("pid", []), ("tid", {}), ("cat", []), ("id", {}))
+    bad: list[dict[str, object]] = [
+        {**event, field: value} for field, value in fields for event in pair("bad.h", 20, 30)
+    ]
+    bad.append(
+        {"name": "Source", "ph": "X", "pid": [], "ts": 40, "dur": 5, "args": {"detail": "x.h"}}
+    )
+    report = traced(tmp_path, {1: trace(*bad, *pair(LIGHT, 0, 10)), 2: two_traces()[2]})
+    assert (report.clang_status, report.clang_warnings) == ("ok", ())
+    assert set(report.discovered()) == {
+        ("file:source:include/light.hpp", A_CPP),
+        ("file:source:include/heavy.hpp", B_CPP),
+    }
 
 
 def test_header_keys_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> None:
