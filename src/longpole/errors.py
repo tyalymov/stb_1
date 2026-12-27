@@ -1,6 +1,6 @@
 """Exceptions longpole raises on purpose.
 
-Every error a user can hit derives from :class:`LongpoleError`, with a message
+Every error a user can hit is a :class:`LongpoleError`, with a message
 that says what happened and what to do about it. ``main`` logs the message and
 exits with 1, whatever the class; the classes exist so callers can catch one
 kind of failure and let the rest through.
@@ -11,10 +11,6 @@ from __future__ import annotations
 
 class LongpoleError(Exception):
     """Base of every expected failure."""
-
-
-class UsageError(LongpoleError):
-    """The arguments parsed but make no sense together, e.g. an unknown ``--plugin``."""
 
 
 class SnippetFormatError(LongpoleError):
@@ -33,10 +29,6 @@ class StoreFormatError(LongpoleError):
     """The store is not laid out as ``docs/store-format.md`` describes, or cannot be read."""
 
 
-class UnknownReferenceError(LongpoleError):
-    """A reference to a stored build is missing or ambiguous."""
-
-
 class PluginError(LongpoleError):
     """A selection of plugins cannot be used, or a running plugin did what it may not.
 
@@ -47,14 +39,6 @@ class PluginError(LongpoleError):
 
     The context of a running plugin raises it too, for a write the report
     refuses.
-    """
-
-
-class ReportFormatError(LongpoleError):
-    """A report cannot be read as one this longpole writes.
-
-    Raised for a ``report.db`` that is missing, is not a SQLite file, or has no
-    ``meta`` row of the schema version this longpole writes.
     """
 
 

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from longpole.errors import StoreFormatError, UnknownReferenceError
+from longpole.errors import LongpoleError, StoreFormatError
 from longpole.model import Manifest, OperationKind, Tree
 from longpole.store import (
     Operation,
@@ -192,7 +192,7 @@ def test_a_build_id_is_a_reference(tmp_path: Path) -> None:
     for build in (first, second):
         assert store.find_build(build.id) == build
     message = f"no build matches {configure.id!r}"
-    with pytest.raises(UnknownReferenceError, match=re.escape(message)):
+    with pytest.raises(LongpoleError, match=re.escape(message)):
         store.find_build(configure.id)
 
 
@@ -201,14 +201,14 @@ def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
     _write(store, KEY_A, "build", START)
     later = _write(store, KEY_A, "build", START + 1000)
     assert store.find_build(operation_name(START + 1000)[:19]) == later, "a unique prefix"
-    with pytest.raises(UnknownReferenceError, match="no build matches 'zzz'"):
+    with pytest.raises(LongpoleError, match="no build matches 'zzz'"):
         store.find_build("zzz")
-    with pytest.raises(UnknownReferenceError, match=re.escape("the store has only 2 build(s)")):
+    with pytest.raises(LongpoleError, match=re.escape("the store has only 2 build(s)")):
         store.find_build("latest~2")
-    with pytest.raises(UnknownReferenceError, match="no build labelled 'nope'"):
+    with pytest.raises(LongpoleError, match="no build labelled 'nope'"):
         store.find_build("label:nope")
     prefix = operation_name(START)[:10]
-    with pytest.raises(UnknownReferenceError, match=f"{prefix!r} is ambiguous"):
+    with pytest.raises(LongpoleError, match=f"{prefix!r} is ambiguous"):
         store.find_build(prefix)
 
 
@@ -218,7 +218,7 @@ def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
     _write(store, KEY_A, "build", START)
     _write(store, KEY_B, "build", START)
     name = operation_name(START)
-    with pytest.raises(UnknownReferenceError) as caught:
+    with pytest.raises(LongpoleError) as caught:
         store.find_build(name)
     message = normalize(str(caught.value))
     assert f"{name!r} is ambiguous" in message

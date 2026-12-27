@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from longpole import __version__, database
-from longpole.errors import QueryError, ReportFormatError
+from longpole.errors import LongpoleError, QueryError
 
 LOOKUPS = {
     "session_kinds": ["configure", "build", "test", "install"],
@@ -164,7 +164,7 @@ def test_a_read_only_report_refuses_any_write(report: Path) -> None:
 
 def test_a_missing_report_is_refused(tmp_path: Path) -> None:
     """Opening read-only creates nothing."""
-    with pytest.raises(ReportFormatError, match=r"nothing\.db does not exist"):
+    with pytest.raises(LongpoleError, match=r"nothing\.db does not exist"):
         database.open_read_only(tmp_path / "nothing.db")
     assert not (tmp_path / "nothing.db").exists()
 
@@ -173,13 +173,13 @@ def test_a_file_that_is_no_report_is_refused(tmp_path: Path) -> None:
     """Text is not a SQLite file, and a SQLite file without ``meta`` is not a report."""
     text = tmp_path / "notes.db"
     text.write_text("not a database, just text that is long enough to fill a header\n" * 2)
-    with pytest.raises(ReportFormatError, match=r"notes\.db is not a longpole report"):
+    with pytest.raises(LongpoleError, match=r"notes\.db is not a longpole report"):
         database.open_read_only(text)
     other = tmp_path / "other.db"
     conn = database.create(other, build="b", key="k")
     conn.execute("DROP TABLE meta")
     conn.close()
-    with pytest.raises(ReportFormatError, match="no such table: meta"):
+    with pytest.raises(LongpoleError, match="no such table: meta"):
         database.open_read_only(other)
 
 
@@ -191,7 +191,7 @@ def test_another_schema_version_is_refused(tmp_path: Path) -> None:
     conn.execute("CREATE TABLE meta (schema_version INTEGER NOT NULL)")
     conn.execute("INSERT INTO meta VALUES (2)")
     conn.close()
-    with pytest.raises(ReportFormatError, match="schema version 2; this longpole reads version 1"):
+    with pytest.raises(LongpoleError, match="schema version 2; this longpole reads version 1"):
         database.open_read_only(path)
 
 

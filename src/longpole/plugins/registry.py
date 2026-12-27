@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from importlib.metadata import EntryPoint, entry_points
 
-from longpole.errors import PluginError, UsageError
+from longpole.errors import LongpoleError, PluginError
 from longpole.plugins.api import PLUGIN_API_VERSION, Plugin
 
 
@@ -47,7 +47,7 @@ def select(ids: Iterable[str]) -> tuple[Plugin, ...]:
         known.setdefault(ep.name, []).append(ep)
     chosen = sorted(set(ids))
     if unknown := [plugin_id for plugin_id in chosen if plugin_id not in known]:
-        raise UsageError(
+        raise LongpoleError(
             f"--plugin {', '.join(unknown)}: not an installed plugin; "
             f"installed: {', '.join(sorted(known)) or 'none'}"
         )

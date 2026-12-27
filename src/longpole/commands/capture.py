@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 
 from longpole.capture import record
-from longpole.errors import UsageError
+from longpole.errors import LongpoleError
 from longpole.store import Store
 
 log = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ def capture(
         module_protocol: Protocol of the CMake module that wrote the callback.
     """
     if module_protocol != MODULE_PROTOCOL:
-        raise UsageError(
+        raise LongpoleError(
             f"module protocol {module_protocol} in the callback, this longpole speaks "
             f"{MODULE_PROTOCOL}; nothing recorded: copy {MODULE} into the project "
             "and configure again"

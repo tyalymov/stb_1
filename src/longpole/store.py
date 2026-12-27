@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Final, get_args
 
 from longpole.cmake import snippets
-from longpole.errors import StoreFormatError, UnknownReferenceError
+from longpole.errors import LongpoleError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import STORE_FORMAT_VERSION, Manifest, OperationKind, Tree
 
@@ -325,19 +325,19 @@ class Store:
                 # The callback works, so the build never ran, or it was a plain ninja or
                 # make run that no hook has delivered yet.
                 message += "; it holds other operations, such as a configure or a test run"
-            raise UnknownReferenceError(message)
+            raise LongpoleError(message)
         latest = _LATEST_PATTERN.match(ref)
         if latest:
             back = int(latest.group(1) or 0)
             if back >= len(found):
-                raise UnknownReferenceError(f"{ref}: the store has only {len(found)} build(s)")
+                raise LongpoleError(f"{ref}: the store has only {len(found)} build(s)")
             return found[-1 - back]
         if ref.startswith("label:"):
             wanted = ref[len("label:") :]
             for op in reversed(found):
                 if wanted in self.manifest(op).labels:
                     return op
-            raise UnknownReferenceError(f"no build labelled {wanted!r}")
+            raise LongpoleError(f"no build labelled {wanted!r}")
         # A whole name wins over the longer names it is a prefix of, as ``x`` over ``x-2``; two
         # trees that share a store can still have builds of one name.
         matches = [op for op in found if ref in (op.id, op.path.name)] or [
@@ -346,8 +346,8 @@ class Store:
         if len(matches) == 1:
             return matches[0]
         if not matches:
-            raise UnknownReferenceError(f"no build matches {ref!r}")
-        raise UnknownReferenceError(f"{ref!r} is ambiguous: {', '.join(op.id for op in matches)}")
+            raise LongpoleError(f"no build matches {ref!r}")
+        raise LongpoleError(f"{ref!r} is ambiguous: {', '.join(op.id for op in matches)}")
 
     def pass_for(self, build: Operation) -> Pass:
         """The window for tests and installs opens at the build's start, not its end.

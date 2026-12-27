@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from longpole.errors import PluginError, UsageError
+from longpole.errors import LongpoleError, PluginError
 from longpole.plugins import registry
 from tests.support.plugins import install_plugin, plugin_source
 
@@ -49,9 +49,10 @@ def test_a_selected_plugin_loads_in_id_order(
 
 
 @pytest.mark.parametrize("plugin_id", ["acme.later", "cla*"])
-def test_an_id_that_is_not_an_installed_plugin_is_a_usage_error(plugin_id: str) -> None:
+def test_an_id_that_is_not_an_installed_plugin_is_refused(plugin_id: str) -> None:
     """The message names the id and lists what is installed; nothing is guessed or globbed."""
-    with pytest.raises(UsageError, match=rf"--plugin {re.escape(plugin_id)}: .*installed: clang"):
+    message = rf"--plugin {re.escape(plugin_id)}: .*installed: clang"
+    with pytest.raises(LongpoleError, match=message):
         _ids("clang", plugin_id)
 
 

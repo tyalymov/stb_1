@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Final, TypeAlias
 
 from longpole import __version__
-from longpole.errors import QueryError, ReportFormatError
+from longpole.errors import LongpoleError, QueryError
 
 SCHEMA_VERSION: Final = 1
 
@@ -98,17 +98,17 @@ def create(path: Path, *, build: str, key: str) -> Connection:
 
 def open_read_only(path: Path) -> Connection:
     if not path.is_file():
-        raise ReportFormatError(f"{path} does not exist")
+        raise LongpoleError(f"{path} does not exist")
     conn = _connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         row = conn.execute("SELECT schema_version FROM meta").fetchone()
     except sqlite3.Error as exc:
         conn.close()
-        raise ReportFormatError(f"{path} is not a longpole report: {exc}") from exc
+        raise LongpoleError(f"{path} is not a longpole report: {exc}") from exc
     if row is None or row[0] != SCHEMA_VERSION:
         conn.close()
         found = "no version" if row is None else f"version {row[0]}"
-        raise ReportFormatError(
+        raise LongpoleError(
             f"{path} has schema {found}; this longpole reads version {SCHEMA_VERSION}"
         )
     return conn
