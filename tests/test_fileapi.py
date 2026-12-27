@@ -7,14 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from longpole.cmake.fileapi import (
-    codemodel_paths,
-    read_graph,
-    read_reply,
-    reply_dir,
-    target_graph,
-    walk,
-)
+from longpole.cmake.fileapi import read_graph, read_reply, reply_dir, target_graph, walk
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots, RootedPath
@@ -130,21 +123,13 @@ def test_broken_reply_file_is_a_file_api_error(tmp_path: Path) -> None:
     loaded = read_reply(reply_dir(tmp_path))
     assert loaded is not None
     with pytest.raises(FileApiError) as caught:
-        target_graph(loaded, _roots(), source_dir="/src", build_dir="/build", labels={})
+        target_graph(loaded, _roots(), labels={})
     message = normalize(str(caught.value))
     assert f"File API codemodel in {loaded.reply_dir}: not JSON" in message
 
 
 def _src(path: str) -> RootedPath:
     return RootedPath(root="source", path=path)
-
-
-def test_the_codemodel_names_its_source_and_build_dirs(tmp_path: Path) -> None:
-    """Both come as CMake spelled them, source first."""
-    _write_reply(tmp_path)
-    reply = read_reply(reply_dir(tmp_path))
-    assert reply is not None
-    assert codemodel_paths(reply) == ("/src", "/build")
 
 
 def test_targets_come_with_paths_languages_labels_and_where_they_were_defined(
@@ -154,9 +139,7 @@ def test_targets_come_with_paths_languages_labels_and_where_they_were_defined(
     _write_reply(tmp_path)
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
-    graph, warnings = target_graph(
-        reply, _roots(), source_dir="/src", build_dir="/build", labels={"app": ("ui",)}
-    )
+    graph, warnings = target_graph(reply, _roots(), labels={"app": ("ui",)})
     assert warnings == ()
     lib, app = graph.nodes
     assert (app.id, app.name, app.type, app.labels) == ("app::@1", "app", "EXECUTABLE", ("ui",))
@@ -174,7 +157,7 @@ def test_a_link_fragment_becomes_an_edge_without_a_dependency(tmp_path: Path) ->
     _write_reply(tmp_path)
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
-    graph, _ = target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
+    graph, _ = target_graph(reply, _roots(), labels={})
     summary = [(e.kind, e.target, e.dependency, e.fragment) for e in graph.edges]
     assert summary == [
         ("links", "app::@1", "lib::@1", None),
@@ -193,7 +176,7 @@ def test_a_backtrace_runs_from_the_innermost_call_to_the_top_file(tmp_path: Path
     _write_reply(tmp_path)
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
-    graph, _ = target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
+    graph, _ = target_graph(reply, _roots(), labels={})
     lib, app = graph.nodes
     helpers = _src("cmake/helpers.cmake")
     assert lib.defined_at == (
@@ -214,14 +197,7 @@ def test_a_multi_config_codemodel_warns_when_no_configuration_is_named(
     _write_reply(tmp_path, configurations=("Debug", "Release"))
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
-    graph, warnings = target_graph(
-        reply,
-        _roots(),
-        source_dir="/src",
-        build_dir="/build",
-        labels={},
-        configuration=configuration,
-    )
+    graph, warnings = target_graph(reply, _roots(), labels={}, configuration=configuration)
     assert [node.name for node in graph.nodes] == ["lib", "app"]
     read_first = "2 configurations in the codemodel; read the first, 'Debug'"
     assert [normalize(w) for w in warnings] == ([read_first] if warned else [])
@@ -241,7 +217,7 @@ def test_a_reply_path_that_leaves_the_reply_directory_is_not_followed(
     with pytest.raises(FileApiError, match="leaves the reply directory"):
         reply = read_reply(reply_dir(tmp_path))
         assert reply is not None
-        target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
+        target_graph(reply, _roots(), labels={})
 
 
 def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path: Path) -> None:
@@ -253,7 +229,7 @@ def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path:
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
     with pytest.raises(FileApiError, match="'linkLibraries' in 'app' has neither id nor fragment"):
-        target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
+        target_graph(reply, _roots(), labels={})
 
 
 @pytest.mark.parametrize(
@@ -280,11 +256,8 @@ def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
     """On a real CMake: b links a, c links b, with the CMakeLists lines of the chain project."""
     reply = read_reply(reply_dir(built_chain.project.build_dir))
     assert reply is not None
-    source_dir, build_dir = codemodel_paths(reply)
-    roots = PathRoots.of(build_dir=build_dir, source_dir=source_dir)
-    graph, warnings = target_graph(
-        reply, roots, source_dir=source_dir, build_dir=build_dir, labels={}
-    )
+    roots = PathRoots.of(build_dir=reply.build_dir, source_dir=reply.source_dir)
+    graph, warnings = target_graph(reply, roots, labels={})
     assert warnings == ()
     by_name = {node.name: node for node in graph.nodes}
     defined = {
@@ -345,7 +318,7 @@ def test_shared_query_entries_at_the_top_of_the_index_are_read(tmp_path: Path) -
 
     reply = read_reply(reply_path)
     assert reply is not None
-    assert codemodel_paths(reply) == ("/src", "/build")
+    assert (reply.source_dir, reply.build_dir) == ("/src", "/build")
 
     index["reply"]["codemodel-v2"] = {"error": "no codemodel"}
     (reply_path / "index-2.json").write_text(json.dumps(index))
@@ -387,7 +360,7 @@ def test_interface_and_imported_targets_are_nodes_with_their_interface_edges(
 
     parsed = read_reply(reply)
     assert parsed is not None
-    graph, _ = target_graph(parsed, _roots(), source_dir="/src", build_dir="/build", labels={})
+    graph, _ = target_graph(parsed, _roots(), labels={})
     assert [(n.name, n.type, n.imported) for n in graph.nodes] == [
         ("lib", "STATIC_LIBRARY", False),
         ("app", "EXECUTABLE", False),
@@ -409,9 +382,8 @@ def test_real_interface_library_is_a_node_and_the_generator_looks_through_it(
     project.configure()
     reply = read_reply(reply_dir(project.build_dir))
     assert reply is not None
-    source_dir, build_dir = codemodel_paths(reply)
-    roots = PathRoots.of(build_dir=build_dir, source_dir=source_dir)
-    graph, _ = target_graph(reply, roots, source_dir=source_dir, build_dir=build_dir, labels={})
+    roots = PathRoots.of(build_dir=reply.build_dir, source_dir=reply.source_dir)
+    graph, _ = target_graph(reply, roots, labels={})
 
     by_id = {node.id: node for node in graph.nodes}
     assert {n.name: (n.type, n.imported) for n in graph.nodes} == {

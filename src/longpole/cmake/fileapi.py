@@ -31,6 +31,9 @@ class Reply:
     # Target files are relative to it.
     reply_dir: Path
     codemodel: Json
+    # Both are absolute, spelled as CMake was given them.
+    source_dir: str
+    build_dir: str
 
 
 def reply_dir(build_dir: Path) -> Path:
@@ -54,21 +57,16 @@ def read_reply(reply_dir: Path) -> Reply | None:
             return None
         if not inside_data_dir(codemodel_file):
             raise FieldError(f"codemodel path {codemodel_file!r} leaves the reply directory")
-        return Reply(reply_dir=reply_dir, codemodel=load_object(reply_dir / codemodel_file))
+        codemodel = load_object(reply_dir / codemodel_file)
+        paths = Fields(codemodel).object("paths")
+        return Reply(
+            reply_dir=reply_dir,
+            codemodel=codemodel,
+            source_dir=paths.string("source"),
+            build_dir=paths.string("build"),
+        )
     except (FieldError, OSError) as exc:
         raise FileApiError(f"File API reply in {reply_dir}: {exc}") from exc
-
-
-def codemodel_paths(reply: Reply) -> tuple[str, str]:
-    """The top source directory and the build directory the codemodel was made for.
-
-    Both are absolute, spelled as CMake was given them.
-    """
-    try:
-        paths = Fields(reply.codemodel).object("paths")
-        return paths.string("source"), paths.string("build")
-    except FieldError as exc:
-        raise FileApiError(f"File API codemodel in {reply.reply_dir}: {exc}") from exc
 
 
 _EDGES: tuple[tuple[EdgeKind, str], ...] = (
@@ -95,8 +93,6 @@ def target_graph(
     reply: Reply,
     roots: PathRoots,
     *,
-    source_dir: str,
-    build_dir: str,
     labels: Mapping[str, tuple[str, ...]],
     configuration: str | None = None,
 ) -> tuple[TargetGraph, tuple[str, ...]]:
@@ -111,10 +107,10 @@ def target_graph(
     generator's own build order. A link item that is not a target (``-lm``) is
     an edge with a ``fragment`` and no dependency.
 
-    Paths in a target file are relative to ``source_dir``, artifacts to
-    ``build_dir``. A multi-configuration generator describes every target once
-    per configuration; ``configuration`` is read, or else the first one with a
-    warning.
+    Paths in a target file are relative to the source directory, artifacts to
+    the build directory. A multi-configuration generator describes every target
+    once per configuration; ``configuration`` is read, or else the first one
+    with a warning.
     """
     warnings: list[str] = []
     nodes: list[Target] = []
@@ -138,7 +134,7 @@ def target_graph(
                 raise FieldError(f"target path {json_file!r} leaves the reply directory")
             target = Fields(load_object(reply.reply_dir / json_file))
             node, target_edges = _target(
-                target, roots, source_dir=source_dir, build_dir=build_dir, labels=labels
+                target, roots, source_dir=reply.source_dir, build_dir=reply.build_dir, labels=labels
             )
             nodes.append(node)
             edges.extend(target_edges)

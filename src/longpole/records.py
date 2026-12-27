@@ -48,8 +48,8 @@ def load(store: Store, build: Operation) -> Run:
             warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
     except StoreFormatError as exc:
         warnings.append(f"the build tree and the tests are unknown: {exc}")
-    reply, written = _reply(configure, warnings)
-    roots = _roots(tree, written)
+    reply = _reply(configure, warnings)
+    roots = _roots(tree, reply)
     sessions: list[Session] = []
     commands: list[Command] = []
     operations = (found.configure, found.build, found.test, found.install)
@@ -61,8 +61,8 @@ def load(store: Store, build: Operation) -> Run:
     built = {c.config for c in commands if c.session == "build"} - {None}
     config = built.pop() if len(built) == 1 else None
     targets = TargetGraph()
-    if configure is not None and reply is not None and written is not None:
-        targets = _targets(configure, reply, written, commands, config, roots, warnings)
+    if configure is not None and reply is not None:
+        targets = _targets(configure, reply, commands, config, roots, warnings)
     tests = _tests(found, tree, config, roots, warnings)
     capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
     for warning in (*capture_warnings, *warnings):
@@ -79,31 +79,26 @@ def load(store: Store, build: Operation) -> Run:
     )
 
 
-def _reply(
-    configure: Operation | None, warnings: list[str]
-) -> tuple[fileapi.Reply | None, tuple[str, str] | None]:
-    """The configure's File API reply and the source and build directories CMake gave it."""
+def _reply(configure: Operation | None, warnings: list[str]) -> fileapi.Reply | None:
     if configure is None:
-        return None, None
+        return None
     try:
         reply = fileapi.read_reply(configure.path / FILEAPI)
-        if reply is None:
-            warnings.append(f"{configure.id} has no File API reply: no targets")
-            return None, None
-        return reply, fileapi.codemodel_paths(reply)
     except FileApiError as exc:
         warnings.append(f"no targets: {exc}")
-        return None, None
+        return None
+    if reply is None:
+        warnings.append(f"{configure.id} has no File API reply: no targets")
+    return reply
 
 
-def _roots(tree: Tree | None, written: tuple[str, str] | None) -> PathRoots:
+def _roots(tree: Tree | None, reply: fileapi.Reply | None) -> PathRoots:
     """The roots as ``capture`` resolved them, and as the File API reply spells them."""
-    written_source, written_build = written or (None, None)
     return PathRoots.of(
         build_dir=tree.build_dir if tree is not None else None,
         source_dir=tree.source_dir if tree is not None else None,
-        build_spellings=[written_build],
-        source_spellings=[written_source],
+        build_spellings=[reply.build_dir if reply is not None else None],
+        source_spellings=[reply.source_dir if reply is not None else None],
     )
 
 
@@ -161,23 +156,14 @@ def _session(
 def _targets(
     configure: Operation,
     reply: fileapi.Reply,
-    written: tuple[str, str],
     commands: list[Command],
     config: str | None,
     roots: PathRoots,
     warnings: list[str],
 ) -> TargetGraph:
-    source_dir, build_dir = written
     labels = _labels(configure, commands, warnings)
     try:
-        graph, found = fileapi.target_graph(
-            reply,
-            roots,
-            source_dir=source_dir,
-            build_dir=build_dir,
-            labels=labels,
-            configuration=config,
-        )
+        graph, found = fileapi.target_graph(reply, roots, labels=labels, configuration=config)
     except FileApiError as exc:
         warnings.append(f"no targets: {exc}")
         return TargetGraph()
