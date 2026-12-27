@@ -241,13 +241,16 @@ def test_a_missing_report_is_refused(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_a_file_that_is_no_report_is_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A SQLite file without the meta table of a report."""
+    """Text is not a SQLite file, and a SQLite file without ``meta`` is not a report."""
+    text = tmp_path / "notes.db"
+    text.write_text("not a database, just text that is long enough to fill a header\n" * 2)
     other = tmp_path / "other.db"
     with closing(sqlite3.connect(other, isolation_level=None)) as conn:
         conn.execute("CREATE TABLE t (x)")
-    code, _, err = run(capsys, "query", str(other), "SELECT 1")
-    assert code == 1
-    assert "is not a longpole report" in normalize(err)
+    for path in (text, other):
+        code, _, err = run(capsys, "query", str(path), "SELECT 1")
+        assert code == 1
+        assert "is not a longpole report" in normalize(err)
 
 
 def test_another_schema_version_is_refused(

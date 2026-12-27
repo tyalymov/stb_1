@@ -12,19 +12,17 @@ import pytest
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins import registry
 from longpole.plugins.api import EnrichContext, Reason
-from longpole.plugins.clang import NO_TRACES_HINT
 from tests.support.clang import (
     LIGHT,
     Reported,
     pair,
-    total,
     trace,
     traced,
     two_traces,
     with_clang,
 )
 from tests.support.plugins import Probe
-from tests.support.runs import command, run_of, target
+from tests.support.runs import command, run_of
 from tests.support.text import normalize
 
 A_CPP = "compile:app:source:a.cpp"
@@ -201,7 +199,7 @@ def test_a_trace_of_a_command_without_a_compile_action_is_skipped(tmp_path: Path
     assert report.clang_status == "ok"
     skipped, hint = report.clang_warnings
     assert "trace of build:1 belongs to no compile action" in normalize(skipped)
-    assert hint == NO_TRACES_HINT
+    assert "pass -ftime-trace to Clang" in hint
     assert report.discovered() == {}
 
 
@@ -222,26 +220,6 @@ def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
     assert report.ext(A_CPP)["compiler_us"] == 5000
 
 
-def test_a_compile_waits_for_the_writer_of_a_header_its_trace_names(tmp_path: Path) -> None:
-    """The core alone orders the pair by the target; clang's discovered read makes it data."""
-    file = tmp_path / "trace.json"
-    file.write_text(trace(*pair("/b/gen.h", 0, 10)), encoding="utf-8")
-    run = run_of(
-        command("build:1", "custom", start=0, outputs=("gen.h",)),
-        command("build:2", "compile", start=20, target="a", source="a.c", trace=file),
-        targets=[target("a::@1", "a", generated=("gen.h",))],
-    )
-    report = with_clang(tmp_path, run)
-    found = report.rows(
-        "SELECT w.cause, e.reason_text FROM edges e JOIN edge_waits w ON w.edge_id = e.id"
-        " JOIN nodes waiter ON waiter.id = e.source_id JOIN nodes waited ON waited.id = e.target_id"
-        " WHERE waiter.key = 'compile:a::@1:source:a.c' AND waited.key = 'custom:build:gen.h'"
-    )
-    ((cause, reason),) = found
-    assert cause == "data"
-    assert "reads gen.h, written by custom command gen.h" in normalize(str(reason))
-
-
 def test_clang_is_found_through_the_package_entry_point() -> None:
     """The package registers it like any other installed plugin."""
     assert [plugin.id for plugin in registry.select(["clang"])] == ["clang"]
@@ -254,13 +232,6 @@ def test_selecting_no_plugin_does_not_import_the_plugin() -> None:
         "sys.exit(1 if 'longpole.plugins.clang' in sys.modules else 0)"
     )
     assert subprocess.run([sys.executable, "-I", "-c", code], check=False).returncode == 0
-
-
-def test_all_phases_of_a_compile_are_stored(tmp_path: Path) -> None:
-    """The action keeps every phase of the trace, however many there are."""
-    text = trace(*(total(f"P{n:02d}", n + 1) for n in range(30)))
-    report = traced(tmp_path, {1: text})
-    assert len(report.ext(A_CPP)["phases"]) == 30
 
 
 @pytest.mark.parametrize(

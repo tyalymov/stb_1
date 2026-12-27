@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import time
-from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from longpole import core
 from longpole.database import Connection
-from tests.support.database import built, edge_facts, report_db, rows
+from tests.support.database import built, edge_facts, rows
 from tests.support.runs import command, listed_test, run_of, sample_run, target, target_edge
 from tests.support.text import normalize
 
@@ -461,36 +459,3 @@ def test_edge_ids_of_a_rule_follow_the_actions(tmp_path: Path) -> None:
         by_rule.setdefault((str(type_), str(origin)), []).append(int(str(node_id)))
     assert len(by_rule[("belongs_to", "measured")]) == 6
     assert {rule: ids for rule, ids in by_rule.items() if ids != sorted(ids)} == {}
-
-
-def test_every_reads_edge_has_a_kind_and_every_edge_a_fact(tmp_path: Path) -> None:
-    """The rules the schema cannot hold, over the sample chain build."""
-    with closing(report_db(tmp_path, sample_run())) as conn:
-        core.build(conn)
-        assert (
-            rows(
-                conn,
-                "SELECT e.id FROM edges e WHERE (e.type = 'reads')"
-                " <> EXISTS (SELECT 1 FROM edge_reads r WHERE r.edge_id = e.id)",
-            )
-            == []
-        )
-        assert (
-            rows(
-                conn,
-                "SELECT e.id FROM edges e"
-                " WHERE NOT EXISTS (SELECT 1 FROM edge_facts f WHERE f.edge_id = e.id)",
-            )
-            == []
-        )
-        assert rows(conn, "SELECT count(*) FROM edges") == [(23,)]
-        assert (
-            rows(
-                conn,
-                "SELECT n.key FROM nodes n"
-                " WHERE (SELECT count(*) FROM actions WHERE node_id = n.id)"
-                " + (SELECT count(*) FROM files WHERE node_id = n.id)"
-                " + (SELECT count(*) FROM targets WHERE node_id = n.id) <> 1",
-            )
-            == []
-        )

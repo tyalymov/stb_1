@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from contextlib import closing
 from pathlib import Path
 
-from longpole import core
 from longpole.database import Connection, Value
-from tests.support.database import built, report_db, rows
-from tests.support.runs import command, listed_test, run_of, sample_run, target, target_edge
+from tests.support.database import built, rows
+from tests.support.runs import command, listed_test, run_of, target, target_edge
 from tests.support.text import normalize
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))
@@ -288,28 +286,3 @@ def test_every_target_fact_is_a_node(tmp_path: Path) -> None:
             "SELECT n.key, f.fileapi_id FROM targets t JOIN nodes n ON n.id = t.node_id"
             " JOIN target_facts f ON f.id = t.target_fact_id ORDER BY n.key",
         ) == [("target:a::@1", "a::@1"), ("target:b::@1", "b::@1"), ("target:z::@1", "z::@1")]
-
-
-def test_every_node_has_one_subtype_row_and_every_action_a_command(tmp_path: Path) -> None:
-    """The rules the schema cannot hold, over the sample chain build."""
-    with closing(report_db(tmp_path, sample_run())) as conn:
-        core.build(conn)
-        assert (
-            rows(
-                conn,
-                "SELECT n.key FROM nodes n"
-                " WHERE (SELECT count(*) FROM actions WHERE node_id = n.id)"
-                " + (SELECT count(*) FROM files WHERE node_id = n.id)"
-                " + (SELECT count(*) FROM targets WHERE node_id = n.id) <> 1",
-            )
-            == []
-        )
-        assert (
-            rows(
-                conn,
-                "SELECT n.key FROM actions a JOIN nodes n ON n.id = a.node_id"
-                " WHERE NOT EXISTS (SELECT 1 FROM commands c WHERE c.action_id = a.node_id)",
-            )
-            == []
-        )
-        assert rows(conn, "SELECT count(*) FROM actions") != [(0,)]

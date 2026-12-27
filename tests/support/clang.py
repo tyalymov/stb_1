@@ -14,7 +14,7 @@ from longpole.database import Value
 from longpole.paths import PathRoots
 from longpole.pipeline import write_report
 from longpole.plugins.api import Plugin
-from longpole.plugins.clang import ID, PLUGIN
+from longpole.plugins.clang import PLUGIN
 from longpole.run import Command, Run
 from tests.support.database import edge_facts, with_sessions
 from tests.support.runs import command, run_of
@@ -60,7 +60,8 @@ JOIN edge_reads r ON r.edge_id = e.id AND r.kind = 'discovered'
 JOIN nodes source ON source.id = e.source_id
 JOIN nodes target ON target.id = e.target_id
 LEFT JOIN plugins p ON p.id = e.plugin_id
-LEFT JOIN ext x ON x.edge_id = e.id AND x.plugin_id = (SELECT id FROM plugins WHERE name = ?)
+LEFT JOIN ext x ON x.edge_id = e.id
+    AND x.plugin_id = (SELECT id FROM plugins WHERE name = 'clang')
 """
 
 
@@ -70,15 +71,14 @@ class Reported:
 
     @property
     def clang_status(self) -> Value:
-        ((status,),) = self.rows("SELECT status FROM plugins WHERE name = ?", ID)
+        ((status,),) = self.rows("SELECT status FROM plugins WHERE name = 'clang'")
         return status
 
     @property
     def clang_warnings(self) -> tuple[str, ...]:
         found = self.rows(
             "SELECT w.text FROM warnings w JOIN plugins p ON p.id = w.plugin_id"
-            " WHERE p.name = ? ORDER BY w.id",
-            ID,
+            " WHERE p.name = 'clang' ORDER BY w.id"
         )
         return tuple(str(text) for (text,) in found)
 
@@ -90,7 +90,7 @@ class Reported:
         """The ``discovered`` reads, by the keys of (header file node, compile)."""
         with closing(database.open_read_only(self.path)) as conn:
             facts = edge_facts(conn)
-            found = database.read(conn, _DISCOVERED, (ID,)).rows
+            found = database.read(conn, _DISCOVERED).rows
         return {
             (str(header), str(compile_)): Read(
                 plugin=None if plugin is None else str(plugin),
@@ -106,9 +106,8 @@ class Reported:
         """The ``ext`` entry of ``clang`` on the node with this key; the node must have one."""
         (found,) = self.rows(
             "SELECT x.data FROM ext x JOIN nodes n ON n.id = x.node_id"
-            " JOIN plugins p ON p.id = x.plugin_id WHERE n.key = ? AND p.name = ?",
+            " JOIN plugins p ON p.id = x.plugin_id WHERE n.key = ? AND p.name = 'clang'",
             key,
-            ID,
         )
         return json.loads(str(found[0]))
 

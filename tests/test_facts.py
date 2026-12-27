@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from longpole import records
-from longpole.facts import UNKNOWN
 from longpole.model import HostLoad, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
 from longpole.run import Frame, Run, Source, TargetGraph
@@ -489,7 +488,7 @@ def test_a_target_type_of_a_newer_cmake_is_added_and_named_in_a_warning(tmp_path
         types = rows(conn, "SELECT description FROM target_types WHERE name = 'SWIFT_MODULE'")
         type_ = rows(conn, "SELECT type FROM target_facts")
         warnings = rows(conn, "SELECT source, text FROM warnings WHERE source = 'store'")
-    assert types == [(UNKNOWN,)]
+    assert types == [("not known to this longpole",)]
     assert type_ == [("SWIFT_MODULE",)]
     [(source, text)] = warnings
     assert source == "store"

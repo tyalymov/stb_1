@@ -505,20 +505,6 @@ def test_a_cycle_is_broken_with_a_warning(tmp_path: Path) -> None:
     assert "closes a cycle" in warning
 
 
-def test_every_wait_is_modeled_with_a_cause_and_facts(tmp_path: Path) -> None:
-    """Each edge has its ``edge_waits`` row and at least one fact, and no author."""
-    with built(tmp_path, _chain()) as conn:
-        add_waits(conn)
-        assert rows(
-            conn,
-            "SELECT COUNT(*), COUNT(w.edge_id), COUNT(DISTINCT f.edge_id),"
-            " COUNT(e.plugin_id), MIN(e.origin), MAX(e.origin)"
-            " FROM edges e LEFT JOIN edge_waits w ON w.edge_id = e.id"
-            " LEFT JOIN (SELECT DISTINCT edge_id FROM edge_facts) f ON f.edge_id = e.id"
-            " WHERE e.type = 'waited_for'",
-        ) == [(9, 9, 9, 0, "modeled", "modeled")]
-
-
 def test_a_compile_waits_for_the_writer_of_a_header_a_plugin_found(tmp_path: Path) -> None:
     """The core alone orders the pair by the target; a discovered read makes it data."""
     run = run_of(

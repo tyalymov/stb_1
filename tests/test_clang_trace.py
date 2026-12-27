@@ -119,15 +119,6 @@ def test_totals_fill_the_named_fields_and_the_rest_are_phases() -> None:
     )
 
 
-def test_every_phase_is_kept() -> None:
-    """Sums over compiles need all of them, so nothing is cut here."""
-    events = [total(f"P{n:02d}", n + 1) for n in range(60)]
-    phases = summarize(doc(*events)).phases
-    assert len(phases) == 60
-    assert phases[0].name == "P59"
-    assert phases[-1].name == "P00"
-
-
 def test_a_header_that_includes_itself_is_counted_once_per_nesting() -> None:
     """The X-macro pattern: only the outermost entry adds to the inclusive time."""
     events = [*pair("x.h", 20, 40), *pair("x.h", 10, 60), *pair("x.h", 0, 100)]

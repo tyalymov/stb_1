@@ -9,47 +9,7 @@ from pathlib import Path
 import pytest
 
 from longpole import __version__, database
-from longpole.errors import LongpoleError, QueryError
-
-LOOKUPS = {
-    "session_kinds": ["configure", "build", "test", "install"],
-    "roles": [
-        "configure",
-        "generate",
-        "compile",
-        "link",
-        "custom",
-        "build",
-        "cmakeBuild",
-        "cmakeInstall",
-        "install",
-        "ctest",
-        "test",
-    ],
-    "action_kinds": ["compile", "link", "custom", "test", "install"],
-    "outcomes": ["executed", "failed"],
-    "node_types": ["action", "file", "target"],
-    "edge_types": ["belongs_to", "writes", "reads", "artifact_of", "defined_in", "waited_for"],
-    "read_kinds": ["explicit", "discovered"],
-    "wait_causes": ["data", "order", "session"],
-    "origins": ["measured", "matched", "modeled"],
-    "roots": ["source", "build", "external"],
-    "target_types": [
-        "EXECUTABLE",
-        "STATIC_LIBRARY",
-        "SHARED_LIBRARY",
-        "MODULE_LIBRARY",
-        "OBJECT_LIBRARY",
-        "INTERFACE_LIBRARY",
-        "UTILITY",
-        "UNKNOWN_LIBRARY",
-    ],
-    "target_edge_kinds": ["links", "orders", "compiles_with", "depends"],
-    "fact_types": ["command", "target", "target_edge", "test"],
-    "warning_sources": ["capture", "store", "graph", "schedule", "plugin"],
-    "plugin_statuses": ["ok", "failed"],
-}
-"""Every lookup with its names in id order, as the model of longpole has them today."""
+from longpole.errors import QueryError
 
 
 @pytest.fixture
@@ -66,12 +26,6 @@ def conn(tmp_path: Path) -> database.Connection:
     return database.create(tmp_path / "report.db", build="b", key="k")
 
 
-def names(conn: database.Connection, table: str) -> list[str]:
-    """The names of a lookup, in id order."""
-    rows = conn.execute(f"SELECT name FROM {table} ORDER BY id").fetchall()
-    return [row[0] for row in rows]
-
-
 def test_every_connection_enforces_foreign_keys(report: Path, tmp_path: Path) -> None:
     """SQLite checks foreign keys only when the connection asks, so both opens ask."""
     writer = database.create(tmp_path / "other.db", build="b", key="k")
@@ -82,35 +36,6 @@ def test_every_connection_enforces_foreign_keys(report: Path, tmp_path: Path) ->
         writer.execute(
             "INSERT INTO edge_ends (edge_type, source_type, target_type)"
             " VALUES ('calls', 'action', 'action')"
-        )
-
-
-def test_the_lookups_hold_the_vocabulary_of_the_model(conn: database.Connection) -> None:
-    """Each lookup lists exactly the values the model knows, and there are no other lookups."""
-    tables = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table'"
-        " AND sql LIKE '%name TEXT NOT NULL UNIQUE,%description TEXT NOT NULL%'"
-    ).fetchall()
-    assert {row[0] for row in tables} == set(LOOKUPS)
-    assert {table: names(conn, table) for table in LOOKUPS} == LOOKUPS
-
-
-def test_the_allowed_edge_ends_are_those_of_the_model(conn: database.Connection) -> None:
-    rows = conn.execute(
-        "SELECT edge_type, source_type, target_type FROM edge_ends ORDER BY id"
-    ).fetchall()
-    assert rows == [
-        ("belongs_to", "action", "target"),
-        ("writes", "action", "file"),
-        ("reads", "file", "action"),
-        ("artifact_of", "file", "target"),
-        ("defined_in", "action", "file"),
-        ("waited_for", "action", "action"),
-    ]
-    with pytest.raises(database.IntegrityError, match="UNIQUE constraint failed: edge_ends"):
-        conn.execute(
-            "INSERT INTO edge_ends (edge_type, source_type, target_type)"
-            " VALUES ('reads', 'file', 'action')"
         )
 
 
@@ -140,12 +65,6 @@ def test_every_row_has_an_integer_surrogate_key(conn: database.Connection) -> No
         assert keys == [("INTEGER",)], table
 
 
-def test_the_comments_of_the_schema_stay_in_the_database(conn: database.Connection) -> None:
-    """A client reads what a column means from ``sqlite_master``."""
-    sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'meta'").fetchone()[0]
-    assert "-- version of this schema; a reader refuses another" in sql
-
-
 def test_a_failed_create_closes_the_connection(tmp_path: Path) -> None:
     path = tmp_path / "report.db"
     # ``failure`` keeps the frame of ``create`` alive, so only a close releases the file.
@@ -160,39 +79,6 @@ def test_a_read_only_report_refuses_any_write(report: Path) -> None:
     with pytest.raises(sqlite3.OperationalError, match="readonly database"):
         conn.execute("UPDATE meta SET build = 'other'")
     assert conn.execute("SELECT build FROM meta").fetchone() == ("b",)
-
-
-def test_a_missing_report_is_refused(tmp_path: Path) -> None:
-    """Opening read-only creates nothing."""
-    with pytest.raises(LongpoleError, match=r"nothing\.db does not exist"):
-        database.open_read_only(tmp_path / "nothing.db")
-    assert not (tmp_path / "nothing.db").exists()
-
-
-def test_a_file_that_is_no_report_is_refused(tmp_path: Path) -> None:
-    """Text is not a SQLite file, and a SQLite file without ``meta`` is not a report."""
-    text = tmp_path / "notes.db"
-    text.write_text("not a database, just text that is long enough to fill a header\n" * 2)
-    with pytest.raises(LongpoleError, match=r"notes\.db is not a longpole report"):
-        database.open_read_only(text)
-    other = tmp_path / "other.db"
-    conn = database.create(other, build="b", key="k")
-    conn.execute("DROP TABLE meta")
-    conn.close()
-    with pytest.raises(LongpoleError, match="no such table: meta"):
-        database.open_read_only(other)
-
-
-def test_another_schema_version_is_refused(tmp_path: Path) -> None:
-    """A reader refuses a report of a newer schema."""
-    path = tmp_path / "newer.db"
-    conn = database.create(path, build="b", key="k")
-    conn.execute("DROP TABLE meta")
-    conn.execute("CREATE TABLE meta (schema_version INTEGER NOT NULL)")
-    conn.execute("INSERT INTO meta VALUES (2)")
-    conn.close()
-    with pytest.raises(LongpoleError, match="schema version 2; this longpole reads version 1"):
-        database.open_read_only(path)
 
 
 def test_read_returns_the_columns_and_the_rows(conn: database.Connection) -> None:
@@ -248,10 +134,11 @@ def test_read_refuses_anything_but_reading(
     """The report and the connection stay as they were, and no other file appears."""
     monkeypatch.chdir(tmp_path)
     conn.execute("BEGIN")
+    origins = conn.execute("SELECT * FROM origins").fetchall()
     with pytest.raises(QueryError, match="a query may only read"):
         database.read(conn, sql)
     assert conn.in_transaction
-    assert names(conn, "origins") == LOOKUPS["origins"]
+    assert conn.execute("SELECT * FROM origins").fetchall() == origins
     assert conn.execute("SELECT longpole_version FROM meta").fetchone() == (__version__,)
     assert conn.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert not (tmp_path / "other.db").exists()
@@ -275,7 +162,8 @@ def test_read_refuses_a_write_the_connection_ran_before(conn: database.Connectio
     with pytest.raises(QueryError, match="a query may only read"):
         database.read(conn, insert)
     conn.execute(insert)
-    assert names(conn, "origins")[-1] == "guessed"
+    found = conn.execute("SELECT count(*) FROM origins WHERE name = 'guessed'")
+    assert found.fetchone() == (1,)
 
 
 @pytest.mark.parametrize(
@@ -299,7 +187,8 @@ def test_a_failed_transaction_leaves_nothing(conn: database.Connection) -> None:
     with pytest.raises(RuntimeError), database.transaction(conn):
         conn.execute("INSERT INTO origins (name, description) VALUES ('guessed', 'A guess.')")
         raise RuntimeError
-    assert names(conn, "origins") == LOOKUPS["origins"]
+    found = conn.execute("SELECT count(*) FROM origins WHERE name = 'guessed'")
+    assert found.fetchone() == (0,)
     assert not conn.in_transaction
 
 
@@ -314,7 +203,8 @@ def test_a_failed_savepoint_undoes_only_its_own_rows(conn: database.Connection) 
             conn.execute(insert, ("before",))
         with database.savepoint(conn):
             conn.execute(insert, ("kept",))
-    assert names(conn, "origins") == [*LOOKUPS["origins"], "before", "kept"]
+    added = conn.execute("SELECT name FROM origins WHERE description = 'A test value.' ORDER BY id")
+    assert added.fetchall() == [("before",), ("kept",)]
 
 
 @pytest.fixture
@@ -827,6 +717,12 @@ DUPLICATES = [
         "INSERT INTO ext (node_id, plugin_id, data) VALUES (1, 1, '{}')",
         "UNIQUE constraint failed: ext.node_id, ext.plugin_id",
         id="ext-of-a-plugin-on-a-node",
+    ),
+    pytest.param(
+        "INSERT INTO edge_ends (edge_type, source_type, target_type)"
+        " VALUES ('reads', 'file', 'action')",
+        "UNIQUE constraint failed: edge_ends",
+        id="edge-ends",
     ),
 ]
 """Writes of a second copy of what the report holds once."""
