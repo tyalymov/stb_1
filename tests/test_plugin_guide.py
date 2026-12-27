@@ -1,8 +1,7 @@
 """The plugin guide says what the code does.
 
 The example in ``docs/plugins.md`` installs, runs through ``report``, and
-writes its ``ext`` and notes. Every message the guide quotes is the one
-longpole gives,.
+writes its ``ext`` and notes.
 """
 
 from __future__ import annotations
@@ -27,18 +26,34 @@ from tests.support.plugins import Probe, install_plugin
 from tests.support.runs import command, run_of, target
 from tests.support.text import normalize
 
-DOCS = Path(__file__).parent.parent / "docs"
-GUIDE = DOCS / "plugins.md"
+GUIDE = Path(__file__).parent.parent / "docs" / "plugins.md"
 SELECTION = "--plugin=acme.slow"
 
+BAD_PLUGIN = """
+from longpole.plugins.api import Reason
 
-def _quoted(message: str, page: Path = GUIDE) -> str:
-    """The message normalized, after checking that the page, the guide by default, quotes it.
 
-    The page is wrapped Markdown, so a quote may break over two lines of the file.
+class Bad:
+    id = "acme.bad"
+    version = "1.0"
+    api_version = 1
+
+    def enrich(self, ctx):
+        reason = Reason(text="main.c includes hdr.h", facts=())
+        ctx.add_edge("reads", 8, 2, origin="measured", reason=reason, kind="discovered")
+
+
+PLUGIN = Bad()
+"""
+
+
+def _quoted(message: str) -> str:
+    """The message normalized, after checking that the guide quotes it.
+
+    The guide is wrapped Markdown, so a quote may break over two lines of the file.
     """
     message = normalize(message)
-    assert message in normalize(page.read_text(encoding="utf-8")), f"{page.name} lacks: {message}"
+    assert message in normalize(GUIDE.read_text(encoding="utf-8")), f"{GUIDE.name} lacks: {message}"
     return message
 
 
@@ -102,6 +117,21 @@ def test_the_guides_example_writes_ext_and_a_note(
         "SELECT group_concat(n.key || ' ' || COALESCE(n.note, '-') || ' ' || x.data, '; ')"
         " FROM nodes n JOIN ext x ON x.node_id = n.id",
     ) == ('compile:a::@1:source:a.c over 20 ms {"ms": 30}; compile:a::@1:source:b.c - {"ms": 5}',)
+
+
+def test_a_failed_hook_is_logged_with_the_guides_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The empty reason is refused before the guide's node ids are looked up."""
+    install_plugin(tmp_path / "site", monkeypatch, plugin_id="acme.bad", source=BAD_PLUGIN)
+    store = _store(tmp_path)
+    path = tmp_path / "report.db"
+    assert main(["report", str(store.root), "--plugin=acme.bad", "--output", str(path)]) == 1
+    line = _quoted(
+        "ERROR: acme.bad failed: PluginError: plugin acme.bad: "
+        "add_edge('reads', 8, 2) was refused: its reason is a Reason with at least one fact"
+    )
+    assert line in normalize(capsys.readouterr().err)
 
 
 def test_a_wait_from_a_plugin_is_refused_with_the_guides_message(tmp_path: Path) -> None:

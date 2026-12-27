@@ -251,8 +251,8 @@ headers each compile read, from Clang's `-ftime-trace`.
 core runs. longpole runs the `enrich` hook of each selected plugin. A plugin
 that is not installed or cannot be loaded stops the command with exit code 1
 and leaves an existing `report.db` as it was. When a hook fails,
-the report is still written without what the plugin added, and its row in the
-`plugins` table says why
+the report is still written without what the plugin added, its row in the
+`plugins` table says why, and the command exits with 1
 ([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
 
 ```sh
