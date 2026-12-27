@@ -108,7 +108,6 @@ class InstrumentationQuery:
 class CapturedIndex:
     """One index file plus its snippets, as copied aside by the callback stub."""
 
-    directory: Path
     index: Json
     snippets: tuple[Json, ...]  # in the order the index lists them
     argv: tuple[str, ...]  # what CMake passed to the callback, the index path last
@@ -266,9 +265,7 @@ class CMakeProject:
                 json.loads((entry / "snippets" / Path(rel).name).read_text(encoding="utf-8"))
                 for rel in index.get("snippets", [])
             )
-            captures.append(
-                CapturedIndex(directory=entry, index=index, snippets=snippets, argv=tuple(argv))
-            )
+            captures.append(CapturedIndex(index=index, snippets=snippets, argv=tuple(argv)))
         return captures
 
     def _run(

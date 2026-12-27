@@ -135,12 +135,7 @@ class BuiltChain:
 
     project: CMakeProject
     version: tuple[int, int, int]
-    captures: tuple[CapturedIndex, ...]  # ``postGenerate``, then ``postCMakeBuild``
-
-    @property
-    def build_capture(self) -> CapturedIndex:
-        """The ``postCMakeBuild`` index, which carries the compile, link and custom steps."""
-        return next(capture for capture in self.captures if capture.hook == "postCMakeBuild")
+    build_capture: CapturedIndex  # of ``postCMakeBuild``
 
 
 _BUILT_CHAINS: dict[Path, BuiltChain] = {}
@@ -169,6 +164,8 @@ def built_chain(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) ->
         project.configure()
         project.build()
         _BUILT_CHAINS[cmake_binary] = BuiltChain(
-            project=project, version=version, captures=tuple(project.captured())
+            project=project,
+            version=version,
+            build_capture=next(c for c in project.captured() if c.hook == "postCMakeBuild"),
         )
     return _BUILT_CHAINS[cmake_binary]
