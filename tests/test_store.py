@@ -308,9 +308,14 @@ def test_a_pass_window_opens_at_its_build_and_closes_at_the_next(tmp_path: Path)
 
 
 def test_a_pass_skips_a_test_listing_and_may_lack_a_configure(tmp_path: Path) -> None:
-    """``ctest -N`` ran no test; a build whose configure was lost has none."""
+    """``ctest -N`` ran no test; a build whose configure was lost has none.
+
+    A run older than the one taken is not read, so a broken one does no harm.
+    """
     store = Store(tmp_path / "store")
     build = _write(store, KEY_A, "build", START + 1000)
+    older = _write(store, KEY_A, "test", START + 1500)
+    older.snippet_paths()[0].write_text("{", encoding="utf-8")
     test = _write(store, KEY_A, "test", START + 2000)
     _write(store, KEY_A, "test", START + 3000, show_only=True)
     found = store.pass_for(build)

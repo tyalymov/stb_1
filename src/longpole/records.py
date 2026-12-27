@@ -81,7 +81,7 @@ def load(store: Store, build: Operation | None) -> Run:
     targets = TargetGraph()
     if configure is not None and reply is not None and written is not None:
         targets = _targets(configure, reply, written, commands, config, roots, warnings)
-    tests = _tests(store, found, tree, config, roots, warnings)
+    tests = _tests(found, tree, config, roots, warnings)
     capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
     for warning in (*capture_warnings, *warnings):
         _LOG.warning("%s", warning)
@@ -257,7 +257,6 @@ def _labels(
 
 
 def _tests(
-    store: Store,
     found: Pass | None,
     tree: Tree | None,
     config: str | None,
@@ -266,7 +265,7 @@ def _tests(
 ) -> tuple[TestDefinition, ...]:
     if found is None or tree is None:
         return ()
-    for operation in _listings(store, found):
+    for operation in found.listings:
         try:
             listing = load_object(operation.path / CTEST)
             tests = ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
@@ -277,21 +276,3 @@ def _tests(
         if config is None or all(test.config in (None, config) for test in tests):
             return tests
     return ()
-
-
-def _listings(store: Store, found: Pass) -> list[Operation]:
-    """The operations of the key with a ``ctest.json``, the preferred one first.
-
-    The build's own listing comes first, then that of the newest earlier build of the key,
-    then the configure's. A plain ``ninja`` or ``make`` build arrives with a later hook and
-    has no listing of its own, and the configure's lacks the command of every test whose
-    program was not built yet (``docs/cmake-behaviors.md``, row 16).
-    """
-    build = found.build
-    builds = [op for op in store.operations(("build",)) if op.key == build.key]
-    earlier = builds[: builds.index(build)]
-    return [
-        operation
-        for operation in (build, *reversed(earlier), found.configure)
-        if operation is not None and (operation.path / CTEST).is_file()
-    ]

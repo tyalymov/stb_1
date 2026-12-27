@@ -154,6 +154,9 @@ class Pass:
     # The newest test run and install in the build's window, see :meth:`Store.pass_for`.
     test: Operation | None
     install: Operation | None
+    # Those with a test listing, the preferred one first: the build, the earlier builds of the
+    # key from the newest, then the configure (docs/cmake-behaviors.md, row 16).
+    listings: tuple[Operation, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -393,20 +396,24 @@ class Store:
         """
         configure = next(iter(self._operations_of(build.key, ("configure",))), None)
         mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)
-        window = _window(build, mine)
-        tests = [
-            op
-            for op in window
-            if op.kind == "test"
-            and not any(snippets.read_show_only(path) for path in op.snippet_paths())
-        ]
-        installs = [op for op in window if op.kind == "install"]
-        return Pass(
-            build=build,
-            configure=configure,
-            test=tests[-1] if tests else None,
-            install=installs[-1] if installs else None,
+        newest_first = _window(build, mine)[::-1]
+        test = next(
+            (
+                op
+                for op in newest_first
+                if op.kind == "test"
+                and not any(snippets.read_show_only(path) for path in op.snippet_paths())
+            ),
+            None,
         )
+        install = next((op for op in newest_first if op.kind == "install"), None)
+        builds = [
+            op for op in reversed(mine) if op.kind == "build" and _by_start(op) <= _by_start(build)
+        ]
+        listings = tuple(
+            op for op in (*builds, configure) if op is not None and (op.path / CTEST).is_file()
+        )
+        return Pass(build=build, configure=configure, test=test, install=install, listings=listings)
 
     def prune(self, older_than: timedelta) -> Pruned:
         """Delete every operation older than ``older_than``, key by key, oldest key first.

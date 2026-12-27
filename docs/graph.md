@@ -44,8 +44,9 @@ starts, because the snippet of a plain `ninja` build ends after the next
 command has started, and closes when the next build of the key starts. A `ctest -N` run lists tests and runs none,
 so it is passed over. Each operation becomes a session of the report.
 
-A snippet that cannot be read stops `report`, which names the file and
-writes no report. The store is then broken, and the operation has to be
+A snippet that `report` reads and cannot parse stops it: it names the file
+and writes no report. It does not read the test runs older than the one it
+takes. The store is then broken, and the operation has to be
 fixed or pruned. Other problems cost only the part they hold, and each
 gives a warning with source `store`:
 
