@@ -568,13 +568,15 @@ def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) 
                 "compile-trace/a.c-1.json",
                 "compile-trace/gone-1.json",
                 str(tmp_path / "outside.json"),
-                "../../../../../outside.json",
+                # From the operation's folder in the store this reaches outside.json.
+                "../../../../outside.json",
             ),
             strict=True,
         )
     ]
+    store = Store(tmp_path / "store")
     recording = record_index(
-        Store(tmp_path / "store"),
+        store,
         build_dir,
         IndexSpec(hook="postCTest", steps=(head, *traced, *steps[4:])),
     )
@@ -586,11 +588,13 @@ def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) 
     expected = (
         "compile-trace/gone-1.json: referenced but missing",
         f"{tmp_path / 'outside.json'}: not inside the data directory",
-        "../../../../../outside.json: not inside the data directory",
+        "../../../../outside.json: not inside the data directory",
     )
     assert len(recording.warnings) == len(expected)
     for warning, part in zip(recording.warnings, expected, strict=True):
         assert part in normalize(warning)
+    traces = [c.trace for c in records.load(store, build).commands if c.trace is not None]
+    assert traces == [build.path / "compile-trace" / "a.c-1.json"]
 
 
 def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:

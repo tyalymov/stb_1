@@ -16,11 +16,12 @@ import shutil
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Final
 
 from longpole import __version__
 from longpole.cmake import fileapi, tooling
+from longpole.cmake.snippets import inside_data_dir
 from longpole.errors import CMakeToolError, IndexFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import Manifest, Tree
@@ -315,7 +316,7 @@ def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
     found: list[Snippet] = []
     warnings: list[str] = []
     for name in index.snippets:
-        if not _inside_data_dir(name):
+        if not inside_data_dir(name):
             raise ValueError(f"snippet {name!r} is not inside the data directory")
         try:
             fields = Fields(load_object(index.data_dir / name))
@@ -412,12 +413,6 @@ def _store_operation(
     return written, notes
 
 
-def _inside_data_dir(path: str) -> bool:
-    """Whether a path from CMake's data stays under the data directory: relative, no ``..``."""
-    parts = PurePosixPath(path)
-    return not parts.is_absolute() and ".." not in parts.parts
-
-
 def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
     """Copy one file a snippet points at; the warning says why not.
 
@@ -425,7 +420,7 @@ def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
     path or one climbing out of it is not copied: the callback must not read
     from or write to places the data directory does not own.
     """
-    if not _inside_data_dir(path):
+    if not inside_data_dir(path):
         return f"{path}: not inside the data directory, not copied"
     source = source_data / path
     if not source.is_file():

@@ -190,7 +190,7 @@ def _session(
         name = command.extra.get("traceFile")
         if isinstance(name, str):
             trace = operation.path / name
-            if trace.is_file():
+            if snippets.inside_data_dir(name) and trace.is_file():
                 command = replace(command, trace=trace)
             else:
                 warnings.append(f"{command.id}: trace file {name} is not in {operation.id}")

@@ -145,7 +145,8 @@ CMake's data directory:
   `traceFile` against the operation's folder.
 
 A referenced file that is missing, absolute or climbs out with `..` is not
-copied and leaves a warning in the manifest. The index itself is not stored:
+copied and leaves a warning in the manifest. A reader does not follow an
+absolute name or one with `..` either. The index itself is not stored:
 the manifest keeps its hook and its `staticSystemInformation`.
 
 Neither the callback nor the readers validate against the vendored schema. A

@@ -10,7 +10,7 @@ without parsing it whole.
 from __future__ import annotations
 
 import shlex
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from longpole.errors import SnippetFormatError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
@@ -44,6 +44,12 @@ Every other snippet field goes to ``Command.extra``. ``cmakeContent`` and
 ``traceFile`` must stay there: :mod:`longpole.records` reads them from ``extra``
 to find the target labels and the command's trace.
 """
+
+
+def inside_data_dir(path: str) -> bool:
+    """Whether a path from CMake's data stays under the data directory: relative, no ``..``."""
+    parts = PurePosixPath(path)
+    return not parts.is_absolute() and ".." not in parts.parts
 
 
 def read_show_only(path: Path) -> bool:
