@@ -223,7 +223,7 @@ value of one enumeration. These are the values of schema version 1:
 | `roots` | source, build, external | `paths.root`, `root_spellings.root` |
 | `target_types` | EXECUTABLE, STATIC_LIBRARY, SHARED_LIBRARY, MODULE_LIBRARY, OBJECT_LIBRARY, INTERFACE_LIBRARY, UTILITY, UNKNOWN_LIBRARY | `target_facts.type` |
 | `target_edge_kinds` | links, orders, compiles_with, depends | `target_edges.kind` |
-| `fact_types` | command, target, target_edge, test, session | `edge_facts.fact_type` |
+| `fact_types` | command, target, target_edge, test | `edge_facts.fact_type` |
 | `warning_sources` | capture, store, graph, schedule, plugin | `warnings.source` |
 | `plugin_statuses` | ok, failed | `plugins.status` |
 

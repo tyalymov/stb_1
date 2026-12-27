@@ -222,7 +222,6 @@ def test_every_kind_of_fact_pointer_leads_to_its_row(conn: Connection) -> None:
     ctx = _context(conn)
     (target_edge,) = rows(conn, "SELECT id FROM target_edges")
     facts = (
-        "session:build",
         "test:u",
         f"target_edge:{target_edge[0]}",
         "target:b::@1",
@@ -238,9 +237,8 @@ def test_every_kind_of_fact_pointer_leads_to_its_row(conn: Connection) -> None:
     )
     assert rows(
         conn,
-        "SELECT ef.fact_type, COALESCE(s.kind, t.name, CAST(te.id AS TEXT), tf.fileapi_id,"
-        " c.key) FROM edge_facts ef LEFT JOIN sessions s ON s.id = ef.session_id"
-        " LEFT JOIN tests t ON t.id = ef.test_id"
+        "SELECT ef.fact_type, COALESCE(t.name, CAST(te.id AS TEXT), tf.fileapi_id,"
+        " c.key) FROM edge_facts ef LEFT JOIN tests t ON t.id = ef.test_id"
         " LEFT JOIN target_edges te ON te.id = ef.target_edge_id"
         " LEFT JOIN target_facts tf ON tf.id = ef.target_fact_id"
         f" LEFT JOIN commands c ON c.id = ef.command_id WHERE ef.edge_id = {edge}"
@@ -357,7 +355,7 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
     (
         "a pointer of no kind",
         _edge("belongs_to", COMPILE, "target:b::@1", facts=("file:a.c",)),
-        "fact 'file:a.c' is not <command|target|target_edge|test|session>:<value>",
+        "fact 'file:a.c' is not <command|target|target_edge|test>:<value>",
     ),
     (
         "an end that is no node",

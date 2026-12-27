@@ -131,8 +131,8 @@ recorded. The calls:
 | `set_node_ext(node, data)`, `set_edge_ext(edge, data)` | Replace this plugin's entry in the `ext` of a node or an edge ([ext](#ext)). |
 
 A fact of a reason points at one row of the facts: `command:<key>`,
-`target:<File API id>`, `target_edge:<target_edges.id>`, `test:<name>` (a
-name only one test has) or `session:<kind>`.
+`target:<File API id>`, `target_edge:<target_edges.id>` or `test:<name>` (a
+name only one test has).
 
 The context records the plugin as the author of each node and edge it makes.
 A plugin cannot change what the core recorded, write the `ext` entry of

@@ -243,8 +243,8 @@ The reason of an edge makes it checkable:
 
 - `reason_text` is one sentence for a person.
 - `edge_facts` points at the facts that make the edge true, at least one:
-  rows of `commands`, `target_facts`, `target_edges`, `tests` or
-  `sessions`, in order.
+  rows of `commands`, `target_facts`, `target_edges` or `tests`, in
+  order.
 - `reason_backtrace_id` points at the backtrace of the fact, such as a
   target edge or an `add_test` call, so a client can print
   `CMakeLists.txt:49 target_link_libraries`. It is `NULL` when the fact

@@ -9,7 +9,6 @@ WITH fact (edge_id, position, text) AS (
            WHEN 'target_edge' THEN 'target_edge:' || dependent.name || ' ' || te.kind || ' '
                                    || COALESCE(dependency.name, te.fragment)
            WHEN 'test' THEN 'test:' || t.name
-           WHEN 'session' THEN 'session:' || s.kind
          END
   FROM edge_facts f
   LEFT JOIN commands c ON c.id = f.command_id
@@ -17,8 +16,7 @@ WITH fact (edge_id, position, text) AS (
   LEFT JOIN target_edges te ON te.id = f.target_edge_id
   LEFT JOIN target_facts dependent ON dependent.id = te.target_fact_id
   LEFT JOIN target_facts dependency ON dependency.id = te.dependency_fact_id
-  LEFT JOIN tests t ON t.id = f.test_id
-  LEFT JOIN sessions s ON s.id = f.session_id)
+  LEFT JOIN tests t ON t.id = f.test_id)
 SELECT e.type, source.key AS source, target.key AS target, e.origin, r.kind AS read_kind,
        w.cause, e.reason_text AS reason,
        (SELECT group_concat(fact.text, '; ' ORDER BY fact.position)

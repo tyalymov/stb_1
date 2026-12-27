@@ -34,13 +34,13 @@ _FACTS = """
 SELECT ef.edge_id, ef.fact_type || ':' || COALESCE(
     c.key, tf.fileapi_id,
     te.kind || ' ' || tt.fileapi_id || ' -> ' || td.fileapi_id,
-    t.name, s.kind)
+    t.name)
 FROM edge_facts ef LEFT JOIN commands c ON c.id = ef.command_id
 LEFT JOIN target_facts tf ON tf.id = ef.target_fact_id
 LEFT JOIN target_edges te ON te.id = ef.target_edge_id
 LEFT JOIN target_facts tt ON tt.id = te.target_fact_id
 LEFT JOIN target_facts td ON td.id = te.dependency_fact_id
-LEFT JOIN tests t ON t.id = ef.test_id LEFT JOIN sessions s ON s.id = ef.session_id
+LEFT JOIN tests t ON t.id = ef.test_id
 ORDER BY ef.edge_id, ef.position
 """
 
@@ -48,8 +48,8 @@ ORDER BY ef.edge_id, ef.position
 def edge_facts(conn: Connection) -> dict[int, tuple[str, ...]]:
     """The facts of each edge by edge id, in order, each as ``<type>:<what it points at>``.
 
-    A fact points at a command key, a File API id, a test name, a session kind,
-    or a target edge as ``<kind> <dependent> -> <dependency>``, as in
+    A fact points at a command key, a File API id, a test name, or a target
+    edge as ``<kind> <dependent> -> <dependency>``, as in
     ``target_edge:links c::@1 -> b::@1``.
     """
     found: dict[int, tuple[str, ...]] = {}

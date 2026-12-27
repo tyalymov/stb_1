@@ -75,7 +75,6 @@ FACT_TYPES: Final = {
         column="target_edge_id", table="target_edges", pointer="CAST(id AS TEXT)"
     ),
     "test": FactType(column="test_id", table="tests", pointer="name"),
-    "session": FactType(column="session_id", table="sessions", pointer="kind"),
 }
 """Every type of fact an edge can point at, by its name in ``fact_types``."""
 

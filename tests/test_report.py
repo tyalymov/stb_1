@@ -442,7 +442,7 @@ class Careful:
 
     def enrich(self, ctx):
         kept = ctx.file(RootedPath(root="build", path="acme.h"))
-        why = Reason(text="a guess", facts=("session:build",))
+        why = Reason(text="a guess", facts=("command:build:0",))
         try:
             ctx.add_edge("guessed", kept, kept, origin="matched", reason=why)
         except PluginError as exc:

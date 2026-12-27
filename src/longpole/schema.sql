@@ -306,8 +306,7 @@ INSERT INTO fact_types (name, description) VALUES
     ('command', 'A command CMake timed, a row of commands.'),
     ('target', 'A target from the File API reply, a row of target_facts.'),
     ('target_edge', 'A dependency between targets from the File API reply, a row of target_edges.'),
-    ('test', 'A test from the test listing, a row of tests.'),
-    ('session', 'A whole session, a row of sessions, for a wait that comes from the order of a session.');
+    ('test', 'A test from the test listing, a row of tests.');
 
 INSERT INTO warning_sources (name, description) VALUES
     ('capture', 'The callback, while it stored an operation: a file it could not copy or tests it could not list. The warning names the session.'),
@@ -660,13 +659,11 @@ CREATE TABLE edge_facts (
     target_fact_id INTEGER REFERENCES target_facts (id),
     target_edge_id INTEGER REFERENCES target_edges (id),
     test_id INTEGER REFERENCES tests (id),
-    session_id INTEGER REFERENCES sessions (id),
     UNIQUE (edge_id, position),
     CHECK ((fact_type = 'command') = (command_id IS NOT NULL)),
     CHECK ((fact_type = 'target') = (target_fact_id IS NOT NULL)),
     CHECK ((fact_type = 'target_edge') = (target_edge_id IS NOT NULL)),
-    CHECK ((fact_type = 'test') = (test_id IS NOT NULL)),
-    CHECK ((fact_type = 'session') = (session_id IS NOT NULL))
+    CHECK ((fact_type = 'test') = (test_id IS NOT NULL))
 );
 
 CREATE TABLE ext (

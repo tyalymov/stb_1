@@ -61,8 +61,8 @@ class Reason:
         text: One sentence for a person.
         facts: At least one pointer, each to one row of the facts:
             ``command:<commands.key>``, ``target:<target_facts.fileapi_id>``,
-            ``target_edge:<target_edges.id>``, ``test:<tests.name>`` (a name
-            only one test has) or ``session:<sessions.kind>``.
+            ``target_edge:<target_edges.id>`` or ``test:<tests.name>`` (a name
+            only one test has).
     """
 
     text: str

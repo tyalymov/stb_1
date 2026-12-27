@@ -45,7 +45,7 @@ LOOKUPS = {
         "UNKNOWN_LIBRARY",
     ],
     "target_edge_kinds": ["links", "orders", "compiles_with", "depends"],
-    "fact_types": ["command", "target", "target_edge", "test", "session"],
+    "fact_types": ["command", "target", "target_edge", "test"],
     "warning_sources": ["capture", "store", "graph", "schedule", "plugin"],
     "plugin_statuses": ["ok", "failed"],
 }
@@ -765,12 +765,6 @@ RULES = [
         " VALUES (2, 5, 'command', 1, 1)",
         "CHECK constraint failed: (fact_type = 'target') = (target_fact_id IS NOT NULL)",
         id="edge-fact-with-a-target-too",
-    ),
-    pytest.param(
-        "INSERT INTO edge_facts (edge_id, position, fact_type, test_id, session_id)"
-        " VALUES (2, 5, 'session', 1, 1)",
-        "CHECK constraint failed: (fact_type = 'test') = (test_id IS NOT NULL)",
-        id="edge-fact-with-a-test-too",
     ),
     pytest.param(
         "INSERT INTO ext (node_id, edge_id, plugin_id, data) VALUES (2, 1, 1, '{}')",
