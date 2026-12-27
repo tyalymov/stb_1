@@ -227,10 +227,8 @@ class EnrichContext:
             raise self._refused(call, f"ext data is not JSON: {exc}") from None
         with self._write(call):
             self._conn.execute(
-                f"DELETE FROM ext WHERE {column} = ? AND plugin_id = ?", (element, self._author)
-            )
-            self._conn.execute(
-                f"INSERT INTO ext ({column}, plugin_id, data) VALUES (?, ?, ?)",
+                f"INSERT INTO ext ({column}, plugin_id, data) VALUES (?, ?, ?)"
+                f" ON CONFLICT ({column}, plugin_id) DO UPDATE SET data = excluded.data",
                 (element, self._author, text),
             )
 
