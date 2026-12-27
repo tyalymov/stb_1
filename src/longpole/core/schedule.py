@@ -87,12 +87,6 @@ _Rule = Literal["file", "target", "session"]
 _CAUSES: Final[dict[_Rule, str]] = {"file": "data", "target": "order", "session": "session"}
 """The wait cause each rule gives, strongest rule first."""
 
-_PHRASE: Final = {
-    "links": "links",
-    "orders": "is ordered after",
-    "compiles_with": "compiles with",
-}
-
 _Fact = tuple[str, int]
 """A fact as its type and the id of its row, such as ``("command", 4)``."""
 
@@ -605,7 +599,12 @@ def _reason(
     nearest = direct.get((first.dependent, first.dependency))
     name, end = names[first.dependent], names[last.dependency]
     if len(hops) == 1 and nearest is not None:
-        text = f"{name} {_PHRASE[nearest.kind]} {end}{nearest.where}"
+        phrase = {
+            "links": "links",
+            "orders": "is ordered after",
+            "compiles_with": "compiles with",
+        }[nearest.kind]
+        text = f"{name} {phrase} {end}{nearest.where}"
     else:
         text = f"CMake orders {name} after {end}"
         if len(hops) > 1:

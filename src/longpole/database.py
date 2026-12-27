@@ -41,32 +41,11 @@ from longpole.errors import LongpoleError, QueryError
 
 SCHEMA_VERSION: Final = 1
 
-_SCHEMA: Final = Path(__file__).with_name("schema.sql")
-
 Connection: TypeAlias = sqlite3.Connection
 
 IntegrityError: TypeAlias = sqlite3.IntegrityError
 
 Value: TypeAlias = int | float | str | bytes | None
-
-_READ_ACTIONS: Final = frozenset(
-    {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
-)
-"""What SQLite asks the authorizer about for a statement that only reads."""
-
-_SCHEMA_PRAGMAS: Final = frozenset(
-    {
-        "table_info",
-        "table_xinfo",
-        "table_list",
-        "index_list",
-        "index_info",
-        "index_xinfo",
-        "foreign_key_list",
-    }
-)
-"""Pragmas that describe the schema and never change anything, as in
-``SELECT * FROM pragma_table_info('meta')``."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -84,7 +63,8 @@ def create(path: Path, *, build: str, key: str) -> Connection:
     """
     conn = _connect(str(path), uri=False)
     try:
-        conn.executescript(f"BEGIN;\n{_SCHEMA.read_text(encoding='utf-8')}\nCOMMIT;")
+        schema = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+        conn.executescript(f"BEGIN;\n{schema}\nCOMMIT;")
         conn.execute(
             "INSERT INTO meta (id, schema_version, longpole_version, created_ms, build, key)"
             " VALUES (1, ?, ?, ?, ?, ?)",
@@ -154,9 +134,24 @@ def read(conn: Connection, sql: str, params: Sequence[Value] = ()) -> Result:
 
     def authorize(action: int, arg1: str | None, *_: str | None) -> int:
         nonlocal refused
-        allowed = action in _READ_ACTIONS or (
+        allowed = action in {
+            sqlite3.SQLITE_SELECT,
+            sqlite3.SQLITE_READ,
+            sqlite3.SQLITE_FUNCTION,
+            sqlite3.SQLITE_RECURSIVE,
+        } or (
+            action == sqlite3.SQLITE_PRAGMA
             # SQLite hands over the name of a PRAGMA statement as the query spells it.
-            action == sqlite3.SQLITE_PRAGMA and (arg1 or "").lower() in _SCHEMA_PRAGMAS
+            and (arg1 or "").lower()
+            in {
+                "table_info",
+                "table_xinfo",
+                "table_list",
+                "index_list",
+                "index_info",
+                "index_xinfo",
+                "foreign_key_list",
+            }
         )
         if allowed:
             return sqlite3.SQLITE_OK

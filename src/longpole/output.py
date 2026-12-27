@@ -38,7 +38,10 @@ def rows(found: Result, output_format: RowsFormat) -> None:
                 "JSON output needs distinct column names; give the columns distinct aliases with AS"
             )
         objects = [
-            {column: _plain(value) for column, value in zip(found.columns, row, strict=True)}
+            {
+                column: value.hex() if isinstance(value, bytes) else value
+                for column, value in zip(found.columns, row, strict=True)
+            }
             for row in found.rows
         ]
         try:
@@ -64,11 +67,6 @@ def rows(found: Result, output_format: RowsFormat) -> None:
             cells.pop()
         padded = [cell.ljust(width) for cell, width in zip(cells[:-1], widths, strict=False)]
         sys.stdout.write("  ".join([*padded, *cells[-1:]]) + "\n")
-
-
-def _plain(value: Value) -> object:
-    """A value as JSON can hold it: a blob as hex, anything else unchanged."""
-    return value.hex() if isinstance(value, bytes) else value
 
 
 def _cell(value: Value) -> str:

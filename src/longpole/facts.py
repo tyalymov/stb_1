@@ -34,43 +34,12 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from typing import Final
 
 from longpole import database
 from longpole.database import Connection, Value
 from longpole.model import SystemInfo
 from longpole.paths import RootedPath
 from longpole.run import Backtrace, Command, Run
-
-UNKNOWN: Final = "not known to this longpole"
-"""The description of a lookup value the writer had to add."""
-
-_TABLES: Final = (
-    "root_spellings",
-    "paths",
-    "hosts",
-    "sessions",
-    "session_labels",
-    "backtraces",
-    "frames",
-    "target_facts",
-    "target_labels",
-    "target_sources",
-    "target_artifacts",
-    "target_edges",
-    "tests",
-    "test_args",
-    "test_properties",
-    "commands",
-    "command_outputs",
-    "command_metrics",
-    "command_host_load",
-    "command_extra",
-    "warnings",
-)
-"""The fact tables, each after the tables it refers to."""
-
-Row = dict[str, Value]
 
 
 def write_facts(conn: Connection, run: Run) -> None:
@@ -80,10 +49,16 @@ def write_facts(conn: Connection, run: Run) -> None:
         known = {name for (name,) in conn.execute("SELECT name FROM target_types")}
         for new in sorted({t.type for t in run.targets.nodes} - known):
             conn.execute(
-                "INSERT INTO target_types (name, description) VALUES (?, ?)", (new, UNKNOWN)
+                "INSERT INTO target_types (name, description) VALUES (?, ?)",
+                (new, "not known to this longpole"),
             )
-            warning = f"target type {new} is {UNKNOWN}; the report keeps it as written"
-            tables.add("warnings", source="store", session_id=None, text=warning)
+            tables.add(
+                "warnings",
+                source="store",
+                session_id=None,
+                text=f"target type {new} is not known to this longpole;"
+                " the report keeps it as written",
+            )
         tree = run.header.tree
         conn.execute(
             "UPDATE meta SET cmake_version = ?, generator = ?",
@@ -106,7 +81,30 @@ class _Tables:
     def __init__(self, run: Run) -> None:
         self.paths: dict[RootedPath, int] = {}
         self.hosts: dict[SystemInfo, int] = {}
-        self.rows: dict[str, list[Row]] = {table: [] for table in _TABLES}
+        # Each table comes after the tables it refers to: insert() writes them in this order.
+        self.rows: dict[str, list[dict[str, Value]]] = {
+            "root_spellings": [],
+            "paths": [],
+            "hosts": [],
+            "sessions": [],
+            "session_labels": [],
+            "backtraces": [],
+            "frames": [],
+            "target_facts": [],
+            "target_labels": [],
+            "target_sources": [],
+            "target_artifacts": [],
+            "target_edges": [],
+            "tests": [],
+            "test_args": [],
+            "test_properties": [],
+            "commands": [],
+            "command_outputs": [],
+            "command_metrics": [],
+            "command_host_load": [],
+            "command_extra": [],
+            "warnings": [],
+        }
         self._root_spellings(run)
         session_ids = self._sessions(run)
         self._targets(run)
@@ -313,7 +311,7 @@ class _Tables:
     def insert(self, conn: Connection) -> None:
         for table, rows in self.rows.items():
             if rows:
-                # The table names come from _TABLES, never from the run.
+                # Table and column names are written in this module, never taken from the run.
                 columns = list(rows[0])
                 conn.executemany(
                     f"INSERT INTO {table} ({', '.join(columns)})"

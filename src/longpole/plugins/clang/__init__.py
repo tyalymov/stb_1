@@ -109,20 +109,6 @@ from longpole.paths import Root, RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext, Reason
 from longpole.plugins.clang.trace import TraceSummary, summarize
 
-ID = "clang"
-
-NO_TRACES_HINT = (
-    "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) "
-    "with CMake 4.4 or newer; the CMake module already asks for compileTrace"
-)
-NO_HEADERS_HINT = (
-    "the traces report include time but hold no include events: "
-    "lower -ftime-trace-granularity (the default is 500 us)"
-)
-
-_Times = tuple[int, int, int]
-"""``us``, ``self_us`` and ``count`` of one header in one compile, as in the edge's ``ext``."""
-
 # Every command with its working directory made absolute on the machine of the build, through
 # the spelling of its root at position 0, the one with symlinks resolved; its compile action, if
 # it has one; and its source. A working directory whose root has no spelling stays relative.
@@ -161,7 +147,7 @@ class _Command:
 
 
 class Clang:
-    id = ID
+    id = "clang"
     version = __version__
     api_version = PLUGIN_API_VERSION
 
@@ -195,12 +181,18 @@ class Clang:
             any_headers = any_headers or bool(headers)
             any_include_time = any_include_time or bool(summary.headers_us)
         if not traced:
-            warnings.append(NO_TRACES_HINT)
+            warnings.append(
+                "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) "
+                "with CMake 4.4 or newer; the CMake module already asks for compileTrace"
+            )
         elif any_include_time and not any_headers:
             # Clang counts its predefines (``<command line>``) as Source time, so even a file
             # without includes reports a microsecond or two: the hint also fires for a project
             # in which no file includes anything.
-            warnings.append(NO_HEADERS_HINT)
+            warnings.append(
+                "the traces report include time but hold no include events: "
+                "lower -ftime-trace-granularity (the default is 500 us)"
+            )
         return tuple(warnings)
 
 
@@ -232,7 +224,7 @@ def _read_trace(
     action: _Compile,
     rooted: Callable[[str, str], RootedPath],
     warnings: list[str],
-) -> tuple[TraceSummary, dict[RootedPath, _Times]] | None:
+) -> tuple[TraceSummary, dict[RootedPath, tuple[int, int, int]]] | None:
     """Read and sum up the trace of a compile command; ``None`` if it cannot be used.
 
     Besides the summary, give the times of each header the compile read, its
@@ -257,7 +249,7 @@ def _read_trace(
         # a pruned file, bad JSON, another format, a number or nesting no one can read
         warnings.append(f"trace of {command.key} skipped: {exc}")
         return None
-    headers: dict[RootedPath, _Times] = {}
+    headers: dict[RootedPath, tuple[int, int, int]] = {}
     for include in summary.includes:
         place = places.get(include.path)
         if place is None:
@@ -272,7 +264,7 @@ def _add_trace(
     action: _Compile,
     command: _Command,
     summary: TraceSummary,
-    headers: dict[RootedPath, _Times],
+    headers: dict[RootedPath, tuple[int, int, int]],
 ) -> None:
     """Write the compile's ``ext`` and a ``discovered`` read of each header it read.
 
