@@ -261,7 +261,7 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
     (
         "no facts",
         _edge("belongs_to", COMPILE, "target:b::@1", facts=()),
-        "its reason is a Reason with at least one fact",
+        "a reason has at least one fact",
     ),
     (
         "a command the report lacks",

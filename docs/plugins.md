@@ -178,7 +178,7 @@ Here the plugin `acme.bad` adds a `reads` edge from `hdr.h` to the compile of
 ```console
 $ longpole report build/.longpole --plugin acme.bad
 report.db
-ERROR: acme.bad failed: PluginError: plugin acme.bad: add_edge('reads', 8, 2) was refused: its reason is a Reason with at least one fact
+ERROR: acme.bad failed: PluginError: plugin acme.bad: add_edge('reads', 8, 2) was refused: a reason has at least one fact
 ```
 
 The correct call names the compile command as its fact:

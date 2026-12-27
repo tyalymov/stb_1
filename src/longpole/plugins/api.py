@@ -130,7 +130,7 @@ class EnrichContext:
             if (type == "reads") != (kind is not None):
                 raise self._refused(call, "a reads edge has a kind, and no other edge has one")
             if not reason.facts:
-                raise self._refused(call, "its reason is a Reason with at least one fact")
+                raise self._refused(call, "a reason has at least one fact")
             ends = dict(
                 self._conn.execute(
                     "SELECT id, type FROM nodes WHERE id IN (?, ?)", (source, target)

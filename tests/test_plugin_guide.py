@@ -130,7 +130,7 @@ def test_a_failed_hook_is_logged_with_the_guides_line(
     assert main(["report", str(store.root), "--plugin=acme.bad", "--output", str(path)]) == 1
     line = _quoted(
         "ERROR: acme.bad failed: PluginError: plugin acme.bad: "
-        "add_edge('reads', 8, 2) was refused: its reason is a Reason with at least one fact"
+        "add_edge('reads', 8, 2) was refused: a reason has at least one fact"
     )
     assert line in normalize(capsys.readouterr().err)
 
