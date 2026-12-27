@@ -87,7 +87,7 @@ def _replace_in_strings(value: object, old: tuple[str, ...], new: str) -> object
     return value
 
 
-def ctest_show_only(ctest: Path, build_dir: Path, *, timeout: float = 30.0) -> str:
+def ctest_show_only(ctest: Path, build_dir: Path) -> str:
     """List a build tree's tests as ``ctest --show-only=json-v1`` prints them.
 
     The tree is not given to ``ctest`` itself: called from inside an
@@ -120,7 +120,7 @@ def ctest_show_only(ctest: Path, build_dir: Path, *, timeout: float = 30.0) -> s
                 target.mkdir(parents=True, exist_ok=True)
                 for name in wanted:
                     shutil.copy2(Path(directory) / name, target / name)
-        listing = _run(ctest, "--show-only=json-v1", "--test-dir", str(mirror), timeout=timeout)
+        listing = _run(ctest, "--show-only=json-v1", "--test-dir", str(mirror), timeout=30)
         # ctest may print the resolved spelling; the longer one first, since it can contain
         # the shorter (/private/var/x holds /var/x).
         spellings = tuple(sorted({str(mirror.resolve()), str(mirror)}, key=len, reverse=True))
