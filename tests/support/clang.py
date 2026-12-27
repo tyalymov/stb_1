@@ -32,7 +32,6 @@ def pair(path: str, start: int, end: int, *, tid: int = 1) -> list[dict[str, obj
 
 
 def total(name: str, us: int, count: int = 1) -> dict[str, object]:
-    """A ``Total <name>`` event."""
     return {
         "pid": 1, "tid": 9, "ph": "X", "ts": 0, "dur": us, "name": f"Total {name}",
         "args": {"count": count},
@@ -40,19 +39,18 @@ def total(name: str, us: int, count: int = 1) -> dict[str, object]:
 
 
 def trace(*events: object, compiler: int = 5000) -> str:
-    """The text of a trace file with these events and a compiler total."""
     return json.dumps({"traceEvents": [*events, total("ExecuteCompiler", compiler)]})
 
 
 @dataclass(frozen=True, kw_only=True)
 class Read:
-    """A ``discovered`` read in the report."""
-
     plugin: str | None
     origin: str
     reason: str
-    facts: tuple[str, ...]  # ``command:<key>``
-    ext: dict[str, Any] | None  # the ``ext`` entry of ``clang`` on it
+    # ``command:<key>``.
+    facts: tuple[str, ...]
+    # The ``ext`` entry of ``clang`` on it.
+    ext: dict[str, Any] | None
 
 
 _DISCOVERED = """
@@ -68,8 +66,6 @@ LEFT JOIN ext x ON x.edge_id = e.id AND x.plugin_id = (SELECT id FROM plugins WH
 
 @dataclass(frozen=True, kw_only=True)
 class Reported:
-    """A report written with ``clang``."""
-
     path: Path
 
     @property
@@ -87,7 +83,6 @@ class Reported:
         return tuple(str(text) for (text,) in found)
 
     def rows(self, sql: str, *params: Value) -> list[tuple[Value, ...]]:
-        """Every row a query on the report gives."""
         with closing(database.open_read_only(self.path)) as conn:
             return database.read(conn, sql, params).rows
 

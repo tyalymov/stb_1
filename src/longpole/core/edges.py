@@ -57,9 +57,11 @@ from longpole.database import Connection
 class FactType:
     """Where the facts of one type live, and how an edge and a plugin point at them."""
 
-    column: str  # the column of ``edge_facts`` that holds the id of the fact
+    # The column of ``edge_facts`` that holds the id of the fact.
+    column: str
     table: str
-    pointer: str  # what a plugin's pointer ``<type>:<value>`` gives of the row, as SQL
+    # What a plugin's pointer ``<type>:<value>`` gives of the row, as SQL.
+    pointer: str
 
 
 FACT_TYPES: Final = {
@@ -217,7 +219,6 @@ UNION
 SELECT fr.path_id FROM actions a JOIN tests t ON t.id = a.test_id
 JOIN frames fr ON fr.backtrace_id = t.defined_at_backtrace_id AND fr.position = 0
 """
-"""The paths that get a file node."""
 
 # Unlike action_outputs, each command that wrote the file is a row, since each is a fact.
 _WRITES: Final = """
@@ -342,10 +343,7 @@ ORDER BY p.root, p.path, n.id
 
 
 def add_edges(conn: Connection) -> None:
-    """Write the file nodes and the edges of the core, after the actions and targets.
-
-    It runs inside the caller's transaction.
-    """
+    """Runs inside the caller's transaction."""
     _add_edges(conn, _COMPILE_AND_LINK_TARGETS)
     _add_edges(conn, _NAMED_CUSTOM_TARGETS)
     _add_edges(conn, _GENERATED_CUSTOM_TARGETS)

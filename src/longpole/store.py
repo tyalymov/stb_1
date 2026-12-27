@@ -37,7 +37,6 @@ MANIFEST: Final = "manifest.json"
 """An operation's manifest, written last: a folder that has one is complete."""
 
 TREE: Final = "tree.json"
-"""A key's build tree, CMake version and generator."""
 
 CTEST: Final = "ctest.json"
 """The test listing ``ctest --show-only=json-v1`` gave, in a configure or a build."""
@@ -109,20 +108,19 @@ def operation_time(name: str) -> datetime:
 
 
 def _utc(seconds: str, millis: str) -> datetime:
-    """The UTC moment of a name's seconds part and its millisecond digits."""
     moment = datetime.strptime(seconds, _SECONDS).replace(tzinfo=UTC)
     return moment + timedelta(milliseconds=int(millis))
 
 
 @dataclass(frozen=True, kw_only=True)
 class Operation:
-    """One stored configure, build, test run or install."""
-
     key: str
     kind: OperationKind
-    name: str | None  # the UTC start of its head, None for the configure
+    # The UTC start of its head, None for the configure.
+    name: str | None
     path: Path
-    key_dir: Path  # a snippet's ``cmakeContent`` is relative to it
+    # A snippet's ``cmakeContent`` is relative to it.
+    key_dir: Path
 
     @property
     def id(self) -> str:
@@ -160,10 +158,10 @@ class Pass:
 
 @dataclass(frozen=True, kw_only=True)
 class Pruned:
-    """What a prune did."""
-
-    deleted: tuple[str, ...]  # keys and operations as store paths, by key, then by start
-    failed: tuple[str, ...]  # one line each: what could not be deleted, and why
+    # Keys and operations as store paths, by key, then by start.
+    deleted: tuple[str, ...]
+    # One line each: what could not be deleted, and why.
+    failed: tuple[str, ...]
 
 
 def _by_start(operation: Operation) -> tuple[datetime, str, int, str]:
@@ -217,12 +215,10 @@ def _write_json(path: Path, document: object) -> None:
 
 
 class Store:
-    """The store on disk: operations by configure key."""
-
     root: Path
 
     def __init__(self, root: Path) -> None:
-        """Open a store; nothing is created until the first write."""
+        """Nothing is created until the first write."""
         self.root = root
 
     def write_operation(

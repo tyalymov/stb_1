@@ -61,7 +61,6 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
-    """Read ``major.minor.patch`` from ``cmake --version``."""
     import subprocess
 
     output = subprocess.run([str(cmake), "--version"], capture_output=True, text=True, check=True)
@@ -79,7 +78,6 @@ def cmake_binary() -> Path:
 
 @pytest.fixture(scope="session")
 def cmake_version(cmake_binary: Path) -> tuple[int, int, int]:
-    """Version of :func:`cmake_binary` as a comparable tuple."""
     return cmake_version_of(cmake_binary)
 
 
@@ -91,11 +89,7 @@ def generator(request: pytest.FixtureRequest) -> str:
 
 
 def make_project(name: str, tmp_path: Path, cmake: Path, generator: str = "Ninja") -> CMakeProject:
-    """Build a :class:`CMakeProject` for one project inside a fresh temp directory.
-
-    The project sources are copied, so a test may edit them without touching
-    the checked-in files.
-    """
+    """Copies the sources, so a test may edit them without touching the checked-in files."""
     source = tmp_path / "source"
     shutil.copytree(PROJECTS / name, source, ignore=NOT_PROJECT_FILES)
     return CMakeProject(
@@ -131,11 +125,10 @@ def with_tests(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
 
 @dataclass(frozen=True, kw_only=True)
 class BuiltChain:
-    """The ``chain`` project configured and built once with a particular CMake."""
-
     project: CMakeProject
     version: tuple[int, int, int]
-    build_capture: CapturedIndex  # of ``postCMakeBuild``
+    # Of ``postCMakeBuild``.
+    build_capture: CapturedIndex
 
 
 _BUILT_CHAINS: dict[Path, BuiltChain] = {}

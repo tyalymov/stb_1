@@ -48,10 +48,8 @@ UNKNOWN: Final = "not known to this longpole"
 """The description of a lookup value the writer had to add."""
 
 _COLUMN_FIELDS: Final = ("stdout", "stderr")
-"""Snippet fields of ``extra`` that ``commands`` has a column for."""
 
 _DROPPED_FIELDS: Final = frozenset({"cmakeContent", "targetLabels", "traceFile"})
-"""Snippet fields of ``extra`` whose content the run holds elsewhere already."""
 
 _TABLES: Final = (
     "root_spellings",
@@ -80,15 +78,10 @@ _TABLES: Final = (
 """The fact tables, each after the tables it refers to."""
 
 Row = dict[str, Value]
-"""A row by column name."""
 
 
 def write_facts(conn: Connection, run: Run) -> None:
-    """Write the facts of the run into a report that :func:`database.create` just made.
-
-    Everything is written in one transaction, so a failure leaves the report as
-    it was. Every command must belong to a session of the run.
-    """
+    """Every command must belong to a session of the run."""
     tables = _Tables(run)
     with database.transaction(conn):
         known = {name for (name,) in conn.execute("SELECT name FROM target_types")}
@@ -120,7 +113,6 @@ class _Tables:
     """
 
     def __init__(self, run: Run) -> None:
-        """Build every row of the run."""
         self.paths: dict[RootedPath, int] = {}
         self.hosts: dict[SystemInfo, int] = {}
         self.rows: dict[str, list[Row]] = {table: [] for table in _TABLES}
@@ -135,7 +127,7 @@ class _Tables:
         self._interned()
 
     def add(self, table: str, **columns: Value) -> None:
-        """Add a row to ``table``; every row of a table names the same columns."""
+        """Every row of a table names the same columns."""
         self.rows[table].append(columns)
 
     def _root_spellings(self, run: Run) -> None:
@@ -156,7 +148,7 @@ class _Tables:
                     self.add("root_spellings", root=root, position=position, spelling=spelling)
 
     def _sessions(self, run: Run) -> dict[str, int]:
-        """Add the sessions, their labels and capture warnings; return their ids by kind."""
+        """Return the session ids by kind."""
         ids: dict[str, int] = {}
         for session_id, session in enumerate(run.sessions, start=1):
             ids[session.kind] = session_id
@@ -176,7 +168,6 @@ class _Tables:
         return ids
 
     def _targets(self, run: Run) -> None:
-        """Add the target facts with their lists, and the edges between them."""
         ids: dict[str, int] = {}
         for fact_id, target in enumerate(run.targets.nodes, start=1):
             ids[target.id] = fact_id
@@ -218,7 +209,6 @@ class _Tables:
             )
 
     def _tests(self, run: Run) -> None:
-        """Add the tests of the listing with their commands and properties."""
         for test_id, test in enumerate(run.tests, start=1):
             self.add(
                 "tests",
@@ -237,7 +227,6 @@ class _Tables:
                 )
 
     def _command(self, command_id: int, session_id: int, command: Command) -> None:
-        """Add one command with its arguments, outputs, measurements and unknown fields."""
         columns = {
             name: value
             for name in _COLUMN_FIELDS
@@ -298,18 +287,15 @@ class _Tables:
                 )
 
     def _path(self, path: RootedPath) -> int:
-        """The id of the path, interning it on first use."""
         return self.paths.setdefault(path, len(self.paths) + 1)
 
     def _optional_path(self, path: RootedPath | None) -> int | None:
-        """The id of the path, or ``None`` for no path."""
         return self._path(path) if path is not None else None
 
     def _host(self, host: SystemInfo) -> int:
-        """The id of the host, interning it on first use; equal descriptions share one row.
+        """A core count of 0 or less is written as NULL, as if CMake gave none.
 
-        A core count of 0 or less, which CMake gives on some hosts, is written as
-        NULL, as if CMake gave none, so one odd value does not cost the report.
+        CMake gives such a count on some hosts, and one odd value must not cost the report.
         """
         host = replace(
             host,
@@ -319,7 +305,7 @@ class _Tables:
         return self.hosts.setdefault(host, len(self.hosts) + 1)
 
     def _backtrace(self, backtrace: Backtrace) -> int | None:
-        """Add the backtrace with its frames and return its id; ``None`` for no frames."""
+        """``None`` for no frames."""
         if not backtrace:
             return None
         backtrace_id = len(self.rows["backtraces"]) + 1
@@ -336,7 +322,7 @@ class _Tables:
         return backtrace_id
 
     def _interned(self) -> None:
-        """Add the rows of the paths and hosts the other rows asked for; call it last."""
+        """Call it last."""
         for path, path_id in self.paths.items():
             self.add("paths", id=path_id, root=path.root, path=path.path)
         for host, host_id in self.hosts.items():
@@ -353,7 +339,6 @@ class _Tables:
             )
 
     def insert(self, conn: Connection) -> None:
-        """Write every row, each table after the tables it refers to."""
         for table, rows in self.rows.items():
             if rows:
                 # The table names come from _TABLES, never from the run.
@@ -366,5 +351,4 @@ class _Tables:
 
 
 def _count(cores: int | None) -> int | None:
-    """A core count as ``hosts`` holds it: ``None`` unless it is at least 1."""
     return cores if cores is not None and cores > 0 else None

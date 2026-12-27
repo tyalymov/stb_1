@@ -112,10 +112,7 @@ def _operations(found: Pass | None) -> list[tuple[SessionKind, Operation]]:
 def _reply(
     configure: Operation | None, warnings: list[str]
 ) -> tuple[fileapi.Reply | None, tuple[str, str] | None]:
-    """The configure's File API reply and the source and build directories CMake gave it.
-
-    A missing or unreadable reply gives ``None`` and a warning.
-    """
+    """The configure's File API reply and the source and build directories CMake gave it."""
     if configure is None:
         return None, None
     try:
@@ -153,9 +150,8 @@ def _session(
     roots: PathRoots,
     warnings: list[str],
 ) -> tuple[Session, tuple[Command, ...]]:
-    """Read one operation into its session and its commands.
+    """Commands are numbered in the order they started, the file name breaking ties.
 
-    Commands are numbered in the order they started, the file name breaking ties.
     A command whose snippet names a trace file gets it when the file is in the
     operation's folder, and a warning when it is not.
     """
@@ -218,10 +214,6 @@ def _targets(
     roots: PathRoots,
     warnings: list[str],
 ) -> TargetGraph:
-    """The target graph of the configure's File API reply, labels included.
-
-    A reply that cannot be read gives no targets and a warning.
-    """
     source_dir, build_dir = written
     labels = _labels(configure, commands, warnings)
     built = {c.config for c in commands if c.session == "build"} - {None}
@@ -246,8 +238,7 @@ def _labels(
 ) -> dict[str, tuple[str, ...]]:
     """Target labels by target name, from the first content file of the configure that is there.
 
-    The snippets name the content file relative to the key's folder. One that
-    cannot be read gives no labels and a warning.
+    The snippets name the content file relative to the key's folder.
     """
     for command in commands:
         name = command.extra.get("cmakeContent")
@@ -269,10 +260,6 @@ def _labels(
 def _tests(
     store: Store, found: Pass | None, tree: Tree | None, roots: PathRoots, warnings: list[str]
 ) -> tuple[TestDefinition, ...]:
-    """The tests of the listing :func:`_listed_by` picks for the pass.
-
-    A listing that cannot be read gives no tests and a warning.
-    """
     if found is None or tree is None:
         return ()
     operation = _listed_by(store, found)

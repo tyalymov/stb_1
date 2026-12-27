@@ -41,18 +41,14 @@ from longpole import __version__
 from longpole.errors import QueryError, ReportFormatError
 
 SCHEMA_VERSION: Final = 1
-"""Version of ``schema.sql``; ``meta.schema_version`` holds it."""
 
 _SCHEMA: Final = Path(__file__).with_name("schema.sql")
 
 Connection: TypeAlias = sqlite3.Connection
-"""An open report; callers write through its ``execute`` and ``executemany``."""
 
 IntegrityError: TypeAlias = sqlite3.IntegrityError
-"""What a write that breaks a constraint of the schema raises."""
 
 Value: TypeAlias = int | float | str | bytes | None
-"""A value as a column of the database holds it."""
 
 _READ_ACTIONS: Final = frozenset(
     {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
@@ -99,11 +95,6 @@ def create(path: Path) -> Connection:
 
 
 def open_read_only(path: Path) -> Connection:
-    """Open an existing report so that no statement can change it or create another file.
-
-    SQLite refuses every write to the file, and the connection may attach no
-    database, which ``ATTACH`` and ``VACUUM INTO`` need.
-    """
     if not path.is_file():
         raise ReportFormatError(f"{path} does not exist")
     conn = _connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
@@ -124,7 +115,6 @@ def open_read_only(path: Path) -> Connection:
 
 @contextmanager
 def transaction(conn: Connection) -> Generator[None]:
-    """Run the block in one transaction: commit when it ends, roll back when it raises."""
     conn.execute("BEGIN")
     try:
         yield
@@ -193,7 +183,6 @@ def read(conn: Connection, sql: str, params: Sequence[Value] = ()) -> Result:
 
 
 def _connect(database: str, *, uri: bool) -> Connection:
-    """Open a connection with the settings every report connection needs."""
     conn = sqlite3.connect(database, uri=uri, isolation_level=None)
     conn.execute("PRAGMA foreign_keys = ON")
     return conn

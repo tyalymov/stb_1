@@ -1,10 +1,7 @@
 """Read CMake's instrumentation snippet files and the host description of an index.
 
 The callback stores CMake's files unchanged (:mod:`longpole.capture`); this module
-reads them back. :func:`command_from_snippet` turns one snippet into a run command,
-:func:`system_info_from_static` reads the host an index describes, and
-:func:`read_show_only` answers the one question the store asks of a snippet
-without parsing it whole.
+reads them back.
 """
 
 from __future__ import annotations
@@ -64,15 +61,13 @@ def read_show_only(path: Path) -> bool:
 def command_from_snippet(
     snippet: Json, *, id: str, session: SessionKind, roots: PathRoots
 ) -> tuple[Command, tuple[str, ...]]:
-    """Turn one parsed snippet into a run command, with the warnings it raised.
+    """Pure: no I/O, and no join with the target graph, so ``target`` stays the snippet's name.
 
-    Pure: no I/O, and no join with the target graph, so ``target`` stays the
-    name the snippet gives. The command line is kept as CMake wrote it, and
-    split into words for display only: CMake does not shell-quote it, so the
-    split is a guess and a line that cannot be split stays one word and
-    raises a warning. Outputs are relative
-    to the working directory and come with their sizes. Fields without a slot
-    in :class:`~longpole.run.Command` are kept verbatim in ``extra``.
+    The command line is kept as CMake wrote it, and split into words for display only: CMake
+    does not shell-quote it, so the split is a guess and a line that cannot be split stays one
+    word and raises a warning. Outputs are relative to the working directory and come with
+    their sizes. Fields without a slot in :class:`~longpole.run.Command` are kept verbatim in
+    ``extra``.
     """
     try:
         fields = Fields(snippet)
@@ -149,7 +144,6 @@ def system_info_from_static(static: Json) -> SystemInfo:
 
 
 def _process_metrics(metrics: Json) -> ProcessMetrics:
-    """Convert a ``processMetrics`` object."""
     fields = Fields(metrics)
     return ProcessMetrics(
         max_rss_kib=fields.integer("maxRSS"),
@@ -159,10 +153,6 @@ def _process_metrics(metrics: Json) -> ProcessMetrics:
 
 
 def _host_load(load: Json) -> HostLoad:
-    """Convert a ``dynamicSystemInformation`` object.
-
-    A load average that is absent or ``null`` becomes ``None``.
-    """
     fields = Fields(load)
     return HostLoad(
         memory_used_before_kib=fields.number("beforeHostMemoryUsed"),

@@ -21,7 +21,6 @@ Json = dict[str, object]
 
 
 def load_object(path: Path) -> Json:
-    """Read a file as a JSON object."""
     try:
         document: object = json.loads(path.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -57,7 +56,6 @@ def load_dataclass(cls: type[_T], value: object) -> _T:
 
 
 def _field(annotation: object, value: object, path: str) -> object:
-    """One value against the annotation of its field."""
     origin = get_origin(annotation)
     if origin is Union or origin is types.UnionType:
         options = [arg for arg in get_args(annotation) if arg is not type(None)]
@@ -103,13 +101,6 @@ class FieldError(Exception):
 
 
 class Fields:
-    """Typed access to the fields of a parsed JSON object.
-
-    Each accessor checks the runtime type and raises :class:`FieldError`
-    naming the field, so a malformed file is reported as such rather than as
-    a stray ``TypeError`` later.
-    """
-
     def __init__(self, document: Json) -> None:
         self._document = document
 

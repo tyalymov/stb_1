@@ -38,7 +38,6 @@ def tests_from_listing(
 
 
 def _test(item: Fields, graph: Fields | None, roots: PathRoots, build_dir: str) -> TestDefinition:
-    """One test of the listing."""
     properties: dict[str, object] = {}
     for entry in item.objects("properties"):
         properties[entry.string("name")] = entry.value("value")

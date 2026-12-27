@@ -27,14 +27,12 @@ from longpole.run import Backtrace, EdgeKind, Frame, Source, Target, TargetEdge,
 
 @dataclass(frozen=True, kw_only=True)
 class Reply:
-    """The parts of a File API reply longpole reads."""
-
-    reply_dir: Path  # target files are relative to it
+    # Target files are relative to it.
+    reply_dir: Path
     codemodel: Json
 
 
 def reply_dir(build_dir: Path) -> Path:
-    """Where CMake answers File API queries in a build tree."""
     return build_dir / ".cmake" / "api" / "v1" / "reply"
 
 
@@ -151,7 +149,6 @@ def _target(
     build_dir: str,
     labels: Mapping[str, tuple[str, ...]],
 ) -> tuple[Target, tuple[TargetEdge, ...]]:
-    """One target file as a node and the edges that leave it."""
     target_id = target.string("id")
     name = target.string("name")
     trace = target.optional_object("backtraceGraph")
@@ -221,7 +218,6 @@ class _BacktraceGraph:
 
 
 def _read_graph(graph: Fields) -> _BacktraceGraph:
-    """Wrap the arrays of a ``backtraceGraph``."""
     return _BacktraceGraph(
         nodes=graph.objects("nodes"),
         files=graph.strings("files"),
@@ -243,7 +239,6 @@ def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -
 
 
 def _walk(graph: _BacktraceGraph, node: int | None, roots: PathRoots, *, base: str) -> Backtrace:
-    """The walk of :func:`backtrace` over a graph that is already wrapped."""
     if node is None:
         return ()
     nodes, files, commands = graph.nodes, graph.files, graph.commands

@@ -30,8 +30,9 @@ from typing import TypeGuard
 class Phase:
     """One kind of work the compiler did, such as ``InstantiateFunction``."""
 
-    name: str  # the event name without the ``Total `` prefix
-    us: int  # time of the outermost events with this name
+    # The event name without the ``Total `` prefix.
+    name: str
+    us: int
     count: int
 
 
@@ -39,11 +40,13 @@ class Phase:
 class Include:
     """One header, summed over every time the translation unit entered it."""
 
-    path: str  # as the compiler spelled it, normalized with ``os.path.normpath``
+    # As the compiler spelled it, normalized with ``os.path.normpath``.
+    path: str
     # Inclusive: the header and everything it includes. A header that includes itself
     # is counted once for the outermost entry.
     us: int
-    self_us: int  # ``us`` without the time of the headers it includes directly
+    # ``us`` without the time of the headers it includes directly.
+    self_us: int
     count: int
 
 
@@ -54,14 +57,19 @@ class TraceSummary:
     A time is ``None`` when the trace has no ``Total`` event for it.
     """
 
-    compiler_us: int | None  # ``Total ExecuteCompiler``
-    frontend_us: int | None  # ``Total Frontend``: parsing and semantic analysis
-    backend_us: int | None  # ``Total Backend``: optimization and code generation
+    # ``Total ExecuteCompiler``.
+    compiler_us: int | None
+    # ``Total Frontend``: parsing and semantic analysis.
+    frontend_us: int | None
+    # ``Total Backend``: optimization and code generation.
+    backend_us: int | None
     # ``Total Source``, Clang's own total for includes. It may leave out some of them,
     # so it need not equal the sum of ``includes``.
     headers_us: int | None
-    phases: tuple[Phase, ...]  # all the other ``Total`` events, longest first
-    includes: tuple[Include, ...]  # most expensive (inclusive) first
+    # All the other ``Total`` events, longest first.
+    phases: tuple[Phase, ...]
+    # The most expensive (inclusive) first.
+    includes: tuple[Include, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -72,11 +80,7 @@ class _Interval:
 
 
 def summarize(doc: object) -> TraceSummary:
-    """Summarize a parsed ``-ftime-trace`` document.
-
-    Events that do not have the expected shape are skipped, and a ``b`` event
-    that never gets its ``e`` is dropped.
-    """
+    """Skip events of an unexpected shape, and drop a ``b`` event that never gets its ``e``."""
     if not isinstance(doc, dict) or not isinstance(events := doc.get("traceEvents"), list):  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
         raise ValueError("not a -ftime-trace document: no traceEvents list")
     totals: dict[str, Phase] = {}

@@ -152,8 +152,6 @@ ORDER BY c.id
 
 @dataclass(frozen=True, kw_only=True)
 class _Compile:
-    """A compile action: its node, its key and the source of its first command."""
-
     node: int
     key: str
     source: RootedPath | None
@@ -161,8 +159,6 @@ class _Compile:
 
 @dataclass(frozen=True, kw_only=True)
 class _Command:
-    """A command with a trace, and the compile action it belongs to, if any."""
-
     key: str
     trace: Path
     working_dir: str
@@ -170,14 +166,11 @@ class _Command:
 
 
 class Clang:
-    """Plugin that reads the ``-ftime-trace`` documents of compile commands."""
-
     id = ID
     version = __version__
     api_version = PLUGIN_API_VERSION
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
-        """Add what the traces of the compiles measured to the report."""
 
         # Many compiles include the same headers, and rooting them was a third of the trace work.
         @cache

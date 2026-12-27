@@ -60,7 +60,6 @@ RUN_KEYS = frozenset(
     }
 )
 TOP_KEYS = RUN_KEYS | {"sleep", "run", "query"}
-# The queries every project can name; a project's own [query.<name>] comes first.
 SHARED_QUERIES = Path(__file__).with_name("queries")
 Step = Literal["configure", "build", "clean", "test", "install"]
 STEPS: tuple[Step, ...] = get_args(Step)
@@ -79,32 +78,31 @@ class CaseError(Exception):
 
 @dataclass(frozen=True, kw_only=True)
 class Query:
-    """One question a combination asks its ``report.db``."""
-
-    name: str  # heads the answer in the expected file, as ``-- <name>``
-    sql: str  # one statement that only reads
+    # Heads the answer in the expected file, as ``-- <name>``.
+    name: str
+    # One statement that only reads.
+    sql: str
 
 
 @dataclass(frozen=True, kw_only=True)
 class Combination:
-    """One run of one project: the tools, the steps, and where its expected outputs are."""
-
     project: str
     directory: Path
-    cmake: str  # a version such as ``4.4.5``; the tool is ``cmake-4.4.5``
+    # A version such as ``4.4.5``; the tool is ``cmake-4.4.5``.
+    cmake: str
     generator: str
-    compiler: str | None  # such as ``gcc-14``; None for a project that compiles nothing
-    label: str | None  # tells apart runs with the same axes
+    # Such as ``gcc-14``; None for a project that compiles nothing.
+    compiler: str | None
+    label: str | None
     steps: tuple[Step, ...]
-    fails: frozenset[Step]  # must exit non-zero; the other steps must succeed
-    configure: tuple[str, ...]  # extra arguments, as ``build`` is
+    fails: frozenset[Step]
+    configure: tuple[str, ...]
     build: tuple[str, ...]
-    # A compiler launcher on ``PATH``, such as ``ccache``, that runs the compiles
-    # after the sleeping launcher.
     launcher: str | None
-    plugins: str  # the ``--plugin`` value of ``longpole report``; empty for none
-    sleep: Mapping[str, int]  # milliseconds the launcher sleeps per output file name
-    queries: tuple[Query, ...]  # in the order asked; never empty
+    # Empty for none.
+    plugins: str
+    sleep: Mapping[str, int]
+    queries: tuple[Query, ...]
     expected: Path
 
     @property
@@ -276,7 +274,7 @@ def _axis(settings: dict[str, Any], key: str, valid: Callable[[str], object]) ->
 
 
 def _strings(settings: dict[str, Any], key: str) -> tuple[str, ...]:
-    """An optional list of strings; absent means empty."""
+    """Absent means empty."""
     value = settings.get(key, [])
     if not isinstance(value, list):
         raise CaseError(f"{key} must be a list of strings")
@@ -312,7 +310,6 @@ def _own_queries(value: object) -> dict[str, str]:
 
 
 def _query(name: str, own_queries: Mapping[str, str]) -> Query:
-    """The project's own query of that name, or else the shared one."""
     if name in own_queries:
         return Query(name=name, sql=own_queries[name])
     shared = SHARED_QUERIES / f"{name}.sql"

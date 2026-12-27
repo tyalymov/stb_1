@@ -20,8 +20,6 @@ Root = Literal["source", "build", "external"]
 
 @dataclass(frozen=True, kw_only=True)
 class RootedPath:
-    """A path told apart by what it is relative to."""
-
     root: Root
     # POSIX. Relative to the root for ``source`` and ``build``, with ``.`` for the
     # root itself; absolute for ``external``.
@@ -54,7 +52,8 @@ class PathRoots:
     path as given on the command line, ``tree.json`` holds the resolved one.
     """
 
-    source: tuple[str, ...]  # empty when the directory is unknown, as is ``build``
+    # Empty when the directory is unknown, as is ``build``.
+    source: tuple[str, ...]
     build: tuple[str, ...]
     # Whether a path that matches no root as written is looked up through symlinks.
     # Reading the records does. The roots a plugin gets do not: a plugin can root
@@ -70,7 +69,7 @@ class PathRoots:
         source_dir: str | None,
         build_spellings: Sequence[str] = (),
     ) -> PathRoots:
-        """Build the roots; each given path and each extra build spelling also counts resolved."""
+        """Each given path and each extra build spelling also counts resolved."""
         return cls(
             source=_spellings([source_dir]),
             build=_spellings([build_dir, *build_spellings]),
@@ -100,7 +99,6 @@ class PathRoots:
         return self._match(resolved) or RootedPath(root="external", path=resolved)
 
     def _match(self, candidate: str) -> RootedPath | None:
-        """The tree ``candidate`` lies in, under the longest spelling, or ``None``."""
         best: tuple[int, RootedPath] | None = None
         trees: tuple[tuple[Root, tuple[str, ...]], ...] = (
             ("source", self.source),

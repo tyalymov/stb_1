@@ -50,14 +50,14 @@ PLUGIN_API_VERSION = 1
 """The plugin API this longpole provides; a plugin must declare exactly this."""
 
 ENTRY_POINT_GROUP = "longpole.plugins"
-"""Entry point group an installed package registers its plugins in."""
 
 
 @dataclass(frozen=True, kw_only=True)
 class Reason:
     """Why an edge exists, in words and as pointers to facts of the report."""
 
-    text: str  # one sentence for a person
+    # One sentence for a person.
+    text: str
     # At least one pointer, each to one row of the facts: ``command:<commands.key>``,
     # ``target:<target_facts.fileapi_id>``, ``target_edge:<target_edges.id>`` or
     # ``test:<tests.name>`` (a name only one test has).
@@ -283,6 +283,4 @@ class Plugin(Protocol):
     version: str
     api_version: int
 
-    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
-        """Add what this plugin knows of the build to the report ``ctx`` opens."""
-        ...
+    def enrich(self, ctx: EnrichContext) -> tuple[str, ...]: ...

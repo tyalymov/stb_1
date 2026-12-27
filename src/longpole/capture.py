@@ -38,7 +38,6 @@ _HEAD_KIND: Final[Mapping[str, OperationKind]] = {
     "ctest": "test",
     "cmakeInstall": "install",
 }
-"""Roles that start an operation, and the kind of that operation."""
 
 _BUILD_HEADS: Final = frozenset({"cmakeBuild", "build"})
 
@@ -51,14 +50,12 @@ _MEMBER_HEADS: Final[Mapping[str, frozenset[str]]] = {
     # `cmake --install` writes a `cmakeInstall` alone (docs/cmake-behaviors.md, row 10).
     "install": _BUILD_HEADS | {"cmakeInstall"},
 }
-"""Roles that join a head's operation, and the head roles that can hold them."""
 
 
 @dataclass(frozen=True, kw_only=True)
 class Snippet:
-    """What splitting and storing need from one snippet file of an index."""
-
-    name: str  # relative to CMake's data directory, as the index lists it
+    # Relative to CMake's data directory, as the index lists it.
+    name: str
     role: str
     start_ms: int
     duration_ms: int
@@ -66,19 +63,19 @@ class Snippet:
     # system. No ``test`` snippet has it, nor any snippet of a tree configured before
     # recording started.
     content: str | None
-    trace_file: str | None  # relative to the data directory
+    # Relative to the data directory.
+    trace_file: str | None
     result: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
 class NewOperation:
-    """One operation found in an index, not stored yet."""
-
     kind: OperationKind
     content: str
     # The head's ``timeStart``, or for a configure the earliest of its snippets.
     start_ms: int
-    snippets: tuple[Snippet, ...]  # by start, then name
+    # By start, then name.
+    snippets: tuple[Snippet, ...]
 
 
 def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[str, ...]]:
@@ -204,8 +201,6 @@ taken once configured and again once built.
 
 @dataclass(frozen=True, kw_only=True)
 class Recording:
-    """What :func:`record` did with one index."""
-
     hook: str
     # What was not stored, or stored incomplete; a warning about one operation is in
     # its manifest too.
@@ -214,8 +209,6 @@ class Recording:
 
 @dataclass(frozen=True, kw_only=True)
 class _Index:
-    """What :func:`record` reads from an index."""
-
     hook: str
     build_dir: Path
     data_dir: Path
@@ -252,7 +245,6 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
 
 
 def _read_index(index: Path) -> _Index:
-    """Read the fields of an index that storing needs."""
     try:
         fields = Fields(load_object(index))
         return _Index(
@@ -267,7 +259,6 @@ def _read_index(index: Path) -> _Index:
 
 
 def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
-    """Read what splitting needs from each snippet; one that cannot be read is a warning."""
     found: list[Snippet] = []
     warnings: list[str] = []
     for name in index.snippets:

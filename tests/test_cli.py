@@ -18,11 +18,7 @@ Register = Callable[[Callable[..., int]], None]
 
 @pytest.fixture
 def register() -> Iterator[Register]:
-    """Let a test add commands to the app; they are removed again on teardown.
-
-    Yields:
-        A function that registers one command; its name is the command word.
-    """
+    """Yield a function that adds a command under its name; teardown removes what was added."""
     added: list[str] = []
 
     def add(command: Callable[..., int]) -> None:

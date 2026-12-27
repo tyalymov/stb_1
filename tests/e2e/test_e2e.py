@@ -67,8 +67,10 @@ _written: dict[Path, tuple[str, str]] = {}
 class Tools:
     """The programs one combination runs, as found on ``PATH``, and what Clang prints of itself."""
 
-    cmake: Path  # symlinks followed, so ``ctest`` next to it is the same release
-    cc: Path | None  # None for a project that compiles nothing
+    # Symlinks followed, so ``ctest`` next to it is the same release.
+    cmake: Path
+    # None for a project that compiles nothing.
+    cc: Path | None
     cxx: Path | None
     # What ``clang++ -print-resource-dir`` prints; None for GCC and for no compiler.
     # Module scans pass it, and it names the Clang version, so placing it lets one
@@ -85,12 +87,12 @@ class Layout:
     build: Path
     store: Path
     prefix: Path
-    sleep: Path  # the launcher's table of sleeps
+    # The launcher's table of sleeps.
+    sleep: Path
     report: Path
 
     @classmethod
     def under(cls, root: Path) -> Layout:
-        """The layout inside ``root``."""
         return cls(
             root=root,
             source=root / "src",
@@ -111,7 +113,6 @@ def test_e2e(
     request: pytest.FixtureRequest,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The normalized answers of one combination match its expected file."""
     update = bool(request.config.getoption("--update-expected"))
     tools = _tools(combination)
     layout = Layout.under(tmp_path)
@@ -182,7 +183,6 @@ def _build(
 def _run_step(
     step: Step, project: CMakeProject, combination: Combination, tools: Tools, layout: Layout
 ) -> None:
-    """Run one step of the case."""
     match step:
         case "configure":
             project.configure(

@@ -32,7 +32,6 @@ HOOKS = {
     "test": "postCTest",
     "install": "postCMakeInstall",
 }
-"""The hook that delivers each kind of operation in a sample pass."""
 
 SYSTEM: dict[str, object] = {
     "OSName": "macOS",
@@ -80,8 +79,6 @@ class StepSpec:
 
 @dataclass(frozen=True, kw_only=True)
 class TargetSpec:
-    """One target of the File API reply to write."""
-
     id: str
     name: str
     type: str
@@ -91,13 +88,14 @@ class TargetSpec:
 
 @dataclass(frozen=True, kw_only=True)
 class IndexSpec:
-    """One index to hand to the callback."""
-
     hook: str
-    steps: tuple[StepSpec, ...]  # one snippet each, in index order
-    data_minor: int = 2  # the minor data version claimed; the major is 1
-    targets: tuple[TargetSpec, ...] | None = None  # of a File API reply to write first
-    edges: tuple[tuple[str, str], ...] = ()  # (dependent_id, dependency_id)
+    steps: tuple[StepSpec, ...]
+    # The minor data version claimed; the major is 1.
+    data_minor: int = 2
+    # Of a File API reply to write first.
+    targets: tuple[TargetSpec, ...] | None = None
+    # (dependent_id, dependency_id).
+    edges: tuple[tuple[str, str], ...] = ()
 
 
 def fake_tree(build_dir: Path, *, generator: str = "Ninja", cmake_version: str = "4.5.0") -> Path:
@@ -158,7 +156,7 @@ def record_index(
 
 
 def _snippet(step: StepSpec, version: Json) -> Json:
-    """One snippet as CMake writes it, the inverse of ``snippets.command_from_snippet``."""
+    """The inverse of ``snippets.command_from_snippet``."""
     document: Json = {
         "version": version,
         "role": step.role,

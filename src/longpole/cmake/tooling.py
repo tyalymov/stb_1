@@ -21,10 +21,9 @@ from longpole.errors import CMakeToolError
 
 @dataclass(frozen=True, kw_only=True)
 class CacheInfo:
-    """The handful of ``CMakeCache.txt`` entries longpole cares about."""
-
     generator: str | None
-    ctest_command: Path | None  # the ``ctest`` of the CMake that wrote the cache
+    # The ``ctest`` of the CMake that wrote the cache.
+    ctest_command: Path | None
     cmake_version: str | None
 
 
@@ -60,12 +59,10 @@ _UNLISTED_DIRECTORIES = {"CMakeFiles", "Testing"}
 
 
 def _is_top_custom(name: str, directory: str, build_dir: Path) -> bool:
-    """Whether a file is the build tree's own ``CTestCustom.cmake``."""
     return name == "CTestCustom.cmake" and Path(directory) == build_dir
 
 
 def _replace_in_strings(value: object, old: tuple[str, ...], new: str) -> object:
-    """Replace each ``old`` spelling with ``new`` inside every string of a parsed JSON value."""
     if isinstance(value, str):
         for spelling in old:
             value = value.replace(spelling, new)

@@ -37,12 +37,9 @@ JOIN ext x ON x.edge_id = e.id AND x.plugin_id = p.id
 
 @dataclass(frozen=True, kw_only=True)
 class Built:
-    """One build of the test project, reported with ``clang``."""
-
     report: Path
 
     def rows(self, sql: str) -> list[tuple[Value, ...]]:
-        """Every row a query on the report gives."""
         with closing(database.open_read_only(self.report)) as conn:
             return database.read(conn, sql).rows
 
@@ -112,7 +109,6 @@ def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
 
 
 def test_every_compile_has_its_phases_from_its_own_trace(built: Built) -> None:
-    """Each of the three compile commands had a trace, and its action carries the times."""
     found = built.rows(
         "SELECT json_extract(x.data, '$.compiler_us') > 0,"
         " json_array_length(x.data, '$.phases') > 0"
