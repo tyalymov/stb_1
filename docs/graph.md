@@ -114,7 +114,8 @@ other kinds to explain why.
 
 The tests come from the newest `ctest.json` of the key taken at or before
 the build: the build's own, else that of the newest earlier build, else the
-configure's. A plain `ninja` or `make` build arrives with a later hook and
+configure's. A listing taken for another configuration than the build's is
+passed over. A plain `ninja` or `make` build arrives with a later hook and
 has no listing of its own. The configure's listing is the last choice,
 because it was taken before anything was built. A test whose program did
 not exist yet has no command in it ([cmake-behaviors.md](cmake-behaviors.md),

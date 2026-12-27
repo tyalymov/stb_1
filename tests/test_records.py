@@ -365,11 +365,13 @@ def test_a_plain_build_that_brought_no_steps_says_so_in_its_session(tmp_path: Pa
     assert "row 22" in warning
 
 
-def _write_listing(operation: Path, command: list[str] | None) -> None:
+def _write_listing(operation: Path, command: list[str] | None, config: str | None = None) -> None:
     """Write a ``ctest.json`` listing one test, ``t``, with or without a command."""
     test: dict[str, object] = {"name": "t", "properties": []}
     if command is not None:
         test["command"] = command
+    if config is not None:
+        test["config"] = config
     listing = {"kind": "ctestInfo", "tests": [test]}
     (operation / "ctest.json").write_text(json.dumps(listing), encoding="utf-8")
 
@@ -400,3 +402,23 @@ def test_a_build_without_a_listing_takes_the_newest_one_taken_before_it(tmp_path
     assert argv(third["build"]) == (f"{tree}/c", "--new")
     (store.root / first["build"] / "ctest.json").unlink()
     assert argv(second["build"]) is None, "the configure's listing is the last resort"
+
+
+def test_a_build_does_not_take_the_listing_of_another_configuration(tmp_path: Path) -> None:
+    first = _pass(tmp_path, kinds=("configure", "build"))
+    second = _pass(tmp_path, kinds=("build",), start_ms=START_MS + 60_000)
+    store = Store(tmp_path / "store")
+    program = f"{(tmp_path / 'build').resolve()}/c"
+    _write_listing(store.root / first["configure"], None)
+    _write_listing(store.root / first["build"], [program], "Release")
+
+    def argv(*configs: str) -> tuple[str, ...] | None:
+        for build, config in zip((first["build"], second["build"]), configs, strict=True):
+            for path in (store.root / build).glob("*-*.json"):
+                snippet = json.loads(path.read_text("utf-8")) | {"config": config}
+                path.write_text(json.dumps(snippet), encoding="utf-8")
+        (test,) = _records(store, second["build"].rsplit("/", 1)[1]).tests
+        return test.argv
+
+    assert argv("Release", "Release") == (program,)
+    assert argv("Release", "Debug") is None

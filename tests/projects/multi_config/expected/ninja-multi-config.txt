@@ -116,10 +116,15 @@ key,kind
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+app,Release,1,CMakeLists.txt:16 add_test,,,,,,
 
 -- warnings
 source,plugin,session,text
 
 -- plugins
 name,status,message
+
+-- test_programs
+name,config,program,target
+app,Release,build:Release/app,app
 

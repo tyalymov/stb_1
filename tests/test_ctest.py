@@ -91,7 +91,10 @@ def test_a_broken_listing_is_a_tool_error() -> None:
 def test_the_real_listing_of_the_with_tests_project(with_tests: CMakeProject) -> None:
     """Four tests, defined on lines 9 to 12 of the project's CMakeLists.txt."""
     with_tests.configure()
-    document = json.loads(ctest_show_only(with_tests.ctest, with_tests.build_dir))
+    listing = ctest_show_only(
+        with_tests.ctest, with_tests.build_dir, store_dir=with_tests.build_dir / ".longpole"
+    )
+    document = json.loads(listing)
     roots = PathRoots.of(build_dir=str(with_tests.build_dir), source_dir=str(with_tests.source_dir))
     tests = ctest.tests_from_listing(document, roots, build_dir=str(with_tests.build_dir))
     assert [test.name for test in tests] == ["fast", "medium", "slow", "failing"]

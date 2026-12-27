@@ -451,7 +451,7 @@ CREATE TABLE tests (
     -- and ctest lists and runs tests of one name from two directories.
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
-    config TEXT CHECK (config <> ''), -- the configuration the test is defined for; NULL when the listing gives none
+    config TEXT CHECK (config <> ''), -- the configuration ctest listed the tests for; NULL when the listing gives none
     program_path_id INTEGER REFERENCES paths (id), -- the first word of the command when it is an absolute path
     working_dir_path_id INTEGER REFERENCES paths (id), -- from the WORKING_DIRECTORY property
     defined_at_backtrace_id INTEGER REFERENCES backtraces (id) -- the add_test call

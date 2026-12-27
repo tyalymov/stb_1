@@ -7,13 +7,24 @@
 # The codemodel holds all three configurations, and longpole reads the one
 # that was built, Release, not the first one, Debug. artifacts pins the
 # Release paths, and warnings that nothing was guessed. critical_path is
-# core.c, the archive of core, then the link of app.
+# core.c, the archive of core, then the link of app. app is also a test;
+# test_programs pins that the listing gives its Release program.
 steps = ["configure", "build"]
 queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
            "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
-           "warnings", "plugins"]
+           "warnings", "plugins", "test_programs"]
 build = ["--config", "Release"]
+
+[query.test_programs]
+sql = '''
+SELECT t.name, t.config, p.root || ':' || p.path AS program, tf.name AS target
+FROM tests t
+LEFT JOIN paths p ON p.id = t.program_path_id
+LEFT JOIN target_artifacts ta ON ta.path_id = t.program_path_id
+LEFT JOIN target_facts tf ON tf.id = ta.target_fact_id
+ORDER BY t.name
+'''
 
 [sleep]
 "core.c.o" = 1500

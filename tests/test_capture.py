@@ -769,6 +769,22 @@ def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     assert not (stored.path / "ctest.json").exists()
 
 
+def test_a_test_file_that_cannot_be_copied_costs_the_listing_only(tmp_path: Path) -> None:
+    build = tmp_path / "build"
+    configure = {"role": "configure", "timeStart": START_MS, "duration": 1, "cmakeContent": CONTENT}
+    index = _index(build, ("configure-1.json", configure))
+    (build / "CMakeCache.txt").write_text("CMAKE_CTEST_COMMAND:INTERNAL=ctest\n")
+    (build / "CTestCustom.cmake").symlink_to("nowhere")
+    store_dir = tmp_path / "store"
+    assert main(["capture", str(store_dir), str(index)]) == 0
+
+    store = Store(store_dir)
+    (stored,) = store.operations()
+    (warning,) = store.manifest(stored).warnings
+    assert "CTestCustom.cmake" in warning
+    assert not (stored.path / "ctest.json").exists()
+
+
 def test_a_missing_snippet_stores_nothing_and_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

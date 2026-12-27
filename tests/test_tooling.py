@@ -66,26 +66,27 @@ def test_real_cache_names_the_ctest_of_the_configuring_cmake(built_chain: BuiltC
 def test_ctest_show_only_lists_a_copy_and_names_the_build_tree(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """Tests from nested test files are listed, with their working directories in the real tree."""
-    build = tmp_path / "build"
-    (build / "sub").mkdir(parents=True)
-    (build / "CMakeFiles" / "x").mkdir(parents=True)
-    (build / ".cmake").mkdir()
-    (build / ".longpole" / "x").mkdir(parents=True)
-    (build / ".longpole" / "x" / "CTestTestfile.cmake").write_text(
-        'add_test(in_store "/usr/bin/true")\n', encoding="utf-8"
-    )
-    (build / "CTestTestfile.cmake").write_text(
-        'add_test(top "/usr/bin/true")\nsubdirs("sub")\n', encoding="utf-8"
-    )
-    (build / "sub" / "CTestTestfile.cmake").write_text(
-        'add_test(nested "/usr/bin/true")\n', encoding="utf-8"
-    )
-    (build / "CMakeFiles" / "x" / "CTestTestfile.cmake").write_text(
-        'add_test(hidden "/usr/bin/true")\n', encoding="utf-8"
-    )
+    """Tests from nested test files are listed, with their working directories in the real tree.
 
-    listing = json.loads(ctest_show_only(cmake_binary.with_name("ctest"), build))
+    ``.cmake`` and the store are not walked: the link that leads nowhere in each would fail
+    the copy.
+    """
+    build = tmp_path / "build"
+    for skipped in (build / ".cmake", build / "store"):
+        skipped.mkdir(parents=True)
+        (skipped / "CTestTestfile.cmake").symlink_to("nowhere")
+    (build / "CTestTestfile.cmake").write_text(
+        'add_test(top "/usr/bin/true")\nsubdirs("sub" ".tests" "Testing")\n', encoding="utf-8"
+    )
+    for name in ("sub", ".tests", "Testing"):
+        (build / name).mkdir()
+        (build / name / "CTestTestfile.cmake").write_text(
+            f'add_test(in_{name} "/usr/bin/true")\n', encoding="utf-8"
+        )
+
+    listing = json.loads(
+        ctest_show_only(cmake_binary.with_name("ctest"), build, store_dir=build / "store")
+    )
 
     directories = {
         test["name"]: next(
@@ -93,7 +94,12 @@ def test_ctest_show_only_lists_a_copy_and_names_the_build_tree(
         )
         for test in listing["tests"]
     }
-    assert directories == {"top": str(build), "nested": str(build / "sub")}
+    assert directories == {
+        "top": str(build),
+        "in_sub": str(build / "sub"),
+        "in_.tests": str(build / ".tests"),
+        "in_Testing": str(build / "Testing"),
+    }
 
 
 def test_ctest_show_only_that_prints_no_json_is_a_tool_error(tmp_path: Path) -> None:
@@ -103,11 +109,11 @@ def test_ctest_show_only_that_prints_no_json_is_a_tool_error(tmp_path: Path) -> 
     fake.chmod(0o755)
     message = f"{fake} --show-only=json-v1 did not print JSON"
     with pytest.raises(CMakeToolError, match=re.escape(message)):
-        ctest_show_only(fake, tmp_path)
+        ctest_show_only(fake, tmp_path, store_dir=tmp_path / "store")
 
 
 def test_ctest_show_only_reports_a_ctest_that_cannot_run(tmp_path: Path) -> None:
     """A missing ctest is a CMakeToolError, which capture turns into a warning."""
     missing = tmp_path / "no-ctest"
     with pytest.raises(CMakeToolError, match=re.escape(f"cannot run {missing}")):
-        ctest_show_only(missing, tmp_path)
+        ctest_show_only(missing, tmp_path, store_dir=tmp_path / "store")

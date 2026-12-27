@@ -72,10 +72,12 @@ def load(store: Store, build: Operation | None) -> Run:
         session, read = _session(kind, operation, manifest, roots, warnings)
         sessions.append(session)
         commands.extend(read)
+    built = {c.config for c in commands if c.session == "build"} - {None}
+    config = built.pop() if len(built) == 1 else None
     targets = TargetGraph()
     if configure is not None and reply is not None and written is not None:
-        targets = _targets(configure, reply, written, commands, roots, warnings)
-    tests = _tests(store, found, tree, roots, warnings)
+        targets = _targets(configure, reply, written, commands, config, roots, warnings)
+    tests = _tests(store, found, tree, config, roots, warnings)
     capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
     for warning in (*capture_warnings, *warnings):
         _LOG.warning("%s", warning)
@@ -211,12 +213,12 @@ def _targets(
     reply: fileapi.Reply,
     written: tuple[str, str],
     commands: list[Command],
+    config: str | None,
     roots: PathRoots,
     warnings: list[str],
 ) -> TargetGraph:
     source_dir, build_dir = written
     labels = _labels(configure, commands, warnings)
-    built = {c.config for c in commands if c.session == "build"} - {None}
     try:
         graph, found = fileapi.target_graph(
             reply,
@@ -224,7 +226,7 @@ def _targets(
             source_dir=source_dir,
             build_dir=build_dir,
             labels=labels,
-            configuration=built.pop() if len(built) == 1 else None,
+            configuration=config,
         )
     except FileApiError as exc:
         warnings.append(f"no targets: {exc}")
@@ -258,23 +260,30 @@ def _labels(
 
 
 def _tests(
-    store: Store, found: Pass | None, tree: Tree | None, roots: PathRoots, warnings: list[str]
+    store: Store,
+    found: Pass | None,
+    tree: Tree | None,
+    config: str | None,
+    roots: PathRoots,
+    warnings: list[str],
 ) -> tuple[TestDefinition, ...]:
     if found is None or tree is None:
         return ()
-    operation = _listed_by(store, found)
-    if operation is None:
-        return ()
-    try:
-        listing = load_object(operation.path / CTEST)
-        return ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
-    except (FieldError, CMakeToolError) as exc:
-        warnings.append(f"{operation.id}: tests not read: {exc}")
-        return ()
+    for operation in _listings(store, found):
+        try:
+            listing = load_object(operation.path / CTEST)
+            tests = ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
+        except (FieldError, CMakeToolError) as exc:
+            warnings.append(f"{operation.id}: tests not read: {exc}")
+            return ()
+        # A listing of another configuration names other programs.
+        if config is None or all(test.config in (None, config) for test in tests):
+            return tests
+    return ()
 
 
-def _listed_by(store: Store, found: Pass) -> Operation | None:
-    """The operation whose ``ctest.json`` gives the tests, or ``None`` when the key has none.
+def _listings(store: Store, found: Pass) -> list[Operation]:
+    """The operations of the key with a ``ctest.json``, the preferred one first.
 
     The build's own listing comes first, then that of the newest earlier build of the key,
     then the configure's. A plain ``ninja`` or ``make`` build arrives with a later hook and
@@ -284,7 +293,8 @@ def _listed_by(store: Store, found: Pass) -> Operation | None:
     build = found.build
     builds = [op for op in store.operations(("build",)) if op.key == build.key]
     earlier = builds[: builds.index(build)]
-    for operation in (build, *reversed(earlier), found.configure):
-        if operation is not None and (operation.path / CTEST).is_file():
-            return operation
-    return None
+    return [
+        operation
+        for operation in (build, *reversed(earlier), found.configure)
+        if operation is not None and (operation.path / CTEST).is_file()
+    ]

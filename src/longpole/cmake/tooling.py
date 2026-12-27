@@ -53,15 +53,6 @@ def read_cache(build_dir: Path) -> CacheInfo:
     )
 
 
-_UNLISTED_DIRECTORIES = {"CMakeFiles", "Testing"}
-"""Directories of a build tree that never hold tests. Dot-directories are skipped too:
-``.cmake`` holds the instrumentation lock, and a store may sit under the tree."""
-
-
-def _is_top_custom(name: str, directory: str, build_dir: Path) -> bool:
-    return name == "CTestCustom.cmake" and Path(directory) == build_dir
-
-
 def _replace_in_strings(value: object, old: tuple[str, ...], new: str) -> object:
     if isinstance(value, str):
         for spelling in old:
@@ -77,7 +68,9 @@ def _replace_in_strings(value: object, old: tuple[str, ...], new: str) -> object
     return value
 
 
-def ctest_show_only(ctest: Path, build_dir: Path) -> str:
+def ctest_show_only(
+    ctest: Path, build_dir: Path, *, store_dir: Path, config: str | None = None
+) -> str:
     """List a build tree's tests as ``ctest --show-only=json-v1`` prints them.
 
     The tree is not given to ``ctest`` itself: called from inside an
@@ -91,23 +84,26 @@ def ctest_show_only(ctest: Path, build_dir: Path) -> str:
     """
     with tempfile.TemporaryDirectory() as scratch:
         mirror = Path(scratch)
-        for directory, subdirectories, files in os.walk(build_dir):
-            subdirectories[:] = [
-                d
-                for d in subdirectories
-                if d not in _UNLISTED_DIRECTORIES and not d.startswith(".")
-            ]
-            wanted = [
-                f
-                for f in files
-                if f == "CTestTestfile.cmake" or _is_top_custom(f, directory, build_dir)
-            ]
-            if wanted:
-                target = mirror / Path(directory).relative_to(build_dir)
-                target.mkdir(parents=True, exist_ok=True)
-                for name in wanted:
-                    shutil.copy2(Path(directory) / name, target / name)
+        skipped = {build_dir / ".cmake", store_dir.resolve()}
+        try:
+            for directory, subdirectories, files in os.walk(build_dir):
+                subdirectories[:] = [d for d in subdirectories if Path(directory, d) not in skipped]
+                wanted = [
+                    f
+                    for f in files
+                    if f == "CTestTestfile.cmake"
+                    or (f == "CTestCustom.cmake" and Path(directory) == build_dir)
+                ]
+                if wanted:
+                    target = mirror / Path(directory).relative_to(build_dir)
+                    target.mkdir(parents=True, exist_ok=True)
+                    for name in wanted:
+                        shutil.copy2(Path(directory) / name, target / name)
+        except OSError as exc:
+            raise CMakeToolError(f"cannot copy the test files: {exc}") from exc
         command = [str(ctest), "--show-only=json-v1", "--test-dir", str(mirror)]
+        if config is not None:
+            command += ["-C", config]
         timeout = 30
         try:
             completed = subprocess.run(

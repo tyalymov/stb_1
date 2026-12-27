@@ -66,6 +66,7 @@ class Snippet:
     # Relative to the data directory.
     trace_file: str | None
     result: int | None = None
+    config: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -275,6 +276,7 @@ def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
                     content=fields.optional_string("cmakeContent"),
                     trace_file=fields.optional_string("traceFile"),
                     result=fields.optional_int("result"),
+                    config=fields.optional_string("config") or None,
                 )
             )
         except FieldError as exc:
@@ -330,7 +332,16 @@ def _store_operation(
         if operation is newest_configure and reply.is_dir():
             shutil.copytree(reply, staging / FILEAPI)
         if operation is listed:
-            notes.extend(_list_tests(cache.ctest_command, index.build_dir, staging))
+            configs = {s.config for s in operation.snippets if s.config is not None}
+            notes.extend(
+                _list_tests(
+                    cache.ctest_command,
+                    index.build_dir,
+                    staging,
+                    store_dir=store.root,
+                    config=configs.pop() if len(configs) == 1 else None,
+                )
+            )
         return Manifest(
             hook=index.hook,
             labels=labels,
@@ -365,12 +376,14 @@ def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
     return None
 
 
-def _list_tests(ctest: Path | None, build_dir: Path, target: Path) -> tuple[str, ...]:
+def _list_tests(
+    ctest: Path | None, build_dir: Path, target: Path, *, store_dir: Path, config: str | None
+) -> tuple[str, ...]:
     """Write ``ctest.json`` for the build tree into ``target``; the warning says why not."""
     if ctest is None:
         return ("tests not listed: the build cache names no ctest",)
     try:
-        listing = tooling.ctest_show_only(ctest, build_dir)
+        listing = tooling.ctest_show_only(ctest, build_dir, store_dir=store_dir, config=config)
     except CMakeToolError as exc:
         return (f"tests not listed: ctest --show-only failed: {exc}",)
     (target / CTEST).write_text(listing, encoding="utf-8")
