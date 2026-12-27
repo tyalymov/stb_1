@@ -8,6 +8,7 @@ from longpole.model import HostLoad, OperationKind, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
 from longpole.run import Command, Output
 
+# Do not add cmakeContent or traceFile: longpole.records reads them from Command.extra.
 MAPPED_FIELDS = frozenset(
     {
         "role",
@@ -29,14 +30,6 @@ MAPPED_FIELDS = frozenset(
         "dynamicSystemInformation",
     }
 )
-"""Snippet fields that become a field of :class:`~longpole.run.Command`.
-
-``version`` is neither mapped nor kept: the CMake module selects the data version,
-and the reader uses the fields a snippet has. Every other snippet field goes to
-``Command.extra``. ``cmakeContent`` and ``traceFile`` must stay there:
-:mod:`longpole.records` reads them from ``extra`` to find the target labels and the
-command's trace.
-"""
 
 
 def read_show_only(path: Path) -> bool:

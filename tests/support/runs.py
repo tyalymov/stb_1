@@ -147,7 +147,6 @@ HEADER = BuildHeader(
     key="2026-12-17_10-14-00.0000_a1b2c3",
     tree=Tree(build_dir="/b", source_dir="/s", cmake_version="4.4.4", generator="Ninja"),
 )
-"""The header of every hand-made run: a build of ``/b``, configured from ``/s``."""
 
 
 def run_of(

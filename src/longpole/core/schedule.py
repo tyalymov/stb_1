@@ -218,12 +218,7 @@ def _label(
     outputs: list[str],
     command_line: str | None,
 ) -> str:
-    """What an action is called in a reason, such as ``compile main.c``.
-
-    A compile, link, custom command or test gets its kind before the name:
-    its source, test name, outputs or command line. A link without outputs is
-    named by its target. Another action is its outputs, or else its kind.
-    """
+    """What an action is called in a reason, such as ``compile main.c``."""
     if kind == "compile" and source is not None:
         name = source
     elif kind == "test" and test is not None:
@@ -433,10 +428,7 @@ def _ordered_ends(
 def _build_events(
     owner: int, own: _Members, targets: _Targets, actions: dict[int, _Action]
 ) -> list[_Wait]:
-    """A build event runs before or after the link of its target, as their times say.
-
-    Which side of the link it is on is not in the facts, so the times decide.
-    """
+    """The facts do not say which side of the link a build event is on, so the times decide."""
     waits: list[_Wait] = []
     for event in own.build_events:
         for link in own.links:
@@ -520,7 +512,6 @@ def _could_wait(actions: dict[int, _Action], waiter: int, waited: int) -> bool:
 
 
 def _ran_first(first: _Action, second: _Action) -> bool:
-    """Whether ``first`` ended by the start of ``second``, or at least started before it."""
     return first.end_ms <= second.start_ms or first.start_ms < second.start_ms
 
 

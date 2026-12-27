@@ -32,8 +32,8 @@ CONTENT_A = "content/cmake-2026-12-01T00-00-00-0000.json"
 CONTENT_B = "content/cmake-2026-12-01T01-00-00-0000.json"
 KEY_A = configure_key(CONTENT_A, Path("/a/build"))
 KEY_B = configure_key(CONTENT_B, Path("/b/build"))
+# One second after the configure of KEY_A.
 START = 1_796_083_201_000
-"""One second after the configure of :data:`KEY_A`."""
 
 
 def _write(
