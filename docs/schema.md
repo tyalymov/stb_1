@@ -361,7 +361,7 @@ SQL can, and the writers of the report hold the rest.
 
 Some constraints hold one rule each:
 
-- `meta` has one row, and `build` and `key` are both set or both `NULL`.
+- `meta` has one row.
 - An action has `test_id` and `passed` only when its kind is `test`.
 - A `waited_for` edge has the origin `modeled` and no plugin as its author:
   only the schedule of longpole makes one.

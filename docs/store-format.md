@@ -15,7 +15,7 @@ lies in the store. Only `longpole store prune` deletes from the store
 ```
 <store>/
 ├── <configure key>/                  e.g. 2026-12-20_19-46-44.0911_3fa2c1
-│   ├── tree.json                     build_dir, cmake_version, generator
+│   ├── tree.json                     build_dir, source_dir, cmake_version, generator
 │   ├── content/cmake-<time>.json     the configure's content file
 │   ├── configure/                    the configure: manifest.json, its snippets,
 │   │                                 fileapi/, ctest.json
