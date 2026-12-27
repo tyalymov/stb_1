@@ -23,14 +23,14 @@ import re
 import shutil
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, Literal, get_args
 
 from longpole.cmake import snippets
 from longpole.errors import StoreFormatError, UnknownReferenceError
-from longpole.jsonfields import FieldError, load_dataclass, load_object
+from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import STORE_FORMAT_VERSION, Manifest, Tree
 
 MANIFEST: Final = "manifest.json"
@@ -335,7 +335,17 @@ class Store:
         if not path.is_file():
             return None
         try:
-            return load_dataclass(Tree, load_object(path))
+            document = load_object(path)
+            wrong = document.keys() ^ {field.name for field in fields(Tree)}
+            if wrong:
+                raise FieldError(f"missing or unknown field {min(wrong)!r}")
+            values = Fields(document)
+            return Tree(
+                build_dir=values.string("build_dir"),
+                source_dir=values.optional_string("source_dir"),
+                cmake_version=values.optional_string("cmake_version"),
+                generator=values.optional_string("generator"),
+            )
         except (FieldError, OSError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
@@ -349,7 +359,16 @@ class Store:
                     f"{operation.id} is store format {found}; "
                     f"this longpole reads format {STORE_FORMAT_VERSION}"
                 )
-            return load_dataclass(Manifest, document)
+            unknown = document.keys() - {field.name for field in fields(Manifest)}
+            if unknown:
+                raise FieldError(f"unknown field {min(unknown)!r}")
+            values = Fields(document)
+            return Manifest(
+                hook=values.string("hook"),
+                labels=values.strings("labels"),
+                host=values.optional_object("host"),
+                warnings=values.strings("warnings"),
+            )
         except (FieldError, OSError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 

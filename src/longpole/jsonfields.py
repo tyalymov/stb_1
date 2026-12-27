@@ -1,4 +1,4 @@
-"""Typed access to parsed JSON documents whose shape is someone else's.
+"""Typed access to parsed JSON documents.
 
 CMake's instrumentation and File API files are plain JSON. ``json.loads``
 gives back ``object``-shaped data; these helpers check each field's runtime
@@ -8,13 +8,9 @@ reported as such instead of surfacing as a ``TypeError`` three calls later.
 
 from __future__ import annotations
 
-import dataclasses
 import json
-import types
 from pathlib import Path
-from typing import Any, TypeVar, Union, cast, get_args, get_origin, get_type_hints
-
-_T = TypeVar("_T")
+from typing import cast
 
 Json = dict[str, object]
 """A parsed JSON object. The shape is CMake's, so values stay ``object``."""
@@ -29,66 +25,6 @@ def load_object(path: Path) -> Json:
         raise FieldError("not a JSON object")
     # JSON object keys are always strings; the cast only tells the type checker so.
     return cast(Json, document)
-
-
-def load_dataclass(cls: type[_T], value: object) -> _T:
-    """Build a flat dataclass from a parsed JSON object, checking every field against its type.
-
-    A field is ``str``, ``int``, ``tuple[str, ...]``, ``dict[str, object]``,
-    whose values stay as parsed, or ``X | None`` of one of them. A field
-    without a default must be present, and a key the class does not declare
-    is refused. A ``FieldError`` message starts with the path of the offending part,
-    such as ``$.labels[1]``.
-    """
-    document = _object(value, "$")
-    fields = dataclasses.fields(cast(Any, cls))  # Any: _T is a dataclass the type cannot say
-    unknown = sorted(set(document) - {field.name for field in fields})
-    if unknown:
-        raise FieldError(f"$: unknown field {unknown[0]!r}")
-    hints = get_type_hints(cls)
-    kwargs: dict[str, object] = {}
-    for field in fields:
-        if field.name in document:
-            kwargs[field.name] = _field(hints[field.name], document[field.name], f"$.{field.name}")
-        elif field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING:
-            raise FieldError(f"$: missing field {field.name!r}")
-    return cls(**kwargs)
-
-
-def _field(annotation: object, value: object, path: str) -> object:
-    origin = get_origin(annotation)
-    if origin is Union or origin is types.UnionType:
-        options = [arg for arg in get_args(annotation) if arg is not type(None)]
-        if len(options) != 1:
-            raise TypeError(f"{path}: only 'X | None' unions can be loaded, not {annotation!r}")
-        return None if value is None else _field(options[0], value, path)
-    if annotation == tuple[str, ...]:
-        return tuple(
-            _field(str, item, f"{path}[{index}]") for index, item in enumerate(_list(value, path))
-        )
-    if annotation == dict[str, object]:
-        return _object(value, path)
-    if annotation is int:
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise FieldError(f"{path}: must be an integer, got {value!r}")
-        return value
-    if annotation is str:
-        if not isinstance(value, str):
-            raise FieldError(f"{path}: must be a str, got {value!r}")
-        return value
-    raise TypeError(f"{path}: cannot load a field of type {annotation!r}")
-
-
-def _list(value: object, path: str) -> list[object]:
-    if not isinstance(value, list):
-        raise FieldError(f"{path}: must be an array, got {value!r}")
-    return cast(list[object], value)
-
-
-def _object(value: object, path: str) -> Json:
-    if not isinstance(value, dict):
-        raise FieldError(f"{path}: must be an object, got {value!r}")
-    return cast(Json, value)
 
 
 class FieldError(Exception):
