@@ -25,10 +25,6 @@ import os
 from dataclasses import dataclass
 from typing import TypeGuard
 
-_TOTAL = "Total "
-_SPLIT_OUT = {"ExecuteCompiler", "Frontend", "Backend", "Source"}
-"""Totals that have a field of their own in ``TraceSummary``, so they are not phases."""
-
 
 @dataclass(frozen=True, kw_only=True)
 class Phase:
@@ -115,8 +111,8 @@ def summarize(doc: object) -> TraceSummary:
         name, phase = fields.get("name"), fields.get("ph")
         if not isinstance(name, str):
             continue
-        if phase == "X" and name.startswith(_TOTAL):
-            total = _total(name.removeprefix(_TOTAL), fields)
+        if phase == "X" and name.startswith("Total "):
+            total = _total(name.removeprefix("Total "), fields)
             if total is not None:
                 totals[total.name] = total
         elif name == "Source":
@@ -137,7 +133,12 @@ def _us(totals: dict[str, Phase], name: str) -> int | None:
 
 
 def _phases(totals: dict[str, Phase]) -> tuple[Phase, ...]:
-    phases = [phase for name, phase in totals.items() if name not in _SPLIT_OUT]
+    # The totals left out have a field of their own in TraceSummary.
+    phases = [
+        phase
+        for name, phase in totals.items()
+        if name not in {"ExecuteCompiler", "Frontend", "Backend", "Source"}
+    ]
     phases.sort(key=lambda phase: (-phase.us, phase.name))
     return tuple(phases)
 

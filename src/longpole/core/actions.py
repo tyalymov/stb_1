@@ -59,9 +59,6 @@ from longpole.database import Connection
 _WRAPPERS: Final = frozenset({"configure", "generate", "build", "cmakeBuild", "ctest"})
 """Roles of commands that enclose other commands; they make no action."""
 
-_INSTALL_KEY: Final = "install"
-"""Key of the install action; a session has at most one."""
-
 
 TARGETS_BY_NAME: Final = """
 SELECT name, MIN(id) AS target_fact_id FROM target_facts WHERE imported = 0
@@ -273,7 +270,8 @@ def _key_and_kind(
             return None
         return f"test:{command.test_name}", "test"
     if role in ("install", "cmakeInstall"):
-        return _INSTALL_KEY, "install"
+        # One key: a session has at most one install action.
+        return "install", "install"
     if role not in _WRAPPERS:
         warnings.add(f"commands with role {role!r} make no action")
     return None

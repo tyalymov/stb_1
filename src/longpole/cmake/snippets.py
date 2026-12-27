@@ -85,63 +85,56 @@ def command_from_snippet(
             working directory is not an absolute path.
     """
     try:
-        return _command(snippet, id=id, session=session, roots=roots)
+        fields = Fields(snippet)
+        warnings: list[str] = []
+        role = fields.string("role")
+        line = fields.optional_string("command")
+        argv: tuple[str, ...] | None = None
+        if line is not None and role != "build":
+            try:
+                argv = tuple(shlex.split(line))
+            except ValueError:
+                argv = (line,)
+                warnings.append(f"{id}: the command line cannot be split into words, kept as one")
+        working_dir = fields.string("workingDir")
+        if not working_dir.startswith("/"):
+            raise ValueError(f"working directory {working_dir!r} is not an absolute path")
+        paths, sizes = fields.strings("outputs"), fields.integers("outputSizes")
+        if len(paths) != len(sizes):
+            raise FieldError(f"{len(paths)} outputs but {len(sizes)} output sizes")
+        source = fields.optional_string("source")
+        metrics = fields.optional_object("processMetrics")
+        load = fields.optional_object("dynamicSystemInformation")
+        command = Command(
+            id=id,
+            session=session,
+            role=role,
+            command_line=line if role != "build" else None,
+            argv=argv,
+            working_dir=roots.rooted(working_dir),
+            result=fields.optional_int("result"),
+            start_ms=fields.integer("timeStart"),
+            duration_ms=fields.integer("duration"),
+            outputs=tuple(
+                Output(path=roots.rooted(path, base=working_dir), size=size)
+                for path, size in zip(paths, sizes, strict=True)
+            ),
+            target=fields.optional_string("target"),
+            source=roots.rooted(source, base=working_dir) if source is not None else None,
+            language=fields.optional_string("language"),
+            config=fields.optional_string("config") or None,
+            test_name=fields.optional_string("testName"),
+            metrics=_process_metrics(metrics) if metrics is not None else None,
+            host_load=_host_load(load) if load is not None else None,
+            extra={
+                key: value
+                for key, value in snippet.items()
+                if key not in MAPPED_FIELDS and key != "version"
+            },
+        )
+        return command, tuple(warnings)
     except (FieldError, ValueError) as exc:
         raise SnippetFormatError(f"snippet {id}: {exc}") from exc
-
-
-def _command(
-    snippet: Json, *, id: str, session: SessionKind, roots: PathRoots
-) -> tuple[Command, tuple[str, ...]]:
-    """Build a command, reporting bad fields as ``FieldError`` or ``ValueError``."""
-    fields = Fields(snippet)
-    warnings: list[str] = []
-    role = fields.string("role")
-    line = fields.optional_string("command")
-    argv: tuple[str, ...] | None = None
-    if line is not None and role != "build":
-        try:
-            argv = tuple(shlex.split(line))
-        except ValueError:
-            argv = (line,)
-            warnings.append(f"{id}: the command line cannot be split into words, kept as one")
-    working_dir = fields.string("workingDir")
-    if not working_dir.startswith("/"):
-        raise ValueError(f"working directory {working_dir!r} is not an absolute path")
-    paths, sizes = fields.strings("outputs"), fields.integers("outputSizes")
-    if len(paths) != len(sizes):
-        raise FieldError(f"{len(paths)} outputs but {len(sizes)} output sizes")
-    source = fields.optional_string("source")
-    metrics = fields.optional_object("processMetrics")
-    load = fields.optional_object("dynamicSystemInformation")
-    command = Command(
-        id=id,
-        session=session,
-        role=role,
-        command_line=line if role != "build" else None,
-        argv=argv,
-        working_dir=roots.rooted(working_dir),
-        result=fields.optional_int("result"),
-        start_ms=fields.integer("timeStart"),
-        duration_ms=fields.integer("duration"),
-        outputs=tuple(
-            Output(path=roots.rooted(path, base=working_dir), size=size)
-            for path, size in zip(paths, sizes, strict=True)
-        ),
-        target=fields.optional_string("target"),
-        source=roots.rooted(source, base=working_dir) if source is not None else None,
-        language=fields.optional_string("language"),
-        config=fields.optional_string("config") or None,
-        test_name=fields.optional_string("testName"),
-        metrics=_process_metrics(metrics) if metrics is not None else None,
-        host_load=_host_load(load) if load is not None else None,
-        extra={
-            key: value
-            for key, value in snippet.items()
-            if key not in MAPPED_FIELDS and key != "version"
-        },
-    )
-    return command, tuple(warnings)
 
 
 def system_info_from_static(static: Json) -> SystemInfo:
@@ -154,27 +147,18 @@ def system_info_from_static(static: Json) -> SystemInfo:
         StoreFormatError: A field has the wrong type.
     """
     try:
-        return _system_info(static)
+        fields = Fields(static)
+        return SystemInfo(
+            os_name=fields.optional_string("OSName"),
+            os_version=fields.optional_string("OSVersion"),
+            hostname=fields.optional_string("hostname"),
+            processor_name=fields.optional_string("processorName"),
+            logical_cpus=fields.optional_int("numberOfLogicalCPU"),
+            physical_cpus=fields.optional_int("numberOfPhysicalCPU"),
+            total_memory_mib=fields.optional_int("totalPhysicalMemory"),
+        )
     except FieldError as exc:
         raise StoreFormatError(f"the host in a manifest: {exc}") from exc
-
-
-def _system_info(static: Json) -> SystemInfo:
-    """Convert ``staticSystemInformation``, reporting bad fields as ``FieldError``.
-
-    Raises:
-        FieldError: A field has the wrong type.
-    """
-    fields = Fields(static)
-    return SystemInfo(
-        os_name=fields.optional_string("OSName"),
-        os_version=fields.optional_string("OSVersion"),
-        hostname=fields.optional_string("hostname"),
-        processor_name=fields.optional_string("processorName"),
-        logical_cpus=fields.optional_int("numberOfLogicalCPU"),
-        physical_cpus=fields.optional_int("numberOfPhysicalCPU"),
-        total_memory_mib=fields.optional_int("totalPhysicalMemory"),
-    )
 
 
 def _process_metrics(metrics: Json) -> ProcessMetrics:

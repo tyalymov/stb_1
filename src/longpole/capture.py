@@ -53,11 +53,6 @@ _MEMBER_HEADS: Final[Mapping[str, frozenset[str]]] = {
 }
 """Roles that join a head's operation, and the head roles that can hold them."""
 
-_CONFIGURE_ROLES: Final = frozenset({"configure", "generate"})
-
-_BUILD_STEPS: Final = frozenset({"compile", "link", "custom"})
-"""Roles of the steps a build runs; a plain run without them may have lost them."""
-
 
 @dataclass(frozen=True, kw_only=True)
 class Snippet:
@@ -129,7 +124,7 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
             else:
                 by_head[holder].append(snippet)
             continue
-        if snippet.role in _CONFIGURE_ROLES:
+        if snippet.role in {"configure", "generate"}:
             by_content.setdefault(snippet.content, []).append(snippet)
         else:
             unknown.append(snippet)
@@ -370,7 +365,7 @@ def _store_operation(
     if not store.keep_content(key, index.data_dir / operation.content):
         notes.append(f"{operation.content}: referenced but missing, not stored")
     roles = {snippet.role for snippet in operation.snippets}
-    if "build" in roles and not roles & _BUILD_STEPS:
+    if "build" in roles and not roles & {"compile", "link", "custom"}:
         notes.append(
             "no compile, link or custom step came with this ninja or make run: either "
             "nothing was out of date, or a hook fired before the run wrote its build snippet "
