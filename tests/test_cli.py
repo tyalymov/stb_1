@@ -83,7 +83,6 @@ def test_unknown_command_is_a_usage_error(capsys: pytest.CaptureFixture[str]) ->
 
 
 def test_bad_log_level_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
-    """`--log-level` accepts only the four known names."""
     assert main(["--log-level", "loud", "report"]) == 1
     assert '"loud" for --log-level' in normalize(capsys.readouterr().err)
 

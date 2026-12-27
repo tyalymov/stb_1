@@ -14,7 +14,7 @@ for, and what gated the build.
 │ --version    Display application version.                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────────────────────────╮
-│ --log-level CHOICE  How much to say on stderr: debug, info, warning (the default) or error.      │
+│ --log-level CHOICE  How much to say on stderr: debug, warning (the default) or error.            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 """
 
@@ -66,8 +66,8 @@ app.command(store.app)
 def launcher(
     *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
     log_level: Annotated[
-        Literal["debug", "info", "warning", "error"],
-        Parameter(help="How much to say on stderr: debug, info, warning (the default) or error."),
+        Literal["debug", "warning", "error"],
+        Parameter(help="How much to say on stderr: debug, warning (the default) or error."),
     ] = "warning",
 ) -> int:
     logging.getLogger("longpole").setLevel(log_level.upper())

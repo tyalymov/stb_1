@@ -141,7 +141,7 @@ store only when the next `cmake` or `ctest` command fires a hook. Until then
 
 Every command takes the global option `--log-level`, such as
 `longpole --log-level debug report build/.longpole`. The levels are `debug`,
-`info`, `warning` (the default) and `error`.
+`warning` (the default) and `error`.
 
 ## Write a report
 
