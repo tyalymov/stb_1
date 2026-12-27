@@ -78,8 +78,6 @@ select = [
 ]
 ignore = [
     "D1",    # a missing docstring: one is written only when it adds to the name and the types
-    "D203",  # "one blank line before class docstring" fights D211; Google style wants no blank line
-    "D213",  # "summary on second line" fights D212; Google style starts the summary on the first line
 ]
 
 [tool.ruff.lint.pydocstyle]
