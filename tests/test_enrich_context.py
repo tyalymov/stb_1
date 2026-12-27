@@ -244,11 +244,11 @@ def _on_compile(
 
 
 REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] = [
-    # The schedule owns the waits; the schema refuses them too.
+    # The schedule owns the waits, so the schema refuses a plugin's.
     (
         "waited_for",
         _edge("waited_for", "link:a::@1", COMPILE, origin="modeled"),
-        "was refused: the schedule derives the waits after the plugins",
+        "CHECK constraint failed: type <> 'waited_for'",
     ),
     (
         "reads without a kind",
@@ -312,24 +312,9 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
         "FOREIGN KEY constraint failed",
     ),
     (
-        "a file that is no RootedPath",
-        lambda _, ctx: ctx.file("/b/a.o"),  # pyright: ignore[reportArgumentType]
-        "a file is a RootedPath",
-    ),
-    (
         "a relative external path",
         lambda _, ctx: ctx.file(RootedPath(root="external", path="a.h")),
         "CHECK constraint failed",
-    ),
-    (
-        "ext that is a list",
-        _on_compile(lambda ctx, node: ctx.set_node_ext(node, [1])),  # pyright: ignore[reportArgumentType]
-        "ext data is a dict with text keys",
-    ),
-    (
-        "ext with a number as a key",
-        _on_compile(lambda ctx, node: ctx.set_node_ext(node, {1: "x"})),  # pyright: ignore[reportArgumentType]
-        "ext data is a dict with text keys",
     ),
     (
         "ext with NaN",

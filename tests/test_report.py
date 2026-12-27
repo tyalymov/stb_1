@@ -403,29 +403,6 @@ def test_a_surrogate_in_an_exception_is_escaped_and_later_plugins_run(tmp_path: 
     assert found == [("acme.a", "failed", message), ("acme.b", "ok", None)]
 
 
-def test_a_chosen_plugin_without_an_enrich_method_stops_the_report(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A plugin that cannot run is refused before anything is written, like a broken one."""
-    site = tmp_path / "site"
-    install_plugin(site, monkeypatch, plugin_id="acme.probe", source=_PROBE)
-    bare = "class Bare:\n    id = 'acme.bare'\n    version = '1.0'\n    api_version = 1\n"
-    install_plugin(site, monkeypatch, plugin_id="acme.bare", source=bare + "PLUGIN = Bare()\n")
-    store = _store(tmp_path)
-    path = tmp_path / "report.db"
-    code, out, err = _report(
-        capsys,
-        store.root,
-        "--plugin=acme.probe",
-        "--plugin=acme.bare",
-        "--output",
-        str(path),
-    )
-    assert (code, out) == (1, "")
-    assert "plugin acme.bare has no enrich method" in normalize(err)
-    assert not path.exists()
-
-
 def test_plugin_warnings_are_warnings_of_the_report_with_their_plugin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

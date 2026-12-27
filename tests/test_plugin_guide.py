@@ -136,7 +136,7 @@ def test_a_failed_hook_is_logged_with_the_guides_line(
 
 
 def test_a_wait_from_a_plugin_is_refused_with_the_guides_message(tmp_path: Path) -> None:
-    """The schedule derives the waits, so the context refuses a waited_for edge."""
+    """The schedule derives the waits, so the schema refuses a plugin's waited_for edge."""
     refused: list[str] = []
 
     def body(ctx: EnrichContext) -> None:
@@ -155,7 +155,7 @@ def test_a_wait_from_a_plugin_is_refused_with_the_guides_message(tmp_path: Path)
     write_report(with_sessions(run), [Probe("acme.slow", body)], tmp_path / "report.db")
     assert [normalize(m) for m in refused] == [
         _quoted(
-            "plugin acme.slow: add_edge('waited_for', 1, 2) was refused: "
-            "the schedule derives the waits after the plugins"
+            "plugin acme.slow: add_edge('waited_for', 1, 2) was refused: CHECK constraint failed: "
+            "type <> 'waited_for' OR (plugin_id IS NULL AND origin = 'modeled')"
         )
     ]

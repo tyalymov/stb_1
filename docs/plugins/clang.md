@@ -26,7 +26,7 @@ default, so you select it.
    ```
 
 `report` calls its `enrich` hook
-([../plugins.md](../plugins.md#enrich)). When it fails, nothing it added is
+([../plugins.md](../plugins.md#when-a-plugin-runs)). When it fails, nothing it added is
 kept ([../plugins.md](../plugins.md#when-a-plugin-fails)).
 
 ## What the plugin adds to the graph

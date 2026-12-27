@@ -96,37 +96,13 @@ def test_a_plugin_for_another_api_version_is_refused(
         _ids("acme.probe")
 
 
-def test_a_plugin_that_cannot_be_imported_or_lacks_attributes_is_refused(
+def test_a_plugin_that_cannot_be_imported_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Foreign code failing at load is a refusal that names the plugin."""
     _install(tmp_path, monkeypatch, "acme.broken", "raise RuntimeError('boom')\n")
-    _install(tmp_path, monkeypatch, "acme.bare", "class P:\n    id = 'acme.bare'\nPLUGIN = P()\n")
     with pytest.raises(PluginError, match=r"acme\.broken.*cannot be imported.*boom"):
         _ids("acme.broken")
-    with pytest.raises(PluginError, match=r"acme\.bare has no integer api_version"):
-        _ids("acme.bare")
-
-
-@pytest.mark.parametrize("hook", ["", "    enrich = 'not a method'\n"])
-def test_a_plugin_without_an_enrich_method_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hook: str
-) -> None:
-    """A plugin that could not run would leave no trace of being chosen."""
-    head = "class P:\n    id = 'acme.probe'\n    version = '1.0'\n    api_version = 1\n"
-    _install(tmp_path, monkeypatch, "acme.probe", head + hook + "PLUGIN = P()\n")
-    with pytest.raises(PluginError, match=r"plugin acme\.probe has no enrich method"):
-        _ids("acme.probe")
-
-
-def test_a_class_instead_of_a_plugin_object_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The entry point names an object; a class would fail on every attribute later."""
-    source = plugin_source("acme.probe") + "\nPLUGIN = Probe\n"
-    _install(tmp_path, monkeypatch, "acme.probe", source)
-    with pytest.raises(PluginError, match=r"acme\.probe.*must name a plugin object, not a class"):
-        _ids("acme.probe")
 
 
 def test_a_plugin_module_that_exits_on_import_is_refused(
@@ -135,22 +111,4 @@ def test_a_plugin_module_that_exits_on_import_is_refused(
     """SystemExit at import is a refusal of that plugin, not the end of the process."""
     _install(tmp_path, monkeypatch, "acme.probe", "raise SystemExit(2)\n")
     with pytest.raises(PluginError, match=r"acme\.probe.*cannot be imported.*SystemExit"):
-        _ids("acme.probe")
-
-
-@pytest.mark.parametrize(
-    ("original", "wrong", "attribute"),
-    [
-        ("id = 'acme.probe'", "id = 5", "id"),
-        ('version = "1.0"', "version = 1", "version"),
-    ],
-)
-def test_attributes_of_the_wrong_type_are_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, original: str, wrong: str, attribute: str
-) -> None:
-    """Id and version must be strings; anything else is refused."""
-    source = plugin_source("acme.probe").replace(original, wrong)
-    assert source != plugin_source("acme.probe")
-    _install(tmp_path, monkeypatch, "acme.probe", source)
-    with pytest.raises(PluginError, match=rf"acme\.probe has no string {attribute}"):
         _ids("acme.probe")

@@ -32,8 +32,7 @@ A plugin is an object, not a class, with these attributes:
 | `api_version` | `1`. It must equal `PLUGIN_API_VERSION` in `longpole.plugins.api`. longpole checks this when it loads the plugin. |
 
 It also has a method `enrich`, the hook. The hook gets one `EnrichContext`
-and returns a tuple of warning strings, empty if there are none. longpole
-refuses to load an object without it.
+and returns a tuple of warning strings, empty if there are none.
 
 ## Register the plugin
 
@@ -69,16 +68,6 @@ selected costs nothing.
 
 ## When a plugin runs
 
-### No capture hook
-
-CMake calls `longpole capture` after each configure that generates, and after
-each build, install and ctest run. It copies what CMake wrote into the store.
-That is core code, and no plugin runs there. Reading the stored files of a build and
-writing its facts into `report.db` is core code as well, so a plugin starts
-from the report.
-
-### Enrich
-
 The core writes the facts and builds its graph first. Then the `enrich` hook
 of each selected plugin is called once, in id order, with an
 `EnrichContext`. It reads what the core and the plugins before it wrote, and
@@ -104,7 +93,7 @@ take and return their ids. Read the graph with SQL. The actions are in
 files are in `files` with their paths in `paths`, and the kind of a read is
 in `edge_reads` ([schema.md](schema.md)).
 
-#### What a plugin writes
+### What a plugin writes
 
 A plugin adds to the graph and never removes anything. It uses only the node
 and edge types of the model ([graph.md](graph.md#the-graph)). It writes only
@@ -137,20 +126,21 @@ one the context checks, the savepoint rolls back. The call then raises
 `PluginError` that names the call, and the report is as it was before the
 call. For example:
 
-- `file`: the path is not a `RootedPath`, or an `external` path is relative.
+- `file`: an `external` path is relative.
 - `add_edge`: the type is `waited_for` or not in the model. An end is not a
   node, or the ends have the wrong types. A `reads` edge has no `kind`, or
   another edge has one. The origin is unknown. The reason has no facts, or a
   fact has an unknown type or points at no row. The edge already exists.
 - `set_node_ext`, `set_edge_ext`: the node or edge does not exist, or `data`
-  is not a dict with text keys that JSON can hold.
+  is not a dict that JSON can hold.
 
 A refused call changes nothing. The plugin may catch the `PluginError` and go
 on; if it does not, the plugin fails ([When a plugin fails](#when-a-plugin-fails)).
-A plugin that adds a `waited_for` edge gets:
+The schedule derives the waits after the plugins, so a plugin that adds a
+`waited_for` edge gets:
 
 ```text
-plugin acme.slow: add_edge('waited_for', 1, 2) was refused: the schedule derives the waits after the plugins
+plugin acme.slow: add_edge('waited_for', 1, 2) was refused: CHECK constraint failed: type <> 'waited_for' OR (plugin_id IS NULL AND origin = 'modeled')
 ```
 
 ## ext
@@ -215,9 +205,7 @@ These errors stop the whole command before any plugin runs:
 
 - an id that is not an installed plugin;
 - a plugin that cannot be imported;
-- a wrong `api_version` or a missing attribute;
-- no `enrich` method;
-- a class where an object belongs;
+- a wrong `api_version`;
 - an `id` that is not the entry point name.
 
 ## A complete example

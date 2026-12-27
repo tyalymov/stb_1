@@ -28,28 +28,15 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
         raise PluginError(
             f"plugin {name} ({entries[0].value}) cannot be imported: {type(exc).__name__}: {exc}"
         ) from exc
-    if isinstance(loaded, type):
-        raise PluginError(
-            f"plugin {name} ({entries[0].value}): the entry point must name a plugin object, "
-            f"not a class"
-        )
     api_version = getattr(loaded, "api_version", None)
-    if not isinstance(api_version, int) or isinstance(api_version, bool):
-        raise PluginError(f"plugin {name} has no integer api_version")
     if api_version != PLUGIN_API_VERSION:
         raise PluginError(
             f"plugin {name} was written for plugin API {api_version}; "
             f"this longpole provides API {PLUGIN_API_VERSION}"
         )
-    for attribute in ("id", "version"):
-        if not isinstance(getattr(loaded, attribute, None), str):
-            raise PluginError(f"plugin {name} has no string {attribute}")
-    # Without the hook the plugin would do nothing, and a run that asked for it
-    # would look as if it had run.
-    if not callable(getattr(loaded, "enrich", None)):
-        raise PluginError(f"plugin {name} has no enrich method")
-    if loaded.id != name:
-        raise PluginError(f"plugin entry point {name} holds a plugin whose id is {loaded.id!r}")
+    plugin_id = getattr(loaded, "id", None)
+    if plugin_id != name:
+        raise PluginError(f"plugin entry point {name} holds a plugin whose id is {plugin_id!r}")
     return loaded
 
 

@@ -27,8 +27,8 @@ Example, a plugin ``acme`` that learned from a compile trace that the compile
     ctx.rows("SELECT data FROM ext WHERE edge_id = ?", edge)
     # [('{"us": 120}',)]
     ctx.add_edge("waited_for", 7, 8, origin="modeled", reason=...)
-    # PluginError: plugin acme: add_edge('waited_for', 7, 8) was refused: the schedule
-    # derives the waits after the plugins
+    # PluginError: plugin acme: add_edge('waited_for', 7, 8) was refused: CHECK constraint
+    # failed: type <> 'waited_for' OR (plugin_id IS NULL AND origin = 'modeled')
 """
 
 from __future__ import annotations
@@ -115,8 +115,6 @@ class EnrichContext:
         """
         call = f"file({path!r})"
         with self._write(call):
-            if not isinstance(cast("object", path), RootedPath):
-                raise self._refused(call, "a file is a RootedPath")
             where = (path.root, path.path)
             found = self._conn.execute(
                 "SELECT f.node_id FROM files f JOIN paths p ON p.id = f.path_id"
@@ -162,11 +160,9 @@ class EnrichContext:
         """
         call = f"add_edge({type!r}, {source!r}, {target!r})"
         with self._write(call):
-            if type == "waited_for":
-                raise self._refused(call, "the schedule derives the waits after the plugins")
             if (type == "reads") != (kind is not None):
                 raise self._refused(call, "a reads edge has a kind, and no other edge has one")
-            if not isinstance(cast("object", reason), Reason) or not reason.facts:
+            if not reason.facts:
                 raise self._refused(call, "its reason is a Reason with at least one fact")
             ends = dict(
                 self._conn.execute(
@@ -227,11 +223,6 @@ class EnrichContext:
         return PluginError(f"plugin {self._plugin_id}: {call} was refused: {why}")
 
     def _set_ext(self, column: str, element: int, data: dict[str, object], call: str) -> None:
-        # A plugin's call is not type-checked, and JSON would turn a key 1 into "1".
-        entry = cast("object", data)
-        keys = cast("dict[object, object]", entry) if isinstance(entry, dict) else None
-        if keys is None or not all(isinstance(key, str) for key in keys):
-            raise self._refused(call, "ext data is a dict with text keys")
         try:
             text = json.dumps(data, allow_nan=False)
         except (TypeError, ValueError) as exc:
