@@ -146,10 +146,12 @@ def test_the_comments_of_the_schema_stay_in_the_database(conn: database.Connecti
     assert "-- version of this schema; a reader refuses another" in sql
 
 
-def test_create_refuses_an_existing_file(report: Path) -> None:
-    """A report is written to a new file, never over one."""
-    with pytest.raises(FileExistsError, match=r"report\.db exists"):
-        database.create(report, build="b", key="k")
+def test_a_failed_create_closes_the_connection(tmp_path: Path) -> None:
+    path = tmp_path / "report.db"
+    # ``failure`` keeps the frame of ``create`` alive, so only a close releases the file.
+    with pytest.raises(UnicodeEncodeError) as failure:
+        database.create(path, build="\udcff", key="k")
+    assert path not in {fd.resolve() for fd in Path("/proc/self/fd").iterdir()}, failure.value
 
 
 def test_a_read_only_report_refuses_any_write(report: Path) -> None:

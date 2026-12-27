@@ -81,17 +81,19 @@ def create(path: Path, *, build: str, key: str) -> Connection:
 
     The lookup tables are filled. The caller fills the rest and closes the
     connection. A failure can leave a partial file behind, which the caller
-    removes. A ``path`` that exists is refused: a report is never written over in place.
+    removes.
     """
-    if path.exists():
-        raise FileExistsError(f"{path} exists")
     conn = _connect(str(path), uri=False)
-    conn.executescript(f"BEGIN;\n{_SCHEMA.read_text(encoding='utf-8')}\nCOMMIT;")
-    conn.execute(
-        "INSERT INTO meta (id, schema_version, longpole_version, created_ms, build, key)"
-        " VALUES (1, ?, ?, ?, ?, ?)",
-        (SCHEMA_VERSION, __version__, time.time_ns() // 1_000_000, build, key),
-    )
+    try:
+        conn.executescript(f"BEGIN;\n{_SCHEMA.read_text(encoding='utf-8')}\nCOMMIT;")
+        conn.execute(
+            "INSERT INTO meta (id, schema_version, longpole_version, created_ms, build, key)"
+            " VALUES (1, ?, ?, ?, ?, ?)",
+            (SCHEMA_VERSION, __version__, time.time_ns() // 1_000_000, build, key),
+        )
+    except BaseException:
+        conn.close()
+        raise
     return conn
 
 
