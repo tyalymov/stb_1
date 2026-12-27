@@ -107,7 +107,7 @@ def test_ctest_show_only_that_prints_no_json_is_a_tool_error(tmp_path: Path) -> 
 
 
 def test_ctest_show_only_reports_a_ctest_that_cannot_run(tmp_path: Path) -> None:
-    """A missing ctest is a CMakeToolError, which the plugin turns into a warning."""
+    """A missing ctest is a CMakeToolError, which capture turns into a warning."""
     missing = tmp_path / "no-ctest"
     with pytest.raises(CMakeToolError, match=re.escape(f"cannot run {missing}")):
         ctest_show_only(missing, tmp_path)

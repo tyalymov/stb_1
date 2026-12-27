@@ -1,7 +1,7 @@
 """Ask a build tree's cache and its ``ctest`` about the tree.
 
-The cache names the generator and CMake version recorded with each
-operation, and the ``ctest`` that lists the tests.
+``capture`` stores the cache's generator and CMake version in the ``tree.json``
+of each configure key, and turns a failed ``ctest`` listing into a warning.
 """
 
 from __future__ import annotations

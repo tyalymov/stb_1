@@ -39,10 +39,11 @@ MAPPED_FIELDS = frozenset(
 )
 """Snippet fields that become a field of :class:`~longpole.run.Command`.
 
-``version`` is neither mapped nor kept: nothing reads it after the snippet is parsed.
-Every other snippet field goes to ``Command.extra``. ``cmakeContent`` and
-``traceFile`` must stay there: :mod:`longpole.records` reads them from ``extra``
-to find the target labels and the command's trace.
+``version`` is neither mapped nor kept: the CMake module selects the data version,
+and the reader uses the fields a snippet has. Every other snippet field goes to
+``Command.extra``. ``cmakeContent`` and ``traceFile`` must stay there:
+:mod:`longpole.records` reads them from ``extra`` to find the target labels and the
+command's trace.
 """
 
 

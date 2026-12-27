@@ -1,7 +1,6 @@
-"""Everything that talks to CMake's own files and executables.
+"""Readers of the files CMake writes.
 
-The instrumentation query, index and snippet files, the File API reply, the
-cache and the ``cmake`` binary's self-description all live here. Nothing in
-this package knows about longpole's store or commands; it turns CMake's
-formats into :mod:`longpole.model` objects and back.
+They read snippets, the File API reply, the build cache and the ctest listing.
+The CMake module ``longpole.cmake`` is here too. Nothing in this package knows
+the store or the commands.
 """

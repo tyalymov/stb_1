@@ -46,11 +46,7 @@ class StoreFormatError(LongpoleError):
 
 
 class UnknownReferenceError(LongpoleError):
-    """A reference does not name exactly one stored operation or configure key.
-
-    Raised for a prefix that matches nothing or several of them, or a
-    ``label:`` with no match.
-    """
+    """A reference to a stored build is missing or ambiguous."""
 
 
 class PluginError(LongpoleError):
