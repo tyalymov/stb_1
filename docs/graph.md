@@ -152,8 +152,7 @@ An action has these attributes:
 - `kind`: `compile`, `link`, `custom`, `test` or `install`.
 - `session_id`: the session its commands ran in.
 - `outcome`: `executed` or `failed`. The core gives `failed` when the last
-  command exited non-zero, and `executed` otherwise. An action that a plugin
-  adds is `executed`.
+  command exited non-zero, and `executed` otherwise.
 - `test_id` and `passed`: for a test only. `test_id` points at the first
   test of its name in the listing, and `passed` is 1 when its last run
   exited with 0.
@@ -303,9 +302,6 @@ compile read it. It also gets one when a non-imported target lists it as an
 artifact, or when a test that ran was defined in it. `generated` is 1 when a
 command wrote the file or a target lists it as a generated source. The size
 of a file stays in `command_outputs`, once per writer.
-
-The rules add edges only for the actions the core made. A plugin that
-adds actions of its own adds their files and edges itself.
 
 No core step joins commands by their command lines. The links between
 commands come from CMake's own facts: the target graph, the test listing

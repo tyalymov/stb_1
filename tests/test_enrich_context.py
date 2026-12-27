@@ -28,12 +28,11 @@ def conn(tmp_path: Path) -> Generator[Connection]:
     """A report after the core, with the plugins ``acme`` and ``other`` in ``plugins``.
 
     The build compiled ``a.c`` and linked ``liba.a`` for target ``a``; ``a``
-    links ``b``; the wrappers ``build:0`` and ``configure:1`` have no action;
+    links ``b``; the wrapper ``build:0`` has no action;
     the test ``t`` is listed twice, for two configurations, ``u`` once, and ``v``
     twice, from two directories.
     """
     run = run_of(
-        command("configure:1", "configure", session="configure"),
         command("build:0", "cmakeBuild", start=0, duration=100),
         command("build:1", "compile", start=1, target="a", source="a.c", outputs=("a.o",)),
         command("build:2", "link", start=20, target="a", outputs=("liba.a",)),
@@ -75,7 +74,7 @@ def _one(conn: Connection, sql: str) -> tuple[Value, ...]:
     return found
 
 
-def test_reads_any_query_with_parameters_and_knows_roots_traces_and_its_id(
+def test_reads_any_query_with_parameters_and_knows_roots_and_traces(
     conn: Connection,
 ) -> None:
     """``rows`` binds parameters; ``trace`` is ``None`` for a command without one."""
@@ -84,7 +83,6 @@ def test_reads_any_query_with_parameters_and_knows_roots_traces_and_its_id(
     assert ctx.trace("build:1") == TRACE
     assert ctx.trace("build:2") is None
     assert ctx.roots.rooted("/b/a.o") == RootedPath(root="build", path="a.o")
-    assert ctx.plugin_id == "acme"
 
 
 @pytest.mark.parametrize(
@@ -115,33 +113,6 @@ def test_a_context_needs_the_row_of_its_plugin(conn: Connection) -> None:
     """The pipeline writes the ``plugins`` row first; the authors point at it."""
     with pytest.raises(ValueError, match="no plugins row for ghost"):
         _context(conn, "ghost")
-
-
-def test_a_context_never_writes_as_another_plugin(conn: Connection) -> None:
-    """``plugin_id`` cannot be set, so the author of every write stays the plugin's row."""
-    ctx = _context(conn)
-    with pytest.raises(AttributeError):
-        ctx.plugin_id = "other"  # pyright: ignore[reportAttributeAccessIssue]
-    node = ctx.file(RootedPath(root="build", path="acme.h"))
-    assert _one(
-        conn,
-        f"SELECT p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id WHERE n.id = {node}",
-    ) == ("acme",)
-
-
-def test_add_action_takes_commands_no_action_has_and_records_its_author(
-    conn: Connection,
-) -> None:
-    """The node, its ``actions`` row in the commands' session, and ``commands.action_id``."""
-    ctx = _context(conn)
-    node = ctx.add_action("custom:wrapped", "custom", ["build:0"])
-    assert _one(
-        conn,
-        "SELECT n.type, n.key, p.name, a.kind, s.kind, a.outcome FROM nodes n"
-        " JOIN plugins p ON p.id = n.plugin_id JOIN actions a ON a.node_id = n.id"
-        f" JOIN sessions s ON s.id = a.session_id WHERE n.id = {node}",
-    ) == ("action", "custom:wrapped", "acme", "custom", "build", "executed")
-    assert rows(conn, f"SELECT key FROM commands WHERE action_id = {node}") == [("build:0",)]
 
 
 def test_file_returns_the_node_the_core_made_and_leaves_its_author(conn: Connection) -> None:
@@ -176,11 +147,6 @@ def test_file_makes_a_node_with_its_path_and_generated_flag(
     ) == (f"file:{path.root}:{path.path}", "acme", path.root, path.path, generated)
     assert len(rows(conn, "SELECT id FROM paths")) == paths + new_paths
     assert _context(conn).file(path) == node
-
-
-def test_target_returns_the_node_of_the_core(conn: Connection) -> None:
-    """Every target of the File API has a node before the plugins run."""
-    assert _context(conn).target("b::@1") == _node(conn, "target:b::@1")
 
 
 def test_add_edge_writes_a_reads_edge_with_its_kind_facts_and_author(conn: Connection) -> None:
@@ -227,13 +193,12 @@ def test_every_kind_of_fact_pointer_leads_to_its_row(conn: Connection) -> None:
         "target:b::@1",
         "command:build:0",
     )
-    action = ctx.add_action("custom:wrapped", "custom", ["build:0"])
     edge = ctx.add_edge(
         "belongs_to",
-        action,
-        ctx.target("a::@1"),
+        _node(conn, COMPILE),
+        _node(conn, "target:b::@1"),
         origin="matched",
-        reason=Reason(text="the wrapper built a", facts=facts),
+        reason=Reason(text="why", facts=facts),
     )
     assert rows(
         conn,
@@ -375,42 +340,6 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
         "FOREIGN KEY constraint failed",
     ),
     (
-        "an action of no commands",
-        lambda _, ctx: ctx.add_action("custom:x", "custom", []),
-        "add_action('custom:x', 'custom', []) was refused: an action has at least one command",
-    ),
-    (
-        "a key without its kind",
-        lambda _, ctx: ctx.add_action("x", "custom", ["build:0"]),
-        "its key starts with its kind 'custom'",
-    ),
-    (
-        "a command the report lacks",
-        lambda _, ctx: ctx.add_action("custom:x", "custom", ["build:9"]),
-        "the report has no command 'build:9'",
-    ),
-    (
-        "a command of another action",
-        lambda _, ctx: ctx.add_action("custom:x", "custom", ["build:0", "build:1"]),
-        f"build:1 already belongs to action {COMPILE}",
-    ),
-    (
-        "commands of two sessions",
-        lambda _, ctx: ctx.add_action("custom:x", "custom", ["build:0", "configure:1"]),
-        "the commands of an action run in one session",
-    ),
-    # The nodes row is written before actions refuses the kind.
-    (
-        "an unknown action kind",
-        lambda _, ctx: ctx.add_action("guess:x", "guess", ["build:0"]),
-        "FOREIGN KEY constraint failed",
-    ),
-    (
-        "a key the core has",
-        lambda _, ctx: ctx.add_action("link:a::@1", "link", ["build:0"]),
-        "UNIQUE constraint failed: nodes.key",
-    ),
-    (
         "a file that is no RootedPath",
         lambda _, ctx: ctx.file("/b/a.o"),  # pyright: ignore[reportArgumentType]
         "a file is a RootedPath",
@@ -419,11 +348,6 @@ REFUSALS: list[tuple[str, Callable[[Connection, EnrichContext], object], str]] =
         "a relative external path",
         lambda _, ctx: ctx.file(RootedPath(root="external", path="a.h")),
         "CHECK constraint failed",
-    ),
-    (
-        "an unknown target",
-        lambda _, ctx: ctx.target("c::@1"),
-        "target('c::@1') was refused: the report has no such target",
     ),
     (
         "ext that is a list",

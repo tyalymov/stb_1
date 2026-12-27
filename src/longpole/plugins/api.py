@@ -3,7 +3,7 @@
 A plugin gets an :class:`EnrichContext` over the report database. It
 reads with ordinary SQL through :meth:`EnrichContext.rows`, which refuses any
 statement that would write or end the transaction. It writes only through the
-methods of the context: new action and file nodes, edges, and its own
+methods of the context: new file nodes, edges, and its own
 ``ext`` entry. The context records the plugin as the author of each node and
 edge it makes, so the plugin cannot change what the core recorded or write as
 another plugin.
@@ -34,7 +34,7 @@ Example, a plugin ``acme`` that learned from a compile trace that the compile
 from __future__ import annotations
 
 import json
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,8 +78,6 @@ class EnrichContext:
     and edge arguments are ids of ``nodes`` and ``edges``.
     """
 
-    # plugin_id has no setter, so a context never writes as another plugin.
-
     def __init__(
         self,
         plugin_id: str,
@@ -102,11 +100,6 @@ class EnrichContext:
         self._traces = traces
 
     @property
-    def plugin_id(self) -> str:
-        """The plugin this context was made for, the author of everything it writes."""
-        return self._plugin_id
-
-    @property
     def roots(self) -> PathRoots:
         """The spellings of the source and build roots, to make a :class:`RootedPath`.
 
@@ -126,46 +119,6 @@ class EnrichContext:
     def trace(self, command: str) -> Path | None:
         """The compile trace stored for the command with this key, or ``None``."""
         return self._traces.get(command)
-
-    def add_action(self, key: str, kind: str, commands: Sequence[str]) -> int:
-        """Add an action of the commands with these keys, and return its node id.
-
-        A command belongs to one action at most, so a command that the core or
-        a plugin already put in an action is refused. The commands are those
-        the core leaves out, such as wrappers; there is at least one. The key
-        starts with the kind, as ``compile:<...>``, and the commands ran in one
-        session.
-        """
-        call = f"add_action({key!r}, {kind!r}, {list(commands)!r})"
-        with self._write(call):
-            if not commands:
-                raise self._refused(call, "an action has at least one command")
-            if key != kind and not key.startswith(f"{kind}:"):
-                raise self._refused(call, f"its key starts with its kind {kind!r}")
-            sessions: set[Value] = set()
-            for command in commands:
-                found = self._conn.execute(
-                    "SELECT c.session_id, n.key FROM commands c"
-                    " LEFT JOIN nodes n ON n.id = c.action_id WHERE c.key = ?",
-                    (command,),
-                ).fetchone()
-                if found is None:
-                    raise self._refused(call, f"the report has no command {command!r}")
-                if found[1] is not None:
-                    raise self._refused(call, f"{command} already belongs to action {found[1]}")
-                sessions.add(found[0])
-            if len(sessions) > 1:
-                raise self._refused(call, "the commands of an action run in one session")
-            node = self._add_node("action", key)
-            self._conn.execute(
-                "INSERT INTO actions (node_id, kind, session_id) VALUES (?, ?, ?)",
-                (node, kind, sessions.pop()),
-            )
-            self._conn.executemany(
-                "UPDATE commands SET action_id = ? WHERE key = ?",
-                [(node, command) for command in commands],
-            )
-        return node
 
     def file(self, path: RootedPath) -> int:
         """The node id of the file, made with its path if no step has made it yet.
@@ -193,24 +146,16 @@ class EnrichContext:
                     "INSERT INTO paths (root, path) VALUES (?, ?) RETURNING id", where
                 ).fetchone()
             path_id = path_row[0]
-            node = self._add_node("file", f"file:{path.root}:{path.path}")
+            (node,) = self._conn.execute(
+                "INSERT INTO nodes (type, key, plugin_id) VALUES ('file', ?, ?) RETURNING id",
+                (f"file:{path.root}:{path.path}", self._author),
+            ).fetchone()
             self._conn.execute(
                 "INSERT INTO files (node_id, path_id, generated)"
                 f" SELECT ?, p.id, {GENERATED} FROM paths p WHERE p.id = ?",
                 (node, path_id),
             )
-        return node
-
-    def target(self, fileapi_id: str) -> int:
-        """The node id of the target with this File API id; the core made every target's node."""
-        found = self._conn.execute(
-            "SELECT t.node_id FROM targets t JOIN target_facts tf ON tf.id = t.target_fact_id"
-            " WHERE tf.fileapi_id = ?",
-            (fileapi_id,),
-        ).fetchone()
-        if found is None:
-            raise self._refused(f"target({fileapi_id!r})", "the report has no such target")
-        return cast(int, found[0])
+        return cast(int, node)
 
     def add_edge(
         self,
@@ -294,14 +239,6 @@ class EnrichContext:
 
     def _refused(self, call: str, why: str) -> PluginError:
         return PluginError(f"plugin {self._plugin_id}: {call} was refused: {why}")
-
-    def _add_node(self, type: str, key: str) -> int:
-        """Write the ``nodes`` row of a new node; the caller writes its one subtype row."""
-        (node,) = self._conn.execute(
-            "INSERT INTO nodes (type, key, plugin_id) VALUES (?, ?, ?) RETURNING id",
-            (type, key, self._author),
-        ).fetchone()
-        return cast(int, node)
 
     def _fact(self, call: str, fact: str) -> tuple[str, Value]:
         """The fact type and the row id a fact pointer leads to.
