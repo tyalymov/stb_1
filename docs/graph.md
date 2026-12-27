@@ -402,10 +402,10 @@ rule them out`.
 
 A custom target that the build owns through `DEPENDS` is found by its
 `.rule` source. CMake 4.3.4 and 4.4.4 list `<output>.rule` next to the
-output under Ninja and Unix Makefiles alike. A custom command whose output
-no target lists, with or without `.rule`, belongs to nothing. The target
-rule adds no waits for it, but a reader of its output can still wait for it
-through the file rule.
+output under Ninja and Unix Makefiles alike. A custom command belongs to
+nothing when it names no target and its outputs match neither a generated
+source nor a rule file. The target rule adds no waits for it, but a reader of
+its output can still wait for it through the file rule.
 
 Some waits are not modeled. The snippets give a custom command no inputs,
 so its `DEPENDS` are unknown. Ninja makes a compile wait for the link of a
