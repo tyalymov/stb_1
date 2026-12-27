@@ -95,8 +95,9 @@ The targets come from the File API reply that the configure kept, into
 `target_facts` and the tables under it. The labels of a target come from
 the content file that the configure snippet names, since the reply does
 not carry them. With a multi-config generator, the reply describes every
-target once per configuration; longpole reads the first configuration and
-warns.
+target once per configuration; longpole reads the configuration that the
+build commands name. When they name none or more than one, it reads the
+first and warns.
 
 Interface and imported targets are facts like the others, and each target
 fact gets a target node, so no edge points at a missing node. An

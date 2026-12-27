@@ -205,20 +205,25 @@ def test_a_backtrace_runs_from_the_innermost_call_to_the_top_file(tmp_path: Path
     )
 
 
-def test_a_multi_config_codemodel_reads_the_first_configuration_and_says_so(
-    tmp_path: Path,
+@pytest.mark.parametrize(("configuration", "warned"), [("Release", False), (None, True)])
+def test_a_multi_config_codemodel_warns_when_no_configuration_is_named(
+    tmp_path: Path, configuration: str | None, warned: bool
 ) -> None:
     """Targets would repeat per configuration; one copy is kept."""
     _write_reply(tmp_path, configurations=("Debug", "Release"))
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
     graph, warnings = target_graph(
-        reply, _roots(), source_dir="/src", build_dir="/build", labels={}
+        reply,
+        _roots(),
+        source_dir="/src",
+        build_dir="/build",
+        labels={},
+        configuration=configuration,
     )
     assert [node.name for node in graph.nodes] == ["lib", "app"]
-    assert len(warnings) == 1
-    warning = normalize(warnings[0])
-    assert "2 configurations" in warning and "'Debug'" in warning
+    read_first = "2 configurations in the codemodel; read the first, 'Debug'"
+    assert [normalize(w) for w in warnings] == ([read_first] if warned else [])
 
 
 def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path: Path) -> None:

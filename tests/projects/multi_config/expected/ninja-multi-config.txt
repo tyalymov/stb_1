@@ -59,8 +59,6 @@ build,link:core::@<hash>,link,core,executed,local,build:2 build:3 build:4,
 key,generated,plugin
 file:build:CMakeFiles/app.dir/Release/main.c.o,1,
 file:build:CMakeFiles/core.dir/Release/core.c.o,1,
-file:build:Debug/app,0,
-file:build:Debug/libcore.a,0,
 file:build:Release/app,1,
 file:build:Release/libcore.a,1,
 file:source:core.c,0,
@@ -73,8 +71,8 @@ core,source:core.c,0,C
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
-artifact_of,file:build:Debug/app,target:app::@<hash>,measured,,,the File API lists Debug/app as an artifact of app,target:app,,
-artifact_of,file:build:Debug/libcore.a,target:core::@<hash>,measured,,,the File API lists Debug/libcore.a as an artifact of core,target:core,,
+artifact_of,file:build:Release/app,target:app::@<hash>,measured,,,the File API lists Release/app as an artifact of app,target:app,,
+artifact_of,file:build:Release/libcore.a,target:core::@<hash>,measured,,,the File API lists Release/libcore.a as an artifact of core,target:core,,
 belongs_to,compile:app::@<hash>:source:main.c,target:app::@<hash>,measured,,,build:5 names target app,command:build:5,,
 belongs_to,compile:core::@<hash>:source:core.c,target:core::@<hash>,measured,,,build:1 names target core,command:build:1,,
 belongs_to,link:app::@<hash>,target:app::@<hash>,measured,,,build:6 names target app,command:build:6,,
@@ -110,8 +108,8 @@ key,targets,outcome
 
 -- artifacts
 target,type,imported,artifact
-app,EXECUTABLE,0,build:Debug/app
-core,STATIC_LIBRARY,0,build:Debug/libcore.a
+app,EXECUTABLE,0,build:Release/app
+core,STATIC_LIBRARY,0,build:Release/libcore.a
 
 -- unattributed
 key,kind
@@ -121,7 +119,6 @@ name,config,listed,defined_at,action,runs,result,outcome,passed,targets
 
 -- warnings
 source,plugin,session,text
-store,,,"3 configurations in the codemodel; read the first, 'Debug'"
 
 -- plugins
 name,status,message

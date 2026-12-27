@@ -317,8 +317,9 @@ report. The layout is described in
   the command launcher those generators have. Visual Studio and Xcode have
   none, so CMake records nothing there, and the CMake module warns and stays
   off.
-- With a multi-config generator, longpole reads the first configuration and
-  warns about it.
+- With a multi-config generator, longpole reads the targets of the
+  configuration that was built. When the build commands name none or more
+  than one, it reads the first configuration and warns about it.
 - The critical path is a lower bound. Waits are modeled on Ninja. These are
   not modeled: the `DEPENDS` of a custom command, the link of a tool that a
   compile waits for under Ninja, and the `DEPENDS` and `FIXTURES` of a test.

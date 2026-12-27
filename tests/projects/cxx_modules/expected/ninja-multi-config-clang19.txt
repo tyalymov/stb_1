@@ -164,7 +164,6 @@ name,config,listed,defined_at,action,runs,result,outcome,passed,targets
 
 -- warnings
 source,plugin,session,text
-store,,,"3 configurations in the codemodel; read the first, 'Debug'"
 
 -- plugins
 name,status,message

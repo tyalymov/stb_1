@@ -234,9 +234,15 @@ def _targets(
     """
     source_dir, build_dir = written
     labels = _labels(configure, commands, warnings)
+    built = {c.config for c in commands if c.session == "build"} - {None}
     try:
         graph, found = fileapi.target_graph(
-            reply, roots, source_dir=source_dir, build_dir=build_dir, labels=labels
+            reply,
+            roots,
+            source_dir=source_dir,
+            build_dir=build_dir,
+            labels=labels,
+            configuration=built.pop() if len(built) == 1 else None,
         )
     except FileApiError as exc:
         warnings.append(f"no targets: {exc}")

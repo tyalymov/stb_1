@@ -414,12 +414,8 @@ def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_module_records_a_ninja_multi_config_build(
-    tmp_path: Path,
-    cmake_binary: Path,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """Two configurations still make one report, which warns that the first was read."""
+def test_module_records_a_ninja_multi_config_build(tmp_path: Path, cmake_binary: Path) -> None:
+    """The build names Release, so the report has no first configuration to guess."""
     require_tool("ninja")
     project = make_project("module", tmp_path, cmake_binary, "Ninja Multi-Config")
     cmake_dir = project.source_dir / "cmake"
@@ -427,16 +423,13 @@ def test_module_records_a_ninja_multi_config_build(
     shutil.copy(MODULE, cmake_dir / "longpole.cmake")
 
     _configure(project, "-DCMAKE_CONFIGURATION_TYPES=Debug;Release")
-    project.build("--config", "Debug")
+    project.build("--config", "Release")
 
     store = project.build_dir / ".longpole"
     report = tmp_path / "report.db"
     assert main(["report", str(store), "--output", str(report)]) == 0
     with closing(database.open_read_only(report)) as conn:
-        warnings = [str(text) for (text,) in rows(conn, "SELECT text FROM warnings")]
-    read_first = "2 configurations in the codemodel; read the first"
-    assert any(read_first in normalize(w) for w in warnings)
-    assert "2 configurations in the codemodel" in normalize(caplog.text)
+        assert list(rows(conn, "SELECT text FROM warnings")) == []
 
 
 @pytest.mark.cmake

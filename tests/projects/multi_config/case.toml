@@ -4,10 +4,10 @@
 # 600 ms slower than main.c and the link together, which keeps core first
 # in slowest_targets.
 #
-# The codemodel holds all three configurations, and longpole reads the
-# first one, Debug, although the build is Release. warnings pins the store
-# warning that says so, and artifacts the Debug paths it read. critical_path
-# is core.c, the archive of core, then the link of app.
+# The codemodel holds all three configurations, and longpole reads the one
+# that was built, Release, not the first one, Debug. artifacts pins the
+# Release paths, and warnings that nothing was guessed. critical_path is
+# core.c, the archive of core, then the link of app.
 steps = ["configure", "build"]
 queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",

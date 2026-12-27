@@ -109,6 +109,7 @@ def target_graph(
     source_dir: str,
     build_dir: str,
     labels: Mapping[str, tuple[str, ...]],
+    configuration: str | None = None,
 ) -> tuple[TargetGraph, tuple[str, ...]]:
     """Build the run's target graph from a codemodel reply, with the warnings raised on the way.
 
@@ -123,7 +124,8 @@ def target_graph(
 
     Paths in a target file are relative to ``source_dir``, artifacts to
     ``build_dir``. A multi-configuration generator describes every target once
-    per configuration; the first configuration is used, and the warning says so.
+    per configuration; ``configuration`` is read, or else the first one with a
+    warning.
 
     Raises:
         FileApiError: The codemodel or a target file lacks a promised field.
@@ -133,8 +135,13 @@ def target_graph(
     edges: list[TargetEdge] = []
     try:
         configurations = Fields(reply.codemodel).objects("configurations")
-        chosen = _configuration(configurations, None)
-        if len(configurations) > 1:
+        if not configurations:
+            raise FieldError("codemodel has no configurations")
+        chosen = next(
+            (c for c in configurations if c.optional_string("name") == configuration),
+            configurations[0],
+        )
+        if len(configurations) > 1 and chosen.optional_string("name") != configuration:
             warnings.append(
                 f"{len(configurations)} configurations in the codemodel; "
                 f"read the first, {chosen.optional_string('name')!r}"
@@ -296,19 +303,3 @@ def _walk(graph: _BacktraceGraph, node: int | None, roots: PathRoots, *, base: s
             )
         current = entry.optional_int("parent")
     raise FieldError("backtrace graph has a parent loop")
-
-
-def _configuration(configurations: tuple[Fields, ...], name: str | None) -> Fields:
-    """Pick the configuration to read.
-
-    Raises:
-        FieldError: There are no configurations, or none has the wanted name.
-    """
-    if not configurations:
-        raise FieldError("codemodel has no configurations")
-    if name is None:
-        return configurations[0]
-    for configuration in configurations:
-        if configuration.optional_string("name") == name:
-            return configuration
-    raise FieldError(f"codemodel has no configuration named {name!r}")
