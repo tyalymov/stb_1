@@ -15,7 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from longpole.cmake import ctest, fileapi, snippets
-from longpole.errors import CMakeToolError, FileApiError, SnippetFormatError
+from longpole.errors import FileApiError, SnippetFormatError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import BuildHeader, Manifest, Tree
 from longpole.paths import PathRoots
@@ -54,13 +54,18 @@ def load(store: Store, build: Operation | None) -> Run:
         warnings.append(warning)
     else:
         found = store.pass_for(build)
-        tree = store.tree(build.key)
         if found.configure is None:
             warnings.append(
                 f"configure of {build.key} not recorded: reconfigure once; the run has no targets"
             )
-        if tree is None:
-            warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
+        try:
+            tree = store.tree(build.key)
+            if tree is None:
+                warnings.append(
+                    f"{build.key} has no {TREE}: the build tree and the tests are unknown"
+                )
+        except StoreFormatError as exc:
+            warnings.append(f"the build tree and the tests are unknown: {exc}")
     configure = found.configure if found is not None else None
     reply, written = _reply(configure, warnings)
     roots = _roots(tree, written)
@@ -230,22 +235,22 @@ def _targets(
 def _labels(
     configure: Operation, commands: list[Command], warnings: list[str]
 ) -> dict[str, tuple[str, ...]]:
-    """Target labels by target name, from the first content file of the configure that is there.
-
-    The snippets name the content file relative to the key's folder.
-    """
     for command in commands:
         name = command.extra.get("cmakeContent")
         if command.session != "configure" or not isinstance(name, str):
             continue
+        if not snippets.inside_data_dir(name):
+            warnings.append(
+                f"{command.id}: content path {name!r} leaves {configure.key}; "
+                "target labels not read"
+            )
+            return {}
         path = configure.key_dir / name
-        if not path.is_file():
-            continue
         try:
             targets = Fields(load_object(path)).optional_object("targets") or {}
             found = Fields(targets)
             return {target: found.object(target).strings("labels") for target in targets}
-        except FieldError as exc:
+        except (FieldError, OSError) as exc:
             warnings.append(f"{path.name}: target labels not read: {exc}")
             return {}
     return {}
@@ -265,7 +270,7 @@ def _tests(
         try:
             listing = load_object(operation.path / CTEST)
             tests = ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
-        except (FieldError, CMakeToolError) as exc:
+        except (FieldError, OSError) as exc:
             warnings.append(f"{operation.id}: tests not read: {exc}")
             return ()
         # A listing of another configuration names other programs.

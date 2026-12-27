@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from longpole.cmake.snippets import inside_data_dir
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.paths import PathRoots
@@ -51,6 +52,8 @@ def read_reply(reply_dir: Path) -> Reply | None:
         codemodel_file = entry.get("jsonFile") if entry is not None else None
         if not isinstance(codemodel_file, str):
             return None
+        if not inside_data_dir(codemodel_file):
+            raise FieldError(f"codemodel path {codemodel_file!r} leaves the reply directory")
         return Reply(reply_dir=reply_dir, codemodel=load_object(reply_dir / codemodel_file))
     except (FieldError, OSError) as exc:
         raise FileApiError(f"File API reply in {reply_dir}: {exc}") from exc
@@ -130,12 +133,22 @@ def target_graph(
                 f"read the first, {chosen.optional_string('name')!r}"
             )
         for entry in (*chosen.objects("targets"), *chosen.objects("abstractTargets")):
-            target = Fields(load_object(reply.reply_dir / entry.string("jsonFile")))
+            json_file = entry.string("jsonFile")
+            if not inside_data_dir(json_file):
+                raise FieldError(f"target path {json_file!r} leaves the reply directory")
+            target = Fields(load_object(reply.reply_dir / json_file))
             node, target_edges = _target(
                 target, roots, source_dir=source_dir, build_dir=build_dir, labels=labels
             )
             nodes.append(node)
             edges.extend(target_edges)
+        names = {node.id: node.name for node in nodes}
+        for edge in edges:
+            if edge.dependency is not None and edge.dependency not in names:
+                raise FieldError(
+                    f"target {names[edge.target]!r} depends on {edge.dependency!r}, "
+                    "which is not listed"
+                )
     except (FieldError, OSError) as exc:
         raise FileApiError(f"File API codemodel in {reply.reply_dir}: {exc}") from exc
     return TargetGraph(nodes=tuple(nodes), edges=tuple(edges)), tuple(warnings)

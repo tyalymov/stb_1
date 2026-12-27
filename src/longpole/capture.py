@@ -256,7 +256,7 @@ def _read_index(index: Path) -> _Index:
             snippets=fields.strings("snippets"),
             host=fields.optional_object("staticSystemInformation"),
         )
-    except FieldError as exc:
+    except (FieldError, OSError) as exc:
         raise LongpoleError(f"index file {index}: {exc}; nothing recorded") from exc
 
 

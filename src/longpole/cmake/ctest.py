@@ -9,7 +9,6 @@ keeps them for the stage that matches a test to the artifact it runs.
 from __future__ import annotations
 
 from longpole.cmake.fileapi import backtrace
-from longpole.errors import CMakeToolError
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots
 from longpole.run import TestDefinition
@@ -26,15 +25,12 @@ def tests_from_listing(
     CMake writes those as absolute paths. A test with no ``command`` has no
     ``argv`` and no ``program``.
     """
-    try:
-        listing = Fields(doc)
-        trace = listing.optional_object("backtraceGraph")
-        return tuple(
-            _test(item, Fields(trace) if trace is not None else None, roots, build_dir)
-            for item in listing.objects("tests")
-        )
-    except FieldError as exc:
-        raise CMakeToolError(f"ctest listing: {exc}") from exc
+    listing = Fields(doc)
+    trace = listing.optional_object("backtraceGraph")
+    return tuple(
+        _test(item, Fields(trace) if trace is not None else None, roots, build_dir)
+        for item in listing.objects("tests")
+    )
 
 
 def _test(item: Fields, graph: Fields | None, roots: PathRoots, build_dir: str) -> TestDefinition:

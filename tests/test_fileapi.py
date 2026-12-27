@@ -226,6 +226,23 @@ def test_a_multi_config_codemodel_warns_when_no_configuration_is_named(
     assert [normalize(w) for w in warnings] == ([read_first] if warned else [])
 
 
+@pytest.mark.parametrize("field", ["codemodel", "target"])
+def test_a_reply_path_that_leaves_the_reply_directory_is_not_followed(
+    tmp_path: Path, field: str
+) -> None:
+    reply_files = _write_reply(tmp_path)
+    pattern, name = {
+        "codemodel": ("index-*.json", "codemodel-v2.json"),
+        "target": ("codemodel-v2.json", "target-app.json"),
+    }[field]
+    (document,) = reply_files.glob(pattern)
+    document.write_text(document.read_text().replace(f'"{name}"', f'"../reply/{name}"'))
+    with pytest.raises(FileApiError, match="leaves the reply directory"):
+        reply = read_reply(reply_dir(tmp_path))
+        assert reply is not None
+        target_graph(reply, _roots(), source_dir="/src", build_dir="/build", labels={})
+
+
 def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path: Path) -> None:
     """The reply is malformed; the message names the target."""
     reply_files = _write_reply(tmp_path)

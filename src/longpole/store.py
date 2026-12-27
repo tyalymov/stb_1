@@ -287,6 +287,8 @@ class Store:
         """Every configure key in the store, oldest first."""
         if not self.root.exists():
             return []
+        if not self.root.is_dir():
+            raise StoreFormatError(f"{self.root} is not a store directory")
         found = [
             path.name
             for path in self.root.iterdir()
@@ -331,7 +333,7 @@ class Store:
             return None
         try:
             return load_dataclass(Tree, load_object(path))
-        except FieldError as exc:
+        except (FieldError, OSError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
     def manifest(self, operation: Operation) -> Manifest:
@@ -345,7 +347,7 @@ class Store:
                     f"this longpole reads format {STORE_FORMAT_VERSION}"
                 )
             return load_dataclass(Manifest, document)
-        except (FieldError, FileNotFoundError) as exc:
+        except (FieldError, OSError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
     def find_build(self, ref: str) -> Operation | None:

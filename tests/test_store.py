@@ -239,6 +239,13 @@ def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
     assert told_apart is not None and told_apart.key == KEY_B, "the id tells them apart"
 
 
+def test_a_store_that_is_a_file_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "report.db"
+    path.write_text("")
+    with pytest.raises(StoreFormatError, match="is not a store directory"):
+        Store(path).keys()
+
+
 def test_a_manifest_of_another_format_or_shape_is_refused(tmp_path: Path) -> None:
     """The store reads its own format only and names the operation."""
     store = Store(tmp_path / "store")

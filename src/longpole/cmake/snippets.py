@@ -45,7 +45,7 @@ command's trace.
 
 
 def inside_data_dir(path: str) -> bool:
-    """Whether a path from CMake's data stays under the data directory: relative, no ``..``."""
+    """Whether a path from CMake's data stays under its directory: relative, no ``..``."""
     parts = PurePosixPath(path)
     return not parts.is_absolute() and ".." not in parts.parts
 

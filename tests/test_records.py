@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from longpole import records
+from longpole.cli import main
 from longpole.errors import SnippetFormatError, UnknownReferenceError
 from longpole.paths import RootedPath
 from longpole.run import Run
@@ -36,6 +39,17 @@ def _steps(tmp_path: Path, *kinds: str) -> list[StepSpec]:
 def _records(store: Store, build: str = "latest") -> Run:
     """The run ``report`` would read for a build."""
     return records.load(store, store.find_build(build))
+
+
+def _refuse_reading(monkeypatch: pytest.MonkeyPatch, refused: Path) -> None:
+    read_text = Path.read_text
+
+    def refuse(path: Path, encoding: str | None = None) -> str:
+        if path == refused:
+            raise PermissionError(f"refused: {path}")
+        return read_text(path, encoding=encoding)
+
+    monkeypatch.setattr(Path, "read_text", refuse)
 
 
 def _pass(
@@ -293,7 +307,7 @@ def test_an_unreadable_target_file_costs_the_targets_only(
 
 @pytest.mark.parametrize(
     ("listing", "cause"),
-    [("{not json", "not JSON"), ('{"tests": [{}]}', "ctest listing")],
+    [("{not json", "not JSON"), ('{"tests": [{}]}', "field 'name'")],
     ids=["not-json", "test-without-a-name"],
 )
 def test_an_unreadable_test_listing_costs_the_tests_only(
@@ -312,17 +326,82 @@ def test_an_unreadable_test_listing_costs_the_tests_only(
     assert cause in warning
 
 
-def test_an_unreadable_content_file_costs_the_labels_only(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("name", "lost"),
+    [("tree.json", "the build tree and the tests are unknown"), ("ctest.json", "tests not read")],
+)
+def test_a_malformed_or_refused_tree_or_listing_is_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, lost: str
+) -> None:
+    ids = _pass(tmp_path, kinds=("configure", "build"))
+    key_dir = tmp_path / "store" / ids["configure"].split("/")[0]
+    path = key_dir / name if name == "tree.json" else tmp_path / "store" / ids["build"] / name
+    path.write_text("{not json", encoding="utf-8")
+    malformed = _records(Store(tmp_path / "store"))
+    _refuse_reading(monkeypatch, path)
+    refused = _records(Store(tmp_path / "store"))
+    for run, cause in ((malformed, "not JSON"), (refused, "refused")):
+        assert run.tests == ()
+        assert len(run.targets.nodes) == 3
+        (warning,) = run.warnings
+        assert lost in normalize(warning)
+        assert cause in normalize(warning)
+
+
+@pytest.mark.parametrize("damage", ["not-json", "missing", "refused"])
+def test_an_unreadable_content_file_costs_the_labels_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str
+) -> None:
     """The targets stay, without labels, and the warning names the file."""
     ids = _pass(tmp_path)
     key_dir = tmp_path / "store" / ids["configure"].split("/")[0]
     (content,) = (key_dir / "content").iterdir()
-    content.write_text("{not json", encoding="utf-8")
+    if damage == "not-json":
+        content.write_text("{not json", encoding="utf-8")
+    elif damage == "missing":
+        content.unlink()
+    else:
+        _refuse_reading(monkeypatch, content)
     run = _records(Store(tmp_path / "store"))
     assert len(run.targets.nodes) == 3
     assert all(t.labels == () for t in run.targets.nodes)
     (warning,) = run.warnings
     assert f"{content.name}: target labels not read" in normalize(warning)
+
+
+def test_a_content_path_that_leaves_the_key_is_not_followed(tmp_path: Path) -> None:
+    ids = _pass(tmp_path)
+    for snippet in (tmp_path / "store" / ids["configure"]).glob("*.json"):
+        document = json.loads(snippet.read_text(encoding="utf-8"))
+        if "cmakeContent" in document:
+            document["cmakeContent"] = "../outside.json"
+            snippet.write_text(json.dumps(document), encoding="utf-8")
+    (tmp_path / "store" / "outside.json").write_text(
+        json.dumps({"targets": {"a": {"labels": ["core"]}}}), encoding="utf-8"
+    )
+    run = _records(Store(tmp_path / "store"))
+    assert all(t.labels == () for t in run.targets.nodes)
+    (warning,) = run.warnings
+    assert "content path '../outside.json' leaves" in normalize(warning)
+
+
+def test_a_dependency_on_an_unlisted_target_costs_the_targets_only(tmp_path: Path) -> None:
+    ids = _pass(tmp_path, kinds=("configure", "build"))
+    (target, *_) = (tmp_path / "store" / ids["configure"] / "fileapi").glob("target-*.json")
+    document = json.loads(target.read_text(encoding="utf-8"))
+    document["dependencies"] = [{"id": "missing::@1"}]
+    target.write_text(json.dumps(document), encoding="utf-8")
+    report = tmp_path / "report.db"
+    assert main(["report", str(tmp_path / "store"), "--output", str(report)]) == 0
+    with closing(sqlite3.connect(report)) as db:
+        (commands,) = db.execute("SELECT count(*) FROM commands").fetchone()
+        (source_dir,) = db.execute(
+            "SELECT spelling FROM root_spellings WHERE root = 'source' AND position = 0"
+        ).fetchone()
+        (warning,) = db.execute("SELECT text FROM warnings WHERE source = 'store'").fetchone()
+    assert commands == len(_steps(tmp_path, "configure", "build"))
+    assert source_dir == str(tmp_path.resolve())
+    assert f"target '{document['name']}' depends on 'missing::@1'" in normalize(warning)
 
 
 def test_the_run_carries_the_target_graph_of_the_configure_reply(tmp_path: Path) -> None:

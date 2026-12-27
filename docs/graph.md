@@ -51,10 +51,11 @@ gives a warning with source `store`:
 
 - the build's configure was not recorded, so the report has no targets;
 - a File API reply that cannot be read, which leaves no targets;
-- the key has no `tree.json`, so the source and build directories and the
-  tests are unknown;
+- the key has no `tree.json`, or it cannot be read, so the source and build
+  directories and the tests are unknown;
 - a test listing that cannot be read, which leaves no tests;
-- a content file that cannot be read, which leaves no target labels;
+- a content file that is missing or cannot be read, which leaves no target
+  labels;
 - a trace file that is not in the store ([Compile traces](#compile-traces)).
 
 The warnings that `capture` stored in the manifest of an operation go to

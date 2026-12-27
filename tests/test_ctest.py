@@ -11,8 +11,7 @@ import pytest
 
 from longpole.cmake import ctest
 from longpole.cmake.tooling import ctest_show_only
-from longpole.errors import CMakeToolError
-from longpole.jsonfields import Json
+from longpole.jsonfields import FieldError, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
 from tests.support.cmake import CMakeProject
@@ -81,9 +80,8 @@ def test_a_listing_with_no_tests_is_empty() -> None:
     assert ctest.tests_from_listing({"tests": []}, ROOTS, build_dir="/w/build") == ()
 
 
-def test_a_broken_listing_is_a_tool_error() -> None:
-    """The message says it came from the ctest listing."""
-    with pytest.raises(CMakeToolError, match="ctest listing"):
+def test_a_broken_listing_is_a_field_error() -> None:
+    with pytest.raises(FieldError, match="field 'name'"):
         ctest.tests_from_listing({"tests": [{"command": []}]}, ROOTS, build_dir="/w/build")
 
 
