@@ -343,6 +343,15 @@ def test_tests_that_never_overlapped_wait_for_each_other_in_order(tmp_path: Path
     assert {w.cause for w in waits.values()} == {"session"}
 
 
+def test_tests_that_started_together_wait_in_command_order(tmp_path: Path) -> None:
+    run = run_of(
+        command("test:9", "test", session="test", duration=0, test_name="z"),
+        command("test:10", "test", session="test", test_name="a"),
+    )
+    waits, _ = _scheduled(tmp_path, run)
+    assert set(waits) == {("test:a", "test:z")}
+
+
 def test_tests_that_overlapped_wait_for_nothing(tmp_path: Path) -> None:
     """With ctest -j the order says nothing."""
     waits, _ = _scheduled(tmp_path, _tests(5))

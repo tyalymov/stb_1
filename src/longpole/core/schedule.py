@@ -625,7 +625,7 @@ def _session_waits(actions: dict[int, _Action]) -> list[_Wait]:
             sessions.setdefault(action.session_id, []).append(node_id)
     waits: list[_Wait] = []
     for tests in sessions.values():
-        tests.sort(key=lambda t: (actions[t].start_ms, actions[t].key))
+        tests.sort(key=lambda t: (actions[t].start_ms, actions[t].first_command))
         pairs = list(pairwise(tests))
         overlapped = any(actions[a].end_ms - actions[b].start_ms > _SLACK_MS for a, b in pairs)
         if not pairs or overlapped:
