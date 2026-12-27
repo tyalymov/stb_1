@@ -379,9 +379,9 @@ def _add_edges(conn: Connection, rule: str) -> None:
     """
     rows = f"({_SHARED_CTES}{rule}) r"
     same_edge = "e.type = r.type AND e.source_id = r.source_id AND e.target_id = r.target_id"
-    # Without ORDER BY the ids would follow the query plan. They follow the actions, as the
-    # old graph added its edges action by action; artifact_of has no action end and goes by
-    # its target.
+    # Without ORDER BY the ids would follow the query plan. They follow the action end of the
+    # edge, so two reports of one build give the same ids; artifact_of has no action end and
+    # goes by its target.
     conn.execute(
         "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"
         " reason_text, reason_backtrace_id)"
