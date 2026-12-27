@@ -7,12 +7,10 @@ and everything else stays, including the order of rows:
     build,compile:app::@6890427a1f51a3e7e1df:source:a.c,/tmp/x/src/a.c
     build,compile:app::@<hash>:source:a.c,<src>/a.c
 
-- Paths. Every spelling of a path the caller names becomes its placeholder,
-  such as ``<src>`` or ``<build>``, longest first so a nested path wins. A
-  path under ``/tmp`` or ``/var`` also matches with ``/private`` in front,
-  and the other way round, because macOS reports both. A match must end at a
-  path boundary, so ``<build>`` never eats the start of ``build2``. It
-  starts at a boundary too, or right after a one-letter option at the start
+- Paths. Every path the caller names becomes its placeholder, such as
+  ``<src>`` or ``<build>``, longest first so a nested path wins. A match must
+  end at a path boundary, so ``<build>`` never eats the start of ``build2``.
+  It starts at a boundary too, or right after a one-letter option at the start
   of an argument, as in ``-I<build>``. An argument starts a string, or
   follows a space, a quote, a comma or a semicolon, since a query joins the
   words of a command line into one value. The caller passes the resolved
@@ -34,23 +32,11 @@ FILE_API_HASH = re.compile(r"::@[0-9a-f]+")
 
 def normalize_text(text: str, paths: Mapping[Path, str]) -> str:
     """``text`` with its paths placed and its File API hashes masked; the rest stays."""
-    spellings = _spellings(paths)
+    spellings = {str(path): placeholder for path, placeholder in paths.items()}
     pattern = _path_pattern(spellings)
     if pattern is not None:
         text = pattern.sub(lambda match: spellings[match.group()], text)
     return FILE_API_HASH.sub("::@<hash>", text)
-
-
-def _spellings(paths: Mapping[Path, str]) -> dict[str, str]:
-    spellings: dict[str, str] = {}
-    for path, placeholder in paths.items():
-        text = str(path)
-        spellings[text] = placeholder
-        if text.startswith("/private/"):
-            spellings[text.removeprefix("/private")] = placeholder
-        elif text.startswith(("/tmp/", "/var/")):
-            spellings["/private" + text] = placeholder
-    return spellings
 
 
 def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str] | None:

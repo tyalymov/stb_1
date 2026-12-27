@@ -16,7 +16,6 @@ PATHS = {TMP: "<tmp>", TMP / "src": "<src>", TMP / "build": "<build>", Path("/us
     ("text", "expected"),
     [
         pytest.param("/tmp/run/build/gen_a.c", "<build>/gen_a.c", id="nested-wins"),
-        pytest.param("/private/tmp/run/src", "<src>", id="private-spelling"),
         pytest.param("-DOUT=/tmp/run/build/x.c", "-DOUT=<build>/x.c", id="inside-an-argument"),
         pytest.param("-Wl,-rpath,/tmp/run/build", "-Wl,-rpath,<build>", id="after-a-comma"),
         pytest.param("-I/tmp/run/build", "-I<build>", id="after-an-option"),
@@ -28,7 +27,7 @@ PATHS = {TMP: "<tmp>", TMP / "src": "<src>", TMP / "build": "<build>", Path("/us
     ],
 )
 def test_paths_become_placeholders_at_path_boundaries(text: str, expected: str) -> None:
-    """Longest path first, either macOS spelling, never part of a longer name."""
+    """Longest path first, never part of a longer name."""
     assert normalize_text(text, PATHS) == expected
 
 
@@ -53,12 +52,6 @@ def test_text_masks_file_api_hashes_and_keeps_the_rest() -> None:
     assert normalize_text(line, PATHS) == (
         "build,compile:a::@<hash>:source:a.c,<src>/a.c,0,2026-12-24_18-34-50.3\n"
     )
-
-
-def test_a_private_path_also_matches_without_the_prefix() -> None:
-    """On macOS the tmp_path of pytest starts with /private; CMake's argv often does not."""
-    text = "/var/x/build/f,/private/var/x/build/f"
-    assert normalize_text(text, {Path("/private/var/x/build"): "<build>"}) == "<build>/f,<build>/f"
 
 
 def test_normalizing_the_text_again_changes_nothing() -> None:
