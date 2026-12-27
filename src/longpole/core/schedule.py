@@ -412,9 +412,7 @@ def _target_waits(
     The ``depends`` edges are the build order CMake itself computed, so they
     decide who waits; the other target edges only say why.
     """
-    rule = _TargetRule(
-        targets=targets, members=_members(targets, belongs_to, actions), actions=actions
-    )
+    members = _members(targets, belongs_to, actions)
     ordered_after: dict[int, list[_TargetEdge]] = {}
     direct: dict[tuple[int, int], _TargetEdge] = {}
     for edge in targets.edges:
@@ -425,118 +423,116 @@ def _target_waits(
         else:
             direct.setdefault((edge.dependent, edge.dependency), edge)
     waits: list[_Wait] = []
-    for owner in rule.members:
+    for owner, own in members.items():
         after = {
             dependency: _reason(hops, targets.names, direct)
             for dependency, hops in _closure(owner, ordered_after).items()
         }
-        waits += rule.own_commands(owner)
-        waits += rule.ordered_commands(owner, after)
-        waits += rule.ordered_ends(owner, after)
-        waits += rule.build_events(owner)
+        waits += _own_commands(owner, own, targets, actions)
+        waits += _ordered_commands(own, after, targets, members, actions)
+        waits += _ordered_ends(owner, after, targets, members, actions)
+        waits += _build_events(owner, own, targets, actions)
     return waits
 
 
-@dataclass(frozen=True, kw_only=True)
-class _TargetRule:
-    """The parts of the target rule, one method each, in the order the module lists them.
-
-    ``owner`` is the target fact whose actions wait; ``after`` holds each target
-    it is ordered after, with why.
-    """
-
-    targets: _Targets
-    members: dict[int, _Members]
-    actions: dict[int, _Action]
-
-    def own_commands(self, owner: int) -> list[_Wait]:
-        """A compile waits for the custom commands of its own target that are not build events."""
-        own = self.members[owner]
-        waits: list[_Wait] = []
-        for compile_ in own.compiles:
-            for custom in self._gating(owner):
-                label = self.actions[compile_].label
-                text = (
-                    f"{label} waits for {self.actions[custom].label}, a command of its own target"
+def _own_commands(
+    owner: int, own: _Members, targets: _Targets, actions: dict[int, _Action]
+) -> list[_Wait]:
+    """A compile waits for the custom commands of its own target that are not build events."""
+    waits: list[_Wait] = []
+    for compile_ in own.compiles:
+        for custom in own.gating(utility=owner in targets.utilities):
+            label = actions[compile_].label
+            text = f"{label} waits for {actions[custom].label}, a command of its own target"
+            facts = (("command", actions[custom].first_command), ("target", owner))
+            waits.append(
+                _Wait(
+                    waiter=compile_,
+                    waited=custom,
+                    rule="target",
+                    reason=_Reason(text=text, facts=facts),
                 )
-                facts = (("command", self.actions[custom].first_command), ("target", owner))
-                waits.append(
-                    _Wait(
-                        waiter=compile_,
-                        waited=custom,
-                        rule="target",
-                        reason=_Reason(text=text, facts=facts),
-                    )
-                )
-        return waits
+            )
+    return waits
 
-    def ordered_commands(self, owner: int, after: dict[int, _Reason]) -> list[_Wait]:
-        """A compile waits for the generated sources and utility commands of targets before it."""
-        waits: list[_Wait] = []
-        for compile_ in self.members[owner].compiles:
-            for dependency, why in after.items():
-                waits.extend(
-                    _ordered_wait(compile_, custom, why, self._command_of(custom, dependency))
-                    for custom in self._gating(dependency)
-                )
-        return waits
 
-    def ordered_ends(self, owner: int, after: dict[int, _Reason]) -> list[_Wait]:
-        """A link and a custom command wait for what each target before theirs ends with."""
-        own = self.members[owner]
-        waits: list[_Wait] = []
+def _ordered_commands(
+    own: _Members,
+    after: dict[int, _Reason],
+    targets: _Targets,
+    members: dict[int, _Members],
+    actions: dict[int, _Action],
+) -> list[_Wait]:
+    """A compile waits for the generated sources and utility commands of targets before it."""
+    waits: list[_Wait] = []
+    for compile_ in own.compiles:
         for dependency, why in after.items():
-            ended = self.members.get(dependency, _Members()).ended()
-            for link in own.links:
-                waits.extend(_ordered_wait(link, action, why) for action in ended)
-            for custom in own.customs:
-                note = self._command_of(custom, owner)
-                waits.extend(_ordered_wait(custom, action, why, note) for action in ended)
-        return waits
-
-    def build_events(self, owner: int) -> list[_Wait]:
-        """A build event runs before or after the link of its target, as their times say.
-
-        Which side of the link it is on is not in the facts, so the times decide.
-        """
-        own = self.members[owner]
-        waits: list[_Wait] = []
-        for event in own.build_events:
-            for link in own.links:
-                event_first = _ran_first(self.actions[event], self.actions[link])
-                if event_first == _ran_first(self.actions[link], self.actions[event]):
-                    continue
-                side, waiter, waited = (
-                    ("before", link, event) if event_first else ("after", event, link)
+            before = members.get(dependency, _Members())
+            waits.extend(
+                _ordered_wait(
+                    compile_, custom, why, _command_of(actions[custom], targets.names[dependency])
                 )
-                if not _could_wait(self.actions, waiter, waited):
-                    continue
-                label, name = self.actions[event].label, self.targets.names[owner]
-                waits.append(
-                    _Wait(
-                        waiter=waiter,
-                        waited=waited,
-                        rule="target",
-                        reason=_Reason(
-                            text=f"{label} is a build event of {name}, run {side} its link",
-                            facts=(
-                                ("command", self.actions[event].first_command),
-                                ("target", owner),
-                            ),
-                        ),
-                    )
+                for custom in before.gating(utility=dependency in targets.utilities)
+            )
+    return waits
+
+
+def _ordered_ends(
+    owner: int,
+    after: dict[int, _Reason],
+    targets: _Targets,
+    members: dict[int, _Members],
+    actions: dict[int, _Action],
+) -> list[_Wait]:
+    """A link and a custom command wait for what each target before theirs ends with."""
+    own = members[owner]
+    waits: list[_Wait] = []
+    for dependency, why in after.items():
+        ended = members.get(dependency, _Members()).ended()
+        for link in own.links:
+            waits.extend(_ordered_wait(link, action, why) for action in ended)
+        for custom in own.customs:
+            note = _command_of(actions[custom], targets.names[owner])
+            waits.extend(_ordered_wait(custom, action, why, note) for action in ended)
+    return waits
+
+
+def _build_events(
+    owner: int, own: _Members, targets: _Targets, actions: dict[int, _Action]
+) -> list[_Wait]:
+    """A build event runs before or after the link of its target, as their times say.
+
+    Which side of the link it is on is not in the facts, so the times decide.
+    """
+    waits: list[_Wait] = []
+    for event in own.build_events:
+        for link in own.links:
+            event_first = _ran_first(actions[event], actions[link])
+            if event_first == _ran_first(actions[link], actions[event]):
+                continue
+            side, waiter, waited = (
+                ("before", link, event) if event_first else ("after", event, link)
+            )
+            if not _could_wait(actions, waiter, waited):
+                continue
+            label, name = actions[event].label, targets.names[owner]
+            waits.append(
+                _Wait(
+                    waiter=waiter,
+                    waited=waited,
+                    rule="target",
+                    reason=_Reason(
+                        text=f"{label} is a build event of {name}, run {side} its link",
+                        facts=(("command", actions[event].first_command), ("target", owner)),
+                    ),
                 )
-        return waits
+            )
+    return waits
 
-    def _gating(self, target: int) -> list[int]:
-        """The custom commands of the target that a compile waits for."""
-        members = self.members.get(target, _Members())
-        return members.gating(utility=target in self.targets.utilities)
 
-    def _command_of(self, custom: int, owner: int) -> tuple[str, _Fact]:
-        """The note and the fact a wait on the order of targets adds for a custom command."""
-        note = f"{self.actions[custom].label} is a command of {self.targets.names[owner]}"
-        return note, ("command", self.actions[custom].first_command)
+def _command_of(custom: _Action, target: str) -> tuple[str, _Fact]:
+    """The note and the fact a wait on the order of targets adds for a custom command."""
+    return f"{custom.label} is a command of {target}", ("command", custom.first_command)
 
 
 def _members(
