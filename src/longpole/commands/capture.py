@@ -43,7 +43,6 @@ def capture(
             f"{MODULE_PROTOCOL}; nothing recorded: copy {MODULE} into the project "
             "and configure again"
         )
-    recording = record(index, Store(store), labels=label)
-    for warning in recording.warnings:
-        log.warning("%s: %s", recording.hook, warning)
+    for warning in record(index, Store(store), labels=label):
+        log.warning("%s", warning)
     return 0

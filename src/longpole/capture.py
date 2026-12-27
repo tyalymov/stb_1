@@ -213,14 +213,6 @@ taken once configured and again once built.
 
 
 @dataclass(frozen=True, kw_only=True)
-class Recording:
-    hook: str
-    # What was not stored, or stored incomplete; a warning about one operation is in
-    # its manifest too.
-    warnings: tuple[str, ...]
-
-
-@dataclass(frozen=True, kw_only=True)
 class _Index:
     hook: str
     build_dir: Path
@@ -229,21 +221,20 @@ class _Index:
     host: Json | None
 
 
-def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
+def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> tuple[str, ...]:
     """Store the operations an index delivers, each under its configure key.
 
     The snippets are read before anything is written, so a bad index or a missing
     snippet stores nothing. Each operation is then written whole or not at all, one
     after another; an error part way leaves the earlier ones stored. A snippet that
     cannot be read, an operation without a configure key, a configure whose generate
-    failed and a configure stored before are left out with a warning.
+    failed and a configure stored before are left out with a warning. Returns the
+    warnings.
     """
     source = _read_index(index)
     found, warnings = _read_snippets(source)
     operations, notes = split(found)
     warnings += notes
-    if not operations:
-        return Recording(hook=source.hook, warnings=tuple(warnings))
 
     cache = tooling.read_cache(source.build_dir)
     listed = _newest(operations, _LISTING_KIND.get(source.hook))
@@ -254,7 +245,7 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
         warnings += _store_operation(
             store, operation, source, cache, labels, listed, newest_configure
         )
-    return Recording(hook=source.hook, warnings=tuple(warnings))
+    return tuple(warnings)
 
 
 def _read_index(index: Path) -> _Index:

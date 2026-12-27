@@ -14,7 +14,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from longpole.capture import Recording, record
+from longpole.capture import record
 from longpole.cmake import fileapi
 from longpole.jsonfields import Json
 from longpole.model import HostLoad, ProcessMetrics
@@ -115,7 +115,7 @@ def fake_tree(build_dir: Path) -> Path:
 
 def record_index(
     store: Store, build_dir: Path, spec: IndexSpec, *, labels: tuple[str, ...] = ()
-) -> Recording:
+) -> tuple[str, ...]:
     """Write an index and its files into ``build_dir`` as CMake would, and record it.
 
     The snippets, the content files they name go into the tree's data
