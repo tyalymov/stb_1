@@ -15,8 +15,6 @@ from longpole.store import Operation, Store
 
 log = logging.getLogger(__name__)
 
-_NAME_WIDTH = len("2026-12-20_19-46-45.103")
-
 
 def _within_100_years(_type: type, age: timedelta) -> None:
     if not timedelta() <= age <= timedelta(days=36500):
@@ -101,7 +99,7 @@ def _key_lines(key: str, tree: Tree | None, operations: list[tuple[Operation, Ma
         count = len(op.snippet_paths())
         fields = [
             op.kind.ljust(len("configure")),
-            (op.name or "").ljust(_NAME_WIDTH),
+            (op.name or "").ljust(len("2026-12-20_19-46-45.103")),
             # Padded to the plural, so the labels line up after "1 snippet".
             f"{count:>5} snippet{'s' if count != 1 else ''}".ljust(len("    0 snippets")),
         ]

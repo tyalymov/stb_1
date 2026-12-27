@@ -44,9 +44,6 @@ CTEST: Final = "ctest.json"
 FILEAPI: Final = "fileapi"
 """The copy of the File API reply, in a configure."""
 
-CONTENT: Final = "content"
-"""A key's folder with its configure's content file; a snippet's ``cmakeContent`` starts with it."""
-
 ALL_KINDS: Final[tuple[OperationKind, ...]] = get_args(OperationKind)
 
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
@@ -54,7 +51,6 @@ _CONTENT_NAME = re.compile(r"^content/cmake-(\d{4}-\d{2}-\d{2})T(\d{2}-\d{2}-\d{
 _KEY_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.(\d{4})_[0-9a-f]{6}$")
 _OPERATION_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.(\d{3})(?:-\d+)?$")
 _SECONDS = "%Y-%m-%d_%H-%M-%S"
-_NOT_SNIPPETS = frozenset({MANIFEST, CTEST})
 
 
 def configure_key(content: str, build_dir: Path) -> str:
@@ -137,7 +133,7 @@ class Operation:
             sorted(
                 path
                 for path in self.path.glob("*.json")
-                if path.is_file() and path.name not in _NOT_SNIPPETS
+                if path.is_file() and path.name not in {MANIFEST, CTEST}
             )
         )
 
@@ -272,7 +268,7 @@ class Store:
 
         Returns whether the key has the file now; ``False`` means ``source`` is missing.
         """
-        target = self.root / key / CONTENT / source.name
+        target = self.root / key / "content" / source.name
         if target.is_file():
             return True
         if not source.is_file():

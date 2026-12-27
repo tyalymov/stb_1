@@ -46,7 +46,9 @@ def read_cache(build_dir: Path) -> CacheInfo:
             cmake_version=None,
             source_dir=None,
         )
-    entries = _internal_entries(cache.read_text(encoding="utf-8", errors="replace"))
+    text = cache.read_text(encoding="utf-8", errors="replace")
+    internal = re.finditer(r"^([A-Za-z0-9_-]+):INTERNAL=(.*)$", text, re.MULTILINE)
+    entries = {match[1]: match[2] for match in internal}
     ctest = entries.get("CMAKE_CTEST_COMMAND")
     parts = [entries.get(f"CMAKE_CACHE_{part}_VERSION") for part in ("MAJOR", "MINOR", "PATCH")]
     version = ".".join(part for part in parts if part) if all(parts) else None
@@ -130,14 +132,3 @@ def ctest_show_only(
     except json.JSONDecodeError as exc:
         raise CMakeToolError(f"{ctest} --show-only=json-v1 did not print JSON: {exc}") from exc
     return json.dumps(_replace_in_strings(document, spellings, str(build_dir)), indent=2) + "\n"
-
-
-def _internal_entries(cache_text: str) -> dict[str, str]:
-    """Collect ``NAME:INTERNAL=value`` lines of a cache file."""
-    pattern = re.compile(r"^([A-Za-z0-9_-]+):INTERNAL=(.*)$")
-    entries: dict[str, str] = {}
-    for line in cache_text.splitlines():
-        match = pattern.match(line)
-        if match:
-            entries[match[1]] = match[2]
-    return entries

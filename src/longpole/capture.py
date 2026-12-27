@@ -201,17 +201,6 @@ def _count_roles(snippets: Sequence[Snippet]) -> str:
     return ", ".join(f"{counts[role]} {role}" for role in sorted(counts))
 
 
-_LISTING_KIND: Final[Mapping[str, OperationKind]] = {
-    "postGenerate": "configure",
-    "postCMakeBuild": "build",
-}
-"""The hooks after which the tests are listed, and the operation that gets the listing.
-
-A test whose program does not exist yet has no command in the listing, so it is
-taken once configured and again once built.
-"""
-
-
 @dataclass(frozen=True, kw_only=True)
 class _Index:
     hook: str
@@ -237,10 +226,19 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> tuple[str, 
     warnings += notes
 
     cache = tooling.read_cache(source.build_dir)
-    listed = _newest(operations, _LISTING_KIND.get(source.hook))
     # The reply is rewritten by every generate, so the copy taken now belongs to the newest
     # configure: the one every build until the next configure runs on.
     newest_configure = _newest(operations, "configure")
+    # The hooks after which the tests are listed, and the operation that gets the listing. A test
+    # whose program does not exist yet has no command in the listing, so it is taken once
+    # configured and again once built.
+    listed = (
+        newest_configure
+        if source.hook == "postGenerate"
+        else _newest(operations, "build")
+        if source.hook == "postCMakeBuild"
+        else None
+    )
     for operation in operations:
         warnings += _store_operation(
             store, operation, source, cache, labels, listed, newest_configure
@@ -287,7 +285,7 @@ def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
     return found, warnings
 
 
-def _newest(operations: Sequence[NewOperation], kind: OperationKind | None) -> NewOperation | None:
+def _newest(operations: Sequence[NewOperation], kind: OperationKind) -> NewOperation | None:
     """The last in :func:`split`'s order: of equal starts, the one the store lists as newer."""
     return next((operation for operation in reversed(operations) if operation.kind == kind), None)
 
