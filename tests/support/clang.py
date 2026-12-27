@@ -11,7 +11,6 @@ from typing import Any
 
 from longpole import database
 from longpole.database import Value
-from longpole.model import PluginStatus
 from longpole.paths import PathRoots
 from longpole.pipeline import write_report
 from longpole.plugins.api import Plugin
@@ -77,21 +76,23 @@ LEFT JOIN ext x ON x.edge_id = e.id AND x.plugin_id = (SELECT id FROM plugins WH
 
 @dataclass(frozen=True, kw_only=True)
 class Reported:
-    """A report written with ``clang``, and how each plugin ended.
-
-    Attributes:
-        path: The report database.
-        statuses: One per plugin, in the order they ran.
-    """
+    """A report written with ``clang``."""
 
     path: Path
-    statuses: tuple[PluginStatus, ...]
 
     @property
-    def clang(self) -> PluginStatus:
-        """How ``clang`` ended."""
-        (status,) = (s for s in self.statuses if s.id == ID)
+    def clang_status(self) -> Value:
+        ((status,),) = self.rows("SELECT status FROM plugins WHERE name = ?", ID)
         return status
+
+    @property
+    def clang_warnings(self) -> tuple[str, ...]:
+        found = self.rows(
+            "SELECT w.text FROM warnings w JOIN plugins p ON p.id = w.plugin_id"
+            " WHERE p.name = ? ORDER BY w.id",
+            ID,
+        )
+        return tuple(str(text) for (text,) in found)
 
     def rows(self, sql: str, *params: Value) -> list[tuple[Value, ...]]:
         """Every row a query on the report gives."""
@@ -128,8 +129,8 @@ class Reported:
 def with_clang(directory: Path, run: Run, *others: Plugin) -> Reported:
     """Write ``directory/report.db`` of the run with ``clang`` and the other plugins."""
     path = directory / "report.db"
-    statuses = write_report(with_sessions(run), [PLUGIN, *others], path)
-    return Reported(path=path, statuses=statuses)
+    write_report(with_sessions(run), [PLUGIN, *others], path)
+    return Reported(path=path)
 
 
 def traced(

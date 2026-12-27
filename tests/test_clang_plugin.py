@@ -44,7 +44,7 @@ def _authors(report: Reported, type_: str) -> dict[str, str | None]:
 def test_two_traced_compiles_read_one_file_node_per_header(tmp_path: Path) -> None:
     """Each compile gets ext and a discovered read per header; a header seen twice is one node."""
     report = traced(tmp_path, two_traces())
-    assert report.clang.status == "ok"
+    assert report.clang_status == "ok"
     headers = [key for key, plugin in _authors(report, "file").items() if plugin == "clang"]
     assert sorted(headers) == [
         "file:external:/sdk/usr/include/vector",
@@ -79,7 +79,7 @@ def test_a_header_the_build_wrote_is_read_through_the_core_node(tmp_path: Path) 
             command("build:2", "compile", start=10, target="app", source="a.cpp", trace=file),
         ),
     )
-    assert report.clang.status == "ok"
+    assert report.clang_status == "ok"
     assert list(report.discovered()) == [("file:build:gen.h", A_CPP)]
     assert _authors(report, "file")["file:build:gen.h"] is None
 
@@ -105,8 +105,8 @@ def test_a_header_read_an_earlier_plugin_added_keeps_that_edge(tmp_path: Path) -
 
     run = run_of(command("build:1", "compile", target="app", source="a.cpp", trace=file))
     report = with_clang(tmp_path, run, Probe("acme.headers", add_read))
-    assert [s.id for s in report.statuses] == ["acme.headers", "clang"]
-    assert report.clang.status == "ok"
+    assert report.rows("SELECT name FROM plugins ORDER BY id") == [("acme.headers",), ("clang",)]
+    assert report.clang_status == "ok"
     (read,) = report.discovered().values()
     assert (read.plugin, read.ext) == ("acme.headers", None)
     assert report.ext(A_CPP)["headers"] == 1
@@ -116,7 +116,7 @@ def test_the_compiles_own_source_in_the_trace_gets_no_discovered_read(tmp_path: 
     """The core already has the source read as explicit, so the header list leaves it out."""
     text = trace(*pair("/s/a.cpp", 0, 10), *pair(LIGHT, 20, 30))
     report = traced(tmp_path, {1: text})
-    assert report.clang.status == "ok"
+    assert report.clang_status == "ok"
     assert list(report.discovered()) == [("file:source:include/light.hpp", A_CPP)]
     reads = report.rows(
         "SELECT r.kind FROM edges e JOIN edge_reads r ON r.edge_id = e.id"
@@ -162,8 +162,8 @@ def test_a_relative_header_without_a_compile_directory_is_skipped(tmp_path: Path
     file.write_text(trace(*pair("x.h", 0, 10), *pair(LIGHT, 20, 30)), encoding="utf-8")
     run = run_of(command("build:1", "compile", target="app", source="a.cpp", trace=file))
     report = with_clang(tmp_path, replace(run, header=replace(run.header, tree=None)))
-    assert report.clang.status == "ok"
-    (warning,) = report.clang.warnings
+    assert report.clang_status == "ok"
+    (warning,) = report.clang_warnings
     assert "build:1: header x.h skipped" in normalize(warning)
     assert list(report.discovered()) == [("file:source:include/light.hpp", A_CPP)]
 
@@ -182,8 +182,8 @@ def test_an_unusable_trace_is_a_warning_and_the_plugin_stays_ok(
 ) -> None:
     """A pruned file, bad JSON and another compiler's format are skipped."""
     report = traced(tmp_path, {1: text})
-    assert report.clang.status == "ok"
-    assert any(warning in normalize(w) for w in report.clang.warnings)
+    assert report.clang_status == "ok"
+    assert any(warning in normalize(w) for w in report.clang_warnings)
     assert report.discovered() == {}
 
 
@@ -192,8 +192,8 @@ def test_a_trace_of_a_command_without_a_compile_action_is_skipped(tmp_path: Path
     file = tmp_path / "trace.json"
     file.write_text(two_traces()[1], encoding="utf-8")
     report = with_clang(tmp_path, run_of(command("build:1", "link", target="app", trace=file)))
-    assert report.clang.status == "ok"
-    skipped, hint = report.clang.warnings
+    assert report.clang_status == "ok"
+    skipped, hint = report.clang_warnings
     assert "trace of build:1 belongs to no compile action" in normalize(skipped)
     assert hint == NO_TRACES_HINT
     assert report.discovered() == {}
@@ -210,7 +210,7 @@ def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
         for n, file in enumerate(files, start=1)
     )
     report = with_clang(tmp_path, run_of(*compiles))
-    (warning,) = report.clang.warnings
+    (warning,) = report.clang_warnings
     warning = normalize(warning)
     assert f"{A_CPP} has more than one trace" in warning and "build:2" in warning
     assert report.ext(A_CPP)["compiler_us"] == 5000
@@ -270,8 +270,8 @@ def test_all_phases_of_a_compile_are_stored(tmp_path: Path) -> None:
 def test_an_odd_trace_is_a_warning_for_that_trace_only(tmp_path: Path, text: str) -> None:
     """A number or nesting that cannot be read does not fail the plugin or the other traces."""
     report = traced(tmp_path, {1: text, 2: two_traces()[2]})
-    assert report.clang.status == "ok"
-    assert len(report.clang.warnings) <= 1
+    assert report.clang_status == "ok"
+    assert len(report.clang_warnings) <= 1
     assert ("file:source:include/heavy.hpp", B_CPP) in report.discovered()
 
 

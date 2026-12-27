@@ -39,9 +39,8 @@ def report(
     chosen = registry.select(plugin)
     where = Store(store)
     run = records.load(where, where.find_build(build))
-    statuses = write_report(run, chosen, output)
-    failed = [status for status in statuses if status.status != "ok"]
+    failures = write_report(run, chosen, output)
     stdout(str(output))
-    for status in failed:
-        log.error("%s %s: %s", status.id, status.status, status.message)
-    return 1 if failed else 0
+    for plugin_id, message in failures.items():
+        log.error("%s failed: %s", plugin_id, message)
+    return 1 if failures else 0

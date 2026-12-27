@@ -1,10 +1,9 @@
 """Value types the store and the run share.
 
 The per-command metrics, the static host description
-from an index, how each plugin ended, the two files the store
-keeps beside CMake's (the manifest of an operation and the tree of a configure
-key), and the header that names the build a run describes. The run has a
-module of its own.
+from an index, the two files the store keeps beside CMake's (the manifest of
+an operation and the tree of a configure key), and the header that names the
+build a run describes. The run has a module of its own.
 
 Times are integer milliseconds, as CMake writes them. Fields that only newer
 data versions carry are ``None`` when the data predates them.
@@ -13,7 +12,7 @@ data versions carry are ``None`` when the data predates them.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final
 
 STORE_FORMAT_VERSION: Final = 1
 """Version of the store layout described in ``docs/store-format.md``."""
@@ -80,30 +79,6 @@ class SystemInfo:
     logical_cpus: int | None
     physical_cpus: int | None
     total_memory_mib: int | None
-
-
-PluginState = Literal["ok", "failed"]
-
-
-@dataclass(frozen=True, kw_only=True)
-class PluginStatus:
-    """What one plugin did, as the report records it.
-
-    Attributes:
-        id: Plugin id, e.g. ``clang``.
-        version: Plugin version that ran.
-        status: ``ok`` or ``failed``.
-        elapsed_ms: Wall time the plugin took.
-        message: Why it failed.
-        warnings: Things the plugin could not do that leave its part usable.
-    """
-
-    id: str
-    version: str
-    status: PluginState
-    elapsed_ms: int
-    message: str | None = None
-    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

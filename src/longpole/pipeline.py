@@ -14,9 +14,8 @@ report at all.
 Example, the sample pass of a store with the plugins ``acme.probe`` and
 ``acme.boom``, whose hook raises ``RuntimeError("boom")``:
 
-    statuses = write_report(run, plugins, Path("report.db"))
-    [(s.id, s.status, s.message) for s in statuses]
-    # [("acme.boom", "failed", "RuntimeError: boom"), ("acme.probe", "ok", None)]
+    write_report(run, plugins, Path("report.db"))
+    # {"acme.boom": "RuntimeError: boom"}
     conn = database.open_read_only(Path("report.db"))
     database.read(conn, "SELECT name, status FROM plugins ORDER BY id").rows
     # [("acme.boom", "failed"), ("acme.probe", "ok")]
@@ -36,7 +35,6 @@ from longpole import core, database
 from longpole.core import schedule
 from longpole.database import Connection
 from longpole.facts import write_facts
-from longpole.model import PluginStatus
 from longpole.paths import PathRoots
 from longpole.plugins.api import EnrichContext, Plugin
 from longpole.run import Run
@@ -44,8 +42,8 @@ from longpole.run import Run
 log = logging.getLogger(__name__)
 
 
-def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> tuple[PluginStatus, ...]:
-    """Write the report of the run to ``output``, over a file there; return how each plugin ended.
+def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str, str]:
+    """Write the report of the run to ``output``, over a file there; return failures by plugin id.
 
     The report is built in a temporary file in the directory of ``output``,
     which is made if missing, and renamed over ``output`` at the end. When a
@@ -68,10 +66,10 @@ def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> tuple[Plu
             # resolving each one through symlinks would ask the file system.
             roots = replace(run.roots, resolve=False)
             traces = {c.id: c.trace for c in run.commands if c.trace is not None}
-            statuses = tuple(
-                _run_plugin(conn, plugin, roots, traces)
-                for plugin in sorted(plugins, key=lambda p: p.id)
-            )
+            failures: dict[str, str] = {}
+            for plugin in sorted(plugins, key=lambda p: p.id):
+                if message := _run_plugin(conn, plugin, roots, traces):
+                    failures[plugin.id] = message
             schedule.add_waits(conn)
             for (text,) in conn.execute(
                 "SELECT text FROM warnings WHERE source IN ('graph', 'schedule') ORDER BY id"
@@ -83,7 +81,7 @@ def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> tuple[Plu
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
-    return statuses
+    return failures
 
 
 def add_plugin_row(conn: Connection, plugin_id: str, version: str) -> None:
@@ -97,14 +95,14 @@ def add_plugin_row(conn: Connection, plugin_id: str, version: str) -> None:
 
 def _run_plugin(
     conn: Connection, plugin: Plugin, roots: PathRoots, traces: dict[str, Path]
-) -> PluginStatus:
+) -> str | None:
     """Run one plugin's enrich hook, keep what it wrote only if it ended well, and record it.
 
     Raising, exiting or returning anything but a tuple of non-empty strings marks the
     plugin failed: one plugin failing must not stop the others. The
     ``plugins`` row is written first, since the nodes and edges the plugin
-    makes point at it as their author. Its warnings are logged; ``report``
-    prints the failure.
+    makes point at it as their author. Its warnings are logged. Why it failed is
+    returned, for ``report`` to print.
     """
     add_plugin_row(conn, plugin.id, plugin.version)
     context = EnrichContext(plugin.id, conn, roots=roots, traces=traces)
@@ -118,27 +116,21 @@ def _run_plugin(
             warnings = _warnings(plugin.enrich(context))
     except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
         message = f"{type(exc).__name__}: {exc}"
-    status = PluginStatus(
-        id=plugin.id,
-        version=plugin.version,
-        status="ok" if message is None else "failed",
-        elapsed_ms=round((time.monotonic() - started) * 1000),
-        message=message,
-        warnings=warnings,
-    )
+    status = "ok" if message is None else "failed"
+    elapsed_ms = round((time.monotonic() - started) * 1000)
     for warning in warnings:
         log.warning("%s: %s", plugin.id, warning)
     with database.transaction(conn):
         conn.execute(
             "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE name = ?",
-            (status.status, status.elapsed_ms, status.message, plugin.id),
+            (status, elapsed_ms, message, plugin.id),
         )
         conn.executemany(
             "INSERT INTO warnings (source, plugin_id, text)"
             " SELECT 'plugin', id, ? FROM plugins WHERE name = ?",
-            [(warning, plugin.id) for warning in status.warnings],
+            [(warning, plugin.id) for warning in warnings],
         )
-    return status
+    return message
 
 
 def _warnings(result: object) -> tuple[str, ...]:
