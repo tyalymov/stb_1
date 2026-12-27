@@ -153,11 +153,13 @@ An action has these attributes:
 - `session_id`: the session its commands ran in.
 - `outcome`: `executed` or `failed`. The core gives `failed` when the last
   command exited non-zero, and `executed` otherwise.
-- `test_id` and `passed`: for a test only. `test_id` points at the first
-  test of its name in the listing, and `passed` is 1 when its last run
-  exited with 0. When the run and the listing name different configurations,
-  as after `ctest -C Release` on a listing of Debug, `test_id` is `NULL`.
-  The test then gets no edge to a program, a target or its `add_test`.
+- `test_id` and `passed`: for a test only. `test_id` points at the listed
+  test of its name, and `passed` is 1 when its last run exited with 0. When
+  the run and the listing name different configurations, as after
+  `ctest -C Release` on a listing of Debug, `test_id` is `NULL`. It is also
+  `NULL` when several listed tests have the name, as tests of two directories
+  may: a run records the directory `ctest` ran in, not the test's. The test
+  then gets no edge to a program, a target or its `add_test`.
 
 The commands of an action are the rows of `commands` whose `action_id` is
 the action. Its source, outputs, language and configuration are those of
@@ -189,11 +191,15 @@ source `gen.c` and a build `gen.c` are different files.
 | install | `install` |
 | file | `file:<root>:<path>` |
 
-Three exceptions. A custom command with no outputs has no stable key: it
-gets `custom:#<command key>`, one action per command. A target name that
-no single target has, as in a run with no configure recorded, stands in
-for the File API id in `compile:` and `link:` keys. The same key in a later
-session is another action and gets `@<session kind>` after the key.
+In a custom command key, a `,` or `\` in a path has a `\` before it.
+
+Four exceptions. A custom command with no outputs has no stable key: it
+gets `custom:#<command key>`, one action per command. Each run of a test
+name that is listed more than once gets `test:<name>#<command key>`. A
+target name that no single target has, as in a run with no configure
+recorded, stands in for the File API id in `compile:` and `link:` keys. The
+same key in a later session is another action and gets `@<session kind>`
+after the key.
 
 ### Edges
 
@@ -410,8 +416,8 @@ each warning once. These are its warnings:
 - a key that repeats in a later session;
 - a custom command that names a target the run lacks;
 - a file that two actions write;
-- a test that ran but is not in the test listing, or is listed for another
-  configuration.
+- a test that ran but is not in the test listing, is listed for another
+  configuration, or has a name listed more than once.
 
 The schedule warns about waits that the measured times rule out and about
 cycles it broke.

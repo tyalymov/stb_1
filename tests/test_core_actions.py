@@ -112,23 +112,20 @@ def test_runs_that_started_together_are_ordered_by_command_number(tmp_path: Path
         assert _actions(conn) == {"test:t": ("test", "test", "executed", 1, None)}
 
 
-def test_tests_of_one_name_in_two_directories_are_one_action_of_the_first_listed(
-    tmp_path: Path,
-) -> None:
-    """CMake allows a test name once per directory; ctest runs both, and the first listed wins."""
+def test_runs_of_a_name_listed_twice_stay_apart_with_no_listed_test(tmp_path: Path) -> None:
+    """CMake allows a test name once per directory, and ctest runs both."""
     run = run_of(
-        command("test:1", "test", session="test", start=0, test_name="check"),
+        command("test:1", "test", session="test", test_name="check", result=1),
         command("test:2", "test", session="test", start=10, test_name="check"),
         tests=[listed_test("check", "a/check"), listed_test("check", "b/check")],
     )
     with built(tmp_path, run) as conn:
-        assert _commands(conn)["test:check"] == ("test:1", "test:2")
-        program = rows(
-            conn,
-            "SELECT p.path FROM actions a JOIN tests t ON t.id = a.test_id"
-            " JOIN paths p ON p.id = t.program_path_id",
-        )
-    assert program == [("a/check",)]
+        assert _actions(conn) == {
+            "test:check#test:1": ("test", "test", "failed", 0, None),
+            "test:check#test:2": ("test", "test", "executed", 1, None),
+        }
+        [warning] = _warnings(conn)
+        assert "test:check is listed several times" in warning
 
 
 def test_an_action_failed_when_its_last_command_exited_non_zero(tmp_path: Path) -> None:
@@ -157,6 +154,8 @@ def test_custom_commands_are_keyed_by_their_outputs(tmp_path: Path) -> None:
         command("build:3", "custom", start=6, outputs=("other.c",)),
         command("build:4", "custom", start=7),
         command("build:5", "custom", start=8),
+        command("build:6", "custom", start=9, outputs=("a,build:b",)),
+        command("build:7", "custom", start=10, outputs=("a", "b")),
     )
     with built(tmp_path, run) as conn:
         assert _commands(conn) == {
@@ -164,6 +163,8 @@ def test_custom_commands_are_keyed_by_their_outputs(tmp_path: Path) -> None:
             "custom:build:other.c": ("build:3",),
             "custom:#build:4": ("build:4",),
             "custom:#build:5": ("build:5",),
+            "custom:build:a\\,build:b": ("build:6",),
+            "custom:build:a,build:b": ("build:7",),
         }
 
 

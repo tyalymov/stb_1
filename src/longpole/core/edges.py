@@ -337,7 +337,10 @@ SELECT a.node_id AS first_action_id,
             || '; no program or target',
         ' ran but is not in the test listing') AS text
 FROM actions a JOIN first_commands f ON f.action_id = a.node_id
-WHERE a.kind = 'test' AND a.test_id IS NULL
+WHERE a.kind = 'test' AND NOT EXISTS (
+    SELECT 1 FROM tests t
+    WHERE t.name = f.test_name AND COALESCE(t.config = f.config COLLATE NOCASE, TRUE)
+)
 """
 
 _SHARED_OUTPUTS: Final = """
