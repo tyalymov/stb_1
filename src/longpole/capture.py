@@ -20,7 +20,7 @@ from typing import Final
 
 from longpole.cmake import fileapi, tooling
 from longpole.cmake.snippets import inside_data_dir
-from longpole.errors import CMakeToolError, IndexFormatError
+from longpole.errors import CMakeToolError, LongpoleError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import Manifest, Tree
 from longpole.store import (
@@ -258,7 +258,7 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
     failed and a configure stored before are left out with a warning.
 
     Raises:
-        IndexFormatError: The index lacks a field the copy needs.
+        LongpoleError: The index lacks a field the copy needs.
         FileNotFoundError: The index or a snippet it lists is already gone.
         ValueError: A snippet name is absolute or climbs out with ``..``.
         OSError: The store cannot be written.
@@ -287,7 +287,7 @@ def _read_index(index: Path) -> _Index:
 
     Raises:
         FileNotFoundError: The index is gone.
-        IndexFormatError: A field is missing or has the wrong type.
+        LongpoleError: A field is missing or has the wrong type.
     """
     try:
         fields = Fields(load_object(index))
@@ -299,7 +299,7 @@ def _read_index(index: Path) -> _Index:
             host=fields.optional_object("staticSystemInformation"),
         )
     except FieldError as exc:
-        raise IndexFormatError(f"index file {index}: {exc}; nothing recorded") from exc
+        raise LongpoleError(f"index file {index}: {exc}; nothing recorded") from exc
 
 
 def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:

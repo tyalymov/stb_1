@@ -106,7 +106,7 @@ class FieldError(Exception):
     """A field is missing or has the wrong type.
 
     Readers catch it at their public boundary and re-raise their own error
-    type (``IndexFormatError``, ``SnippetFormatError``, ``FileApiError``)
+    type (``SnippetFormatError``, ``FileApiError``)
     with the file the document came from, so callers never see this one.
     """
 

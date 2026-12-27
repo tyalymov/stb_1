@@ -17,19 +17,8 @@ class UsageError(LongpoleError):
     """The arguments parsed but make no sense together, e.g. an unknown ``--plugin``."""
 
 
-class IndexFormatError(LongpoleError):
-    """An instrumentation index file cannot be read as v1 data.
-
-    Raised for a file that is not JSON or not an object, or whose fields do
-    not have the types the v1 format promises.
-    """
-
-
 class SnippetFormatError(LongpoleError):
-    """An instrumentation snippet file cannot be read as v1 data.
-
-    Same contract as :class:`IndexFormatError`, for snippets.
-    """
+    """An instrumentation snippet file cannot be read as v1 data."""
 
 
 class CMakeToolError(LongpoleError):
