@@ -7,7 +7,6 @@ import os
 import shutil
 import stat
 import subprocess
-import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -434,14 +433,16 @@ def test_module_records_a_ninja_multi_config_build(tmp_path: Path, cmake_binary:
 
 @pytest.mark.cmake
 @pytest.mark.slow
+@pytest.mark.parametrize("generator", ["Xcode", "Visual Studio 17 2022"])
 def test_module_says_so_when_the_generator_records_no_steps(
-    tmp_path: Path, cmake_binary: Path
+    module_project: CMakeProject, generator: str
 ) -> None:
-    """Xcode builds do not go through the launcher, so the module warns and registers nothing."""
-    if sys.platform != "darwin":
-        pytest.skip("Xcode runs only on macOS")
-    project = make_project("module", tmp_path, cmake_binary, "Xcode")
-    cmake_dir = project.source_dir / "cmake"
-    cmake_dir.mkdir()
-    shutil.copy(MODULE, cmake_dir / "longpole.cmake")
-    assert "records no build steps" in _disabled(project)
+    """Neither generator runs on Linux, so the project sets the variable the module reads."""
+    lists = module_project.source_dir / "CMakeLists.txt"
+    text = lists.read_text("utf-8")
+    lists.write_text(
+        text.replace("include(", f'set(CMAKE_GENERATOR "{generator}")\ninclude('), encoding="utf-8"
+    )
+
+    said = _disabled(module_project)
+    assert f"the {generator} generator records no build steps" in said
