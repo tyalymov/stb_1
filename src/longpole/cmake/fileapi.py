@@ -4,10 +4,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from longpole.cmake.snippets import inside_data_dir
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.paths import PathRoots
+from longpole.paths import PathRoots, stays_inside
 from longpole.run import Backtrace, EdgeKind, Frame, Source, Target, TargetEdge, TargetGraph
 
 
@@ -35,7 +34,7 @@ def read_reply(reply_dir: Path) -> Reply | None:
         # An entry without jsonFile is CMake's report of an error.
         if not isinstance(codemodel_file, str):
             return None
-        if not inside_data_dir(codemodel_file):
+        if not stays_inside(codemodel_file):
             raise FieldError(f"codemodel path {codemodel_file!r} leaves the reply directory")
         codemodel = load_object(reply_dir / codemodel_file)
         paths = Fields(codemodel).object("paths")
@@ -102,7 +101,7 @@ def target_graph(
             )
         for entry in (*chosen.objects("targets"), *chosen.objects("abstractTargets")):
             json_file = entry.string("jsonFile")
-            if not inside_data_dir(json_file):
+            if not stays_inside(json_file):
                 raise FieldError(f"target path {json_file!r} leaves the reply directory")
             target = Fields(load_object(reply.reply_dir / json_file))
             node, target_edges = _target(

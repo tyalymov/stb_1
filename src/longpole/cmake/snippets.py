@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from longpole.errors import SnippetFormatError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
@@ -35,11 +35,6 @@ and the reader uses the fields a snippet has. Every other snippet field goes to
 :mod:`longpole.records` reads them from ``extra`` to find the target labels and the
 command's trace.
 """
-
-
-def inside_data_dir(path: str) -> bool:
-    parts = PurePosixPath(path)
-    return not parts.is_absolute() and ".." not in parts.parts
 
 
 def read_show_only(path: Path) -> bool:

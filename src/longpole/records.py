@@ -8,7 +8,7 @@ from longpole.cmake import ctest, fileapi, snippets
 from longpole.errors import FileApiError, SnippetFormatError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import BuildHeader, Manifest, Tree
-from longpole.paths import PathRoots
+from longpole.paths import PathRoots, stays_inside
 from longpole.run import Command, Run, Session, TargetGraph, TestDefinition
 from longpole.store import CTEST, FILEAPI, TREE, Operation, Pass, Store
 
@@ -116,7 +116,7 @@ def _session(
         name = command.extra.get("traceFile")
         if isinstance(name, str):
             trace = operation.path / name
-            if snippets.inside_data_dir(name) and trace.is_file():
+            if stays_inside(name) and trace.is_file():
                 command = replace(command, trace=trace)
             else:
                 warnings.append(f"{command.id}: trace file {name} is not in {operation.id}")
@@ -160,7 +160,7 @@ def _labels(
         name = command.extra.get("cmakeContent")
         if command.session != "configure" or not isinstance(name, str):
             continue
-        if not snippets.inside_data_dir(name):
+        if not stays_inside(name):
             warnings.append(
                 f"{command.id}: content path {name!r} leaves {configure.key}; "
                 "target labels not read"
