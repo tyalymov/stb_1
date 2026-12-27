@@ -1,10 +1,6 @@
-"""Paths in a run: a root and a path under it.
+"""A report is read on machines other than the one that built the tree.
 
-A run is read on machines other than the one that built the tree, so it must
-not hold absolute paths of the capture machine. Every path is stored as a
-:class:`RootedPath`: ``source`` or ``build`` plus a POSIX path relative to that
-root, or ``external`` plus the absolute path for what lies outside both
-(system headers, toolchains). Windows paths are out of scope.
+So a path in it is a root and a path under it. Windows paths are out of scope.
 """
 
 from __future__ import annotations
@@ -31,7 +27,6 @@ def _spellings(paths: Iterable[str | None]) -> tuple[str, ...]:
 
 
 def _under(root: str, path: str) -> str | None:
-    """``path`` relative to ``root`` as a POSIX string, or ``None`` when it is not inside."""
     if path == root:
         return "."
     prefix = root if root.endswith("/") else root + "/"
@@ -65,10 +60,9 @@ class PathRoots:
         )
 
     def rooted(self, path: str, *, base: str | None = None) -> RootedPath:
-        """Classify ``path`` by its text, without asking the file system.
+        """By the text alone, without the file system.
 
-        A relative path is first joined to ``base``, which must then be absolute. The longest
-        root wins, so a build directory inside the source tree gives ``build``.
+        The longest root wins, so a build directory inside the source tree gives ``build``.
         """
         if not PurePosixPath(path).is_absolute():
             if base is None or not PurePosixPath(base).is_absolute():

@@ -1,14 +1,3 @@
-"""Storing what CMake delivers with one index, before CMake deletes it.
-
-CMake calls the callback once per hook with an index of every snippet that
-piled up in its data directory since the last hook. :func:`split` groups those
-snippets into operations: a configure, a build, a test run or an install.
-:func:`record` stores each one under its configure key (:mod:`longpole.store`):
-the snippets unchanged, the compile traces they name, the configure's content
-file, the File API reply and the test listing. Nothing is parsed beyond what
-the split needs, so fields a newer CMake adds are stored all the same.
-"""
-
 from __future__ import annotations
 
 import shutil
@@ -80,17 +69,9 @@ class NewOperation:
 
 
 def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[str, ...]]:
-    """Group the snippets of one index into operations, ordered by start, then kind.
+    """Group one index's snippets into operations, ordered by start, then kind.
 
-    A configure is all ``configure`` and ``generate`` snippets that name one content file. A
-    build, test run or install is a head snippet plus each member of its content file, or of
-    none, whose start lies in the head's ``[timeStart, timeStart + duration]``. A member no
-    head holds so joins the one ``build`` head that started while it ran. An index may hold
-    operations of several configures. A configure whose ``generate`` failed is
-    dropped: it names the content file of the configure before it, or none when no configure
-    generated yet. Returns the operations and one warning for each kind of loss: members no
-    head holds, operations that name no content file, a failed configure, roles this module
-    does not know.
+    The warnings say what was left out (``docs/store-format.md``, "How an index is split").
     """
     heads = [snippet for snippet in snippets if snippet.role in _HEAD_KIND]
     by_head: list[list[Snippet]] = [[head] for head in heads]
@@ -156,7 +137,6 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
 
 
 def _holder(member: Snippet, heads: Sequence[Snippet]) -> int | None:
-    """Position in ``heads`` of the head that holds ``member``, or ``None`` when none does."""
     holders: list[int] = []
     late: list[int] = []
     for position, head in enumerate(heads):
@@ -178,12 +158,10 @@ def _holder(member: Snippet, heads: Sequence[Snippet]) -> int | None:
 
 
 def _failed_generate(configure: Sequence[Snippet]) -> int | None:
-    """The non-zero ``result`` of a configure's ``generate``, or ``None`` when none failed.
+    """A failed generate fires no hook, so its whole group is not the configure it names.
 
-    A failed generate fires no hook, and its ``configure`` and ``generate`` snippets name the
-    content file of the configure before it. That configure left with its own ``postGenerate``
-    index, which longpole always registers, so the whole group is the failed one. When no
-    configure generated yet, the two snippets name no content file instead.
+    Its snippets name the content file of the configure before it, which left with its own
+    ``postGenerate``, or none.
     """
     return next(
         (
@@ -196,7 +174,6 @@ def _failed_generate(configure: Sequence[Snippet]) -> int | None:
 
 
 def _count_roles(snippets: Sequence[Snippet]) -> str:
-    """Count snippets by role for a warning, e.g. ``2 compile, 1 custom``."""
     counts = Counter(snippet.role for snippet in snippets)
     return ", ".join(f"{counts[role]} {role}" for role in sorted(counts))
 
@@ -211,14 +188,10 @@ class _Index:
 
 
 def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> tuple[str, ...]:
-    """Store the operations an index delivers, each under its configure key.
+    """Returns the warnings.
 
-    The snippets are read before anything is written, so a bad index or a missing
-    snippet stores nothing. Each operation is then written whole or not at all, one
-    after another; an error part way leaves the earlier ones stored. A snippet that
-    cannot be read, an operation without a configure key, a configure whose generate
-    failed and a configure stored before are left out with a warning. Returns the
-    warnings.
+    All snippets are read before anything is written; each operation is then stored whole or not
+    at all, so an error part way leaves the earlier ones.
     """
     source = _read_index(index)
     found, warnings = _read_snippets(source)
@@ -286,7 +259,6 @@ def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
 
 
 def _newest(operations: Sequence[NewOperation], kind: OperationKind) -> NewOperation | None:
-    """The last in :func:`split`'s order: of equal starts, the one the store lists as newer."""
     return next((operation for operation in reversed(operations) if operation.kind == kind), None)
 
 
@@ -299,10 +271,6 @@ def _store_operation(
     listed: NewOperation | None,
     newest_configure: NewOperation | None,
 ) -> list[str]:
-    """Store one operation with its key's tree and content file; returns its warnings.
-
-    ``listed`` gets the test listing; ``newest_configure`` keeps the File API reply.
-    """
     try:
         key = configure_key(operation.content, index.build_dir)
     except ValueError as exc:
@@ -362,12 +330,6 @@ def _store_operation(
 
 
 def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
-    """Copy one file a snippet points at; the warning says why not.
-
-    Paths in CMake's data are relative to its data directory. An absolute
-    path or one climbing out of it is not copied: the callback must not read
-    from or write to places the data directory does not own.
-    """
     if not inside_data_dir(path):
         return f"{path}: not inside the data directory, not copied"
     source = source_data / path
@@ -381,7 +343,6 @@ def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
 def _list_tests(
     ctest: Path | None, build_dir: Path, target: Path, *, store_dir: Path, config: str | None
 ) -> tuple[str, ...]:
-    """Write ``ctest.json`` for the build tree into ``target``; the warning says why not."""
     if ctest is None:
         return ("tests not listed: the build cache names no ctest",)
     try:

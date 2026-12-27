@@ -1,33 +1,8 @@
-# longpole.cmake: record the configure, build, install and test runs of this
-# build tree with longpole, which finds the long pole of a CMake build.
+# longpole.cmake: record the configure, build, install and test runs of this build tree.
 #
-# Copy this file into the project as cmake/longpole.cmake and keep the copy in
-# the repository. Its protocol must match the one of the installed longpole:
-# after an upgrade that changes it, `longpole capture` refuses the callback at
-# each hook and records nothing, so copy the file of the installed longpole
-# again. In the top-level CMakeLists.txt, after project():
-#
-#   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake" OPTIONAL)
-#
-# Cache variables; a project sets its defaults with set(... CACHE ...) before
-# the include, a build overrides them with -D:
-#
-#   LONGPOLE             record this tree (ON)
-#   LONGPOLE_STORE       the store (.longpole in the build directory); a relative
-#                        path is taken from the build directory
-#   LONGPOLE_LABELS      labels for everything recorded, a list ("sha:abc;ci:42")
-#   LONGPOLE_EXECUTABLE  the longpole program (found on PATH); a relative path is
-#                        taken from the build directory
-#
-# Only the top-level directory records: a copy of the module included from
-# another directory (a dependency by add_subdirectory or FetchContent) returns
-# before it declares anything, so a consumer who does not use longpole sees
-# nothing and one who does is recorded once. A longpole path, store or label
-# with a quote, a backslash, a semicolon or a tab or newline in it cannot go
-# into the callback, so the module refuses it.
-#
-# The module cannot break the build: when it cannot record, it says why in one
-# warning and registers nothing.
+# Cache variables: LONGPOLE, LONGPOLE_STORE, LONGPOLE_LABELS, LONGPOLE_EXECUTABLE.
+# The README of longpole, "Record a build", says how to include this file and what they mean:
+# https://github.com/tyalymov/longpole#record-a-build
 
 # PROJECT_IS_TOP_LEVEL is true in a dependency without its own project(), so compare directories.
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)

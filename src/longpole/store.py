@@ -1,17 +1,6 @@
-"""The store: what CMake recorded, organised by configure.
+"""One folder per configure key (``docs/store-format.md``).
 
-A store is a directory with one folder per configure key
-(``docs/store-format.md``). A configure key names the configure that generated
-the build system: the UTC time of its content file and a hash of the build
-tree. Under it lie ``tree.json``, the configure's ``content/`` file, the one
-``configure/`` operation, one folder per build, test run and install, named
-by its UTC start. This module is the only one that knows the layout: the
-callback writes through it and every reader finds operations through it.
-
-Builds are addressed by references: ``latest``, ``latest~N``,
-``label:<name>``, a build's id or a prefix of its name. Names are compared by
-the times they hold, never as strings (:func:`key_time`,
-:func:`operation_time`).
+It holds a configure, and the builds, test runs and installs that ran on what it generated.
 """
 
 from __future__ import annotations
@@ -34,16 +23,9 @@ from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import STORE_FORMAT_VERSION, Manifest, OperationKind, Tree
 
 MANIFEST: Final = "manifest.json"
-"""An operation's manifest, written last: a folder that has one is complete."""
-
 TREE: Final = "tree.json"
-
 CTEST: Final = "ctest.json"
-"""The test listing ``ctest --show-only=json-v1`` gave, in a configure or a build."""
-
 FILEAPI: Final = "fileapi"
-"""The copy of the File API reply, in a configure."""
-
 ALL_KINDS: Final[tuple[OperationKind, ...]] = get_args(OperationKind)
 
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
@@ -54,14 +36,7 @@ _SECONDS = "%Y-%m-%d_%H-%M-%S"
 
 
 def configure_key(content: str, build_dir: Path) -> str:
-    """Name the configure that wrote ``content``, e.g. ``2026-12-20_19-46-44.0911_3fa2c1``.
-
-    ``content`` is a snippet's ``cmakeContent``, such as
-    ``content/cmake-2026-12-20T19-46-44-0911.json``. Its UTC time is copied digit for digit.
-    The suffix is the first six hex digits of the sha256 of ``build_dir``, so two trees that
-    share a store never share a key. The caller resolves ``build_dir`` first: one tree reached
-    through a symlink must get one key.
-    """
+    """``build_dir`` must be resolved: one tree reached through a symlink must get one key."""
     match = _CONTENT_NAME.match(content)
     if match is None:
         raise ValueError(f"{content!r} is not the name of a CMake content file")
@@ -71,20 +46,14 @@ def configure_key(content: str, build_dir: Path) -> str:
 
 
 def operation_name(start_ms: int) -> str:
-    """Name an operation by its head's ``timeStart`` in UTC, e.g. ``2026-12-20_19-46-45.103``.
-
-    The local time zone plays no part, so the name does not depend on where the build ran.
-    """
     seconds, millis = divmod(start_ms, 1000)
     return f"{datetime.fromtimestamp(seconds, UTC):{_SECONDS}}.{millis:03d}"
 
 
 def key_time(key: str) -> datetime:
-    """When the configure of a key wrote its content file, in UTC.
+    """The four digits after the dot are milliseconds, not a fraction.
 
-    The four digits after the dot are milliseconds, not a fraction: ``.0911`` here and ``.911``
-    in an operation name are the same moment. Order keys and operations by these times, never
-    by their names.
+    So order keys and operations by their times, never by their names.
     """
     match = _KEY_NAME.match(key)
     if match is None:
@@ -93,7 +62,6 @@ def key_time(key: str) -> datetime:
 
 
 def operation_time(name: str) -> datetime:
-    """When an operation started, in UTC; the ``-2``, ``-3`` of a repeated name is ignored."""
     match = _OPERATION_NAME.match(name)
     if match is None:
         raise ValueError(f"{name!r} is not an operation name")
@@ -117,18 +85,15 @@ class Operation:
 
     @property
     def id(self) -> str:
-        """``<key>/<kind>/<name>``, or ``<key>/configure``: its path in the store."""
         if self.name is None:
             return f"{self.key}/{self.kind}"
         return f"{self.key}/{self.kind}/{self.name}"
 
     @property
     def started(self) -> datetime:
-        """When it started; for the configure, when it wrote its content file."""
         return key_time(self.key) if self.name is None else operation_time(self.name)
 
     def snippet_paths(self) -> tuple[Path, ...]:
-        """CMake's snippet files of the operation, by name."""
         return tuple(
             sorted(
                 path
@@ -140,8 +105,6 @@ class Operation:
 
 @dataclass(frozen=True, kw_only=True)
 class Pass:
-    """A build and the operations of its key that belong with it."""
-
     build: Operation
     configure: Operation | None
     # The newest test run and install in the build's window, see :meth:`Store.pass_for`.
@@ -161,18 +124,16 @@ class Pruned:
 
 
 def _by_start(operation: Operation) -> tuple[datetime, str, int, int, str]:
-    """Sort key of operations: start, then key, kind and the number of a repeated name."""
     name = operation.name or ""
     # Names of one start, key and kind differ only in that number: the longer one has the larger.
     return (operation.started, operation.key, ALL_KINDS.index(operation.kind), len(name), name)
 
 
 def _listed(operations: Sequence[Operation]) -> list[Operation]:
-    """Order operations by start, except that a configure goes first in its key.
+    """By start, but a configure goes first in its key.
 
-    A configure's time is the end of its generate, and a ``cmake --build`` that re-runs
-    CMake starts before that, so by start alone the build would come before the configure
-    it ran on. The configure takes the start of its key's first operation instead.
+    Its time is the end of its generate, and a ``cmake --build`` that re-runs CMake starts
+    before that.
     """
     first: dict[str, datetime] = {}
     for op in operations:
@@ -186,10 +147,7 @@ def _listed(operations: Sequence[Operation]) -> list[Operation]:
 
 
 def _window(build: Operation, operations: Sequence[Operation]) -> list[Operation]:
-    """The test runs and installs of ``operations`` in a build's window (:meth:`Store.pass_for`).
-
-    ``operations`` are those of the build's key; the result keeps their order.
-    """
+    """``operations`` must be those of the build's key."""
     later = [
         op.started for op in operations if op.kind == "build" and _by_start(op) > _by_start(build)
     ]
@@ -204,7 +162,6 @@ def _window(build: Operation, operations: Sequence[Operation]) -> list[Operation
 
 
 def _write_json(path: Path, document: object) -> None:
-    """Write one JSON document with stable key order, atomically."""
     temporary = path.with_name(f".{path.name}.tmp")
     temporary.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     temporary.replace(path)
@@ -214,20 +171,14 @@ class Store:
     root: Path
 
     def __init__(self, root: Path) -> None:
-        """Nothing is created until the first write."""
         self.root = root
 
     def write_operation(
         self, key: str, kind: OperationKind, name: str | None, fill: Callable[[Path], Manifest]
     ) -> bool:
-        """Store an operation under its key; ``fill`` writes its files and returns its manifest.
+        """Stored whole or not at all: ``fill`` writes into a staging folder.
 
-        ``fill`` gets an empty staging folder inside the key; the manifest is written last and
-        the folder is renamed into place only then, so a crash never leaves half an operation.
-        A build, test run or install whose name is taken gets ``-2``, ``-3``, ...;
-        ``name`` is ``None`` for the configure, which goes to ``<key>/configure``. When ``fill``
-        raises, the staging folder is removed and nothing is stored. Returns ``False``, without
-        running ``fill``, when the key's configure is stored already.
+        Returns ``False``, without running ``fill``, when the key's configure is stored already.
         """
         key_dir = self.root / key
         folder = key_dir / kind
@@ -256,7 +207,6 @@ class Store:
         return True
 
     def keep_tree(self, key: str, tree: Tree) -> None:
-        """Write ``<key>/tree.json`` unless the key has one: the first capture of a key wins."""
         path = self.root / key / TREE
         if path.exists():
             return
@@ -264,10 +214,6 @@ class Store:
         _write_json(path, asdict(tree))
 
     def keep_content(self, key: str, source: Path) -> bool:
-        """Copy a configure's content file to ``<key>/content/`` unless it is there already.
-
-        Returns whether the key has the file now; ``False`` means ``source`` is missing.
-        """
         target = self.root / key / "content" / source.name
         if target.is_file():
             return True
@@ -280,7 +226,6 @@ class Store:
         return True
 
     def keys(self) -> list[str]:
-        """Every configure key in the store, oldest first."""
         if not self.root.exists():
             return []
         if not self.root.is_dir():
@@ -293,16 +238,11 @@ class Store:
         return sorted(found, key=key_time)
 
     def operations(self, kinds: Sequence[OperationKind] = ALL_KINDS) -> list[Operation]:
-        """Every complete operation of the given kinds, oldest first, across all keys.
-
-        A configure comes before every other operation of its key, also a build that
-        started before the configure's time: that build re-ran CMake.
-        """
+        """Every complete operation of the given kinds, oldest first, across all keys."""
         found = [op for key in self.keys() for op in self._operations_of(key, kinds)]
         return _listed(found)
 
     def _operations_of(self, key: str, kinds: Sequence[OperationKind]) -> list[Operation]:
-        """The complete operations of one key, unordered; staging folders are not complete."""
         key_dir = self.root / key
         found: list[Operation] = []
         for kind in kinds:
@@ -323,7 +263,6 @@ class Store:
         return found
 
     def tree(self, key: str) -> Tree | None:
-        """The build tree of a key, or ``None`` when its ``tree.json`` is missing."""
         path = self.root / key / TREE
         if not path.is_file():
             return None
@@ -366,11 +305,9 @@ class Store:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
     def find_build(self, ref: str) -> Operation:
-        """Turn a reference into one build.
+        """``ref`` is ``latest``, ``latest~N``, ``label:<x>``, a build's id or its name.
 
-        ``latest~N`` counts back from the newest, and ``label:<x>`` takes the newest build
-        with that label. Anything else is the build's id (:attr:`Operation.id`, as ``store
-        prune`` prints it), or its name or a unique prefix of it.
+        A unique prefix of the name will do, and ``label:`` takes the newest build with it.
         """
         found = self.operations(("build",))
         if not found:
@@ -404,12 +341,10 @@ class Store:
         raise UnknownReferenceError(f"{ref!r} is ambiguous: {', '.join(op.id for op in matches)}")
 
     def pass_for(self, build: Operation) -> Pass:
-        """The configure, test run and install that belong with a build.
+        """The window for tests and installs opens at the build's start, not its end.
 
-        They come from the build's key. The window for tests and installs opens when the
-        build starts, not when it ends, because a plain ``ninja`` run's snippet ends after
-        the next command has started; it closes when the next build of the key starts. A
-        ``ctest -N`` listing ran no test and is passed over.
+        A plain ``ninja`` run's snippet ends after the next command has started. The next build of
+        the key closes the window. A ``ctest -N`` listing ran no test and is passed over.
         """
         configure = next(iter(self._operations_of(build.key, ("configure",))), None)
         mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)
@@ -433,14 +368,10 @@ class Store:
         return Pass(build=build, configure=configure, test=test, install=install, listings=listings)
 
     def prune(self, older_than: timedelta) -> Pruned:
-        """Delete every operation older than ``older_than``, key by key, oldest key first.
+        """A configure stays while its key holds something newer, which ran on it.
 
-        A key with nothing newer goes whole. In every other key the configure stays, however
-        old it is: the newer operations ran on it.
-
-        A key with a staging folder is left alone and reported: a capture is writing into it,
-        or one was killed and left the folder behind. Only a person can tell which. A folder
-        that cannot be deleted is reported, and the prune goes on with the next one.
+        A key with a staging folder is left alone and reported: a capture is writing it, or one
+        was killed.
         """
         by_key: dict[str, list[Operation]] = {key: [] for key in self.keys()}
         for op in self.operations():

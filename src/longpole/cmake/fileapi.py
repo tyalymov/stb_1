@@ -1,18 +1,3 @@
-"""Read the target dependency graph through CMake's File API.
-
-Instrumentation snippets say how long each step took but not what depended
-on what; the File API does. The CMake module asks for it at configure time
-with ``cmake_file_api(QUERY ...)``, and CMake answers at generate time under
-``.cmake/api/v1/reply/``. longpole reads ``codemodel`` version 2 (targets,
-their dependencies, sources and artifacts). The query is a shared one, so
-CMake lists its answers at the top of the reply index, such as
-``codemodel-v2``, and under no client.
-
-The reply exists only for a tree generated after the query was made. A
-missing reply is a normal state, reported as ``None``, so that the caller
-carries on without a graph.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -41,18 +26,13 @@ def reply_dir(build_dir: Path) -> Path:
 
 
 def read_reply(reply_dir: Path) -> Reply | None:
-    """Load the codemodel from the newest reply in a reply directory, if CMake answered it.
-
-    The directory is either the tree's own (:func:`reply_dir`) or a copy of
-    it, as a stored configure keeps. A ``codemodel-v2`` entry without
-    ``jsonFile`` is CMake's report of an error and counts as no answer.
-    """
     indexes = sorted(reply_dir.glob("index-*.json")) if reply_dir.is_dir() else []
     if not indexes:
         return None
     try:
         entry = Fields(load_object(indexes[-1])).object("reply").optional_object("codemodel-v2")
         codemodel_file = entry.get("jsonFile") if entry is not None else None
+        # An entry without jsonFile is CMake's report of an error.
         if not isinstance(codemodel_file, str):
             return None
         if not inside_data_dir(codemodel_file):
@@ -96,17 +76,9 @@ def target_graph(
     labels: Mapping[str, tuple[str, ...]],
     configuration: str | None = None,
 ) -> tuple[TargetGraph, tuple[str, ...]]:
-    """Build the run's target graph from a codemodel reply, with the warnings raised on the way.
+    """Interface and imported targets are nodes too, so that an edge never points at a missing node.
 
-    Nodes carry where the target was defined, its artifacts and sources, and
-    the ``LABELS`` the caller found by target name. Interface and imported
-    targets, which the codemodel lists apart as ``abstractTargets``, are nodes
-    too, so that an edge never points at a missing node. Edges come from the
-    dependencies CMake records with their call (``target_link_libraries``,
-    ``add_dependencies``, compile-time use) and from ``dependencies``, the
-    generator's own build order. A link item that is not a target (``-lm``) is
-    an edge with a ``fragment`` and no dependency.
-
+    The codemodel lists them apart as ``abstractTargets``.
     Paths in a target file are relative to the source directory, artifacts to
     the build directory. A multi-configuration generator describes every target
     once per configuration; ``configuration`` is read, or else the first one

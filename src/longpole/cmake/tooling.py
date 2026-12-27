@@ -1,9 +1,4 @@
-"""Ask a build tree's cache and its ``ctest`` about the tree.
-
-``capture`` stores the cache's generator, CMake version and source directory in
-the ``tree.json`` of each configure key, and turns a failed ``ctest`` listing
-into a warning.
-"""
+"""Ask a build tree's cache and its ``ctest`` about the tree."""
 
 from __future__ import annotations
 
@@ -31,13 +26,7 @@ class CacheInfo:
 
 
 def read_cache(build_dir: Path) -> CacheInfo:
-    """Read generator, ``ctest``, CMake version and source directory from ``CMakeCache.txt``.
-
-    Only the ``INTERNAL`` entries CMake itself writes are consulted; a tree
-    without a cache yields a :class:`CacheInfo` of ``None`` values rather
-    than an error, because a callback may legitimately capture before anything
-    was configured.
-    """
+    """Return ``None`` fields when ``CMakeCache.txt`` is missing."""
     cache = build_dir / "CMakeCache.txt"
     if not cache.is_file():
         return CacheInfo(
@@ -79,16 +68,9 @@ def _replace_in_strings(value: object, old: tuple[str, ...], new: str) -> object
 def ctest_show_only(
     ctest: Path, build_dir: Path, *, store_dir: Path, config: str | None = None
 ) -> str:
-    """List a build tree's tests as ``ctest --show-only=json-v1`` prints them.
+    """``ctest`` lists a copy of the tree's test files; the answer still names ``build_dir``.
 
-    The tree is not given to ``ctest`` itself: called from inside an
-    instrumentation callback it waits forever on the lock the running
-    indexing holds in ``.cmake/instrumentation/v1``. Instead the
-    ``CTestTestfile.cmake`` files (and a top-level ``CTestCustom.cmake``) are
-    copied into a temporary tree of the same layout, which has no
-    instrumentation, and ``ctest`` lists that. Working directories in the
-    answer name the copy, so in every string of the parsed answer its path
-    is replaced with ``build_dir``.
+    On the tree itself it waits forever on the instrumentation lock inside a callback.
     """
     with tempfile.TemporaryDirectory() as scratch:
         mirror = Path(scratch)

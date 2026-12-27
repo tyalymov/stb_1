@@ -1,11 +1,3 @@
-"""Read ``ctest --show-only=json-v1`` into the test definitions of a run.
-
-The listing is what ``ctest`` knows before any test runs: each test's name,
-command, properties and the ``add_test`` call that made it. It is the only
-place a test's program and working directory are written down, so the run
-keeps them for the stage that matches a test to the artifact it runs.
-"""
-
 from __future__ import annotations
 
 from longpole.cmake.fileapi import BacktraceGraph, read_graph, walk
@@ -17,13 +9,9 @@ from longpole.run import TestDefinition
 def tests_from_listing(
     doc: Json, roots: PathRoots, *, build_dir: str
 ) -> tuple[TestDefinition, ...]:
-    """Turn a parsed ctest listing into test definitions, in the order ctest lists them.
+    """In the order ctest lists them. ``build_dir`` is the base for a relative working directory.
 
-    ``program`` is ``argv[0]`` when it is an absolute path, and ``working_dir``
-    comes from the ``WORKING_DIRECTORY`` property. ``build_dir`` is the base for
-    a relative working directory and for relative file names in backtraces;
-    CMake writes those as absolute paths. A test with no ``command`` has no
-    ``argv`` and no ``program``.
+    A test with no ``command`` has no ``argv`` and no ``program``.
     """
     listing = Fields(doc)
     trace = listing.optional_object("backtraceGraph")

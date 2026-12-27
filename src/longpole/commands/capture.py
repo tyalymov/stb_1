@@ -10,8 +10,6 @@ from longpole.store import Store
 log = logging.getLogger(__name__)
 
 MODULE_PROTOCOL = 1
-"""Version of the callback line the module writes; raise it when that line changes incompatibly."""
-
 MODULE = Path(__file__).parents[1] / "cmake" / "longpole.cmake"
 
 

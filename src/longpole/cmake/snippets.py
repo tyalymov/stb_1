@@ -1,9 +1,3 @@
-"""Read CMake's instrumentation snippet files and the host description of an index.
-
-The callback stores CMake's files unchanged (:mod:`longpole.capture`); this module
-reads them back.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
@@ -44,13 +38,11 @@ command's trace.
 
 
 def inside_data_dir(path: str) -> bool:
-    """Whether a path from CMake's data stays under its directory: relative, no ``..``."""
     parts = PurePosixPath(path)
     return not parts.is_absolute() and ".." not in parts.parts
 
 
 def read_show_only(path: Path) -> bool:
-    """Whether a snippet is a ``ctest -N`` listing, which runs no test."""
     try:
         return Fields(load_object(path)).optional_bool("showOnly") is True
     except FieldError as exc:
@@ -60,10 +52,9 @@ def read_show_only(path: Path) -> bool:
 def command_from_snippet(
     snippet: Json, *, id: str, session: OperationKind, roots: PathRoots
 ) -> Command:
-    """Pure: no I/O, and no join with the target graph, so ``target`` stays the snippet's name.
+    """No join with the target graph, so ``target`` stays the snippet's name.
 
-    Outputs are relative to the working directory and come with their sizes. Fields without a
-    slot in :class:`~longpole.run.Command` are kept verbatim in ``extra``.
+    Outputs are relative to the working directory.
     """
     try:
         fields = Fields(snippet)
@@ -106,11 +97,6 @@ def command_from_snippet(
 
 
 def system_info_from_static(static: Json) -> SystemInfo:
-    """Pick the typed subset out of the ``staticSystemInformation`` a manifest keeps as ``host``.
-
-    Every value may be ``null`` on a platform CMake cannot query, so nothing
-    here is required.
-    """
     try:
         fields = Fields(static)
         return SystemInfo(

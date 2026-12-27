@@ -1,13 +1,4 @@
-"""Value types the store and the run share.
-
-The kind of an operation, the per-command metrics, the static host description
-from an index, the two files the store keeps beside CMake's (the manifest of
-an operation and the tree of a configure key), and the header that names the
-build a run describes. The run has a module of its own.
-
-Times are integer milliseconds, as CMake writes them. Fields that only newer
-data versions carry are ``None`` when the data predates them.
-"""
+"""Value types of the store and of the run. Times are integer milliseconds, as CMake writes them."""
 
 from __future__ import annotations
 
@@ -15,15 +6,12 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 STORE_FORMAT_VERSION: Final = 1
-"""Version of the store layout described in ``docs/store-format.md``."""
 
 OperationKind = Literal["configure", "build", "test", "install"]
 
 
 @dataclass(frozen=True, kw_only=True)
 class ProcessMetrics:
-    """Kernel-reported resource usage of one step's child processes (data 1.2 and later)."""
-
     max_rss_kib: int
     user_time_us: int
     system_time_us: int
@@ -46,8 +34,6 @@ class HostLoad:
 
 @dataclass(frozen=True, kw_only=True)
 class SystemInfo:
-    """Static description of the host, from an index's ``staticSystemInformation``."""
-
     os_name: str | None
     os_version: str | None
     hostname: str | None
@@ -59,8 +45,6 @@ class SystemInfo:
 
 @dataclass(frozen=True, kw_only=True)
 class Manifest:
-    """What the callback knew when it stored an operation, as its ``manifest.json`` holds it."""
-
     format_version: int = STORE_FORMAT_VERSION
     # The hook whose index delivered the operation. A plain ``ninja`` run has no
     # hook of its own and arrives with the next one of any kind.

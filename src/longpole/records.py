@@ -1,13 +1,3 @@
-"""What CMake recorded for one build, read into the run that the facts are written from.
-
-A run describes one pass over a build tree: a build, the configure of its key,
-and the test run and install that followed it, each as a session
-(:meth:`longpole.store.Store.pass_for`). :func:`load` reads CMake's files of
-the pass into a :class:`~longpole.run.Run`: one session per operation, one
-command per snippet, the target graph of the configure's File API reply and
-the test listing, with every path rooted.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -26,13 +16,10 @@ _LOG = logging.getLogger(__name__)
 
 
 def load(store: Store, build: Operation) -> Run:
-    """Read CMake's files of the build's pass into a run.
+    """An unreadable manifest or snippet stops the read.
 
-    A configure, a ``tree.json``, a File API reply, a test listing or a content file
-    that is missing or cannot be read costs the part it holds (targets, source and
-    build directories and tests, labels) and a warning; the rest of the run stands. A
-    snippet that cannot be read stops the whole read, since the store is then broken
-    and must be fixed or pruned.
+    A missing configure, ``tree.json`` or File API reply, or an unreadable ``tree.json``, reply,
+    ``ctest.json`` or content file, adds a warning and omits its part.
     """
     warnings: list[str] = []
     tree: Tree | None = None
@@ -93,7 +80,6 @@ def _reply(configure: Operation | None, warnings: list[str]) -> fileapi.Reply | 
 
 
 def _roots(tree: Tree | None, reply: fileapi.Reply | None) -> PathRoots:
-    """The roots as ``capture`` resolved them, and as the File API reply spells them."""
     return PathRoots.of(
         build_dir=tree.build_dir if tree is not None else None,
         source_dir=tree.source_dir if tree is not None else None,
@@ -108,11 +94,6 @@ def _session(
     roots: PathRoots,
     warnings: list[str],
 ) -> tuple[Session, tuple[Command, ...]]:
-    """Commands are numbered in the order they started, the file name breaking ties.
-
-    A command whose snippet names a trace file gets it when the file is in the
-    operation's folder, and a warning when it is not.
-    """
     documents: list[tuple[int, Path, Json]] = []
     for path in operation.snippet_paths():
         try:

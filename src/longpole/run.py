@@ -1,16 +1,4 @@
-"""A run: the records of one pass, which :func:`longpole.facts.write_facts` puts into the report.
-
-A run holds sessions (one per stored operation of the pass), the target graph,
-one command per snippet, the test listing and the warnings raised while reading
-the store (:mod:`longpole.records`). A session keeps the warnings capture stored
-with its operation, apart from those. It lives in memory only, while
-``report`` writes its facts into the report database.
-
-Paths are :class:`~longpole.paths.RootedPath`, so a run says nothing about
-where the build happened to live. The one exception is a command's trace file,
-which lies in the store. Times are integer milliseconds since the
-Unix epoch, as CMake writes them.
-"""
+"""Paths are RootedPath; a command's trace file is a path in the store."""
 
 from __future__ import annotations
 
@@ -32,7 +20,6 @@ class Frame:
 
 
 Backtrace = tuple[Frame, ...]
-"""Where something was defined, innermost call first."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -82,7 +69,7 @@ class TargetEdge:
     kind: EdgeKind
     # The id of the dependent target.
     target: str
-    # An id too. None when the dependency is not a target.
+    # None when the dependency is not a target.
     dependency: str | None
     # The raw link fragment then, e.g. ``-lm``.
     fragment: str | None
@@ -98,7 +85,6 @@ class TargetGraph:
 @dataclass(frozen=True, kw_only=True)
 class Output:
     path: RootedPath
-    # Bytes.
     size: int
 
 
@@ -114,7 +100,7 @@ class Command:
     # split back into words.
     command_line: str | None
     working_dir: RootedPath
-    # The exit code. None when CMake could not tell.
+    # None when CMake could not tell.
     result: int | None
     start_ms: int
     duration_ms: int
@@ -137,8 +123,6 @@ class Command:
 
 @dataclass(frozen=True, kw_only=True)
 class TestDefinition:
-    """A test from ``ctest --show-only=json-v1``."""
-
     # Not a pytest class, whatever its name says.
     __test__ = False
 
@@ -155,12 +139,11 @@ class TestDefinition:
 @dataclass(frozen=True, kw_only=True)
 class Run:
     header: BuildHeader
-    # Every spelling of the source and build directories known when the records were
-    # read, as written and resolved; plugins classify paths against them.
     roots: PathRoots
     # In pipeline order.
     sessions: tuple[Session, ...]
     targets: TargetGraph
     commands: tuple[Command, ...]
     tests: tuple[TestDefinition, ...]
+    # Of the read; what capture warned about is on its session.
     warnings: tuple[str, ...]

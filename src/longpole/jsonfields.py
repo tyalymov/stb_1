@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import cast
 
 Json = dict[str, object]
-"""A parsed JSON object. The shape is CMake's, so values stay ``object``."""
 
 
 def load_object(path: Path) -> Json:
@@ -28,12 +27,7 @@ def load_object(path: Path) -> Json:
 
 
 class FieldError(Exception):
-    """A field is missing or has the wrong type.
-
-    Readers catch it at their public boundary and re-raise their own error
-    type (``SnippetFormatError``, ``FileApiError``)
-    with the file the document came from, so callers never see this one.
-    """
+    """Invalid JSON document, non-object root, or a missing or mistyped field."""
 
 
 class Fields:
@@ -88,14 +82,12 @@ class Fields:
         return self.number(key)
 
     def strings(self, key: str) -> tuple[str, ...]:
-        """Absent means empty."""
         items = self._optional_list(key)
         if not all(isinstance(item, str) for item in items):
             raise FieldError(f"field {key!r} must be an array of strings")
         return tuple(str(item) for item in items)
 
     def integers(self, key: str) -> tuple[int, ...]:
-        """Absent means empty."""
         items = self._optional_list(key)
         if not all(isinstance(item, int) and not isinstance(item, bool) for item in items):
             raise FieldError(f"field {key!r} must be an array of integers")
@@ -124,11 +116,9 @@ class Fields:
         return cast(list[object], value)
 
     def value(self, key: str) -> object | None:
-        """The raw value of a field, for shapes the typed accessors do not cover."""
         return self._document.get(key)
 
     def objects(self, key: str) -> tuple[Fields, ...]:
-        """Absent means empty."""
         items = self._optional_list(key)
         if not all(isinstance(item, dict) for item in items):
             raise FieldError(f"field {key!r} must be an array of objects")
