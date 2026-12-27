@@ -45,7 +45,7 @@ def inside_data_dir(path: str) -> bool:
 def read_show_only(path: Path) -> bool:
     try:
         return Fields(load_object(path)).optional_bool("showOnly") is True
-    except FieldError as exc:
+    except (FieldError, OSError) as exc:
         raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
 
 

@@ -226,15 +226,18 @@ class Store:
         return True
 
     def keys(self) -> list[str]:
-        if not self.root.exists():
+        try:
+            found = [
+                path.name
+                for path in self.root.iterdir()
+                if path.is_dir() and _KEY_NAME.match(path.name)
+            ]
+        except FileNotFoundError:
             return []
-        if not self.root.is_dir():
-            raise StoreFormatError(f"{self.root} is not a store directory")
-        found = [
-            path.name
-            for path in self.root.iterdir()
-            if path.is_dir() and _KEY_NAME.match(path.name)
-        ]
+        except NotADirectoryError as exc:
+            raise StoreFormatError(f"{self.root} is not a store directory") from exc
+        except OSError as exc:
+            raise StoreFormatError(f"{self.root}: {exc}") from exc
         return sorted(found, key=key_time)
 
     def operations(self, kinds: Sequence[OperationKind] = ALL_KINDS) -> list[Operation]:
@@ -245,27 +248,28 @@ class Store:
     def _operations_of(self, key: str, kinds: Sequence[OperationKind]) -> list[Operation]:
         key_dir = self.root / key
         found: list[Operation] = []
-        for kind in kinds:
-            folder = key_dir / kind
-            if kind == "configure":
-                if (folder / MANIFEST).is_file():
-                    found.append(
-                        Operation(key=key, kind=kind, name=None, path=folder, key_dir=key_dir)
-                    )
-                continue
-            if not folder.is_dir():
-                continue
-            found.extend(
-                Operation(key=key, kind=kind, name=path.name, path=path, key_dir=key_dir)
-                for path in folder.iterdir()
-                if _OPERATION_NAME.match(path.name) and (path / MANIFEST).is_file()
-            )
+        try:
+            for kind in kinds:
+                folder = key_dir / kind
+                if kind == "configure":
+                    if (folder / MANIFEST).is_file():
+                        found.append(
+                            Operation(key=key, kind=kind, name=None, path=folder, key_dir=key_dir)
+                        )
+                    continue
+                if not folder.is_dir():
+                    continue
+                found.extend(
+                    Operation(key=key, kind=kind, name=path.name, path=path, key_dir=key_dir)
+                    for path in folder.iterdir()
+                    if _OPERATION_NAME.match(path.name) and (path / MANIFEST).is_file()
+                )
+        except OSError as exc:
+            raise StoreFormatError(f"{key_dir}: {exc}") from exc
         return found
 
     def tree(self, key: str) -> Tree | None:
         path = self.root / key / TREE
-        if not path.is_file():
-            return None
         try:
             document = load_object(path)
             wrong = document.keys() ^ {field.name for field in fields(Tree)}
@@ -278,6 +282,8 @@ class Store:
                 cmake_version=values.optional_string("cmake_version"),
                 generator=values.optional_string("generator"),
             )
+        except FileNotFoundError:
+            return None
         except (FieldError, OSError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 

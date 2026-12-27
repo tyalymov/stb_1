@@ -8,6 +8,7 @@ import re
 import shutil
 import stat
 import time
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -231,6 +232,31 @@ def test_a_store_that_is_a_file_is_refused(tmp_path: Path) -> None:
     path.write_text("")
     with pytest.raises(StoreFormatError, match="is not a store directory"):
         Store(path).keys()
+
+
+@pytest.mark.parametrize("refused", ["", f"{KEY_A}/build"], ids=["store", "kind-folder"])
+def test_a_folder_that_cannot_be_listed_is_a_store_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, refused: str
+) -> None:
+    store = Store(tmp_path / "store")
+    _write(store, KEY_A, "build", START)
+    folder = store.root / refused
+    iterdir = Path.iterdir
+
+    def refuse(path: Path) -> Iterator[Path]:
+        if path == folder:
+            raise PermissionError(13, "Permission denied", str(path))
+        return iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", refuse)
+    with pytest.raises(StoreFormatError, match=re.escape(str(folder))):
+        store.operations()
+
+
+def test_a_folder_in_place_of_the_tree_file_is_refused(tmp_path: Path) -> None:
+    (tmp_path / KEY_A / "tree.json").mkdir(parents=True)
+    with pytest.raises(StoreFormatError, match=r"tree\.json"):
+        Store(tmp_path).tree(KEY_A)
 
 
 @pytest.mark.parametrize(

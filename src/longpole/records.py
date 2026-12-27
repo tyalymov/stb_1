@@ -99,7 +99,7 @@ def _session(
         try:
             document = load_object(path)
             documents.append((Fields(document).integer("timeStart"), path, document))
-        except FieldError as exc:
+        except (FieldError, OSError) as exc:
             raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
     if not documents:
         raise SnippetFormatError(f"{operation.id} has no snippets")

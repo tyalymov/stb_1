@@ -208,11 +208,17 @@ def test_retargeting_a_symlink_after_capture_leaves_the_run_unchanged(tmp_path: 
     ]
 
 
-def test_a_corrupt_snippet_stops_the_read_and_names_the_file(tmp_path: Path) -> None:
+@pytest.mark.parametrize("damage", ["not-json", "refused"])
+def test_a_corrupt_or_refused_snippet_stops_the_read_and_names_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str
+) -> None:
     """The store is broken and must be fixed or pruned."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     victim = sorted((tmp_path / "store" / ids["build"]).glob("*.json"))[1]
-    victim.write_text("{broken", encoding="utf-8")
+    if damage == "not-json":
+        victim.write_text("{broken", encoding="utf-8")
+    else:
+        _refuse_reading(monkeypatch, victim)
     with pytest.raises(SnippetFormatError, match=re.escape(str(victim))):
         _records(Store(tmp_path / "store"))
 

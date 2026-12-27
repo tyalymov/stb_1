@@ -53,7 +53,7 @@ def test_show_only_is_read_from_the_snippet(tmp_path: Path) -> None:
 
 
 def test_a_missing_or_mistyped_snippet_is_an_error_when_asking_show_only(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(SnippetFormatError, match=r"gone\.json"):
         read_show_only(tmp_path / "gone.json")
     bad = tmp_path / "ctest-1.json"
     bad.write_text(json.dumps(_compile_snippet(showOnly="yes")), encoding="utf-8")

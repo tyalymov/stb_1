@@ -34,11 +34,7 @@ class FileApiError(LongpoleError):
 
 
 class StoreFormatError(LongpoleError):
-    """A file of the store does not have the layout ``docs/store-format.md`` describes.
-
-    Raised for a ``manifest.json`` or ``tree.json`` that is not JSON, has a field
-    of the wrong type or a missing one, or a manifest of another ``format_version``.
-    """
+    """The store is not laid out as ``docs/store-format.md`` describes, or cannot be read."""
 
 
 class UnknownReferenceError(LongpoleError):
