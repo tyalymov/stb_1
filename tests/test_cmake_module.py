@@ -337,6 +337,19 @@ def test_module_resolves_the_store_against_the_build_directory(
 
 @pytest.mark.cmake
 @pytest.mark.slow
+def test_module_resolves_a_relative_executable_against_the_build_directory(
+    module_project: CMakeProject,
+) -> None:
+    """The callback runs from other directories, so it names the program by an absolute path."""
+    tools = module_project.build_dir / "tools"
+    tools.mkdir(parents=True)
+    _stub(tools, "exit 0")
+    _configure(module_project, "-DLONGPOLE_EXECUTABLE:STRING=tools/longpole", executable=None)
+    assert _callback(module_project).startswith(str(tools / "longpole"))
+
+
+@pytest.mark.cmake
+@pytest.mark.slow
 def test_module_records_with_spaces_and_a_colon_in_the_executable_and_the_store(
     module_project: CMakeProject, tmp_path: Path
 ) -> None:

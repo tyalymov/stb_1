@@ -103,7 +103,7 @@ These cache variables change what the module does:
 | `LONGPOLE` | Record this tree. | `ON` |
 | `LONGPOLE_STORE` | The store. A relative path is taken from the build directory. | `.longpole` in the build directory |
 | `LONGPOLE_LABELS` | Labels for everything recorded, a list: `"sha:abc;ci:42"`. | none |
-| `LONGPOLE_EXECUTABLE` | The longpole program. | found on `PATH` |
+| `LONGPOLE_EXECUTABLE` | The longpole program. A relative path is taken from the build directory. | found on `PATH` |
 
 A project sets its defaults with `set(... CACHE ...)` before the `include`.
 A build overrides them with `-D`. A CI job can use

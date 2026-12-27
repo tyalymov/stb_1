@@ -16,7 +16,8 @@
 #   LONGPOLE_STORE       the store (.longpole in the build directory); a relative
 #                        path is taken from the build directory
 #   LONGPOLE_LABELS      labels for everything recorded, a list ("sha:abc;ci:42")
-#   LONGPOLE_EXECUTABLE  the longpole program (found on PATH)
+#   LONGPOLE_EXECUTABLE  the longpole program (found on PATH); a relative path is
+#                        taken from the build directory
 #
 # Only the top-level directory records: a copy of the module included from
 # another directory (a dependency by add_subdirectory or FetchContent) returns
@@ -65,13 +66,15 @@ function(_longpole_register)
     message(WARNING "longpole: disabled: longpole not found; install it or set LONGPOLE_EXECUTABLE")
     return()
   endif()
+  # cmake_path(SET), since file(TO_CMAKE_PATH) reads a colon as a list separator. A relative
+  # value is taken from the build directory, so the callback works from any directory.
+  cmake_path(SET executable "${LONGPOLE_EXECUTABLE}")
+  cmake_path(ABSOLUTE_PATH executable BASE_DIRECTORY "${CMAKE_BINARY_DIR}" NORMALIZE)
   # find_program trusts a value that is already set, so a typo or a directory gets here.
-  if(IS_DIRECTORY "${LONGPOLE_EXECUTABLE}" OR NOT IS_EXECUTABLE "${LONGPOLE_EXECUTABLE}")
-    message(WARNING "longpole: disabled: ${LONGPOLE_EXECUTABLE} is not an executable file; fix LONGPOLE_EXECUTABLE")
+  if(IS_DIRECTORY "${executable}" OR NOT IS_EXECUTABLE "${executable}")
+    message(WARNING "longpole: disabled: ${executable} is not an executable file; fix LONGPOLE_EXECUTABLE")
     return()
   endif()
-  # cmake_path(SET), since file(TO_CMAKE_PATH) reads a colon as a list separator.
-  cmake_path(SET executable "${LONGPOLE_EXECUTABLE}")
 
   cmake_path(SET store "${LONGPOLE_STORE}")
   cmake_path(ABSOLUTE_PATH store BASE_DIRECTORY "${CMAKE_BINARY_DIR}" NORMALIZE)
