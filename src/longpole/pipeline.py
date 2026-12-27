@@ -112,7 +112,9 @@ def _run_plugin(
                 [(warning, plugin.id) for warning in warnings],
             )
     except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
-        message = f"{type(exc).__name__}: {exc}"
+        # SQLite refuses an unpaired surrogate, which a file name in the message can hold.
+        text = f"{type(exc).__name__}: {exc}"
+        message = text.encode(errors="backslashreplace").decode()
         warnings = ()
     status = "ok" if message is None else "failed"
     elapsed_ms = round((time.monotonic() - started) * 1000)

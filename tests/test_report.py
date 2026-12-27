@@ -388,6 +388,21 @@ def test_a_warning_that_cannot_be_stored_fails_only_its_plugin(tmp_path: Path) -
     ) == (0, 0)
 
 
+def test_a_surrogate_in_an_exception_is_escaped_and_later_plugins_run(tmp_path: Path) -> None:
+    def surrogate(ctx: EnrichContext) -> None:
+        raise RuntimeError("no such file: \udcff.h")
+
+    run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
+    path = tmp_path / "report.db"
+    plugins = [Probe("acme.a", surrogate), Probe("acme.b")]
+    failures = write_report(with_sessions(run), plugins, path)
+    message = r"RuntimeError: no such file: \udcff.h"
+    assert failures == {"acme.a": message}
+    with _opened(path) as conn:
+        found = rows(conn, "SELECT name, status, message FROM plugins ORDER BY name")
+    assert found == [("acme.a", "failed", message), ("acme.b", "ok", None)]
+
+
 def test_a_chosen_plugin_without_an_enrich_method_stops_the_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

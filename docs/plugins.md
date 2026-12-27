@@ -171,7 +171,8 @@ longpole then does this:
   selected. The returned warnings are checked and written inside the savepoint
   too, so a hook that returns a bad value leaves nothing.
 - It marks the plugin `failed` in the table `plugins`, with the error as
-  `<exception type>: <message>`, and the other plugins go on.
+  `<exception type>: <message>`, and the other plugins go on. An unpaired
+  surrogate in the message is written as an escape, such as `\udcff`.
 - `report` still writes the report. A plugin that cannot be loaded is different:
   the command stops before it writes, and an existing report stays as it was.
 - The command exits with 1.
