@@ -2,26 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
-from contextlib import closing, contextmanager
+from contextlib import closing
 from pathlib import Path
 
 from longpole import core
 from longpole.database import Connection, Value
-from longpole.run import Run
-from tests.support.database import report_db, rows, with_sessions
+from tests.support.database import built, report_db, rows
 from tests.support.runs import command, links, listed_test, run_of, sample_run, target
 from tests.support.text import normalize
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))
-
-
-@contextmanager
-def _built(tmp_path: Path, run: Run) -> Generator[Connection]:
-    """A report of the run, with sessions for its commands, after the core built its graph."""
-    with closing(report_db(tmp_path, with_sessions(run))) as conn:
-        core.build(conn)
-        yield conn
 
 
 def _actions(conn: Connection) -> dict[str, tuple[Value, ...]]:
@@ -71,7 +61,7 @@ def test_a_compile_is_keyed_by_target_and_source_and_its_commands_keep_the_facts
         ),
         targets=[LIB],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _actions(conn) == {
             "compile:a::@1:source:a.c": ("compile", "build", "executed", None, None)
         }
@@ -91,7 +81,7 @@ def test_ar_and_ranlib_are_one_link(tmp_path: Path) -> None:
         command("build:1", "link", start=10, target="a", outputs=("liba.a",)),
         targets=[LIB],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _commands(conn) == {"link:a::@1": ("build:1", "build:2")}
 
 
@@ -104,7 +94,7 @@ def test_a_repeated_test_is_one_action_and_the_last_run_decides(tmp_path: Path) 
         command("test:4", "test", session="test", start=30, test_name="v", result=None),
         tests=[listed_test("t"), listed_test("u")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _commands(conn)["test:t"] == ("test:1", "test:2")
         assert _actions(conn) == {
             "test:t": ("test", "test", "executed", 1, "t"),
@@ -118,7 +108,7 @@ def test_runs_that_started_together_are_ordered_by_command_number(tmp_path: Path
         command("test:9", "test", session="test", test_name="t", result=1),
         command("test:10", "test", session="test", test_name="t", result=0),
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _actions(conn) == {"test:t": ("test", "test", "executed", 1, None)}
 
 
@@ -131,7 +121,7 @@ def test_tests_of_one_name_in_two_directories_are_one_action_of_the_first_listed
         command("test:2", "test", session="test", start=10, test_name="check"),
         tests=[listed_test("check", "a/check"), listed_test("check", "b/check")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _commands(conn)["test:check"] == ("test:1", "test:2")
         program = rows(
             conn,
@@ -150,7 +140,7 @@ def test_an_action_failed_when_its_last_command_exited_non_zero(tmp_path: Path) 
         command("test:3", "test", session="test", start=20, test_name="u", result=2),
         targets=[LIB],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert {key: values[2] for key, values in _actions(conn).items()} == {
             "compile:a::@1:source:a.c": "failed",
             "link:a::@1": "executed",
@@ -168,7 +158,7 @@ def test_custom_commands_are_keyed_by_their_outputs(tmp_path: Path) -> None:
         command("build:4", "custom", start=7),
         command("build:5", "custom", start=8),
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _commands(conn) == {
             "custom:build:g.c,build:g.h": ("build:1", "build:2"),
             "custom:build:other.c": ("build:3",),
@@ -186,7 +176,7 @@ def test_wrappers_and_configure_make_no_action(tmp_path: Path) -> None:
         command("build:1", "cmakeBuild"),
         command("test:0", "ctest", session="test"),
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert rows(conn, "SELECT count(*) FROM nodes") == [(0,)]
         assert rows(conn, "SELECT count(*) FROM commands WHERE action_id IS NULL") == [(5,)]
         assert _warnings(conn) == []
@@ -199,16 +189,14 @@ def test_install_is_one_action_and_a_wrapper_stands_in_only_without_script_comma
     only_wrapper = run_of(
         command("install:0", "cmakeInstall", session="install", start=5, duration=30)
     )
-    for name in ("wrapper", "both"):
-        (tmp_path / name).mkdir()
-    with _built(tmp_path / "wrapper", only_wrapper) as conn:
+    with built(tmp_path / "wrapper", only_wrapper) as conn:
         assert _commands(conn) == {"install": ("install:0",)}
     both = run_of(
         command("install:0", "cmakeInstall", session="install", start=0, duration=40),
         command("install:1", "install", session="install", start=5),
         command("install:2", "install", session="install", start=10),
     )
-    with _built(tmp_path / "both", both) as conn:
+    with built(tmp_path / "both", both) as conn:
         assert _commands(conn) == {"install": ("install:1", "install:2")}
         assert _actions(conn)["install"][0] == "install"
         assert rows(conn, "SELECT action_id FROM commands WHERE key = 'install:0'") == [(None,)]
@@ -221,7 +209,7 @@ def test_an_install_script_of_the_build_leaves_the_wrapper_of_a_later_install(
         command("build:0", "install"),
         command("install:0", "cmakeInstall", session="install", start=10),
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _commands(conn) == {"install": ("build:0",), "install@install": ("install:0",)}
 
 
@@ -234,7 +222,7 @@ def test_a_target_the_run_does_not_know_falls_back_to_its_name_with_a_warning(
         command("build:2", "compile", target="ghost", source="h.c"),
         command("build:3", "link", target="ghost"),
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert set(_actions(conn)) == {
             "compile:ghost:source:g.c",
             "compile:ghost:source:h.c",
@@ -254,7 +242,7 @@ def test_commands_that_cannot_be_grouped_are_named_in_warnings(tmp_path: Path) -
         command("test:1", "test", session="test"),
         targets=[LIB],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert set(_actions(conn)) == {"link:a::@1"}
         compile_, mystery, test = _warnings(conn)
         assert "build:1: a compile without a target or source" in compile_
@@ -266,7 +254,7 @@ def test_a_name_shared_by_two_targets_ties_no_commands(tmp_path: Path) -> None:
     """The snippet gives a name; with two targets of that name it cannot say which."""
     twin = target("a::@2", "a")
     run = run_of(command("build:1", "link", target="a"), targets=[LIB, twin])
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert set(_actions(conn)) == {"link:a"}
         (shared,) = _warnings(conn)
         assert "target name a belongs to several targets" in shared
@@ -278,7 +266,7 @@ def test_the_same_key_in_two_sessions_is_two_actions(tmp_path: Path) -> None:
         command("build:1", "custom", start=0, outputs=("g.c",)),
         command("test:1", "custom", session="test", start=100, outputs=("g.c",)),
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert _actions(conn) == {
             "custom:build:g.c": ("custom", "build", "executed", None, None),
             "custom:build:g.c@test": ("custom", "test", "executed", None, None),
@@ -296,7 +284,7 @@ def test_every_target_fact_is_a_node(tmp_path: Path) -> None:
         targets=[LIB, other, imported],
         edges=[links("a::@1", "b::@1")],
     )
-    with _built(tmp_path, run) as conn:
+    with built(tmp_path, run) as conn:
         assert rows(
             conn,
             "SELECT n.key, f.fileapi_id FROM targets t JOIN nodes n ON n.id = t.node_id"
