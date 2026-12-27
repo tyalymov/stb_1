@@ -20,7 +20,7 @@
 # values. Clang links pass -Xlinker where GCC passes -Wl, so Clang has its
 # own files.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
            "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
            "warnings", "plugins", "reads_generated", "metrics"]

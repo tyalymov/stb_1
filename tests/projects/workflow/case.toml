@@ -8,7 +8,7 @@
 # ran actions: build, test and install. install_session pins that the
 # cmakeInstall command is the install action, which belongs to no target.
 steps = ["configure", "build", "test", "install"]
-queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
            "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
            "warnings", "plugins", "install_session"]

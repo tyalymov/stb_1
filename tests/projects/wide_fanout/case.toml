@@ -12,7 +12,7 @@
 # slowest_targets follow the sleeps: w3, w7, w5, w8, w1, w4, w6, w2, then
 # main.c and app.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
            "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
            "warnings", "plugins"]

@@ -7,7 +7,7 @@
 # artifacts lists the IMPORTED library ext with its file in the source
 # tree, although nothing links it.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
            "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
            "warnings", "plugins", "target_edges"]

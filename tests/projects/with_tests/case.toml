@@ -12,7 +12,7 @@
 # them in listing order and each waits for the one before, so
 # critical_path is fast, medium, slow, failing.
 steps = ["configure", "build", "test"]
-queries = ["meta", "roots", "sessions", "hosts", "phases", "commands", "command_args",
+queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands", "command_args",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
            "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
            "slowest_tests", "warnings", "plugins"]
