@@ -29,20 +29,6 @@ reasons:
 - A client joins any analysis to the graph and to the facts with `JOIN`.
 - A million edges fit in tens of megabytes.
 
-The other formats considered were JSON (node-link and JSON Lines), GraphML
-and GEXF, DOT, JSON Graph Format, Parquet and Arrow, MessagePack and
-Protocol Buffers.
-
-longpole writes the report with SQL that avoids what only SQLite has, so
-another engine would change one module,
-[`database.py`](../src/longpole/database.py). The command line has no
-option to choose an engine, because two engines would be two public
-formats.
-
-Planned: once the schema has settled, a benchmark will compare SQLite with
-DuckDB on the usual queries over a large real build, such as LLVM. If
-DuckDB is much faster, the report moves to it whole.
-
 ## Reading a report
 
 `longpole query` runs one SQL statement on a report and prints the rows:
@@ -569,12 +555,3 @@ them from the raw commands. They say why an action waited.
 
 Advice for a person, such as a hint on what to fix, is no part of the
 report. A program that shows the report adds it.
-
-Planned: views or similar ready queries for the usual analyses, once it is
-clear what clients ask.
-
-Planned: an export to one HTML file with the database inside, for videos
-and talks. It will show the graph in a browser through sql.js, with tabs
-for the analyses and filters such as "only the critical path". A browser
-cannot draw a million edges, so it will show the graph of targets or a
-filtered part.

@@ -180,7 +180,7 @@ its `CREATE TABLE`, so a client reads it from `sqlite_master`. Put a new
 table after every table it refers to; a test checks the order.
 
 `src/longpole/database.py` is the one module of the package that imports
-`sqlite3`. Everything SQLite needs beyond portable SQL is there:
+`sqlite3`. What is particular to SQLite is there:
 
 - `create` and `open_read_only` open a report. Every connection switches
   on foreign keys, which SQLite checks only when asked.
@@ -192,14 +192,13 @@ table after every table it refers to; a test checks the order.
 - `IntegrityError` is an alias, so no other module imports `sqlite3`.
 
 The rest of the code writes with `execute` and `executemany` on the
-connection, in SQL that avoids what only SQLite has. Parameters are `?`
-placeholders with a tuple of values, never named ones, which fewer engines
-take. A change of engine should be a change of `database.py` alone. A set operation of the graph,
-such as an edge for each source a compile read, is one
-`INSERT ... SELECT`. Procedural work stays in Python and writes its rows
-with one `executemany`: the grouping of commands into actions, the
-schedule, a plugin. The facts, the graph of the core and the schedule each
-run in one transaction, and each plugin runs in a savepoint.
+connection. Parameters are `?` placeholders with a tuple of values, never
+named ones. A set operation of the graph, such as an edge for each source a
+compile read, is one `INSERT ... SELECT`. Procedural work stays in Python
+and writes its rows with one `executemany`: the grouping of commands into
+actions, the schedule, a plugin. The facts, the graph of the core and the
+schedule each run in one transaction, and each plugin runs in a
+savepoint.
 
 ## Plugins
 

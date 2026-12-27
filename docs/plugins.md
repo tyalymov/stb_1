@@ -79,9 +79,6 @@ That is core code, and no plugin runs there. Reading the stored files of a build
 writing its facts into `report.db` is core code as well, so a plugin starts
 from the report.
 
-Planned: a capture hook, for a plugin that needs to store what CMake does not
-write, such as Ninja's `.ninja_log`.
-
 ### Enrich
 
 The core writes the facts and builds its graph first. Then the `enrich` hook

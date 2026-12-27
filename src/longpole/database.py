@@ -1,9 +1,9 @@
-"""The report database: the one module that knows the engine is SQLite.
+"""The report database: the one module that imports ``sqlite3``.
 
 A report is one SQLite file whose tables are described in ``schema.sql``, next
 to this module. Everything else in longpole writes it with ``execute`` and
-``executemany`` on the connection and SQL that avoids what only SQLite has,
-and gets what is particular to SQLite from here:
+``executemany`` on the connection, and gets what is particular to SQLite from
+here:
 
 - foreign keys, which SQLite enforces only when each connection asks;
 - transactions and savepoints, opened explicitly, since the connection runs
