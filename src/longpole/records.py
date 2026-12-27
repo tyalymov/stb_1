@@ -11,7 +11,6 @@ the test listing, with every path rooted.
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -39,7 +38,7 @@ def load(store: Store, build: Operation | None) -> Run:
     ``None``, a store without a build, gives an empty run with a warning that says
     whether the store holds anything else. A configure, a ``tree.json``, a File API
     reply, a test listing or a content file that is missing or cannot be read costs
-    the part it holds (targets and source directory, build directory and tests,
+    the part it holds (targets, source and build directories and tests,
     labels) and a warning; the rest of the run stands. A snippet that cannot be read
     stops the whole read, since the store is then broken and must be fixed or pruned.
     """
@@ -64,7 +63,7 @@ def load(store: Store, build: Operation | None) -> Run:
             warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
     configure = found.configure if found is not None else None
     reply, written = _reply(configure, warnings)
-    roots, source_dir = _roots(tree, written)
+    roots = _roots(tree, written)
     sessions: list[Session] = []
     commands: list[Command] = []
     for kind, operation in _operations(found):
@@ -85,7 +84,6 @@ def load(store: Store, build: Operation | None) -> Run:
         build=build.name if build is not None else None,
         key=build.key if build is not None else None,
         tree=tree,
-        source_dir=source_dir,
     )
     return Run(
         header=header,
@@ -124,25 +122,19 @@ def _reply(
             return None, None
         return reply, fileapi.codemodel_paths(reply)
     except FileApiError as exc:
-        warnings.append(f"no targets and no source directory: {exc}")
+        warnings.append(f"no targets: {exc}")
         return None, None
 
 
-def _roots(tree: Tree | None, written: tuple[str, str] | None) -> tuple[PathRoots, str | None]:
-    """The path roots of the run and its source directory.
-
-    The build root is the tree. The source directory is the top directory of the
-    File API reply; without one it is unknown. The source directory is returned
-    resolved; the roots keep the spellings CMake used too, for matching.
-    """
-    written_source, written_build = written if written is not None else (None, None)
-    source_dir = os.path.realpath(written_source) if written_source is not None else None
-    roots = PathRoots.of(
+def _roots(tree: Tree | None, written: tuple[str, str] | None) -> PathRoots:
+    """The roots as ``capture`` resolved them, and as the File API reply spells them."""
+    written_source, written_build = written or (None, None)
+    return PathRoots.of(
         build_dir=tree.build_dir if tree is not None else None,
-        source_dir=written_source,
-        build_spellings=[written_build] if written_build is not None else (),
+        source_dir=tree.source_dir if tree is not None else None,
+        build_spellings=[written_build],
+        source_spellings=[written_source],
     )
-    return roots, source_dir
 
 
 def _session(

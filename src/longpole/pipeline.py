@@ -27,7 +27,6 @@ import logging
 import time
 import uuid
 from collections.abc import Sequence
-from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -59,13 +58,10 @@ def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str,
         try:
             write_facts(conn, run)
             core.build(conn)
-            # Plugins root many paths, such as every header of every compile trace, and
-            # resolving each one through symlinks would ask the file system.
-            roots = replace(run.roots, resolve=False)
             traces = {c.id: c.trace for c in run.commands if c.trace is not None}
             failures: dict[str, str] = {}
             for plugin in sorted(plugins, key=lambda p: p.id):
-                if message := _run_plugin(conn, plugin, roots, traces):
+                if message := _run_plugin(conn, plugin, run.roots, traces):
                     failures[plugin.id] = message
             schedule.add_waits(conn)
             for (text,) in conn.execute(

@@ -166,9 +166,9 @@ The [principles](#principles) give most rules of the schema. Three more:
 - A boolean is an `INTEGER` that is 0 or 1.
 - A path is a root (`source`, `build` or `external`) and a path under it.
   A `source` or `build` path is relative, with `/` between parts and `.`
-  for the root itself. An `external` path is absolute and resolved through
-  symlinks on the machine of the build. To make a path absolute again,
-  join it to the spelling of its root at position 0 in `root_spellings`.
+  for the root itself. An `external` path is absolute and normalized as
+  written. To make a path absolute again, join it to the spelling of its
+  root at position 0 in `root_spellings`.
 - `NULL` means that the value is not known or does not apply.
 
 ## Tables

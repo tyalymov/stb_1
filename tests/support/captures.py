@@ -107,6 +107,7 @@ def fake_tree(build_dir: Path, *, generator: str = "Ninja", cmake_version: str =
     major, minor, patch = cmake_version.split(".")
     (build_dir / "CMakeCache.txt").write_text(
         f"CMAKE_GENERATOR:INTERNAL={generator}\n"
+        f"CMAKE_HOME_DIRECTORY:INTERNAL={build_dir.parent}\n"
         f"CMAKE_CACHE_MAJOR_VERSION:INTERNAL={major}\n"
         f"CMAKE_CACHE_MINOR_VERSION:INTERNAL={minor}\n"
         f"CMAKE_CACHE_PATCH_VERSION:INTERNAL={patch}\n",

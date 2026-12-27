@@ -96,10 +96,7 @@ class EnrichContext:
 
     @property
     def roots(self) -> PathRoots:
-        """The spellings of the source and build roots, to make a :class:`RootedPath`.
-
-        They do not resolve symlinks, so rooting a path never asks the file system.
-        """
+        """The spellings of the source and build roots, to make a :class:`RootedPath`."""
         return self._roots
 
     def rows(self, sql: str, *params: Value) -> list[tuple[Value, ...]]:

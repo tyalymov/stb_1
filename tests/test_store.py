@@ -8,6 +8,7 @@ import re
 import shutil
 import stat
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -125,9 +126,10 @@ def test_a_taken_name_gets_a_suffix(tmp_path: Path) -> None:
 def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
     """The first capture of a key wins; a missing content file is reported, not raised."""
     store = Store(tmp_path / "store")
-    store.keep_tree(KEY_A, Tree(build_dir="/a/build", cmake_version="4.4.4", generator="Ninja"))
-    store.keep_tree(KEY_A, Tree(build_dir="/a/build", cmake_version="4.5.1", generator="Ninja"))
-    assert store.tree(KEY_A) == Tree(build_dir="/a/build", cmake_version="4.4.4", generator="Ninja")
+    first = Tree(build_dir="/a/build", source_dir="/a", cmake_version="4.4.4", generator="Ninja")
+    store.keep_tree(KEY_A, first)
+    store.keep_tree(KEY_A, replace(first, cmake_version="4.5.1"))
+    assert store.tree(KEY_A) == first
     assert store.tree(KEY_B) is None
 
     source = tmp_path / "data" / CONTENT_A

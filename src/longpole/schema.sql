@@ -280,7 +280,7 @@ INSERT INTO origins (name, description) VALUES
 INSERT INTO roots (name, description) VALUES
     ('source', 'Relative to the top source directory of the project, with / between parts, and . for the directory itself.'),
     ('build', 'Relative to the build directory, written like a source path. A build directory inside the source tree is still build.'),
-    ('external', 'In neither tree, such as a system header. The path is absolute and resolved through symlinks on the machine of the build.');
+    ('external', 'In neither tree, such as a system header. The path is absolute and normalized as written.');
 
 INSERT INTO target_types (name, description) VALUES
     ('EXECUTABLE', 'A program, from add_executable.'),

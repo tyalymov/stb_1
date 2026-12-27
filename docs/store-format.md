@@ -111,6 +111,7 @@ Written by the first operation of a key, from the tree's `CMakeCache.txt`.
 | Field | Type | Meaning |
 |-------|------|---------|
 | `build_dir` | string | Build tree from the index, with symlinks resolved (`/private/var/...` rather than `/var/...` on macOS). |
+| `source_dir` | string or null | `CMAKE_HOME_DIRECTORY` of the cache, with symlinks resolved. |
 | `cmake_version` | string or null | Version of the CMake that configured the tree. |
 | `generator` | string or null | Generator of the build tree. |
 

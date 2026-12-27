@@ -133,12 +133,12 @@ class _Tables:
     def _root_spellings(self, run: Run) -> None:
         """Add each root's spellings; position 0 is the resolved one that paths are relative to.
 
-        A root whose resolved path the header does not know gets no rows, since a
+        A root whose resolved path the tree does not know gets no rows, since a
         client could not tell which spelling to join a path to.
         """
         tree = run.header.tree
         trees = (
-            ("source", run.header.source_dir, run.roots.source),
+            ("source", tree.source_dir if tree is not None else None, run.roots.source),
             ("build", tree.build_dir if tree is not None else None, run.roots.build),
         )
         for root, resolved, spellings in trees:

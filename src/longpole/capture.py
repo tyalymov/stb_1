@@ -308,7 +308,10 @@ def _store_operation(
     except ValueError as exc:
         return [f"{operation.kind} not recorded: {exc}"]
     tree = Tree(
-        build_dir=str(index.build_dir), cmake_version=cache.cmake_version, generator=cache.generator
+        build_dir=str(index.build_dir),
+        source_dir=cache.source_dir,
+        cmake_version=cache.cmake_version,
+        generator=cache.generator,
     )
     store.keep_tree(key, tree)
     notes: list[str] = []

@@ -1,7 +1,8 @@
 """Ask a build tree's cache and its ``ctest`` about the tree.
 
-``capture`` stores the cache's generator and CMake version in the ``tree.json``
-of each configure key, and turns a failed ``ctest`` listing into a warning.
+``capture`` stores the cache's generator, CMake version and source directory in
+the ``tree.json`` of each configure key, and turns a failed ``ctest`` listing
+into a warning.
 """
 
 from __future__ import annotations
@@ -25,10 +26,12 @@ class CacheInfo:
     # The ``ctest`` of the CMake that wrote the cache.
     ctest_command: Path | None
     cmake_version: str | None
+    # With symlinks resolved.
+    source_dir: str | None
 
 
 def read_cache(build_dir: Path) -> CacheInfo:
-    """Read generator, ``ctest`` and CMake version from ``CMakeCache.txt``.
+    """Read generator, ``ctest``, CMake version and source directory from ``CMakeCache.txt``.
 
     Only the ``INTERNAL`` entries CMake itself writes are consulted; a tree
     without a cache yields a :class:`CacheInfo` of ``None`` values rather
@@ -41,15 +44,18 @@ def read_cache(build_dir: Path) -> CacheInfo:
             generator=None,
             ctest_command=None,
             cmake_version=None,
+            source_dir=None,
         )
     entries = _internal_entries(cache.read_text(encoding="utf-8", errors="replace"))
     ctest = entries.get("CMAKE_CTEST_COMMAND")
     parts = [entries.get(f"CMAKE_CACHE_{part}_VERSION") for part in ("MAJOR", "MINOR", "PATCH")]
     version = ".".join(part for part in parts if part) if all(parts) else None
+    source = entries.get("CMAKE_HOME_DIRECTORY")
     return CacheInfo(
         generator=entries.get("CMAKE_GENERATOR"),
         ctest_command=Path(ctest) if ctest else None,
         cmake_version=version,
+        source_dir=os.path.realpath(source) if source else None,
     )
 
 

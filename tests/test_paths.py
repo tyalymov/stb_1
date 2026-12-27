@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from longpole.paths import PathRoots, Root, RootedPath
@@ -20,6 +18,7 @@ def test_paths_are_source_build_or_external() -> None:
     assert roots.rooted("/w/src/lib/a.c") == rooted("source", "lib/a.c")
     assert roots.rooted("/w/build/bin/app") == rooted("build", "bin/app")
     assert roots.rooted("/usr/include/stdio.h") == rooted("external", "/usr/include/stdio.h")
+    assert roots.rooted("/usr/lib/../include/x.h") == rooted("external", "/usr/include/x.h")
 
 
 def test_a_root_itself_is_a_dot_and_a_sibling_prefix_is_not_inside() -> None:
@@ -51,61 +50,7 @@ def test_a_relative_path_without_an_absolute_base_is_refused(base: str | None) -
         roots.rooted("a.c", base=base)
 
 
-def test_a_symlinked_spelling_matches_the_resolved_root(tmp_path: Path) -> None:
-    """CMake writes the path as given; the manifest holds the resolved one. Both are the root."""
-    real = tmp_path / "real"
-    (real / "src").mkdir(parents=True)
-    link = tmp_path / "link"
-    link.symlink_to(real)
-    roots = PathRoots.of(build_dir=str(tmp_path / "build"), source_dir=str(real / "src"))
-    assert roots.rooted(str(link / "src" / "a.c")) == rooted("source", "a.c")
-    spelled = PathRoots.of(build_dir=None, source_dir=str(link / "src"))
-    assert spelled.rooted(str(real / "src" / "a.c")) == rooted("source", "a.c")
-    assert spelled.rooted(str(link / "src" / "a.c")) == rooted("source", "a.c")
-
-
-def test_a_missing_path_is_matched_by_its_text(tmp_path: Path) -> None:
-    """On a machine without the files the match is lexical; nothing is resolved or raised."""
-    roots = PathRoots.of(build_dir="/gone/build", source_dir="/gone/src")
-    assert roots.rooted("/gone/src/a.c") == rooted("source", "a.c")
-    assert roots.rooted("/gone/elsewhere/a.c") == rooted("external", "/gone/elsewhere/a.c")
-
-
 def test_unknown_roots_leave_everything_external() -> None:
     """A run without a configure capture knows no source dir."""
     roots = PathRoots.of(build_dir=None, source_dir=None)
     assert roots.rooted("/w/src/a.c") == rooted("external", "/w/src/a.c")
-
-
-def test_realpath_is_asked_only_when_the_path_as_written_is_in_no_tree(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A path that matches lexically costs no file system call; an outside one still resolves."""
-    import os
-
-    calls: list[str] = []
-    real = os.path.realpath
-
-    def spy(path: str) -> str:
-        calls.append(path)
-        return real(path)
-
-    roots = PathRoots.of(build_dir="/b", source_dir="/s")
-    monkeypatch.setattr(os.path, "realpath", spy)
-    assert roots.rooted("/s/a.c") == RootedPath(root="source", path="a.c")
-    assert calls == []
-    assert roots.rooted("/usr/include/x.h").root == "external"
-    assert len(calls) == 1
-
-
-def test_roots_without_resolve_never_call_realpath(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The form plugins get: an outside path is external as written, normalized."""
-    import os
-
-    def refuse(path: str) -> str:
-        pytest.fail(f"realpath({path})")
-
-    monkeypatch.setattr(os.path, "realpath", refuse)
-    roots = PathRoots(source=("/s",), build=("/b",), resolve=False)
-    assert roots.rooted("/usr/lib/../include/x.h") == rooted("external", "/usr/include/x.h")
-    assert roots.rooted("/s/a.c") == rooted("source", "a.c")

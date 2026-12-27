@@ -12,12 +12,15 @@ import pytest
 
 from longpole import records
 from longpole.errors import SnippetFormatError, UnknownReferenceError
+from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
 from tests.support.captures import (
     START_MS,
     IndexSpec,
     StepSpec,
+    TargetSpec,
+    fake_tree,
     record_index,
     sample_pass,
     sample_steps,
@@ -189,19 +192,49 @@ def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Pat
     assert f"configure of {key} not recorded" in normalize(warning)
 
 
-def test_source_dir_comes_from_the_configure_reply(tmp_path: Path) -> None:
-    """The header keeps the source tree CMake reported; paths under it are rooted."""
+def test_the_source_dir_comes_from_the_tree(tmp_path: Path) -> None:
+    """Paths under either tree are rooted."""
     _pass(tmp_path)
     run = _records(Store(tmp_path / "store"))
     source = str(tmp_path.resolve())
     assert run.header.tree is not None
     assert run.header.tree.build_dir == f"{source}/build"
-    assert run.header.source_dir == source
+    assert run.header.tree.source_dir == source
     assert run.roots.source == (source,)
     assert f"{source}/build" in run.roots.build
     compile_command = next(c for c in run.commands if c.role == "compile")
     assert compile_command.source is not None
     assert compile_command.source.root == "build"
+
+
+def test_retargeting_a_symlink_after_capture_leaves_the_run_unchanged(tmp_path: Path) -> None:
+    """Both the project and an SDK outside it are recorded through symlinks."""
+    old, new, link, sdk = (tmp_path / name for name in ("old", "new", "link", "sdk"))
+    old.mkdir()
+    new.mkdir()
+    link.symlink_to(old)
+    sdk.symlink_to(old)
+    build = link / "build"
+    fake_tree(build)
+    store = Store(tmp_path / "store")
+    target = TargetSpec(id="a::@1", name="a", type="EXECUTABLE", sources=("a.c", f"{sdk}/x.h"))
+    configure = IndexSpec(
+        hook="postGenerate", steps=sample_steps("configure", build), targets=(target,)
+    )
+    record_index(store, build, configure)
+    steps = sample_steps("build", build, start_ms=START_MS + 10_000)
+    record_index(store, build, IndexSpec(hook="postCMakeBuild", steps=steps))
+    before = _records(store)
+    for symlink in (link, sdk):
+        symlink.unlink()
+        symlink.symlink_to(new)
+    assert _records(store) == before
+    assert before.header.tree is not None
+    assert before.header.tree.source_dir == str(old.resolve())
+    assert [s.path for s in before.targets.nodes[0].sources] == [
+        RootedPath(root="source", path="a.c"),
+        RootedPath(root="external", path=f"{sdk}/x.h"),
+    ]
 
 
 def test_a_corrupt_snippet_stops_the_read_and_names_the_file(tmp_path: Path) -> None:
@@ -225,7 +258,7 @@ def test_a_snippet_without_a_field_stops_the_read_and_names_the_file(tmp_path: P
 
 
 @pytest.mark.parametrize("content", ["{not json", None], ids=["not-json", "missing"])
-def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(
+def test_an_unreadable_codemodel_costs_the_targets_only(
     tmp_path: Path, content: str | None
 ) -> None:
     """A broken File API reply is a warning; sessions and commands stand."""
@@ -236,18 +269,16 @@ def test_an_unreadable_reply_costs_the_targets_and_the_source_dir_only(
         if content is not None:
             codemodel.write_text(content, encoding="utf-8")
     run = _records(Store(tmp_path / "store"))
-    assert run.header.source_dir is None
     assert run.targets.nodes == ()
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build"))
     (warning,) = run.warnings
-    assert "no targets and no source directory" in normalize(warning)
+    assert normalize(warning).startswith("no targets:")
 
 
 @pytest.mark.parametrize("content", ["{}", None], ids=["no-field", "missing"])
 def test_an_unreadable_target_file_costs_the_targets_only(
     tmp_path: Path, content: str | None
 ) -> None:
-    """The source dir comes from the codemodel, so it stays; the targets go with a warning."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     reply = tmp_path / "store" / ids["configure"] / "fileapi"
     for target in reply.glob("target-*.json"):
@@ -255,12 +286,9 @@ def test_an_unreadable_target_file_costs_the_targets_only(
         if content is not None:
             target.write_text(content, encoding="utf-8")
     run = _records(Store(tmp_path / "store"))
-    assert run.header.source_dir == str(tmp_path.resolve())
     assert run.targets.nodes == ()
     (warning,) = run.warnings
-    warning = normalize(warning)
-    assert warning.startswith("no targets:")
-    assert "no source directory" not in warning
+    assert normalize(warning).startswith("no targets:")
 
 
 @pytest.mark.parametrize(

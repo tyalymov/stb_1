@@ -27,13 +27,7 @@ class RootedPath:
 
 
 def _spellings(paths: Iterable[str | None]) -> tuple[str, ...]:
-    """Each path as written and resolved, normalised, without duplicates or blanks."""
-    found: dict[str, None] = {}
-    for path in paths:
-        if path:
-            found[os.path.normpath(path)] = None
-            found[os.path.realpath(path)] = None
-    return tuple(found)
+    return tuple(dict.fromkeys(os.path.normpath(path) for path in paths if path))
 
 
 def _under(root: str, path: str) -> str | None:
@@ -55,11 +49,6 @@ class PathRoots:
     # Empty when the directory is unknown, as is ``build``.
     source: tuple[str, ...]
     build: tuple[str, ...]
-    # Whether a path that matches no root as written is looked up through symlinks.
-    # Reading the records does. The roots a plugin gets do not: a plugin can root
-    # many paths, such as every header of every compile trace, and each lookup asks
-    # the file system.
-    resolve: bool = True
 
     @classmethod
     def of(
@@ -67,36 +56,26 @@ class PathRoots:
         *,
         build_dir: str | None,
         source_dir: str | None,
-        build_spellings: Sequence[str] = (),
+        build_spellings: Sequence[str | None] = (),
+        source_spellings: Sequence[str | None] = (),
     ) -> PathRoots:
-        """Each given path and each extra build spelling also counts resolved."""
         return cls(
-            source=_spellings([source_dir]),
+            source=_spellings([source_dir, *source_spellings]),
             build=_spellings([build_dir, *build_spellings]),
         )
 
     def rooted(self, path: str, *, base: str | None = None) -> RootedPath:
-        """Classify ``path``.
+        """Classify ``path`` by its text, without asking the file system.
 
-        A relative path is first joined to ``base``, which must then be absolute. The path is
-        matched lexically, then, if that fails and :attr:`resolve` is set, by its
-        realpath. The longest root wins, so a build directory inside the source
-        tree gives ``build``. A path in neither tree is ``external``: with its
-        realpath when :attr:`resolve` is set, else normalized as written.
+        A relative path is first joined to ``base``, which must then be absolute. The longest
+        root wins, so a build directory inside the source tree gives ``build``.
         """
         if not PurePosixPath(path).is_absolute():
             if base is None or not PurePosixPath(base).is_absolute():
                 raise ValueError(f"relative path {path!r} needs an absolute base, got {base!r}")
             path = f"{base}/{path}"
-        lexical = self._match(os.path.normpath(path))
-        if lexical is not None:
-            return lexical
-        if not self.resolve:
-            return RootedPath(root="external", path=os.path.normpath(path))
-        # realpath touches the file system, so it is asked only when the path as
-        # written is in neither tree.
-        resolved = os.path.realpath(path)
-        return self._match(resolved) or RootedPath(root="external", path=resolved)
+        normalized = os.path.normpath(path)
+        return self._match(normalized) or RootedPath(root="external", path=normalized)
 
     def _match(self, candidate: str) -> RootedPath | None:
         best: tuple[int, RootedPath] | None = None

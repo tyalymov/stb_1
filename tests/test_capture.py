@@ -452,6 +452,7 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
     ]
     assert json.loads((key_dir / "tree.json").read_text()) == {
         "build_dir": str(build_dir),
+        "source_dir": str(build_dir.parent),
         "cmake_version": "4.5.0",
         "generator": "Ninja",
     }

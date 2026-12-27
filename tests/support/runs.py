@@ -145,8 +145,7 @@ def listed_test(
 HEADER = BuildHeader(
     build="2026-12-17_10-15-00.123",
     key="2026-12-17_10-14-00.0000_a1b2c3",
-    tree=Tree(build_dir="/b", cmake_version="4.4.4", generator="Ninja"),
-    source_dir="/s",
+    tree=Tree(build_dir="/b", source_dir="/s", cmake_version="4.4.4", generator="Ninja"),
 )
 """The header of every hand-made run: a build of ``/b``, configured from ``/s``."""
 

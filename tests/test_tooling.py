@@ -23,6 +23,7 @@ def test_missing_cache_reads_as_nothing(tmp_path: Path) -> None:
         generator=None,
         ctest_command=None,
         cmake_version=None,
+        source_dir=None,
     )
 
 
@@ -48,6 +49,7 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
         generator="Unix Makefiles",
         ctest_command=Path("/opt/cmake/bin/ctest"),
         cmake_version="4.4.5",
+        source_dir="/src/project",
     )
 
 

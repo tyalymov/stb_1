@@ -59,7 +59,7 @@ def _context(conn: Connection, plugin_id: str = "acme") -> EnrichContext:
     return EnrichContext(
         plugin_id,
         conn,
-        roots=PathRoots(source=("/s",), build=("/b",), resolve=False),
+        roots=PathRoots(source=("/s",), build=("/b",)),
         traces={"build:1": TRACE},
     )
 

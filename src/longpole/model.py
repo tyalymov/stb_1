@@ -80,6 +80,8 @@ class Tree:
     # From the index, with symlinks resolved so two spellings of one directory
     # compare equal (``/var`` and ``/private/var`` on macOS).
     build_dir: str
+    # ``CMAKE_HOME_DIRECTORY``, with symlinks resolved.
+    source_dir: str | None
     cmake_version: str | None
     generator: str | None
 
@@ -90,4 +92,3 @@ class BuildHeader:
     build: str | None
     key: str | None
     tree: Tree | None
-    source_dir: str | None

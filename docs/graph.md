@@ -50,10 +50,9 @@ fixed or pruned. Other problems cost only the part they hold, and each
 gives a warning with source `store`:
 
 - the build's configure was not recorded, so the report has no targets;
-- a File API reply that cannot be read, which leaves no targets; the
-  source directory survives if the paths in the codemodel could be read;
-- the key has no `tree.json`, so the build directory and the tests are
-  unknown;
+- a File API reply that cannot be read, which leaves no targets;
+- the key has no `tree.json`, so the source and build directories and the
+  tests are unknown;
 - a test listing that cannot be read, which leaves no tests;
 - a content file that cannot be read, which leaves no target labels;
 - a trace file that is not in the store ([Compile traces](#compile-traces)).
@@ -73,21 +72,19 @@ it.
 
 ### Paths
 
-The report holds no path as written on the machine of the build. Each path
-is a row of `paths`: a root and a path under it.
+Each path is a row of `paths`: a root and a path under it.
 
 - `source` and `build`: the path is relative to the source directory or
   the build directory, with `/` between parts and `.` for the root itself.
 - `external`: anything in neither tree, such as a system header. The path
-  is absolute and resolved through symlinks (`realpath`), so it is the
-  real location of the file on the machine of the build.
+  is absolute and normalized as written.
 
 A build directory inside the source tree is `build`: the longest root wins.
-Each root is matched under every spelling it is known by: as CMake wrote it,
-and with symlinks resolved. `root_spellings` keeps those spellings, and
-position 0 is the one with symlinks resolved. A plugin roots paths with
-spellings that do not resolve symlinks, so a path that a plugin adds is
-normalized but not resolved.
+`capture` resolves the symlinks of both roots, and `report` resolves no
+path. A path is matched against each root as `capture` resolved it and as
+the File API reply spells it, so a path that reaches a tree through another
+symlink is `external`. `root_spellings` keeps those spellings, and position
+0 is the resolved one.
 
 ### Targets and tests
 
