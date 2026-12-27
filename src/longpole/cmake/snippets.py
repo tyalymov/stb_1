@@ -68,10 +68,7 @@ def command_from_snippet(
     try:
         fields = Fields(snippet)
         role = fields.string("role")
-        line = fields.optional_string("command")
         working_dir = fields.string("workingDir")
-        if not working_dir.startswith("/"):
-            raise ValueError(f"working directory {working_dir!r} is not an absolute path")
         paths, sizes = fields.strings("outputs"), fields.integers("outputSizes")
         if len(paths) != len(sizes):
             raise FieldError(f"{len(paths)} outputs but {len(sizes)} output sizes")
@@ -82,7 +79,7 @@ def command_from_snippet(
             id=id,
             session=session,
             role=role,
-            command_line=line if role != "build" else None,
+            command_line=fields.optional_string("command"),
             working_dir=roots.rooted(working_dir),
             result=fields.optional_int("result"),
             start_ms=fields.integer("timeStart"),

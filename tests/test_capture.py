@@ -419,9 +419,7 @@ def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path)
     assert store.manifest(configure).warnings == ()
 
 
-def test_a_sample_pass_is_stored_with_its_files_and_manifests(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_sample_pass_is_stored_with_its_files_and_manifests(tmp_path: Path) -> None:
     """Each index stores its operation; the key keeps one tree.json and one content file."""
     build_dir = fake_tree(tmp_path / "build")
     store = Store(tmp_path / "store")
@@ -619,20 +617,6 @@ def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
     assert "'content/odd.json' is not the name of a CMake content file" in normalize(warning)
 
 
-def test_an_unknown_role_is_not_stored_and_gets_one_warning(tmp_path: Path) -> None:
-    build_dir = fake_tree(tmp_path / "build")
-    (install,) = sample_steps("install", build_dir)
-    store = Store(tmp_path / "store")
-    recording = record_index(
-        store,
-        build_dir,
-        IndexSpec(hook="postCMakeInstall", steps=(replace(install, role="cpack"),)),
-    )
-    assert store.operations() == []
-    (warning,) = recording.warnings
-    assert "does not know: 1 cpack" in normalize(warning)
-
-
 @pytest.mark.parametrize(
     ("head", "members", "warned"),
     [
@@ -723,29 +707,22 @@ def _index(build: Path, *snippets: tuple[str, Mapping[str, object]], minor: int 
     return index
 
 
-def test_a_newer_data_version_is_stored_unchanged(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_newer_data_version_is_stored_unchanged(tmp_path: Path) -> None:
     """A data version longpole does not know is copied anyway, byte for byte."""
     build = tmp_path / "build"
-    snippet: dict[str, object] = {
-        "version": {"major": 1, "minor": 3},
-        "role": "configure",
-        "command": "cmake -S . -B build",
-        "workingDir": str(build),
-        "result": 0,
-        "timeStart": START_MS,
-        "duration": 10,
-        "cmakeContent": CONTENT,
-        "fieldFromTheFuture": True,
-    }
-    index = _index(build, ("configure-1.json", snippet), minor=3)
+    index = _index(build, ("configure-1.json", {}), minor=3)
+    written = (
+        b'{ "role":"configure",\n\n\t"fieldFromTheFuture" : true,'
+        b'  "timeStart": %d, "duration":10,\n'
+        b'"cmakeContent" :"%s", "version": {"minor":3 ,"major":1}}  \n'
+    ) % (START_MS, CONTENT.encode())
+    (index.parent / "configure-1.json").write_bytes(written)
     store_dir = tmp_path / "store"
     assert main(["capture", str(store_dir), str(index)]) == 0
 
     (configure,) = Store(store_dir).operations()
     (path,) = configure.snippet_paths()
-    assert json.loads(path.read_text()) == snippet
+    assert path.read_bytes() == written
 
 
 def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(

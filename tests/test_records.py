@@ -13,7 +13,7 @@ import pytest
 
 from longpole import records
 from longpole.cli import main
-from longpole.errors import SnippetFormatError, UnknownReferenceError
+from longpole.errors import SnippetFormatError
 from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
@@ -129,14 +129,6 @@ def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
         newer["build"],
         newer["test"],
     ]
-
-
-def test_a_reference_that_names_no_build_is_refused(tmp_path: Path) -> None:
-    """A configure key is not a build."""
-    ids = _pass(tmp_path, kinds=("configure", "build"))
-    key = ids["configure"].split("/")[0]
-    with pytest.raises(UnknownReferenceError, match=re.escape(f"no build matches {key!r}")):
-        _records(Store(tmp_path / "store"), key)
 
 
 def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(

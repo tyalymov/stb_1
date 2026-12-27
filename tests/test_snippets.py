@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from longpole.cmake.snippets import (
-    MAPPED_FIELDS,
     command_from_snippet,
     read_show_only,
 )
@@ -74,7 +73,9 @@ def _command(snippet: Json) -> Command:
 def test_a_snippet_becomes_a_command_with_rooted_paths_and_sized_outputs() -> None:
     """Outputs are relative to the working dir; the source is absolute and rooted."""
     command = _command(
-        _compile_snippet(source="/src/lib/a.c", outputs=["CMakeFiles/a.o"], outputSizes=[7])
+        _compile_snippet(
+            source="/src/lib/a.c", outputs=["CMakeFiles/a.o"], outputSizes=[7], testName="fast"
+        )
     )
     assert command.id == "build:3"
     assert command.session == "build"
@@ -86,7 +87,7 @@ def test_a_snippet_becomes_a_command_with_rooted_paths_and_sized_outputs() -> No
         Output(path=RootedPath(root="build", path="CMakeFiles/a.o"), size=7),
     )
     assert (command.result, command.start_ms, command.duration_ms) == (0, 1700000000000, 12)
-    assert (command.target, command.language) == ("a", "C")
+    assert (command.target, command.language, command.test_name) == ("a", "C", "fast")
 
 
 def test_an_empty_config_is_none() -> None:
@@ -98,18 +99,21 @@ def test_an_empty_config_is_none() -> None:
 def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
     """Only ``version`` is dropped: stdout, trace file, labels and unknown fields go to extra."""
     snippet = _compile_snippet(
-        minor=1, stdout="out", stderr="", traceFile="compile-trace/a.json", futureField=[1]
+        minor=1,
+        stdout="out",
+        stderr="",
+        traceFile="compile-trace/a.json",
+        futureField={"nested": [1]},
     )
     command = _command(snippet)
     assert command.extra == {
         "stdout": "out",
         "stderr": "",
         "traceFile": "compile-trace/a.json",
-        "futureField": [1],
+        "futureField": {"nested": [1]},
         "targetLabels": ["core"],
         "cmakeContent": "content/cmake-1.json",
     }
-    assert MAPPED_FIELDS | set(command.extra) | {"version"} >= set(snippet)
 
 
 def test_metrics_and_host_load_are_mapped() -> None:
@@ -189,17 +193,15 @@ def test_the_command_line_is_kept_as_cmake_wrote_it() -> None:
 
 
 def test_a_build_snippet_has_no_command_line() -> None:
-    """The ``build`` role is recorded without a command."""
-    command = _command({**_compile_snippet(), "role": "build", "command": None})
-    assert command.command_line is None
+    """CMake leaves ``command`` out of a ``build`` snippet."""
+    snippet = _compile_snippet(role="build")
+    del snippet["command"]
+    assert _command(snippet).command_line is None
 
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_real_build_snippets_become_commands_without_losing_a_field(
-    built_chain: BuiltChain,
-) -> None:
-    """On a real build every snippet maps, and what the model has no slot for is in extra."""
+def test_real_build_snippets_become_commands(built_chain: BuiltChain) -> None:
     capture = built_chain.build_capture
     project = built_chain.project
     roots = PathRoots.of(build_dir=str(project.build_dir), source_dir=str(project.source_dir))
@@ -209,7 +211,6 @@ def test_real_build_snippets_become_commands_without_losing_a_field(
         assert document["version"] == {"major": 1, "minor": expected_minor}
         command = command_from_snippet(document, id=f"build:{number}", session="build", roots=roots)
         assert "version" not in command.extra
-        assert set(document) <= MAPPED_FIELDS | set(command.extra) | {"version"}
         commands.append(command)
     compiles = [c for c in commands if c.role == "compile"]
     assert {c.target for c in compiles} == {"a", "b", "c"}

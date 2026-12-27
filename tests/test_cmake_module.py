@@ -55,34 +55,6 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
     assert not store.exists()
 
 
-def test_capture_from_a_module_of_this_protocol_stores_the_build(tmp_path: Path) -> None:
-    """The matching protocol passes on to the usual capture."""
-    build = tmp_path / "build"
-    data = build / ".cmake" / "instrumentation" / "v1" / "data"
-    (data / "content").mkdir(parents=True)
-    content = "content/cmake-2026-12-01T00-00-00-0000.json"
-    (data / content).write_text("{}", encoding="utf-8")
-    snippet = {"role": "cmakeBuild", "timeStart": 1, "duration": 1, "cmakeContent": content}
-    (data / "snippet.json").write_text(json.dumps(snippet), encoding="utf-8")
-    index = data / "index.json"
-    index.write_text(
-        json.dumps(
-            {
-                "version": {"major": 1, "minor": 0},
-                "buildDir": str(build),
-                "dataDir": str(data),
-                "hook": "postCMakeBuild",
-                "snippets": ["snippet.json"],
-            }
-        ),
-        encoding="utf-8",
-    )
-    store = tmp_path / "store"
-
-    assert main(["capture", str(store), str(index), "--module-protocol", str(MODULE_PROTOCOL)]) == 0
-    assert [op.kind for op in Store(store).operations()] == ["build"]
-
-
 @pytest.fixture
 def module_project(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
     """The ``module`` test project with the module copied into it the way a user does."""

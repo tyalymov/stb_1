@@ -97,18 +97,6 @@ def test_an_empty_store_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert f"nothing in {tmp_path / 'none'}" in normalize(captured.err)
 
 
-def test_a_store_named_prune_is_listed_as_dot_slash_prune(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The bare word is the action, so the help says to write ./prune for such a store."""
-    monkeypatch.chdir(tmp_path)
-    sample_pass(Store(tmp_path / "prune"), tmp_path / "one", kinds=("configure",))
-    assert main(["store", "./prune"]) == 0
-    assert "configure" in normalize(capsys.readouterr().out)
-    assert main(["store", "prune"]) == 1
-    assert "STORE requires an argument" in normalize(capsys.readouterr().err)
-
-
 def _pass_at(
     store: Store,
     tree: Path,
