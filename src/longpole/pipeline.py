@@ -95,38 +95,37 @@ def _run_plugin(
 ) -> str | None:
     """Run one plugin's enrich hook, keep what it wrote only if it ended well, and record it.
 
-    Raising, exiting or returning anything but a tuple of non-empty strings marks the
-    plugin failed: one plugin failing must not stop the others. The
-    ``plugins`` row is written first, since the nodes and edges the plugin
-    makes point at it as their author. Its warnings are logged. Why it failed is
-    returned, for ``report`` to print.
+    Raising, exiting or returning anything but a tuple of non-empty strings that
+    SQLite can store marks the plugin failed: one plugin failing must not stop the
+    others. The ``plugins`` row is written first, since the nodes and edges the
+    plugin makes point at it as their author. Its warnings are logged. Why it
+    failed is returned, for ``report`` to print.
     """
     add_plugin_row(conn, plugin.id, plugin.version)
     context = EnrichContext(plugin.id, conn, roots=roots, traces=traces)
     started = time.monotonic()
-    warnings: tuple[str, ...] = ()
     message: str | None = None
     try:
-        # The result is checked inside the savepoint, so a hook that returns what
-        # is not a tuple of warnings leaves nothing either.
+        # The warnings are checked and written inside the savepoint, so a result
+        # that cannot be stored leaves nothing either.
         with database.savepoint(conn):
             warnings = _warnings(plugin.enrich(context))
+            conn.executemany(
+                "INSERT INTO warnings (source, plugin_id, text)"
+                " SELECT 'plugin', id, ? FROM plugins WHERE name = ?",
+                [(warning, plugin.id) for warning in warnings],
+            )
     except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
         message = f"{type(exc).__name__}: {exc}"
+        warnings = ()
     status = "ok" if message is None else "failed"
     elapsed_ms = round((time.monotonic() - started) * 1000)
     for warning in warnings:
         log.warning("%s: %s", plugin.id, warning)
-    with database.transaction(conn):
-        conn.execute(
-            "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE name = ?",
-            (status, elapsed_ms, message, plugin.id),
-        )
-        conn.executemany(
-            "INSERT INTO warnings (source, plugin_id, text)"
-            " SELECT 'plugin', id, ? FROM plugins WHERE name = ?",
-            [(warning, plugin.id) for warning in warnings],
-        )
+    conn.execute(
+        "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE name = ?",
+        (status, elapsed_ms, message, plugin.id),
+    )
     return message
 
 

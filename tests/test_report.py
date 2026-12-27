@@ -390,6 +390,23 @@ def test_a_file_node_of_a_failed_plugin_is_made_again_by_the_next_one(tmp_path: 
     assert found == [("acme.b",)]
 
 
+def test_a_warning_that_cannot_be_stored_fails_only_its_plugin(tmp_path: Path) -> None:
+    def surrogate(ctx: EnrichContext) -> tuple[str, ...]:
+        ctx.file(RootedPath(root="build", path="new.h"))
+        return ("stored first", "no such file: \udcff.h")
+
+    run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
+    path = tmp_path / "report.db"
+    failures = write_report(with_sessions(run), [Probe("acme.a", surrogate)], path)
+    assert failures["acme.a"].startswith("UnicodeEncodeError: ")
+    assert _one(path, "SELECT status FROM plugins") == ("failed",)
+    assert _one(
+        path,
+        "SELECT (SELECT COUNT(*) FROM warnings WHERE source = 'plugin'),"
+        " (SELECT COUNT(*) FROM nodes WHERE key = 'file:build:new.h')",
+    ) == (0, 0)
+
+
 def test_a_chosen_plugin_without_an_enrich_method_stops_the_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
