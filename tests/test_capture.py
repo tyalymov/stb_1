@@ -424,7 +424,7 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
     """Each index stores its operation; the key keeps one tree.json and one content file."""
     build_dir = fake_tree(tmp_path / "build")
     store = Store(tmp_path / "store")
-    configure = record_index(
+    record_index(
         store,
         build_dir,
         IndexSpec(hook="postGenerate", steps=sample_steps("configure", build_dir)),
@@ -456,7 +456,7 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
     }
     assert [path.name for path in (key_dir / "content").iterdir()] == [Path(CONTENT).name]
 
-    (stored_configure,) = configure.stored
+    stored_configure, stored_build = store.operations()
     assert stored_configure.path == key_dir / "configure"
     manifest = json.loads((stored_configure.path / "manifest.json").read_text())
     assert manifest == {
@@ -468,7 +468,6 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(
     }
     assert manifest["host"]["numberOfLogicalCPU"] == 12
 
-    (stored_build,) = build.stored
     assert stored_build.name == operation_name(START_MS + 5000)
     assert len(stored_build.snippet_paths()) == len(sample_steps("build", build_dir))
     assert not (stored_build.path / "fileapi").exists()
@@ -484,12 +483,12 @@ def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_gets_the_listi
     store = Store(tmp_path / "store")
     first = sample_steps("build", build_dir)
     second = sample_steps("build", build_dir, start_ms=START_MS + 5000)
-    recording = record_index(
+    record_index(
         store,
         build_dir,
         IndexSpec(hook="postCMakeBuild", steps=(*first, *second)),
     )
-    older, newer = recording.stored
+    older, newer = store.operations()
     assert (older.name, newer.name) == (operation_name(START_MS), operation_name(START_MS + 5000))
     assert len(older.snippet_paths()) == len(first)
     assert len(newer.snippet_paths()) == len(second)
@@ -503,7 +502,7 @@ def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path
     build_dir = fake_tree(tmp_path / "build")
     store = Store(tmp_path / "store")
     newer = "content/cmake-2026-12-01T00-00-06-0000.json"
-    recording = record_index(
+    record_index(
         store,
         build_dir,
         IndexSpec(
@@ -515,7 +514,7 @@ def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path
             targets=SAMPLE_TARGETS,
         ),
     )
-    older_configure, newer_configure = recording.stored
+    older_configure, newer_configure = store.operations()
     assert (older_configure.kind, newer_configure.kind) == ("configure", "configure")
     assert older_configure.key != newer_configure.key
     assert not (older_configure.path / "fileapi").exists()
@@ -545,7 +544,6 @@ def test_a_configure_that_is_stored_already_is_kept_and_the_second_warns(tmp_pat
     spec = IndexSpec(hook="postGenerate", steps=sample_steps("configure", build_dir))
     record_index(store, build_dir, spec, labels=("first",))
     again = record_index(store, build_dir, spec, labels=("second",))
-    assert again.stored == ()
     assert any("is stored already" in normalize(warning) for warning in again.warnings)
     (configure,) = store.operations()
     assert store.manifest(configure).labels == ("first",)
@@ -580,7 +578,7 @@ def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) 
         IndexSpec(hook="postCTest", steps=(head, *traced, *steps[4:])),
     )
 
-    (build,) = recording.stored
+    (build,) = store.operations()
     assert sorted(p.relative_to(build.path).as_posix() for p in build.path.rglob("*/*.json")) == [
         "compile-trace/a.c-1.json"
     ]
@@ -600,10 +598,9 @@ def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
     """Without the name of a CMake content file there is no configure key to store under."""
     build_dir = fake_tree(tmp_path / "build")
     odd = sample_steps("build", build_dir, content="content/odd.json")
-    recording = record_index(
-        Store(tmp_path / "store"), build_dir, IndexSpec(hook="postCTest", steps=odd)
-    )
-    assert recording.stored == ()
+    store = Store(tmp_path / "store")
+    recording = record_index(store, build_dir, IndexSpec(hook="postCTest", steps=odd))
+    assert store.operations() == []
     (warning,) = recording.warnings
     assert "'content/odd.json' is not the name of a CMake content file" in normalize(warning)
 
@@ -611,12 +608,13 @@ def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
 def test_an_unknown_role_is_not_stored_and_gets_one_warning(tmp_path: Path) -> None:
     build_dir = fake_tree(tmp_path / "build")
     (install,) = sample_steps("install", build_dir)
+    store = Store(tmp_path / "store")
     recording = record_index(
-        Store(tmp_path / "store"),
+        store,
         build_dir,
         IndexSpec(hook="postCMakeInstall", steps=(replace(install, role="cpack"),)),
     )
-    assert recording.stored == ()
+    assert store.operations() == []
     (warning,) = recording.warnings
     assert "does not know: 1 cpack" in normalize(warning)
 
@@ -646,7 +644,7 @@ def test_a_plain_build_run_without_steps_warns_that_they_may_be_lost(
     recording = record_index(
         store, build_dir, IndexSpec(hook="postCTest", steps=(replace(first, role=head), *held))
     )
-    (build,) = recording.stored
+    (build,) = store.operations()
     warnings = store.manifest(build).warnings
     lost = [w for w in warnings if "no compile, link or custom" in normalize(w)]
     assert len(lost) == int(warned)
@@ -660,12 +658,13 @@ def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> Non
     build_dir = fake_tree(tmp_path / "build")
     head, *steps = sample_steps("build", build_dir)
     broken = replace(steps[0], extra={"timeStart": "soon"})
+    store = Store(tmp_path / "store")
     recording = record_index(
-        Store(tmp_path / "store"),
+        store,
         build_dir,
         IndexSpec(hook="postCTest", steps=(head, broken, *steps[1:])),
     )
-    (build,) = recording.stored
+    (build,) = store.operations()
     assert len(build.snippet_paths()) == len(steps)
     (warning,) = recording.warnings
     assert "compile-001.json: not recorded, it cannot be read" in normalize(warning)

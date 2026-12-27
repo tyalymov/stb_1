@@ -26,7 +26,6 @@ from longpole.model import Manifest, Tree
 from longpole.store import (
     CTEST,
     FILEAPI,
-    Operation,
     OperationKind,
     Store,
     configure_key,
@@ -230,13 +229,11 @@ class Recording:
 
     Attributes:
         hook: The hook that fired.
-        stored: The operations stored, by start.
         warnings: What was not stored, or stored incomplete; a warning about one
             operation is in its manifest too.
     """
 
     hook: str
-    stored: tuple[Operation, ...]
     warnings: tuple[str, ...]
 
 
@@ -271,22 +268,18 @@ def record(index: Path, store: Store, *, labels: tuple[str, ...]) -> Recording:
     operations, notes = split(found)
     warnings += notes
     if not operations:
-        return Recording(hook=source.hook, stored=(), warnings=tuple(warnings))
+        return Recording(hook=source.hook, warnings=tuple(warnings))
 
     cache = tooling.read_cache(source.build_dir)
     listed = _newest(operations, _LISTING_KIND.get(source.hook))
     # The reply is rewritten by every generate, so the copy taken now belongs to the newest
     # configure: the one every build until the next configure runs on.
     newest_configure = _newest(operations, "configure")
-    stored: list[Operation] = []
     for operation in operations:
-        written, notes = _store_operation(
+        warnings += _store_operation(
             store, operation, source, cache, labels, listed, newest_configure
         )
-        warnings += notes
-        if written is not None:
-            stored.append(written)
-    return Recording(hook=source.hook, stored=tuple(stored), warnings=tuple(warnings))
+    return Recording(hook=source.hook, warnings=tuple(warnings))
 
 
 def _read_index(index: Path) -> _Index:
@@ -356,8 +349,8 @@ def _store_operation(
     labels: tuple[str, ...],
     listed: NewOperation | None,
     newest_configure: NewOperation | None,
-) -> tuple[Operation | None, list[str]]:
-    """Store one operation with its key's tree and content file; returns it and its warnings.
+) -> list[str]:
+    """Store one operation with its key's tree and content file; returns its warnings.
 
     ``listed`` gets the test listing; ``newest_configure`` keeps the File API reply.
 
@@ -368,7 +361,7 @@ def _store_operation(
     try:
         key = configure_key(operation.content, index.build_dir)
     except ValueError as exc:
-        return None, [f"{operation.kind} not recorded: {exc}"]
+        return [f"{operation.kind} not recorded: {exc}"]
     tree = Tree(
         build_dir=str(index.build_dir), cmake_version=cache.cmake_version, generator=cache.generator
     )
@@ -405,12 +398,12 @@ def _store_operation(
 
     name = None if operation.kind == "configure" else operation_name(operation.start_ms)
     try:
-        written = store.write_operation(key, operation.kind, name, fill)
+        store.write_operation(key, operation.kind, name, fill)
     except FileExistsError:
         # Every configure writes a content file of its own, and :func:`split` drops one whose
         # generate failed, so only the same index delivered twice gets here; the first stays.
-        return None, [f"the configure of {key} is stored already; this one was not"]
-    return written, notes
+        return [f"the configure of {key} is stored already; this one was not"]
+    return notes
 
 
 def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:

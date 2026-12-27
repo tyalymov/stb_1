@@ -423,6 +423,8 @@ def sample_pass(
             targets=SAMPLE_TARGETS if kind == "configure" else None,
             edges=SAMPLE_EDGES if kind == "configure" else (),
         )
-        (operation,) = record_index(store, tree, spec, labels=labels).stored
+        before = set(store.operations())
+        record_index(store, tree, spec, labels=labels)
+        (operation,) = set(store.operations()) - before
         ids[kind] = operation.id
     return ids

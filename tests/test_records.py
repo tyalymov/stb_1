@@ -323,7 +323,8 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
         replace(step, trace_file=next(names, None)) if step.role == "compile" else step
         for step in sample_steps("build", tree, start_ms=START_MS + 10_000)
     )
-    (build,) = record_index(store, tree, IndexSpec(hook="postCMakeBuild", steps=steps)).stored
+    record_index(store, tree, IndexSpec(hook="postCMakeBuild", steps=steps))
+    (build,) = store.operations(("build",))
     run = _records(store)
     first, second, third = (c for c in run.commands if c.role == "compile")
     assert first.trace == build.path / "trace" / "a.json"
@@ -352,7 +353,8 @@ def test_a_plain_build_that_brought_no_steps_says_so_in_its_session(tmp_path: Pa
     sample_pass(store, tmp_path / "build", kinds=("configure",))
     tree = (tmp_path / "build").resolve()
     head = replace(sample_steps("build", tree, start_ms=START_MS + 10_000)[0], role="build")
-    (build,) = record_index(store, tree, IndexSpec(hook="postCTest", steps=(head,))).stored
+    record_index(store, tree, IndexSpec(hook="postCTest", steps=(head,)))
+    (build,) = store.operations(("build",))
     (_, session) = _records(store).sessions
     assert session.operation == build.id
     (warning,) = session.warnings
