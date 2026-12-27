@@ -1,35 +1,4 @@
-"""What a plugin is, and what its ``enrich`` hook gets.
-
-A plugin gets an :class:`EnrichContext` over the report database. It
-reads with ordinary SQL through :meth:`EnrichContext.rows`, which refuses any
-statement that would write or end the transaction. It writes only through the
-methods of the context: new file nodes, edges, and its own
-``ext`` entry. The context records the plugin as the author of each node and
-edge it makes, so the plugin cannot change what the core recorded or write as
-another plugin.
-
-Each write is atomic. When a call breaks a rule, of the schema or one the
-context checks itself, it raises :class:`~longpole.errors.PluginError` that
-names the call, and the report is as it was before the call.
-
-Example, a plugin ``acme`` that learned from a compile trace that the compile
-``build:1`` of ``a.c`` read ``version.h``:
-
-    rows = ctx.rows("SELECT id, action_id FROM commands WHERE key = ?", "build:1")
-    # [(3, 7)]
-    header = ctx.file(RootedPath(root="build", path="version.h"))
-    # 12, the node file:build:version.h, made by acme since no step had made it
-    edge = ctx.add_edge(
-        "reads", header, 7, origin="measured", kind="discovered",
-        reason=Reason(text="build:1 included version.h", facts=(("command", 3),)),
-    )
-    ctx.set_edge_ext(edge, {"us": 120})
-    ctx.rows("SELECT data FROM ext WHERE edge_id = ?", edge)
-    # [('{"us": 120}',)]
-    ctx.add_edge("waited_for", 7, 8, origin="modeled", reason=...)
-    # PluginError: plugin acme: add_edge('waited_for', 7, 8) was refused: CHECK constraint
-    # failed: type <> 'waited_for' OR (plugin_id IS NULL AND origin = 'modeled')
-"""
+"""What a plugin is, and what its ``enrich`` hook gets: ``docs/plugins.md``."""
 
 from __future__ import annotations
 
@@ -68,6 +37,9 @@ class EnrichContext:
     sees what the plugins before it wrote. The schedule runs after all of
     them, so a plugin sees no ``waited_for`` edge and may not add one. Node
     and edge arguments are ids of ``nodes`` and ``edges``.
+
+    Each write is atomic: a call that breaks a rule raises ``PluginError`` and
+    leaves the report as it was.
     """
 
     def __init__(

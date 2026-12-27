@@ -1,66 +1,6 @@
-"""The schedule: what each action waited for, and why.
+"""The schedule: what each action waited for, as ``waited_for`` edges, and why.
 
-The actions of a run say what ran and when. They do not say what had to end
-before an action could start. :func:`add_waits` adds that as ``waited_for``
-edges, from the waiter to what it waited for, using the semantics of Ninja and
-no limit on cores, so a longest path over them is a lower bound of the build
-time. It runs last, after :func:`longpole.core.build` and the plugins, because
-it reads their ``belongs_to``, ``reads`` and ``writes`` edges, together with
-the target facts and target edges of the File API.
-
-Each action is measured by its span, from the start of its first command to
-the end of its last. These rules propose waits, strongest reason first:
-
-- file: an action that reads a file waits for the action that wrote it;
-- target, in four parts: a compile waits for the custom commands of its own
-  target that are not build events, since Ninja runs those inside the link;
-  a compile also waits for the generated sources and utility commands of
-  every target CMake orders its target after; a link and a custom command
-  wait for what those targets end with; a build event runs before or after
-  its target's link, whichever its times say;
-- session: tests that ran one after another, as ``ctest`` does without
-  ``-j``, each waited for the one before.
-
-When several rules give the same pair, the strongest wins, and it gives the
-cause in ``edge_waits``: file gives ``data``, target ``order``, session
-``session``. A wait that the measured times rule out is dropped, since the
-rules over-approximate and a wait that did not happen must not sit on a longest
-path. A cycle, which only bad data can make, is broken at its weakest edge.
-Both leave a warning with source ``schedule``. Not modeled: ``DEPENDS`` of
-custom commands (the snippets give no inputs), the link of a tool that a
-compile waits for under Ninja, and ``DEPENDS`` or ``FIXTURES_*`` of tests.
-
-Example, a build of this project with clang, where ``target_edges`` 1 to 3
-are app links util, app compiles with util and app depends on util, all from
-line 9:
-
-    add_custom_command(OUTPUT version.h COMMAND ... DEPENDS version.h.in)
-    add_library(util STATIC util.c)
-    add_executable(app main.c ${CMAKE_CURRENT_BINARY_DIR}/version.h)
-    target_link_libraries(app PRIVATE util)                  # line 9
-    add_test(NAME app_runs COMMAND app)
-
-The custom command ran from 847 to 854 ms after the build started, the link
-of util from 51 to 835 and the compile of main.c from 864 to 899. Of the six
-waits it adds, written in the order of their keys, the first two are:
-
-    add_waits(conn)
-    database.read(conn, "SELECT s.key, t.key, w.cause, e.reason_text FROM edges e"
-                        " JOIN edge_waits w ON w.edge_id = e.id"
-                        " JOIN nodes s ON s.id = e.source_id JOIN nodes t ON t.id = e.target_id"
-                        " ORDER BY e.id")
-    # rows=[("compile:app::@6890...:source:main.c", "custom:build:version.h", "order",
-    #        "compile main.c waits for custom command version.h, a command of its own target"),
-    #       ("custom:build:version.h", "link:util::@6890...", "order",
-    #        "app links util (CMakeLists.txt:9 target_link_libraries);"
-    #        " custom command version.h is a command of app"),
-    #       ...]
-
-The second has the facts ``target_edges`` 3 and 1 and the custom command's
-first command, and its ``reason_backtrace_id`` is the backtrace of the
-target_link_libraries call. Nothing in the core records that main.c includes
-version.h, so the compile waits by the target rule; the ``clang`` plugin can
-add that read as ``discovered``, and then the file rule gives ``data``.
+``docs/graph.md``, "Waits", has the rules and what they do not model.
 """
 
 from __future__ import annotations
@@ -207,6 +147,7 @@ def add_waits(conn: Connection) -> None:
             # A custom command of two targets meets itself when one depends on the other.
             if wait.waiter != wait.waited:
                 found.setdefault((wait.waiter, wait.waited), wait)
+        # The rules over-approximate, and a wait that did not happen must not sit on a longest path.
         kept = {key: w for key, w in found.items() if _could_wait(actions, w.waiter, w.waited)}
         dropped = [w.rule for key, w in found.items() if key not in kept]
         warnings = [

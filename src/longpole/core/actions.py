@@ -1,53 +1,6 @@
-"""The first step of the core: group the commands into actions, and give every target a node.
+"""The first step of the core: commands grouped into actions, and a node for every target.
 
-:func:`add_actions` reads the commands that :func:`longpole.facts.write_facts`
-wrote and groups them into action nodes. Commands of one session with the same
-key make one action:
-
-    kind     key                                    commands with that key
-    compile  compile:<target>:<root>:<source path>  the compiles of one source of a target
-    link     link:<target>                          rm, ar, ranlib, touch and the link itself
-    custom   custom:<root>:<output>,...             the commands with these outputs, in any order
-    custom   custom:#<command key>                  one command with no outputs
-    test     test:<name>                            every run of the test, as ctest --repeat makes
-    test     test:<name>#<command key>              one run of a name listed more than once
-    install  install                                the install scripts of a session
-
-``<target>`` is the File API id of the target the snippet names, or the name
-itself when the run knows no single target of that name. A comma or a backslash
-in an output has a backslash before it. Keys come from these facts, never from
-order, so two reports of a build can be compared by them. The same key in a
-later session is another action, with ``@<session kind>`` after the key.
-
-Wrappers (``configure``, ``generate``, ``build``, ``cmakeBuild``, ``ctest``)
-make no action, since a wrapper spans its children and would outweigh them on
-a longest path; their ``commands.action_id`` stays NULL. The exception is
-``cmakeInstall``: when its session recorded no per-script ``install`` command,
-it is the install action.
-
-An action ``failed`` when its last command exited non-zero and was
-``executed`` otherwise. A test action points at the listed test of its name,
-unless several have the name or the run and the listing name different
-configurations.
-
-:func:`add_targets` gives each row of ``target_facts`` a node, ``target:<File
-API id>``, so that later steps and plugins can join to any target.
-
-Commands that cannot be grouped, target names that are unknown or shared, and
-keys that repeat in another session leave a warning with source ``graph``.
-
-Example, a run whose File API lists target ``a`` with id ``a::@1``, and whose
-build session compiled ``a.c`` for it (``build:1``) and linked it with ``ar``
-and ``ranlib`` (``build:2`` and ``build:3``):
-
-    core.build(conn)
-    database.read(conn, "SELECT n.key, a.kind, group_concat(c.key) FROM actions a"
-                        " JOIN nodes n ON n.id = a.node_id"
-                        " JOIN commands c ON c.action_id = a.node_id GROUP BY n.key")
-    # rows=[("compile:a::@1:source:a.c", "compile", "build:1"),
-    #       ("link:a::@1", "link", "build:2,build:3")]
-    database.read(conn, "SELECT key FROM nodes WHERE type = 'target'")
-    # rows=[("target:a::@1",)]
+``docs/graph.md`` has the kinds, the keys and the warnings.
 """
 
 from __future__ import annotations

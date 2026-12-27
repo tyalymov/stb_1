@@ -192,6 +192,8 @@ source `gen.c` and a build `gen.c` are different files.
 
 In a custom command key, a `,` or `\` in a path has a `\` before it.
 
+Every run of a test is one action, also when `ctest --repeat` makes several.
+
 Four exceptions. A custom command with no outputs has no stable key: it
 gets `custom:#<command key>`, one action per command. Each run of a test
 name that is listed more than once gets `test:<name>#<command key>`. A

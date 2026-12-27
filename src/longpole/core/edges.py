@@ -1,49 +1,6 @@
 """The second step of the core: the files of the build and the edges between the nodes.
 
-:func:`add_edges` runs after :mod:`longpole.core.actions` and joins its action
-and target nodes with the facts of the run. Each rule is one ``SELECT`` that
-gives a row for each edge and fact, in the columns :func:`_add_edges` reads:
-
-    edge         from -> to          origin    the rule
-    belongs_to   compile, link ->    measured  its first command names a target that one
-                 target                        non-imported target has
-    belongs_to   custom -> target    measured  a command names the target, as a build event does
-    belongs_to   custom -> target    matched   otherwise, the target lists an output as a
-                                               generated source, or lists <output>.rule
-    writes       action -> file      measured  a command of the action wrote the file; each
-                                               such command is a fact
-    reads        file -> compile     measured  the source of the compile
-    artifact_of  file -> target      measured  the File API lists the artifact
-    reads        file -> link        matched   an object of a compile of the same target
-    defined_in   test -> file        measured  the file of the add_test call, frame 0 of its
-                                               backtrace
-    reads        file -> test        matched   the program of the test, an artifact of a target
-    belongs_to   test -> target      matched   the target whose artifact the test runs
-
-A command wrote the files it names as outputs, unless it exited non-zero.
-
-Every ``reads`` edge has kind ``explicit``. A file gets a node when an action
-wrote it, a compile read it, a non-imported target lists it as an artifact or
-a test that ran was defined in it; ``generated`` is 1 when a command wrote it
-or a target lists it as a generated source. Its size stays in
-``command_outputs``, one per command that names it.
-
-Warnings with source ``graph``: a custom command that names a target the run
-lacks, a file that two actions write, and a test that ran but is not in the
-test listing.
-
-Example, the compile ``build:1`` of ``a.c`` for target ``a`` (``a::@1``),
-which wrote ``a.o``:
-
-    core.build(conn)
-    database.read(conn, "SELECT e.type, s.key, t.key, e.reason_text FROM edges e"
-                        " JOIN nodes s ON s.id = e.source_id"
-                        " JOIN nodes t ON t.id = e.target_id ORDER BY e.id")
-    # rows=[("belongs_to", "compile:a::@1:source:a.c", "target:a::@1",
-    #        "build:1 names target a"),
-    #       ("writes", "compile:a::@1:source:a.c", "file:build:a.o",
-    #        "compile:a::@1:source:a.c wrote a.o"),
-    #       ("reads", "file:source:a.c", "compile:a::@1:source:a.c", "build:1 compiled a.c")]
+``docs/graph.md`` has the rule of each edge.
 """
 
 from __future__ import annotations
@@ -119,18 +76,6 @@ built_artifacts AS (
     JOIN target_facts tf ON tf.id = ta.target_fact_id WHERE tf.imported = 0
 ),
 fact_positions (position) AS (VALUES (0), (1))
-"""
-"""Common table expressions every rule may use:
-
-    first_commands               the first command of each action
-    targets_by_name              the target of each name one non-imported target has
-    compiles_and_links           the compiles and links whose first command names such a name
-    customs_naming_a_target      the first command of each custom action that names a target
-    customs_naming_none          the custom actions whose commands name no target
-    writers                      each command of an action with each file it wrote
-    action_outputs               each action with each file its commands wrote
-    built_artifacts              the artifacts of the non-imported targets
-    fact_positions               the positions of an edge with two facts
 """
 
 _COMPILE_AND_LINK_TARGETS: Final = """

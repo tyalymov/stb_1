@@ -79,7 +79,8 @@ With the plugin and a trace that keeps every include, it waits by the file
 rule, cause `data`:
 `compile main.c reads hdr.h, written by custom command hdr.h`.
 
-The plugin roots a header as the compiler spelled it, and does not
+The plugin joins a relative header path to the working directory of the
+compile. It roots a header as the compiler spelled it, and does not
 resolve paths, to keep the file system out of it. Spellings that differ only
 by `..` or by being relative are one node and, for the times, one header. A
 header reached through a symlink, or spelled in a different case on macOS, is

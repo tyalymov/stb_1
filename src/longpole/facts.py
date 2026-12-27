@@ -1,34 +1,4 @@
-"""The facts of a run, written into the tables of a new report.
-
-:func:`write_facts` fills the fact tables of ``schema.sql`` from a
-:class:`~longpole.run.Run`: the build tree's CMake in ``meta`` and
-``root_spellings``, then paths, hosts, sessions, commands, backtraces, target
-facts, tests and warnings. It runs first on a report fresh from
-:func:`longpole.database.create`, in one transaction, so it gives the rows
-their ids itself and writes each table with one ``executemany``. A path or a
-host is written once and referred to by every row that names it.
-
-``command_extra`` leaves out ``cmakeContent`` and ``traceFile``, which name
-files in the store, and ``targetLabels``, which repeats the labels of a target.
-
-A target type that ``target_types`` does not list, such as one of a newer CMake,
-does not cost the report. The writer adds it with the description "not known to
-this longpole" and raises a ``store`` warning that names it.
-
-Example, a stored build whose compile ``build:1`` of target ``a`` wrote a
-552-byte object, and whose compile ``build:5`` carried a field ``futureField``
-that this longpole does not know:
-
-    run = records.load(store, store.find_build("latest"))
-    conn = database.create(Path("report.db.tmp"), build=run.header.build, key=run.header.key)
-    write_facts(conn, run)
-    database.read(conn, "SELECT c.key, c.target_name, p.path, o.size_bytes"
-                        " FROM command_outputs o JOIN commands c ON c.id = o.command_id"
-                        " JOIN paths p ON p.id = o.path_id WHERE c.role = 'compile'")
-    # rows=[("build:1", "a", "CMakeFiles/a.dir/gen_a.c.o", 552), ...]
-    database.read(conn, "SELECT name, value_json FROM command_extra")
-    # rows=[("futureField", "2")]
-"""
+"""The facts of a run, written into the fact tables of ``docs/schema.md``."""
 
 from __future__ import annotations
 
@@ -43,10 +13,14 @@ from longpole.run import Backtrace, Command, Run
 
 
 def write_facts(conn: Connection, run: Run) -> None:
-    """Every command must belong to a session of the run."""
+    """Fill a report fresh from ``database.create``, in one transaction.
+
+    Every command must belong to a session of the run.
+    """
     tables = _Tables(run)
     with database.transaction(conn):
         known = {name for (name,) in conn.execute("SELECT name FROM target_types")}
+        # A target type of a newer CMake must not cost the report.
         for new in sorted({t.type for t in run.targets.nodes} - known):
             conn.execute(
                 "INSERT INTO target_types (name, description) VALUES (?, ?)",
@@ -251,6 +225,7 @@ class _Tables:
                 load_average_after=load.load_average_after,
             )
         for name, value in command.extra.items():
+            # Two of these name files in the store; targetLabels repeats the labels of a target.
             if name not in {"cmakeContent", "targetLabels", "traceFile"}:
                 self.add(
                     "command_extra", command_id=command_id, name=name, value_json=json.dumps(value)

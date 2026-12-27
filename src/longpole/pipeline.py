@@ -1,25 +1,4 @@
-"""Turning a run into a report database: facts, the core, the plugins, the schedule.
-
-:func:`write_report` writes a new report next to its destination, in a fixed
-order: the facts of the run (:func:`longpole.facts.write_facts`), the graph of
-the core (:func:`longpole.core.build`), the ``enrich`` hook of each selected
-plugin in id order, then the waits (:func:`longpole.core.schedule.add_waits`). Only a
-complete report is renamed into place, so a reader never sees half of one.
-
-Each plugin runs inside a savepoint. When it fails, everything it wrote is
-rolled back, and its row in ``plugins`` says ``failed`` with the reason. The
-core is not a plugin: an error in it is a bug of longpole, and it leaves no
-report at all.
-
-Example, the sample pass of a store with the plugins ``acme.probe`` and
-``acme.boom``, whose hook raises ``RuntimeError("boom")``:
-
-    write_report(run, plugins, Path("report.db"))
-    # {"acme.boom": "RuntimeError: boom"}
-    conn = database.open_read_only(Path("report.db"))
-    database.read(conn, "SELECT name, status FROM plugins ORDER BY id").rows
-    # [("acme.boom", "failed"), ("acme.probe", "ok")]
-"""
+"""A run turned into a report database, by the stages in ``docs/graph.md``."""
 
 from __future__ import annotations
 
@@ -42,14 +21,10 @@ log = logging.getLogger(__name__)
 
 
 def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str, str]:
-    """Write the report of the run to ``output``, over a file there; return failures by plugin id.
+    """Write the report of the run over ``output``; return failures by plugin id.
 
-    The report is built in a temporary file in the directory of ``output``,
-    which is made if missing, and renamed over ``output`` at the end. When a
-    step of the facts or of the core raises, the temporary file is removed,
-    ``output`` is as it was, and the error goes on. Each warning of the graph
-    and the schedule is logged; reading the store logs its own warnings and
-    :func:`_run_plugin` those of plugins.
+    Only a complete report is renamed into place: when a step of the facts or of
+    the core raises, ``output`` stays as it was.
     """
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(f"{output.name}.{uuid.uuid4().hex}.tmp")

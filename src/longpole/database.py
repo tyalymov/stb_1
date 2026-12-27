@@ -1,30 +1,4 @@
-"""The report database: the one module that imports ``sqlite3``.
-
-A report is one SQLite file whose tables are described in ``schema.sql``, next
-to this module. Everything else in longpole writes it with ``execute`` and
-``executemany`` on the connection, and gets what is particular to SQLite from
-here:
-
-- foreign keys, which SQLite enforces only when each connection asks;
-- transactions and savepoints, opened explicitly, since the connection runs
-  with ``isolation_level=None`` and Python starts none by itself;
-- :func:`read`, which lets a statement read and nothing else. Plugins read
-  through it, so they cannot change the facts or end the transaction around
-  them, and so does the ``query`` command, which runs any SQL a user gives;
-- a read-only open for ``query``, the second line behind :func:`read`: SQLite
-  refuses to write the report.
-
-Example, with the values a first report gets:
-
-    conn = database.create(Path("report.db.tmp"), build="2026-12-20_19-46-45.103", key="k1")
-    with database.transaction(conn):
-        conn.execute("UPDATE meta SET generator = ?", ("Ninja",))
-    database.read(conn, "SELECT build, schema_version FROM meta")
-    # Result(columns=("build", "schema_version"),
-    #        rows=[("2026-12-20_19-46-45.103", 1)])
-    database.read(conn, "DELETE FROM meta")
-    # QueryError: a query may only read; this one would change the report or the connection
-"""
+"""The report database, ``docs/schema.md``: the one module that imports ``sqlite3``."""
 
 from __future__ import annotations
 
