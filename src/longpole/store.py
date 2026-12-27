@@ -227,7 +227,7 @@ class Store:
 
     def write_operation(
         self, key: str, kind: OperationKind, name: str | None, fill: Callable[[Path], Manifest]
-    ) -> Operation:
+    ) -> None:
         """Store an operation under its key; ``fill`` writes its files and returns its manifest.
 
         ``fill`` gets an empty staging folder inside the key; the manifest is written last and
@@ -261,8 +261,6 @@ class Store:
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
             raise
-        stored_name = None if name is None else final.name
-        return Operation(key=key, kind=kind, name=stored_name, path=final, key_dir=key_dir)
 
     def keep_tree(self, key: str, tree: Tree) -> None:
         """Write ``<key>/tree.json`` unless the key has one: the first capture of a key wins."""

@@ -54,7 +54,10 @@ def _write(
         return Manifest(hook="manual", labels=labels)
 
     name = None if kind == "configure" else operation_name(start_ms)
-    return store.write_operation(key, kind, name, fill)
+    before = set(store.operations())
+    store.write_operation(key, kind, name, fill)
+    (operation,) = set(store.operations()) - before
+    return operation
 
 
 def test_an_operation_is_written_whole_with_its_manifest_last(tmp_path: Path) -> None:
