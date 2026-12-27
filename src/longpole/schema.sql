@@ -168,7 +168,7 @@ INSERT INTO edge_types (name, description) VALUES
     ('reads', 'From a file to an action: the action consumed the file. The read kind says how.'),
     ('artifact_of', 'From a file to a target: the file is an artifact of the target.'),
     ('defined_in', 'From a test action to a file: the CMakeLists.txt that holds its add_test call.'),
-    ('waited_for', 'From an action to an action: the source could not start before the target ended. Only the schedule of the core makes it, and the wait cause says why. A longest path over these edges is a lower bound of the build time.');
+    ('waited_for', 'From an action to an action: the source could not start before the target ended. Only the schedule of the core makes it, and the wait cause says why.');
 
 INSERT INTO read_kinds (name, description) VALUES
     ('explicit', 'An input the build declares, such as the source of a compile, the objects of a link or the program of a test.'),

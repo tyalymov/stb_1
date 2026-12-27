@@ -25,12 +25,13 @@ order. The report is written under a temporary name in the directory of
 report. The core and the schedule are no plugins: they always run, and an
 error in them is a bug of longpole that leaves no report.
 
-The graph lives in the database only. The core writes most of it with SQL,
-and nothing builds the graph in memory. A step that is a set operation,
-such as an edge from each compile to the source it compiled, is one
-`INSERT ... SELECT`. A step that needs procedural logic reads what it needs
-with queries, works in Python and writes its rows with one `executemany`.
-The grouping of commands into actions and the schedule are of that kind.
+SQLite holds the report, and the schedule loads the relations it needs into
+memory. The core writes most of the graph with SQL. A step that is a set
+operation, such as an edge from each compile to the source it compiled, is
+one `INSERT ... SELECT`. A step that needs procedural logic reads what it
+needs with queries, works in Python and writes its rows with one
+`executemany`. The grouping of commands into actions and the schedule are of
+that kind.
 
 ## Reading the store
 
@@ -336,9 +337,13 @@ transaction.
 
 The schedule models Ninja: unlimited cores, and a command starts when what
 it needs has ended. A longest path over `waited_for`, with each action
-weighted by its span, is a lower bound of the build time. There are three
-rules, listed strongest first. When several give the same pair, the
-strongest reason is kept, and it gives the cause:
+weighted by its elapsed span, is the longest chain in the modeled waits. A
+span includes the gaps between the commands of an action, such as between a
+module scan and its compile. A wait may overlap by up to 2 ms in the
+measured times.
+
+There are three rules, listed strongest first. When several give the same
+pair, the strongest reason is kept, and it gives the cause:
 
 1. File (`data`): an action that reads a file waits for each action that
    wrote it. The facts are those of both edges. The text names actions by
@@ -395,8 +400,9 @@ rule them out`.
 A custom target that the build owns through `DEPENDS` is found by its
 `.rule` source. CMake 4.3.4 and 4.4.4 list `<output>.rule` next to the
 output under Ninja and Unix Makefiles alike. A custom command whose output
-no target lists, with or without `.rule`, belongs to nothing, and nothing
-waits for it.
+no target lists, with or without `.rule`, belongs to nothing. The target
+rule adds no waits for it, but a reader of its output can still wait for it
+through the file rule.
 
 Some waits are not modeled. The snippets give a custom command no inputs,
 so its `DEPENDS` are unknown. Ninja makes a compile wait for the link of a

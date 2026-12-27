@@ -221,10 +221,11 @@ custom:build:gen_c.c  link:b::@6890427a1f51a3e7e1df  order  c links b (CMakeList
 ```
 
 The critical path is the part worth reading first. It is the longest chain
-of actions that had to wait for each other. However many cores the machine
-has, the build cannot finish before that chain does. The query in
-[The critical path](docs/schema.md#the-critical-path) of the schema
-description finds it. It is checked in as
+in the modeled waits, weighted by the elapsed span of each action. A span
+includes the gaps between the commands of an action, such as between a module
+scan and its compile. A wait may overlap by up to 2 ms in the measured times.
+The query in [The critical path](docs/schema.md#the-critical-path) of the
+schema description finds the chain. It is checked in as
 [critical_path.sql](tests/e2e/queries/critical_path.sql); pass its text:
 
 ```console
@@ -318,12 +319,12 @@ report. The layout is described in
 - With a multi-config generator, longpole reads the targets of the
   configuration that was built. When the build commands name none or more
   than one, it reads the first configuration and warns about it.
-- The critical path is a lower bound. Waits are modeled on Ninja. These are
-  not modeled: the `DEPENDS` of a custom command, the link of a tool that a
-  compile waits for under Ninja, and the `DEPENDS` and `FIXTURES` of a test.
-  A link reads only the objects of its own target, so it waits for the
-  objects of an `OBJECT` library through the target dependency. Makefiles
-  wait for more than the model shows.
+- Waits are modeled on Ninja. These are not modeled: the `DEPENDS` of a
+  custom command, the link of a tool that a compile waits for under Ninja,
+  and the `DEPENDS` and `FIXTURES` of a test. A link reads only the objects
+  of its own target, so it waits for the objects of an `OBJECT` library
+  through the target dependency. Makefiles wait for more than the model
+  shows.
 - The core does not look inside the compiler. The `clang` plugin reads
   `-ftime-trace`.
 - The recorded steps are what CMake launched. Work that happens outside
