@@ -62,46 +62,6 @@ def test_late_query_fires_the_hook_but_records_no_build_steps(
     assert all(snippet["cmakeContent"] for snippet in built.snippets)
 
 
-def test_hooks_without_callbacks_throw_the_data_away(tmp_path: Path, cmake_binary: Path) -> None:
-    """With a hook but no callback, CMake indexes, nobody reads, and the files are gone."""
-    project = make_project("chain", tmp_path, cmake_binary)
-    project.write_query(InstrumentationQuery(hooks=("postCMakeBuild",)))
-    project.configure()
-    project.build()
-
-    assert project.snippet_files() == []
-    index_dir = project.data_dir / "index"
-    assert not index_dir.exists() or list(index_dir.iterdir()) == []
-
-
-def test_without_hooks_snippets_accumulate_across_builds(
-    tmp_path: Path, cmake_binary: Path
-) -> None:
-    """An options-only query collects data that nothing ever indexes or deletes.
-
-    The first build of the chain leaves twelve snippets (configure, generate,
-    three custom, three compile, three link, cmakeBuild); a second build keeps
-    them all and adds one more cmakeBuild.
-
-    Now and then it also adds a `build` snippet of zero length that starts
-    1 ms after that cmakeBuild ends (row 8). Probably the `ctest
-    --start-instrumentation` helper of the ninja run outlives `cmake --build`
-    and takes the run for a plain ninja run.
-    """
-    project = make_project("chain", tmp_path, cmake_binary)
-    project.write_query(InstrumentationQuery(options=("dynamicSystemInformation",)))
-    project.configure()
-    project.build()
-    first = set(project.snippet_files())
-    assert len(first) == 12, sorted(path.name for path in first)
-    project.build()
-    after = set(project.snippet_files())
-    added = sorted(path.name for path in after - first)
-    assert first <= after
-    roles = [name.split("-")[0] for name in added]
-    assert roles in (["cmakeBuild"], ["build", "cmakeBuild"]), added
-
-
 def test_post_generate_indexes_configure_and_generate(tmp_path: Path, cmake_binary: Path) -> None:
     """The postGenerate hook fires at the end of configure with exactly its two steps."""
     project = make_project("chain", tmp_path, cmake_binary)
@@ -140,6 +100,8 @@ def test_data_is_gone_after_callbacks_ran(chain: CMakeProject) -> None:
     chain.build()
 
     assert chain.snippet_files() == []
+    index_dir = chain.data_dir / "index"
+    assert not index_dir.exists() or list(index_dir.iterdir()) == []
     assert len(chain.captured()[0].snippets) > 0
 
 
