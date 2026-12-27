@@ -254,10 +254,11 @@ of the core and before the waits. What ships with longpole:
 | `clang` | adds the headers each compile read, from Clang's `-ftime-trace` | when selected: `--plugin clang` |
 
 `report` takes `--plugin ID`, once for each plugin to run. With none, only the
-core runs. longpole refuses an id that is not installed, and it runs the
-`enrich` hook of each selected plugin. When a plugin fails, the report is
-still written without what the plugin added, its row in the `plugins` table
-says why, and the command exits with 1
+core runs. longpole runs the `enrich` hook of each selected plugin. Both
+failures exit with 1. A plugin that is not installed or cannot be loaded stops
+the command and leaves an existing `report.db` as it was. When a hook fails,
+the report is still written without what the plugin added, and its row in the
+`plugins` table says why
 ([docs/plugins.md](docs/plugins.md#when-a-plugin-fails)).
 
 ```sh

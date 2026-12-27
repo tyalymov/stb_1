@@ -22,8 +22,10 @@ def report(
 ) -> int:
     """Build the report database of a build and print its path.
 
-    An existing file is replaced; a failure of the core leaves it as it was. A plugin that fails
-    leaves only its status in the report, logs an ERROR, and makes the exit code 1. A store
+    An existing file is replaced; a failure of the core leaves it as it was. A selected plugin
+    that cannot be loaded stops the command with exit code 1 and leaves the file as it was. A plugin
+    whose hook fails is rolled back, its status goes in the report, which is still written, and the
+    command logs an ERROR and exits with 1. A store
     without a build gives a report with ``meta.build`` NULL, a ``store`` warning and exit code 0,
     so a CI job that recorded nothing does not fail.
 

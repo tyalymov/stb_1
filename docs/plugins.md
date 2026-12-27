@@ -191,7 +191,8 @@ longpole then does this:
   so a hook that returns something other than warnings leaves nothing.
 - It marks the plugin `failed` in the table `plugins`, with the error as
   `<exception type>: <message>`, and the other plugins go on.
-- `report` still writes the report.
+- `report` still writes the report. A plugin that cannot be loaded is different:
+  the command stops before it writes, and an existing report stays as it was.
 - The command exits with 1.
 
 Here the plugin `acme.bad` adds a `reads` edge from `hdr.h` to the compile of
