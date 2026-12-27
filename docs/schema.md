@@ -334,7 +334,7 @@ SQL can, and the writers of the report hold the rest.
    nodes share. The attributes of each type are in `actions`, `files` or
    `targets`, so no table has a column that only some types use. Each subtype table has a `node_type` column fixed by a `CHECK`, such
    as `node_type = 'action'`, and a foreign key `(node_id, node_type)` to
-   `nodes (id, type)`. With these, plain standard SQL refuses an `actions`
+   `nodes (id, type)`. With these, the foreign key refuses an `actions`
    row on a file node.
 6. All edges are in one table. One recursive query walks the whole graph
    through `edges`. The attributes of one edge type are in a side table:
@@ -353,12 +353,11 @@ SQL can, and the writers of the report hold the rest.
    path relative.
 8. Times are integer milliseconds. A time is milliseconds since the Unix
    epoch and a duration is milliseconds. A column with a unit carries it in
-   its name: `_ms`, `_us`, `_kib`, `_mib`, `_bytes`. A whole number is a
-   `BIGINT`, because a time in milliseconds or a size in bytes can need more
-   than 32 bits on some engines. An id and a reference to one stay
-   `INTEGER`. The column itself accepts text, a blob or a fraction. So a
-   `BIGINT` or `REAL` column has a `CHECK` that the value equals its `CAST`
-   to the type, and other checks refuse a negative duration or size.
+   its name: `_ms`, `_us`, `_kib`, `_mib`, `_bytes`. An `INTEGER` or `REAL`
+   column by itself accepts text, a blob or a fraction. So a column of a
+   number that is no id or boolean has a `CHECK` that the value equals its
+   `CAST` to the column's type, and other checks refuse a negative duration
+   or size.
 9. The schema enforces what it can. Foreign keys, `CHECK` and `UNIQUE`
    constraints and the `edge_ends` table hold the rules above. A write that
    breaks one of them fails and leaves no wrong row. SQLite checks foreign
@@ -381,9 +380,9 @@ Some constraints hold one rule each:
 
 ### Rules the writers keep
 
-A few rules need a row to exist in another table, which no portable
-constraint can say. The core, the schedule and the methods a plugin writes through keep them,
-and a test of longpole checks them on a built report:
+A few rules need a row to exist in another table, and a `CHECK` of SQLite
+cannot look there. The core, the schedule and the methods a plugin writes
+through keep them, and a test of longpole checks them on a built report:
 
 - Every node has exactly one subtype row.
 - Every `reads` edge has an `edge_reads` row, and every `waited_for` edge an

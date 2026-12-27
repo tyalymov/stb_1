@@ -468,7 +468,7 @@ def test_an_edge_between_the_right_node_types_is_taken(graph: database.Connectio
 
 
 def test_a_number_is_taken_in_any_spelling(graph: database.Connection) -> None:
-    """A BIGINT column stores 2.0 and '7' as integers, and an exit code may be negative."""
+    """An INTEGER column stores 2.0 and '7' as integers, and an exit code may be negative."""
     graph.execute("UPDATE commands SET duration_ms = 2.0, start_ms = '7', result = -1")
     graph.execute(
         "UPDATE command_host_load SET memory_used_before_kib = 3, load_average_after = '1.5'"
@@ -482,17 +482,8 @@ def test_a_number_is_taken_in_any_spelling(graph: database.Connection) -> None:
 
 
 def test_a_value_beyond_32_bits_is_kept(graph: database.Connection) -> None:
-    """A column of a value is BIGINT, since INTEGER has 32 bits on some engines.
-
-    A reference to an id stays INTEGER, as SQLite's row id is.
-    """
     graph.execute("UPDATE command_outputs SET size_bytes = 5000000000")
     assert graph.execute("SELECT size_bytes FROM command_outputs").fetchone() == (5_000_000_000,)
-    rows = graph.execute(
-        "SELECT name, type FROM pragma_table_info('commands')"
-        " WHERE name IN ('start_ms', 'duration_ms', 'session_id') ORDER BY cid"
-    ).fetchall()
-    assert rows == [("session_id", "INTEGER"), ("start_ms", "BIGINT"), ("duration_ms", "BIGINT")]
 
 
 FOREIGN_KEY = "FOREIGN KEY constraint failed"
@@ -606,10 +597,10 @@ foreign keys to ``(id, type)`` and to ``edge_ends`` check it.
 def number_cases(table: str, column: str, type_: str, least: int | None) -> list[object]:
     """Writes of values a column of ``type_`` must refuse, and of the number below ``least``.
 
-    Every column refuses text and a blob, and a BIGINT column refuses a fraction too.
+    Every column refuses text and a blob, and an INTEGER column refuses a fraction too.
     """
     values = {"text": "'abc'", "blob": "X'00'"}
-    if type_ == "BIGINT":
+    if type_ == "INTEGER":
         values["fraction"] = "1.5"
     if least is not None:
         values["below"] = str(least - 1)
@@ -626,16 +617,16 @@ def number_cases(table: str, column: str, type_: str, least: int | None) -> list
 NUMBERS = [
     case
     for table, column, type_, least in [
-        ("meta", "created_ms", "BIGINT", 0),
-        ("sessions", "start_ms", "BIGINT", 0),
-        ("commands", "duration_ms", "BIGINT", 0),
-        ("commands", "result", "BIGINT", None),
-        ("command_outputs", "size_bytes", "BIGINT", 0),
-        ("command_metrics", "max_rss_kib", "BIGINT", 0),
-        ("hosts", "logical_cpus", "BIGINT", 1),
-        ("frames", "line", "BIGINT", 1),
-        ("command_args", "position", "BIGINT", 0),
-        ("plugins", "elapsed_ms", "BIGINT", 0),
+        ("meta", "created_ms", "INTEGER", 0),
+        ("sessions", "start_ms", "INTEGER", 0),
+        ("commands", "duration_ms", "INTEGER", 0),
+        ("commands", "result", "INTEGER", None),
+        ("command_outputs", "size_bytes", "INTEGER", 0),
+        ("command_metrics", "max_rss_kib", "INTEGER", 0),
+        ("hosts", "logical_cpus", "INTEGER", 1),
+        ("frames", "line", "INTEGER", 1),
+        ("command_args", "position", "INTEGER", 0),
+        ("plugins", "elapsed_ms", "INTEGER", 0),
         ("command_host_load", "memory_used_before_kib", "REAL", 0),
         ("command_host_load", "memory_used_after_kib", "REAL", 0),
         ("command_host_load", "load_average_before", "REAL", 0),

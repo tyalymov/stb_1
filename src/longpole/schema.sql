@@ -84,22 +84,20 @@
 -- two rows share one surrogate key.
 --
 -- Times are integer milliseconds since the Unix epoch, and each column with a unit carries it
--- in its name (_ms, _us, _kib, _mib, _bytes). A whole number is a BIGINT, since a time in
--- milliseconds or a size in bytes outgrows the 32 bits an INTEGER has on some engines; an id
--- and a reference to one stay INTEGER. A BIGINT or REAL column has a CHECK that its value
--- equals its CAST to the type, because a column refuses no text, blob or fraction by itself.
--- A list is a table with a position column that counts from 0. A boolean is an INTEGER that
--- is 0 or 1. The comments inside each CREATE TABLE stay in sqlite_master, so the database
--- describes itself.
+-- in its name (_ms, _us, _kib, _mib, _bytes). A column of a number that is no id or boolean
+-- has a CHECK that its value equals its CAST to the column's type, because a column refuses
+-- no text, blob or fraction by itself. A list is a table with a position column that counts
+-- from 0. A boolean is an INTEGER that is 0 or 1. The comments inside each CREATE TABLE stay
+-- in sqlite_master, so the database describes itself.
 --
 -- Each table comes after every table it refers to.
 
 CREATE TABLE meta (
     -- The report itself: always exactly one row.
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    schema_version BIGINT NOT NULL CHECK (schema_version = CAST(schema_version AS BIGINT) AND schema_version >= 1), -- version of this schema; a reader refuses another
+    schema_version INTEGER NOT NULL CHECK (schema_version = CAST(schema_version AS INTEGER) AND schema_version >= 1), -- version of this schema; a reader refuses another
     longpole_version TEXT NOT NULL, -- the longpole that wrote the report
-    created_ms BIGINT NOT NULL CHECK (created_ms = CAST(created_ms AS BIGINT) AND created_ms >= 0), -- when the report was written
+    created_ms INTEGER NOT NULL CHECK (created_ms = CAST(created_ms AS INTEGER) AND created_ms >= 0), -- when the report was written
     build TEXT, -- operation name of the build, such as 2026-12-20_19-46-45.103; NULL when the store had no build
     key TEXT, -- configure key the build lies under; NULL without a build
     cmake_version TEXT, -- version of the CMake that configured the build tree; NULL when unknown
@@ -333,7 +331,7 @@ CREATE TABLE root_spellings (
     -- and as CMake wrote them. A client joins a path to a root with the spelling at position 0.
     id INTEGER PRIMARY KEY,
     root TEXT NOT NULL REFERENCES roots (name) CHECK (root <> 'external'),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0), -- 0 is the path with symlinks resolved
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0), -- 0 is the path with symlinks resolved
     spelling TEXT NOT NULL CHECK (spelling LIKE '/%'), -- an absolute path on the machine of the build
     UNIQUE (root, position),
     UNIQUE (root, spelling)
@@ -357,9 +355,9 @@ CREATE TABLE hosts (
     os_version TEXT,
     hostname TEXT,
     processor_name TEXT,
-    logical_cpus BIGINT CHECK (logical_cpus = CAST(logical_cpus AS BIGINT) AND logical_cpus > 0), -- the number of cores the build could use at once
-    physical_cpus BIGINT CHECK (physical_cpus = CAST(physical_cpus AS BIGINT) AND physical_cpus > 0),
-    total_memory_mib BIGINT CHECK (total_memory_mib = CAST(total_memory_mib AS BIGINT) AND total_memory_mib >= 0)
+    logical_cpus INTEGER CHECK (logical_cpus = CAST(logical_cpus AS INTEGER) AND logical_cpus > 0), -- the number of cores the build could use at once
+    physical_cpus INTEGER CHECK (physical_cpus = CAST(physical_cpus AS INTEGER) AND physical_cpus > 0),
+    total_memory_mib INTEGER CHECK (total_memory_mib = CAST(total_memory_mib AS INTEGER) AND total_memory_mib >= 0)
 );
 
 CREATE TABLE sessions (
@@ -367,8 +365,8 @@ CREATE TABLE sessions (
     id INTEGER PRIMARY KEY,
     kind TEXT NOT NULL UNIQUE REFERENCES session_kinds (name),
     operation TEXT NOT NULL UNIQUE, -- id of the operation in the store: <key>/<kind>/<name>
-    start_ms BIGINT NOT NULL CHECK (start_ms = CAST(start_ms AS BIGINT) AND start_ms >= 0), -- earliest start among its commands
-    duration_ms BIGINT NOT NULL CHECK (duration_ms = CAST(duration_ms AS BIGINT) AND duration_ms >= 0), -- from that start to the latest end among its commands
+    start_ms INTEGER NOT NULL CHECK (start_ms = CAST(start_ms AS INTEGER) AND start_ms >= 0), -- earliest start among its commands
+    duration_ms INTEGER NOT NULL CHECK (duration_ms = CAST(duration_ms AS INTEGER) AND duration_ms >= 0), -- from that start to the latest end among its commands
     host_id INTEGER REFERENCES hosts (id) -- NULL when the index did not describe the machine
 );
 
@@ -376,7 +374,7 @@ CREATE TABLE session_labels (
     -- The labels the operation was stored with, such as sha:<commit>.
     id INTEGER PRIMARY KEY,
     session_id INTEGER NOT NULL REFERENCES sessions (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     label TEXT NOT NULL,
     UNIQUE (session_id, position)
 );
@@ -390,9 +388,9 @@ CREATE TABLE frames (
     -- One call of a backtrace. Position 0 is the innermost call, such as add_library itself.
     id INTEGER PRIMARY KEY,
     backtrace_id INTEGER NOT NULL REFERENCES backtraces (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     path_id INTEGER NOT NULL REFERENCES paths (id), -- the CMakeLists.txt or .cmake file
-    line BIGINT CHECK (line = CAST(line AS BIGINT) AND line >= 1), -- NULL when CMake gave none
+    line INTEGER CHECK (line = CAST(line AS INTEGER) AND line >= 1), -- NULL when CMake gave none
     command TEXT, -- the CMake command called there; NULL when CMake gave none
     UNIQUE (backtrace_id, position)
 );
@@ -411,7 +409,7 @@ CREATE TABLE target_labels (
     -- The LABELS property of a target.
     id INTEGER PRIMARY KEY,
     target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     label TEXT NOT NULL,
     UNIQUE (target_fact_id, position)
 );
@@ -420,7 +418,7 @@ CREATE TABLE target_sources (
     -- The source files of a target, in the order of the File API reply.
     id INTEGER PRIMARY KEY,
     target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     path_id INTEGER NOT NULL REFERENCES paths (id),
     generated INTEGER NOT NULL CHECK (generated IN (0, 1)), -- 1 when the build generates the file
     language TEXT, -- in the File API spelling, such as CXX; NULL for a source that is not compiled
@@ -431,7 +429,7 @@ CREATE TABLE target_artifacts (
     -- The files a target produces, such as its library or program.
     id INTEGER PRIMARY KEY,
     target_fact_id INTEGER NOT NULL REFERENCES target_facts (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     path_id INTEGER NOT NULL REFERENCES paths (id),
     UNIQUE (target_fact_id, position)
 );
@@ -463,7 +461,7 @@ CREATE TABLE test_args (
     -- The command of a test. A test without a command has no rows.
     id INTEGER PRIMARY KEY,
     test_id INTEGER NOT NULL REFERENCES tests (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     arg TEXT NOT NULL,
     UNIQUE (test_id, position)
 );
@@ -485,7 +483,7 @@ CREATE TABLE plugins (
     name TEXT NOT NULL UNIQUE, -- the plugin id, such as clang
     version TEXT NOT NULL, -- the version that ran
     status TEXT NOT NULL REFERENCES plugin_statuses (name),
-    elapsed_ms BIGINT NOT NULL CHECK (elapsed_ms = CAST(elapsed_ms AS BIGINT) AND elapsed_ms >= 0), -- wall time it took
+    elapsed_ms INTEGER NOT NULL CHECK (elapsed_ms = CAST(elapsed_ms AS INTEGER) AND elapsed_ms >= 0), -- wall time it took
     message TEXT CHECK (message <> ''), -- why it failed; NULL when it finished
     CHECK ((status = 'ok') = (message IS NULL))
 );
@@ -541,9 +539,9 @@ CREATE TABLE commands (
     role TEXT NOT NULL REFERENCES roles (name),
     command_line TEXT, -- exactly as CMake wrote it, which is not shell-quoted; NULL for the build role
     working_dir_path_id INTEGER NOT NULL REFERENCES paths (id),
-    result BIGINT CHECK (result = CAST(result AS BIGINT)), -- exit code; NULL when CMake could not tell
-    start_ms BIGINT NOT NULL CHECK (start_ms = CAST(start_ms AS BIGINT) AND start_ms >= 0),
-    duration_ms BIGINT NOT NULL CHECK (duration_ms = CAST(duration_ms AS BIGINT) AND duration_ms >= 0), -- wall-clock time
+    result INTEGER CHECK (result = CAST(result AS INTEGER)), -- exit code; NULL when CMake could not tell
+    start_ms INTEGER NOT NULL CHECK (start_ms = CAST(start_ms AS INTEGER) AND start_ms >= 0),
+    duration_ms INTEGER NOT NULL CHECK (duration_ms = CAST(duration_ms AS INTEGER) AND duration_ms >= 0), -- wall-clock time
     target_name TEXT, -- the target as the snippet names it; NULL for a command of no target
     source_path_id INTEGER REFERENCES paths (id), -- the source of a compile
     language TEXT, -- as the snippet spells it, such as C++
@@ -559,7 +557,7 @@ CREATE TABLE command_args (
     -- quote the line, so read command_line for facts. A command without a line has no rows.
     id INTEGER PRIMARY KEY,
     command_id INTEGER NOT NULL REFERENCES commands (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     arg TEXT NOT NULL,
     UNIQUE (command_id, position)
 );
@@ -568,18 +566,18 @@ CREATE TABLE command_outputs (
     -- The files a command wrote, in the order the snippet lists them.
     id INTEGER PRIMARY KEY,
     command_id INTEGER NOT NULL REFERENCES commands (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     path_id INTEGER NOT NULL REFERENCES paths (id),
-    size_bytes BIGINT NOT NULL CHECK (size_bytes = CAST(size_bytes AS BIGINT) AND size_bytes >= 0), -- as measured when the command ended
+    size_bytes INTEGER NOT NULL CHECK (size_bytes = CAST(size_bytes AS INTEGER) AND size_bytes >= 0), -- as measured when the command ended
     UNIQUE (command_id, position)
 );
 
 CREATE TABLE command_metrics (
     -- Resource usage of the child processes of a command, as the kernel reported it.
     command_id INTEGER PRIMARY KEY REFERENCES commands (id),
-    max_rss_kib BIGINT NOT NULL CHECK (max_rss_kib = CAST(max_rss_kib AS BIGINT) AND max_rss_kib >= 0), -- peak resident set size
-    user_time_us BIGINT NOT NULL CHECK (user_time_us = CAST(user_time_us AS BIGINT) AND user_time_us >= 0), -- CPU time in user mode
-    system_time_us BIGINT NOT NULL CHECK (system_time_us = CAST(system_time_us AS BIGINT) AND system_time_us >= 0) -- CPU time in the kernel
+    max_rss_kib INTEGER NOT NULL CHECK (max_rss_kib = CAST(max_rss_kib AS INTEGER) AND max_rss_kib >= 0), -- peak resident set size
+    user_time_us INTEGER NOT NULL CHECK (user_time_us = CAST(user_time_us AS INTEGER) AND user_time_us >= 0), -- CPU time in user mode
+    system_time_us INTEGER NOT NULL CHECK (system_time_us = CAST(system_time_us AS INTEGER) AND system_time_us >= 0) -- CPU time in the kernel
 );
 
 CREATE TABLE command_host_load (
@@ -648,7 +646,7 @@ CREATE TABLE edge_facts (
     -- row points at one fact, in the column its fact_type names.
     id INTEGER PRIMARY KEY,
     edge_id INTEGER NOT NULL REFERENCES edges (id),
-    position BIGINT NOT NULL CHECK (position = CAST(position AS BIGINT) AND position >= 0),
+    position INTEGER NOT NULL CHECK (position = CAST(position AS INTEGER) AND position >= 0),
     fact_type TEXT NOT NULL REFERENCES fact_types (name),
     command_id INTEGER REFERENCES commands (id),
     target_fact_id INTEGER REFERENCES target_facts (id),
@@ -668,7 +666,7 @@ CREATE TABLE ext (
     node_id INTEGER REFERENCES nodes (id),
     edge_id INTEGER REFERENCES edges (id),
     plugin_id INTEGER NOT NULL REFERENCES plugins (id),
-    data TEXT NOT NULL CHECK (data LIKE '{%}'), -- a JSON object, which the report writer serializes; SQL has no portable check that text is valid JSON
+    data TEXT NOT NULL CHECK (data LIKE '{%}'), -- a JSON object, which the report writer serializes
     CHECK ((node_id IS NULL) <> (edge_id IS NULL)),
     UNIQUE (node_id, plugin_id),
     UNIQUE (edge_id, plugin_id)

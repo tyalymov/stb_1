@@ -421,7 +421,7 @@ def _add_warnings(conn: Connection, rule: str) -> None:
 def _add_shared_output_warnings(conn: Connection) -> None:
     """Warn of each file that several actions write, naming them in the order they started.
 
-    Python joins the names, since a portable ``group_concat`` cannot be ordered.
+    Python joins the names, since SQLite before 3.44 cannot order ``group_concat``.
     """
     writers: dict[str, list[str]] = {}
     for path, action in conn.execute(f"{_SHARED_CTES}{_SHARED_OUTPUTS}"):
