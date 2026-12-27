@@ -80,12 +80,14 @@ rule, cause `data`:
 `compile main.c reads hdr.h, written by custom command hdr.h`.
 
 The plugin joins a relative header path to the working directory of the
-compile. It roots a header as the compiler spelled it, and does not
-resolve paths, to keep the file system out of it. Spellings that differ only
-by `..` or by being relative are one node and, for the times, one header. A
-header reached through a symlink, or spelled in a different case on macOS, is
-a node apart from the output of the command that wrote it. Then the file rule
-does not find that writer, and the compile waits by the target rule only.
+compile. It roots a header as the compiler spelled it and resolves no
+symlink, to keep the file system out of it. The
+[recorded spellings of a root](../graph.md#paths) mean the same directory.
+Header paths that differ only in that spelling, by `..` or by being relative
+are one node and, for the times, one header. A header reached through any
+other symlink, or spelled in a different case on macOS, is a node apart from
+the output of the command that wrote it. Then the file rule does not find
+that writer, and the compile waits by the target rule only.
 
 ## Granularity
 
