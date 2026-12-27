@@ -25,9 +25,8 @@ def report(
     An existing file is replaced; a failure of the core leaves it as it was. A selected plugin
     that cannot be loaded stops the command with exit code 1 and leaves the file as it was. A plugin
     whose hook fails is rolled back, its status goes in the report, which is still written, and the
-    command logs an ERROR and exits with 1. A store
-    without a build gives a report with ``meta.build`` NULL, a ``store`` warning and exit code 0,
-    so a CI job that recorded nothing does not fail.
+    command logs an ERROR and exits with 1. A store without a build is an error, and no report
+    is written.
 
     Args:
         store: Store to read the build from.

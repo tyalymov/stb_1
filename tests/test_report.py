@@ -60,7 +60,6 @@ def test_the_report_is_written_where_asked_and_its_path_printed(
     """By default ./report.db; stdout is the path alone."""
     store = _store(tmp_path)
     build = store.find_build("latest")
-    assert build is not None
     monkeypatch.chdir(tmp_path)
     code, out, _ = _report(capsys, store.root)
     assert (code, out) == (0, "report.db\n")
@@ -110,7 +109,6 @@ def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
     """The store is broken and must be fixed or pruned; no report is written."""
     store = _store(tmp_path)
     build = store.find_build("latest")
-    assert build is not None
     victim = build.snippet_paths()[1]
     victim.write_text("{broken", encoding="utf-8")
     path = tmp_path / "report.db"
@@ -120,45 +118,30 @@ def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
     assert not path.exists() and _leftovers(tmp_path) == []
 
 
-def test_an_empty_store_gets_a_report_without_a_build_that_says_so(
+def test_a_store_without_a_build_is_an_error_that_says_what_it_holds(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Exit 0: a CI job that recorded nothing still gets a report, with a store warning."""
-    store = tmp_path / "store"
     path = tmp_path / "report.db"
-    code, out, err = _report(capsys, store, "--output", str(path))
-    assert (code, out) == (0, f"{path}\n")
-    assert _one(path, "SELECT build, key FROM meta") == (None, None)
-    with _opened(path) as conn:
-        warnings = rows(conn, "SELECT source, text FROM warnings")
-        assert rows(conn, "SELECT COUNT(*) FROM nodes") == [(0,)]
-    assert warnings == [("store", f"no build recorded in {store}")]
-    assert f"no build recorded in {store}" in normalize(err)
+    empty = tmp_path / "empty"
+    code, out, err = _report(capsys, empty, "--output", str(path))
+    assert code == 1 and not out
+    assert f"no build recorded in {empty}" in normalize(err)
+    assert "other operations" not in normalize(err)
+    store = _store(tmp_path, kinds=("configure", "test"))
+    code, _, err = _report(capsys, store.root, "--output", str(path))
+    assert code == 1 and "it holds other operations" in normalize(err)
+    assert not path.exists()
 
 
 def test_a_file_passed_as_the_store_is_refused_and_left_alone(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An earlier report given as the store must not be replaced by an empty one."""
     path = tmp_path / "report.db"
     assert _report(capsys, _store(tmp_path).root, "--output", str(path))[0] == 0
     before = path.read_bytes()
     code, out, err = _report(capsys, path, "--output", str(path))
     assert code == 1 and not out and err
     assert path.read_bytes() == before and _leftovers(tmp_path) == []
-
-
-def test_a_store_with_no_build_but_a_configure_says_so(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The callback ran, so the warning tells the case apart from a store that stayed empty."""
-    store = _store(tmp_path, kinds=("configure", "test"))
-    path = tmp_path / "report.db"
-    code, _, err = _report(capsys, store.root, "--output", str(path))
-    assert code == 0
-    (text,) = _one(path, "SELECT text FROM warnings WHERE source = 'store'")
-    assert "it holds other operations" in normalize(str(text))
-    assert "it holds other operations" in normalize(err)
 
 
 def test_a_build_without_its_configure_gets_a_warning_and_no_targets(
@@ -187,8 +170,6 @@ def test_an_unknown_build_is_an_error(tmp_path: Path, capsys: pytest.CaptureFixt
     path = tmp_path / "report.db"
     code, _, err = _report(capsys, store.root, "--build", "label:nope", "--output", str(path))
     assert code == 1 and "no build labelled 'nope'" in normalize(err)
-    code, _, err = _report(capsys, tmp_path / "empty", "--build", "latest~1")
-    assert code == 1 and "the store has only 0 build(s)" in normalize(err)
     assert not path.exists()
 
 

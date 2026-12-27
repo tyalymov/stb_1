@@ -89,6 +89,6 @@ class Tree:
 @dataclass(frozen=True, kw_only=True)
 class BuildHeader:
     # The build's operation name, such as ``2026-12-20_19-46-45.103``.
-    build: str | None
-    key: str | None
+    build: str
+    key: str
     tree: Tree | None

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import sqlite3
 from contextlib import closing
 from dataclasses import replace
@@ -134,32 +133,10 @@ def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
 
 def test_a_reference_that_names_no_build_is_refused(tmp_path: Path) -> None:
     """A configure key is not a build."""
-    ids = _pass(tmp_path, kinds=("configure",))
+    ids = _pass(tmp_path, kinds=("configure", "build"))
     key = ids["configure"].split("/")[0]
     with pytest.raises(UnknownReferenceError, match=re.escape(f"no build matches {key!r}")):
         _records(Store(tmp_path / "store"), key)
-
-
-def test_a_store_without_a_build_gives_an_empty_run_with_a_warning(tmp_path: Path) -> None:
-    """No sessions, no build, and the warning names the store."""
-    store = tmp_path / "store"
-    run = _records(Store(store))
-    assert run.sessions == ()
-    assert (run.header.build, run.header.tree) == (None, None)
-    (warning,) = run.warnings
-    assert f"no build recorded in {store}" in normalize(warning)
-
-
-def test_a_key_without_operations_is_not_a_recorded_operation(tmp_path: Path) -> None:
-    """A key folder whose only build was removed holds no operation: the plain warning stands."""
-    _pass(tmp_path, kinds=("build",))
-    store = Store(tmp_path / "store")
-    (build,) = store.operations()
-    shutil.rmtree(build.path)
-    (warning,) = _records(store).warnings
-    warning = normalize(warning)
-    assert f"no build recorded in {store.root}" in warning
-    assert "other operations" not in warning
 
 
 def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(

@@ -182,13 +182,10 @@ One row, `id = 1`:
 | `schema_version` | The version of the schema, 1. `longpole query` refuses a report of another version. |
 | `longpole_version` | The longpole that wrote the report. |
 | `created_ms` | When the report was written. |
-| `build` | The operation name of the build, such as `2026-12-20_19-46-45.103`. `NULL` when the store had no build. |
-| `key` | The configure key the build lies under. `NULL` exactly when `build` is. |
+| `build` | The operation name of the build, such as `2026-12-20_19-46-45.103`. |
+| `key` | The configure key the build lies under. |
 | `cmake_version` | The CMake that configured the build tree. `NULL` when unknown. |
 | `generator` | The CMake generator, such as `Ninja`. `NULL` when unknown. |
-
-A store without a build still gets a report. Its `build` is `NULL`, and a
-`store` warning says why.
 
 ### Lookups
 

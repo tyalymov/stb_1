@@ -167,8 +167,7 @@ file. The options:
 
 The report is written under a temporary name and renamed into place when it
 is complete. When the core fails, the file at `--output` stays as it was. A
-store with no build still gets a report, which says so and exits with 0, so
-`report` works in a CI job that recorded nothing.
+store with no build is an error, so a CI job that recorded nothing fails.
 
 The report is not kept in the store. It is a file you can rebuild from the
 store at any time, and it lies where `--output` puts it.

@@ -353,16 +353,21 @@ class Store:
         except (FieldError, OSError) as exc:
             raise StoreFormatError(f"{path}: {exc}") from exc
 
-    def find_build(self, ref: str) -> Operation | None:
-        """Turn a reference into one build; ``None`` only for ``latest`` in a store with no build.
+    def find_build(self, ref: str) -> Operation:
+        """Turn a reference into one build.
 
         ``latest~N`` counts back from the newest, and ``label:<x>`` takes the newest build
         with that label. Anything else is the build's id (:attr:`Operation.id`, as ``store
         prune`` prints it), or its name or a unique prefix of it.
         """
         found = self.operations(("build",))
-        if ref == "latest" and not found:
-            return None
+        if not found:
+            message = f"no build recorded in {self.root}"
+            if self.operations():
+                # The callback works, so the build never ran, or it was a plain ninja or
+                # make run that no hook has delivered yet.
+                message += "; it holds other operations, such as a configure or a test run"
+            raise UnknownReferenceError(message)
         latest = _LATEST_PATTERN.match(ref)
         if latest:
             back = int(latest.group(1) or 0)

@@ -220,7 +220,6 @@ def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
     prefix = operation_name(START)[:10]
     with pytest.raises(UnknownReferenceError, match=f"{prefix!r} is ambiguous"):
         store.find_build(prefix)
-    assert Store(tmp_path / "empty").find_build("latest") is None
 
 
 def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
@@ -235,8 +234,7 @@ def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
     assert f"{name!r} is ambiguous" in message
     assert f"{KEY_A}/build/{name}" in message
     assert f"{KEY_B}/build/{name}" in message
-    told_apart = store.find_build(f"{KEY_B}/build/{name}")
-    assert told_apart is not None and told_apart.key == KEY_B, "the id tells them apart"
+    assert store.find_build(f"{KEY_B}/build/{name}").key == KEY_B, "the id tells them apart"
 
 
 def test_a_store_that_is_a_file_is_refused(tmp_path: Path) -> None:

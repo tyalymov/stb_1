@@ -65,12 +65,11 @@ The warnings that `capture` stored in the manifest of an operation go to
 capture could not copy, tests it could not list, or a plain `ninja` or
 `make` build that brought no step.
 
-A store with no build still gets a report: no sessions, `meta.build` is
-`NULL`, and a `store` warning says why. The warning says when the store
-holds other operations, such as a configure or a test run. Then the
-callback works, and the build either never ran or was a plain `ninja` or
-`make` run that waits for the next `cmake` or `ctest` command to deliver
-it.
+A store with no build is an error, and no report is written. The message
+says when the store holds other operations, such as a configure or a test
+run. Then the callback works, and the build either never ran or was a plain
+`ninja` or `make` run that waits for the next `cmake` or `ctest` command to
+deliver it.
 
 ### Paths
 

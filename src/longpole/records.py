@@ -32,41 +32,29 @@ from longpole.store import CTEST, FILEAPI, TREE, Operation, Pass, Store
 _LOG = logging.getLogger(__name__)
 
 
-def load(store: Store, build: Operation | None) -> Run:
+def load(store: Store, build: Operation) -> Run:
     """Read CMake's files of the build's pass into a run.
 
-    ``None``, a store without a build, gives an empty run with a warning that says
-    whether the store holds anything else. A configure, a ``tree.json``, a File API
-    reply, a test listing or a content file that is missing or cannot be read costs
-    the part it holds (targets, source and build directories and tests,
-    labels) and a warning; the rest of the run stands. A snippet that cannot be read
-    stops the whole read, since the store is then broken and must be fixed or pruned.
+    A configure, a ``tree.json``, a File API reply, a test listing or a content file
+    that is missing or cannot be read costs the part it holds (targets, source and
+    build directories and tests, labels) and a warning; the rest of the run stands. A
+    snippet that cannot be read stops the whole read, since the store is then broken
+    and must be fixed or pruned.
     """
     warnings: list[str] = []
-    found: Pass | None = None
     tree: Tree | None = None
-    if build is None:
-        warning = f"no build recorded in {store.root}"
-        if store.operations():
-            # The callback works here, so the PATH is not the cause: the build was never
-            # run, or it was a plain ninja or make run that no hook has delivered yet.
-            warning += "; it holds other operations, such as a configure or a test run"
-        warnings.append(warning)
-    else:
-        found = store.pass_for(build)
-        if found.configure is None:
-            warnings.append(
-                f"configure of {build.key} not recorded: reconfigure once; the run has no targets"
-            )
-        try:
-            tree = store.tree(build.key)
-            if tree is None:
-                warnings.append(
-                    f"{build.key} has no {TREE}: the build tree and the tests are unknown"
-                )
-        except StoreFormatError as exc:
-            warnings.append(f"the build tree and the tests are unknown: {exc}")
-    configure = found.configure if found is not None else None
+    found = store.pass_for(build)
+    configure = found.configure
+    if configure is None:
+        warnings.append(
+            f"configure of {build.key} not recorded: reconfigure once; the run has no targets"
+        )
+    try:
+        tree = store.tree(build.key)
+        if tree is None:
+            warnings.append(f"{build.key} has no {TREE}: the build tree and the tests are unknown")
+    except StoreFormatError as exc:
+        warnings.append(f"the build tree and the tests are unknown: {exc}")
     reply, written = _reply(configure, warnings)
     roots = _roots(tree, written)
     sessions: list[Session] = []
@@ -85,11 +73,7 @@ def load(store: Store, build: Operation | None) -> Run:
     capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
     for warning in (*capture_warnings, *warnings):
         _LOG.warning("%s", warning)
-    header = BuildHeader(
-        build=build.name if build is not None else None,
-        key=build.key if build is not None else None,
-        tree=tree,
-    )
+    header = BuildHeader(build=build.path.name, key=build.key, tree=tree)
     return Run(
         header=header,
         roots=roots,
@@ -101,10 +85,8 @@ def load(store: Store, build: Operation | None) -> Run:
     )
 
 
-def _operations(found: Pass | None) -> list[tuple[SessionKind, Operation]]:
+def _operations(found: Pass) -> list[tuple[SessionKind, Operation]]:
     """The operations of the pass with their session kind, in pipeline order."""
-    if found is None:
-        return []
     chosen: list[tuple[SessionKind, Operation | None]] = [
         ("configure", found.configure),
         ("build", found.build),
@@ -257,13 +239,13 @@ def _labels(
 
 
 def _tests(
-    found: Pass | None,
+    found: Pass,
     tree: Tree | None,
     config: str | None,
     roots: PathRoots,
     warnings: list[str],
 ) -> tuple[TestDefinition, ...]:
-    if found is None or tree is None:
+    if tree is None:
         return ()
     for operation in found.listings:
         try:

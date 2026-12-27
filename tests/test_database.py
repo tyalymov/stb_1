@@ -56,14 +56,14 @@ LOOKUPS = {
 def report(tmp_path: Path) -> Path:
     """A new report with nothing but the schema, closed."""
     path = tmp_path / "report.db"
-    database.create(path).close()
+    database.create(path, build="b", key="k").close()
     return path
 
 
 @pytest.fixture
 def conn(tmp_path: Path) -> database.Connection:
     """A new report, open for writing."""
-    return database.create(tmp_path / "report.db")
+    return database.create(tmp_path / "report.db", build="b", key="k")
 
 
 def names(conn: database.Connection, table: str) -> list[str]:
@@ -74,7 +74,7 @@ def names(conn: database.Connection, table: str) -> list[str]:
 
 def test_every_connection_enforces_foreign_keys(report: Path, tmp_path: Path) -> None:
     """SQLite checks foreign keys only when the connection asks, so both opens ask."""
-    writer = database.create(tmp_path / "other.db")
+    writer = database.create(tmp_path / "other.db", build="b", key="k")
     reader = database.open_read_only(report)
     assert writer.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert reader.execute("PRAGMA foreign_keys").fetchone() == (1,)
@@ -115,20 +115,10 @@ def test_the_allowed_edge_ends_are_those_of_the_model(conn: database.Connection)
 
 
 def test_meta_is_one_row_of_schema_version_1(conn: database.Connection) -> None:
-    """A new report names its longpole and no build yet."""
     rows = conn.execute(
         "SELECT id, schema_version, longpole_version, created_ms > 0, build, key FROM meta"
     ).fetchall()
-    assert rows == [(1, 1, __version__, 1, None, None)]
-
-
-def test_meta_takes_a_build_with_its_key(conn: database.Connection) -> None:
-    """The writer sets both at once."""
-    conn.execute("UPDATE meta SET build = '2026-12-20_19-46-45.103', key = 'k1'")
-    assert conn.execute("SELECT build, key FROM meta").fetchone() == (
-        "2026-12-20_19-46-45.103",
-        "k1",
-    )
+    assert rows == [(1, 1, __version__, 1, "b", "k")]
 
 
 def test_each_table_comes_after_the_tables_it_refers_to(conn: database.Connection) -> None:
@@ -159,15 +149,15 @@ def test_the_comments_of_the_schema_stay_in_the_database(conn: database.Connecti
 def test_create_refuses_an_existing_file(report: Path) -> None:
     """A report is written to a new file, never over one."""
     with pytest.raises(FileExistsError, match=r"report\.db exists"):
-        database.create(report)
+        database.create(report, build="b", key="k")
 
 
 def test_a_read_only_report_refuses_any_write(report: Path) -> None:
     """Even a statement that bypasses :func:`database.read` cannot change the file."""
     conn = database.open_read_only(report)
     with pytest.raises(sqlite3.OperationalError, match="readonly database"):
-        conn.execute("UPDATE meta SET build = 'b', key = 'k'")
-    assert conn.execute("SELECT build FROM meta").fetchone() == (None,)
+        conn.execute("UPDATE meta SET build = 'other'")
+    assert conn.execute("SELECT build FROM meta").fetchone() == ("b",)
 
 
 @pytest.mark.parametrize("sql", ["VACUUM INTO 'copy.db'", "ATTACH 'copy.db' AS copy"])
@@ -198,7 +188,7 @@ def test_a_file_that_is_no_report_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ReportFormatError, match=r"notes\.db is not a longpole report"):
         database.open_read_only(text)
     other = tmp_path / "other.db"
-    conn = database.create(other)
+    conn = database.create(other, build="b", key="k")
     conn.execute("DROP TABLE meta")
     conn.close()
     with pytest.raises(ReportFormatError, match="no such table: meta"):
@@ -208,7 +198,7 @@ def test_a_file_that_is_no_report_is_refused(tmp_path: Path) -> None:
 def test_another_schema_version_is_refused(tmp_path: Path) -> None:
     """A reader refuses a report of a newer schema."""
     path = tmp_path / "newer.db"
-    conn = database.create(path)
+    conn = database.create(path, build="b", key="k")
     conn.execute("DROP TABLE meta")
     conn.execute("CREATE TABLE meta (schema_version INTEGER NOT NULL)")
     conn.execute("INSERT INTO meta VALUES (2)")
@@ -647,14 +637,10 @@ RULES = [
         id="lookup-description-empty",
     ),
     pytest.param(
-        "INSERT INTO meta (id, schema_version, longpole_version, created_ms) VALUES (2, 1, 'x', 0)",
+        "INSERT INTO meta (id, schema_version, longpole_version, created_ms, build, key)"
+        " VALUES (2, 1, 'x', 0, 'b', 'k')",
         "CHECK constraint failed: id = 1",
         id="meta-second-row",
-    ),
-    pytest.param(
-        "UPDATE meta SET build = '2026-12-20_19-46-45.103'",
-        "CHECK constraint failed: (build IS NULL) = (key IS NULL)",
-        id="meta-build-without-key",
     ),
     pytest.param(
         "INSERT INTO paths (root, path) VALUES ('external', 'usr/x.h')",

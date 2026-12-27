@@ -98,11 +98,10 @@ CREATE TABLE meta (
     schema_version INTEGER NOT NULL CHECK (schema_version = CAST(schema_version AS INTEGER) AND schema_version >= 1), -- version of this schema; a reader refuses another
     longpole_version TEXT NOT NULL, -- the longpole that wrote the report
     created_ms INTEGER NOT NULL CHECK (created_ms = CAST(created_ms AS INTEGER) AND created_ms >= 0), -- when the report was written
-    build TEXT, -- operation name of the build, such as 2026-12-20_19-46-45.103; NULL when the store had no build
-    key TEXT, -- configure key the build lies under; NULL without a build
+    build TEXT NOT NULL, -- operation name of the build, such as 2026-12-20_19-46-45.103
+    key TEXT NOT NULL, -- configure key the build lies under
     cmake_version TEXT, -- version of the CMake that configured the build tree; NULL when unknown
-    generator TEXT, -- CMake generator of the build tree, such as Ninja; NULL when unknown
-    CHECK ((build IS NULL) = (key IS NULL))
+    generator TEXT -- CMake generator of the build tree, such as Ninja; NULL when unknown
 );
 
 CREATE TABLE session_kinds (

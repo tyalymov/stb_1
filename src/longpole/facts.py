@@ -1,7 +1,7 @@
 """The facts of a run, written into the tables of a new report.
 
 :func:`write_facts` fills the fact tables of ``schema.sql`` from a
-:class:`~longpole.run.Run`: the build header in ``meta`` and
+:class:`~longpole.run.Run`: the build tree's CMake in ``meta`` and
 ``root_spellings``, then paths, hosts, sessions, commands, backtraces, target
 facts, tests and warnings. It runs first on a report fresh from
 :func:`longpole.database.create`, in one transaction, so it gives the rows
@@ -22,8 +22,9 @@ Example, a stored build whose compile ``build:1`` of target ``a`` wrote a
 552-byte object, and whose compile ``build:5`` carried a field ``futureField``
 that this longpole does not know:
 
-    conn = database.create(Path("report.db.tmp"))
-    write_facts(conn, records.load(store, store.find_build("latest")))
+    run = records.load(store, store.find_build("latest"))
+    conn = database.create(Path("report.db.tmp"), build=run.header.build, key=run.header.key)
+    write_facts(conn, run)
     database.read(conn, "SELECT c.key, c.target_name, p.path, o.size_bytes"
                         " FROM command_outputs o JOIN commands c ON c.id = o.command_id"
                         " JOIN paths p ON p.id = o.path_id WHERE c.role = 'compile'")
@@ -93,10 +94,8 @@ def write_facts(conn: Connection, run: Run) -> None:
             tables.add("warnings", source="store", session_id=None, text=warning)
         tree = run.header.tree
         conn.execute(
-            "UPDATE meta SET build = ?, key = ?, cmake_version = ?, generator = ?",
+            "UPDATE meta SET cmake_version = ?, generator = ?",
             (
-                run.header.build,
-                run.header.key,
                 tree.cmake_version if tree is not None else None,
                 tree.generator if tree is not None else None,
             ),
