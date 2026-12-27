@@ -9,8 +9,8 @@ The rows were first observed on macOS 26 (arm64) with the Ninja generator.
 The tests run on Linux in the dev image, and rows that differ there say
 so. Every row held on every version listed unless it says otherwise:
 
-- Rows 1 to 13, 2026-10-31: CMake 4.3.6, 4.4.4, 4.4.5, 4.5.0-rc2; the
-  behaviour tests passed again on 4.5.1 on 2026-12-17.
+- Rows 1 to 7 and 9 to 12, 2026-10-31: CMake 4.3.6, 4.4.4, 4.4.5, 4.5.0-rc2;
+  the behaviour tests passed again on 4.5.1 on 2026-12-17.
 - Rows 14 to 16, 2026-12-16: CMake 4.3.4, 4.4.4, 4.5.1.
 - Row 17, 2026-12-17: the same three.
 - Rows 18 to 23, 2026-12-20: the same three; rows 18 and 22 also with Unix
