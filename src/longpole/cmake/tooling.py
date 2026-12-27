@@ -110,12 +110,24 @@ def ctest_show_only(ctest: Path, build_dir: Path) -> str:
                 target.mkdir(parents=True, exist_ok=True)
                 for name in wanted:
                     shutil.copy2(Path(directory) / name, target / name)
-        listing = _run(ctest, "--show-only=json-v1", "--test-dir", str(mirror), timeout=30)
+        command = [str(ctest), "--show-only=json-v1", "--test-dir", str(mirror)]
+        timeout = 30
+        try:
+            completed = subprocess.run(
+                command, capture_output=True, text=True, timeout=timeout, check=False
+            )
+        except OSError as exc:
+            raise CMakeToolError(f"cannot run {ctest}: {exc}") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise CMakeToolError(f"{' '.join(command)} did not finish within {timeout} s") from exc
+        if completed.returncode != 0:
+            detail = completed.stderr.strip() or f"exit code {completed.returncode}"
+            raise CMakeToolError(f"{' '.join(command)} failed: {detail}")
         # ctest may print the resolved spelling; the longer one first, since it can contain
         # the shorter (/private/var/x holds /var/x).
         spellings = tuple(sorted({str(mirror.resolve()), str(mirror)}, key=len, reverse=True))
     try:
-        document: object = json.loads(listing)
+        document: object = json.loads(completed.stdout)
     except json.JSONDecodeError as exc:
         raise CMakeToolError(f"{ctest} --show-only=json-v1 did not print JSON: {exc}") from exc
     return json.dumps(_replace_in_strings(document, spellings, str(build_dir)), indent=2) + "\n"
@@ -130,20 +142,3 @@ def _internal_entries(cache_text: str) -> dict[str, str]:
         if match:
             entries[match[1]] = match[2]
     return entries
-
-
-def _run(program: Path, *arguments: str, timeout: float) -> str:
-    """Run ``program`` and return its standard output."""
-    command = [str(program), *arguments]
-    try:
-        completed = subprocess.run(
-            command, capture_output=True, text=True, timeout=timeout, check=False
-        )
-    except OSError as exc:
-        raise CMakeToolError(f"cannot run {program}: {exc}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise CMakeToolError(f"{' '.join(command)} did not finish within {timeout:g} s") from exc
-    if completed.returncode != 0:
-        detail = completed.stderr.strip() or f"exit code {completed.returncode}"
-        raise CMakeToolError(f"{' '.join(command)} failed: {detail}")
-    return completed.stdout
