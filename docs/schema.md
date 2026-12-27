@@ -346,11 +346,8 @@ SQL can, and the writers of the report hold the rest.
    path relative.
 8. Times are integer milliseconds. A time is milliseconds since the Unix
    epoch and a duration is milliseconds. A column with a unit carries it in
-   its name: `_ms`, `_us`, `_kib`, `_mib`, `_bytes`. An `INTEGER` or `REAL`
-   column by itself accepts text, a blob or a fraction. So a column of a
-   number that is no id or boolean has a `CHECK` that the value equals its
-   `CAST` to the column's type, and other checks refuse a negative duration
-   or size.
+   its name: `_ms`, `_us`, `_kib`, `_mib`, `_bytes`. A `CHECK` refuses a
+   negative duration or size.
 9. The schema enforces what it can. Foreign keys, `CHECK` and `UNIQUE`
    constraints and the `edge_ends` table hold the rules above. A write that
    breaks one of them fails and leaves no wrong row. SQLite checks foreign

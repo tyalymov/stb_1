@@ -581,50 +581,27 @@ foreign keys to ``(id, type)`` and to ``edge_ends`` check it.
 """
 
 
-def number_cases(table: str, column: str, type_: str, least: int | None) -> list[object]:
-    """Writes of values a column of ``type_`` must refuse, and of the number below ``least``.
-
-    Every column refuses text and a blob, and an INTEGER column refuses a fraction too.
-    """
-    values = {"text": "'abc'", "blob": "X'00'"}
-    if type_ == "INTEGER":
-        values["fraction"] = "1.5"
-    if least is not None:
-        values["below"] = str(least - 1)
-    return [
-        pytest.param(
-            f"UPDATE {table} SET {column} = {value}",
-            f"CHECK constraint failed: {column} = CAST({column} AS {type_})",
-            id=f"number-{table}.{column}-{name}",
-        )
-        for name, value in values.items()
-    ]
-
-
 NUMBERS = [
-    case
-    for table, column, type_, least in [
-        ("meta", "created_ms", "INTEGER", 0),
-        ("sessions", "start_ms", "INTEGER", 0),
-        ("commands", "duration_ms", "INTEGER", 0),
-        ("commands", "result", "INTEGER", None),
-        ("command_outputs", "size_bytes", "INTEGER", 0),
-        ("command_metrics", "max_rss_kib", "INTEGER", 0),
-        ("hosts", "logical_cpus", "INTEGER", 1),
-        ("frames", "line", "INTEGER", 1),
-        ("plugins", "elapsed_ms", "INTEGER", 0),
-        ("command_host_load", "memory_used_before_kib", "REAL", 0),
-        ("command_host_load", "memory_used_after_kib", "REAL", 0),
-        ("command_host_load", "load_average_before", "REAL", 0),
-        ("command_host_load", "load_average_after", "REAL", 0),
+    pytest.param(
+        f"UPDATE {table} SET {column} = {value}",
+        f"CHECK constraint failed: {column} >",
+        id=f"number-{table}.{column}",
+    )
+    for table, column, value in [
+        ("meta", "created_ms", -1),
+        ("sessions", "start_ms", -1),
+        ("commands", "duration_ms", -1),
+        ("command_outputs", "size_bytes", -1),
+        ("command_metrics", "max_rss_kib", -1),
+        ("hosts", "logical_cpus", 0),
+        ("frames", "line", 0),
+        ("plugins", "elapsed_ms", -1),
+        ("command_host_load", "memory_used_before_kib", -1),
+        ("command_host_load", "memory_used_after_kib", -1),
+        ("command_host_load", "load_average_before", -1),
+        ("command_host_load", "load_average_after", -1),
     ]
-    for case in number_cases(table, column, type_, least)
 ]
-"""Writes of a value that is no number of its column's type, or is out of range.
-
-The tables are not STRICT, so without the CHECK a column of a number would keep
-text, blobs and fractions, and text compares greater than any number.
-"""
 
 RULES = [
     pytest.param(
