@@ -66,6 +66,20 @@ def test_the_table_keeps_a_value_wider_than_the_terminal(
     assert out == f"path\n{wide}\n"
 
 
+def test_the_table_ends_a_row_at_its_last_value(
+    report: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Empty trailing cells leave no padding; a space inside a value stays."""
+    statement = (
+        "SELECT 'ab' AS a, 'c' AS b, NULL AS c "
+        "UNION ALL SELECT NULL, NULL, NULL "
+        "UNION ALL SELECT 'x', ' ', ''"
+    )
+    code, out, _ = run(capsys, "query", str(report), statement)
+    assert code == 0
+    assert out == "a   b  c\nab  c\n\nx    \n"
+
+
 def test_json_is_a_list_of_objects_by_column_name(
     report: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

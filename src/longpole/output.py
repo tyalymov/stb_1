@@ -53,8 +53,11 @@ def rows(found: Result, output_format: RowsFormat) -> None:
         return
     widths = [max(map(len, column)) for column in zip(*lines, strict=True)]
     for line in lines:
-        padded = [cell.ljust(width) for cell, width in zip(line[:-1], widths, strict=False)]
-        sys.stdout.write("  ".join([*padded, line[-1]]) + "\n")
+        cells = list(line)
+        while cells and not cells[-1]:
+            cells.pop()
+        padded = [cell.ljust(width) for cell, width in zip(cells[:-1], widths, strict=False)]
+        sys.stdout.write("  ".join([*padded, *cells[-1:]]) + "\n")
 
 
 def _plain(value: Value) -> object:
