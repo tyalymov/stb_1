@@ -65,7 +65,8 @@ def prune(
 ) -> int:
     """Delete what is older than an age.
 
-    Do not run prune while a build records into this store.
+    Do not run prune while a build records into this store. A capture that starts during the
+    prune can lose what it stores.
 
     Every build, test run and install that started longer than AGE ago goes. A configure
     stays while its key holds something newer; a key with nothing newer goes whole. What

@@ -286,7 +286,7 @@ listing to a program, which can filter it by label.
 
 Only `longpole store prune` deletes from the store. It deletes what is older
 than `--older-than`, 30 days by default, and prints each path it deleted.
-Do not run prune while a build records into this store.
+[Do not run prune while a build records into this store](docs/store-format.md#pruning).
 
 ```console
 $ longpole store prune build/.longpole --older-than 12h
