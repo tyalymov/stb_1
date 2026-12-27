@@ -368,11 +368,13 @@ def test_a_build_without_a_listing_takes_the_newest_one_taken_before_it(tmp_path
     """
     first = _pass(tmp_path, kinds=("configure", "build"))
     second = _pass(tmp_path, kinds=("build",), start_ms=START_MS + 60_000)
+    twin = _pass(tmp_path, kinds=("build",), start_ms=START_MS + 60_000)
     third = _pass(tmp_path, kinds=("build",), start_ms=START_MS + 120_000)
     store = Store(tmp_path / "store")
     tree = (tmp_path / "build").resolve()
     _write_listing(store.root / first["configure"], None)
     _write_listing(store.root / first["build"], [f"{tree}/c"])
+    _write_listing(store.root / twin["build"], [f"{tree}/c", "--twin"])
     _write_listing(store.root / third["build"], [f"{tree}/c", "--new"])
 
     def argv(build: str) -> tuple[str, ...] | None:

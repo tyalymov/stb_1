@@ -305,11 +305,8 @@ def _listed_by(store: Store, found: Pass) -> Operation | None:
     program was not built yet (``docs/cmake-behaviors.md``, row 16).
     """
     build = found.build
-    earlier = [
-        op
-        for op in store.operations(("build",))
-        if op.key == build.key and op.started <= build.started and op != build
-    ]
+    builds = [op for op in store.operations(("build",)) if op.key == build.key]
+    earlier = builds[: builds.index(build)]
     for operation in (build, *reversed(earlier), found.configure):
         if operation is not None and (operation.path / CTEST).is_file():
             return operation

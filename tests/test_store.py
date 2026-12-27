@@ -112,14 +112,13 @@ def test_an_operation_folder_follows_the_umask(tmp_path: Path) -> None:
 
 
 def test_a_taken_name_gets_a_suffix(tmp_path: Path) -> None:
-    """Two builds that start in one millisecond keep both."""
+    """Builds that start in one millisecond are all kept, in the order of their suffixes."""
     store = Store(tmp_path / "store")
-    first = _write(store, KEY_A, "build", START)
-    second = _write(store, KEY_A, "build", START)
-    third = _write(store, KEY_A, "build", START)
+    builds = [_write(store, KEY_A, "build", START) for _ in range(10)]
     name = operation_name(START)
-    assert [first.name, second.name, third.name] == [name, f"{name}-2", f"{name}-3"]
-    assert second.started == first.started
+    assert [build.name for build in builds] == [name, *(f"{name}-{n}" for n in range(2, 11))]
+    assert builds[1].started == builds[0].started
+    assert store.operations() == builds
 
 
 def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
@@ -277,17 +276,23 @@ def test_a_pass_takes_the_tests_and_install_between_its_build_and_the_next(
 
 
 def test_a_pass_window_opens_at_its_build_and_closes_at_the_next(tmp_path: Path) -> None:
-    """A test that starts with its build is in; one that starts with the next build is not."""
+    """A test that starts with its build is in; one that starts with the next build is not.
+
+    This holds when the next build starts in the same millisecond.
+    """
     store = Store(tmp_path / "store")
     build = _write(store, KEY_A, "build", START + 1000)
     test = _write(store, KEY_A, "test", START + 1000)
     install = _write(store, KEY_A, "install", START + 1000)
     later = _write(store, KEY_A, "build", START + 9000)
+    twin = _write(store, KEY_A, "build", START + 9000)
     later_test = _write(store, KEY_A, "test", START + 9000)
     later_install = _write(store, KEY_A, "install", START + 9000)
     found = store.pass_for(build)
     assert (found.test, found.install) == (test, install)
-    after = store.pass_for(later)
+    shadowed = store.pass_for(later)
+    assert (shadowed.test, shadowed.install) == (None, None)
+    after = store.pass_for(twin)
     assert (after.test, after.install) == (later_test, later_install)
 
 

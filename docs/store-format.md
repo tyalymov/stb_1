@@ -51,7 +51,8 @@ machine that built.
 The four digits after the dot in a key are milliseconds padded to four, not a
 fraction. So `.0911` in a key and `.911` in an operation time are the same
 moment. Readers order keys and operations by the times they hold, never by
-their names as strings.
+their names as strings. Operations of one key and one time are ordered by the
+number of the suffix, and the name without a suffix comes first.
 
 ## How an index is split
 

@@ -200,9 +200,11 @@ class Pruned:
     failed: tuple[str, ...]
 
 
-def _by_start(operation: Operation) -> tuple[datetime, str, str]:
-    """Sort key of operations: start, then key and name for those that start together."""
-    return (operation.started, operation.key, operation.name or "")
+def _by_start(operation: Operation) -> tuple[datetime, str, int, str]:
+    """Sort key of operations: start, then key, then the number of a repeated name."""
+    name = operation.name or ""
+    # Names of one start and key differ only in that number: the longer one has the larger.
+    return (operation.started, operation.key, len(name), name)
 
 
 def _listed(operations: Sequence[Operation]) -> list[Operation]:
@@ -216,10 +218,9 @@ def _listed(operations: Sequence[Operation]) -> list[Operation]:
     for op in operations:
         first[op.key] = min(first.get(op.key, op.started), op.started)
 
-    def order(op: Operation) -> tuple[datetime, bool, str, str]:
-        if op.kind == "configure":
-            return (first[op.key], False, op.key, "")
-        return (op.started, True, op.key, op.name or "")
+    def order(op: Operation) -> tuple[datetime, bool, tuple[datetime, str, int, str]]:
+        configure = op.kind == "configure"
+        return (first[op.key] if configure else op.started, not configure, _by_start(op))
 
     return sorted(operations, key=order)
 
@@ -229,7 +230,9 @@ def _window(build: Operation, operations: Sequence[Operation]) -> list[Operation
 
     ``operations`` are those of the build's key; the result keeps their order.
     """
-    later = [op.started for op in operations if op.kind == "build" and op.started > build.started]
+    later = [
+        op.started for op in operations if op.kind == "build" and _by_start(op) > _by_start(build)
+    ]
     closes = min(later, default=None)
     return [
         op
