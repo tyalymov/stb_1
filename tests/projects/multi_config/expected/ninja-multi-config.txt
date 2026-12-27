@@ -103,8 +103,8 @@ core,STATIC_LIBRARY,0,build:Release/libcore.a
 key,kind
 
 -- tests
-name,config,listed,defined_at,action,runs,result,outcome,passed,targets
-app,Release,1,CMakeLists.txt:16 add_test,,,,,,
+name,config,listed,defined_at,action,runs,result,outcome,targets
+app,Release,1,CMakeLists.txt:16 add_test,,,,,
 
 -- warnings
 source,plugin,session,text

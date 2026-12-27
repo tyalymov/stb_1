@@ -102,7 +102,7 @@ good,STATIC_LIBRARY,0,build:libgood.a
 key,kind
 
 -- tests
-name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+name,config,listed,defined_at,action,runs,result,outcome,targets
 
 -- warnings
 source,plugin,session,text

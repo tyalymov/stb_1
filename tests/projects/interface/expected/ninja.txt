@@ -104,7 +104,7 @@ ext,STATIC_LIBRARY,1,source:libext.a
 key,kind
 
 -- tests
-name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+name,config,listed,defined_at,action,runs,result,outcome,targets
 
 -- warnings
 source,plugin,session,text

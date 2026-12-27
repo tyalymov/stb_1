@@ -688,7 +688,7 @@ def test_tests_of_one_name_in_two_directories_are_two_actions(
     with _opened(path) as conn:
         runs = rows(
             conn,
-            "SELECT c.command_line LIKE '% a', a.passed, a.test_id FROM actions a"
+            "SELECT c.command_line LIKE '% a', a.outcome, a.test_id FROM actions a"
             " JOIN commands c ON c.action_id = a.node_id ORDER BY 1",
         )
-    assert runs == [(0, 1, None), (1, 0, None)]
+    assert runs == [(0, "executed", None), (1, "failed", None)]

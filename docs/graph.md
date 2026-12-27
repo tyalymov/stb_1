@@ -153,8 +153,7 @@ An action has these attributes:
 - `session_id`: the session its commands ran in.
 - `outcome`: `executed` or `failed`. The core gives `failed` when the last
   command exited non-zero, and `executed` otherwise.
-- `test_id` and `passed`: for a test only. `test_id` points at the listed
-  test of its name, and `passed` is 1 when its last run exited with 0. When
+- `test_id`: for a test only. It points at the listed test of its name. When
   the run and the listing name different configurations, as after
   `ctest -C Release` on a listing of Debug, `test_id` is `NULL`. It is also
   `NULL` when several listed tests have the name, as tests of two directories

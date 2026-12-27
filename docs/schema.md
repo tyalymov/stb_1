@@ -259,7 +259,7 @@ The facts hold what CMake recorded and nothing derived from it.
 | Table | One row is |
 |---|---|
 | `nodes` | One node of any type: its `type`, its stable `key` and the plugin that made it (`plugin_id`, `NULL` for the core). |
-| `actions` | An action node: something the build did, made of the commands whose `action_id` is this node. Its span runs from the earliest start to the latest end of those commands. `test_id` and `passed` are set only for a test. |
+| `actions` | An action node: something the build did, made of the commands whose `action_id` is this node. Its span runs from the earliest start to the latest end of those commands. `test_id` is set only for a test. |
 | `files` | A file node, with its path and whether the build produces it. |
 | `targets` | A target node, with its facts in `target_facts`. |
 | `edges` | One edge. There is at most one per type, source and target. Its `origin` says how it is known, its `reason_text` says why in one sentence, and its `reason_backtrace_id` points at the CMake call behind it, when there is one. |
@@ -362,7 +362,7 @@ SQL can, and the writers of the report hold the rest.
 Some constraints hold one rule each:
 
 - `meta` has one row.
-- An action has `test_id` and `passed` only when its kind is `test`.
+- An action has `test_id` only when its kind is `test`.
 - A `waited_for` edge has the origin `modeled` and no plugin as its author:
   only the schedule of longpole makes one.
 - An `edge_facts` row sets exactly the one reference column that its

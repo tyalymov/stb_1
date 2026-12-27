@@ -99,8 +99,8 @@ key,kind
 install,install
 
 -- tests
-name,config,listed,defined_at,action,runs,result,outcome,passed,targets
-hello_runs,,1,CMakeLists.txt:10 add_test,test:hello_runs,1,0,executed,1,hello
+name,config,listed,defined_at,action,runs,result,outcome,targets
+hello_runs,,1,CMakeLists.txt:10 add_test,test:hello_runs,1,0,executed,hello
 
 -- warnings
 source,plugin,session,text

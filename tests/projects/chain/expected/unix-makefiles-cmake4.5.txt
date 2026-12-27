@@ -150,7 +150,7 @@ c,EXECUTABLE,0,build:c
 key,kind
 
 -- tests
-name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+name,config,listed,defined_at,action,runs,result,outcome,targets
 
 -- warnings
 source,plugin,session,text

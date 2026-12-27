@@ -505,9 +505,8 @@ CREATE TABLE actions (
     session_id INTEGER NOT NULL REFERENCES sessions (id), -- the session its commands ran in
     outcome TEXT NOT NULL DEFAULT 'executed' REFERENCES outcomes (name),
     test_id INTEGER REFERENCES tests (id), -- for a test: the listed test of its name; NULL when the listing lacks it, has several of them, or is of another configuration than the run
-    passed INTEGER CHECK (passed IN (0, 1)), -- for a test: 1 when its last run exited with 0
     FOREIGN KEY (node_id, node_type) REFERENCES nodes (id, type),
-    CHECK (kind = 'test' OR (test_id IS NULL AND passed IS NULL))
+    CHECK (kind = 'test' OR test_id IS NULL)
 );
 
 CREATE TABLE files (

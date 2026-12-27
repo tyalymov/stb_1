@@ -84,11 +84,11 @@ test:medium,test
 test:slow,test
 
 -- tests
-name,config,listed,defined_at,action,runs,result,outcome,passed,targets
-failing,,1,CMakeLists.txt:12 add_test,test:failing,1,1,failed,0,
-fast,,1,CMakeLists.txt:9 add_test,test:fast,1,0,executed,1,
-medium,,1,CMakeLists.txt:10 add_test,test:medium,1,0,executed,1,
-slow,,1,CMakeLists.txt:11 add_test,test:slow,1,0,executed,1,
+name,config,listed,defined_at,action,runs,result,outcome,targets
+failing,,1,CMakeLists.txt:12 add_test,test:failing,1,1,failed,
+fast,,1,CMakeLists.txt:9 add_test,test:fast,1,0,executed,
+medium,,1,CMakeLists.txt:10 add_test,test:medium,1,0,executed,
+slow,,1,CMakeLists.txt:11 add_test,test:slow,1,0,executed,
 
 -- slowest_tests
 key,outcome

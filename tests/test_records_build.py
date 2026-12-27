@@ -85,10 +85,10 @@ def test_a_test_run_of_another_configuration_is_not_tied_to_the_listing(
         assert list(
             rows(
                 conn,
-                "SELECT a.test_id, a.passed, c.config FROM actions a"
+                "SELECT a.test_id, a.outcome, c.config FROM actions a"
                 " JOIN commands c ON c.action_id = a.node_id WHERE a.kind = 'test'",
             )
-        ) == [(None, 1, "Release")]
+        ) == [(None, "executed", "Release")]
         assert (
             list(
                 rows(

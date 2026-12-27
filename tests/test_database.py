@@ -699,11 +699,6 @@ RULES = [
         id="subtype-claims-another-type",
     ),
     pytest.param(
-        "UPDATE actions SET passed = 1 WHERE kind = 'compile'",
-        "CHECK constraint failed: kind = 'test' OR",
-        id="action-passed-not-a-test",
-    ),
-    pytest.param(
         "UPDATE actions SET test_id = 1 WHERE kind = 'link'",
         "CHECK constraint failed: kind = 'test' OR",
         id="action-test-not-a-test",

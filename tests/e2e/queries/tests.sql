@@ -3,7 +3,7 @@
 -- missing from the listing. runs counts the commands, which ctest --repeat makes more of,
 -- and result is the exit code of the last.
 WITH ran AS (
-  SELECT a.node_id, n.key, a.test_id, a.outcome, a.passed,
+  SELECT a.node_id, n.key, a.test_id, a.outcome,
          (SELECT count(*) FROM commands c WHERE c.action_id = a.node_id) AS runs,
          (SELECT c.result FROM commands c WHERE c.action_id = a.node_id
           ORDER BY c.id DESC LIMIT 1) AS result,
@@ -19,12 +19,12 @@ SELECT t.name, t.config, 1 AS listed,
        (SELECT p.path || ':' || fr.line || ' ' || fr.command
         FROM frames fr JOIN paths p ON p.id = fr.path_id
         WHERE fr.backtrace_id = t.defined_at_backtrace_id AND fr.position = 0) AS defined_at,
-       ran.key AS action, ran.runs, ran.result, ran.outcome, ran.passed, ran.targets
+       ran.key AS action, ran.runs, ran.result, ran.outcome, ran.targets
 FROM tests t
 LEFT JOIN ran ON ran.test_id = t.id
 UNION ALL
 SELECT substr(ran.key, length('test:') + 1), NULL, 0, NULL,
-       ran.key, ran.runs, ran.result, ran.outcome, ran.passed, ran.targets
+       ran.key, ran.runs, ran.result, ran.outcome, ran.targets
 FROM ran
 WHERE ran.test_id IS NULL
 ORDER BY 1, 2;

@@ -28,7 +28,7 @@ it is the install action.
 An action ``failed`` when its last command exited non-zero and was
 ``executed`` otherwise. A test action points at the listed test of its name,
 unless several have the name or the run and the listing name different
-configurations. ``passed`` tells whether its last run exited with 0.
+configurations.
 
 :func:`add_targets` gives each row of ``target_facts`` a node, ``target:<File
 API id>``, so that later steps and plugins can join to any target.
@@ -300,8 +300,8 @@ def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
         "INSERT INTO nodes (type, key) VALUES ('action', ?)", [(key,) for key, _ in actions]
     )
     conn.executemany(
-        "INSERT INTO actions (node_id, kind, session_id, outcome, test_id, passed)"
-        " SELECT id, ?, ?, ?, ?, ? FROM nodes WHERE key = ?",
+        "INSERT INTO actions (node_id, kind, session_id, outcome, test_id)"
+        " SELECT id, ?, ?, ?, ? FROM nodes WHERE key = ?",
         [_action_row(key, group) for key, group in actions],
     )
     conn.executemany(
@@ -318,6 +318,5 @@ def _action_row(key: str, group: _Group) -> tuple[str | int | None, ...]:
         first.session_id,
         "failed" if last.result not in (0, None) else "executed",
         first.test_id,
-        None if group.kind != "test" or last.result is None else int(last.result == 0),
         key,
     )

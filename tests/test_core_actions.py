@@ -15,10 +15,10 @@ LIB = target("a::@1", "a", artifacts=("liba.a",))
 
 
 def _actions(conn: Connection) -> dict[str, tuple[Value, ...]]:
-    """Kind, session kind, outcome, passed and listed test name of each action, by key."""
+    """Kind, session kind, outcome and listed test name of each action, by key."""
     found = rows(
         conn,
-        "SELECT n.key, a.kind, s.kind, a.outcome, a.passed, t.name FROM actions a"
+        "SELECT n.key, a.kind, s.kind, a.outcome, t.name FROM actions a"
         " JOIN nodes n ON n.id = a.node_id JOIN sessions s ON s.id = a.session_id"
         " LEFT JOIN tests t ON t.id = a.test_id",
     )
@@ -63,7 +63,7 @@ def test_a_compile_is_keyed_by_target_and_source_and_its_commands_keep_the_facts
     )
     with built(tmp_path, run) as conn:
         assert _actions(conn) == {
-            "compile:a::@1:source:a.c": ("compile", "build", "executed", None, None)
+            "compile:a::@1:source:a.c": ("compile", "build", "executed", None)
         }
         assert _commands(conn) == {"compile:a::@1:source:a.c": ("build:1",)}
         assert rows(
@@ -97,9 +97,9 @@ def test_a_repeated_test_is_one_action_and_the_last_run_decides(tmp_path: Path) 
     with built(tmp_path, run) as conn:
         assert _commands(conn)["test:t"] == ("test:1", "test:2")
         assert _actions(conn) == {
-            "test:t": ("test", "test", "executed", 1, "t"),
-            "test:u": ("test", "test", "failed", 0, "u"),
-            "test:v": ("test", "test", "executed", None, None),
+            "test:t": ("test", "test", "executed", "t"),
+            "test:u": ("test", "test", "failed", "u"),
+            "test:v": ("test", "test", "executed", None),
         }
 
 
@@ -109,7 +109,7 @@ def test_runs_that_started_together_are_ordered_by_command_number(tmp_path: Path
         command("test:10", "test", session="test", test_name="t", result=0),
     )
     with built(tmp_path, run) as conn:
-        assert _actions(conn) == {"test:t": ("test", "test", "executed", 1, None)}
+        assert _actions(conn) == {"test:t": ("test", "test", "executed", None)}
 
 
 def test_runs_of_a_name_listed_twice_stay_apart_with_no_listed_test(tmp_path: Path) -> None:
@@ -121,8 +121,8 @@ def test_runs_of_a_name_listed_twice_stay_apart_with_no_listed_test(tmp_path: Pa
     )
     with built(tmp_path, run) as conn:
         assert _actions(conn) == {
-            "test:check#test:1": ("test", "test", "failed", 0, None),
-            "test:check#test:2": ("test", "test", "executed", 1, None),
+            "test:check#test:1": ("test", "test", "failed", None),
+            "test:check#test:2": ("test", "test", "executed", None),
         }
         [warning] = _warnings(conn)
         assert "test:check is listed several times" in warning
@@ -266,8 +266,8 @@ def test_the_same_key_in_two_sessions_is_two_actions(tmp_path: Path) -> None:
     )
     with built(tmp_path, run) as conn:
         assert _actions(conn) == {
-            "custom:build:g.c": ("custom", "build", "executed", None, None),
-            "custom:build:g.c@test": ("custom", "test", "executed", None, None),
+            "custom:build:g.c": ("custom", "build", "executed", None),
+            "custom:build:g.c@test": ("custom", "test", "executed", None),
         }
         moved = "custom:build:g.c is in sessions build and test"
         assert any(moved in w for w in _warnings(conn))

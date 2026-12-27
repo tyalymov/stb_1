@@ -131,7 +131,7 @@ tool2,EXECUTABLE,0,build:tool2
 key,kind
 
 -- tests
-name,config,listed,defined_at,action,runs,result,outcome,passed,targets
+name,config,listed,defined_at,action,runs,result,outcome,targets
 
 -- warnings
 source,plugin,session,text
