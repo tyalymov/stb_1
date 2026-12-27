@@ -47,7 +47,6 @@ packages = ["src/longpole"]
 [dependency-groups]
 dev = [
     "ninja>=1.13.2",
-    "pre-commit>=4.7.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-timeout>=2.4.0",
@@ -100,8 +99,7 @@ include = ["src", "tests"]
 exclude = [".venv", "**/__pycache__"]
 typeCheckingMode = "strict"
 pythonVersion = "3.11"
-# No venvPath or venv: pyright asks the python that `uv run` puts first on PATH,
-# which is ./.venv on the host and /opt/venv in the dev image.
+# No venvPath or venv: pyright asks the python that `uv run` puts first on PATH.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

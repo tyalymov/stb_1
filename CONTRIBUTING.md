@@ -52,8 +52,6 @@ directory, or a name on `PATH`. For example, in `make shell`:
 LONGPOLE_CMAKE=cmake-4.3.6 uv run pytest -m cmake
 ```
 
-Optional: `pre-commit install` adds a git hook that runs ruff and pyright. The hook runs on the host, so it needs `uv sync` there.
-
 ## Types everywhere
 
 Every parameter, return value, class attribute and module-level variable has a
