@@ -1,8 +1,7 @@
-"""The plugins installed packages provide, and how ``--plugin`` ids choose and load them.
+"""Plugins come from the ``longpole.plugins`` entry point group.
 
-Packages register plugins under the ``longpole.plugins`` entry point group.
-Nothing is imported until a plugin is chosen and loaded, because a package
-that is merely installed must not be able to slow down or break a command.
+Nothing is imported until a plugin is chosen, so a package that is merely installed cannot
+slow down or break a command.
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from longpole.plugins.api import ENTRY_POINT_GROUP, PLUGIN_API_VERSION, Plugin
 log = logging.getLogger(__name__)
 
 ID_PATTERN = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
-"""What a plugin id looks like."""
 
 
 def available() -> dict[str, tuple[EntryPoint, ...]]:
@@ -45,15 +43,7 @@ def available() -> dict[str, tuple[EntryPoint, ...]]:
 
 
 def load(entries: Sequence[EntryPoint]) -> Plugin:
-    """Import the plugin an id's entry points name and check it fits this longpole.
-
-    Raises:
-        PluginError: Several packages provide the id, the import fails, the
-            object is a class, lacks ``id``, ``version`` or ``api_version`` or
-            has them with the wrong types, has no ``enrich`` method, its ``id``
-            is not the entry point name, or it was written for another plugin
-            API version.
-    """
+    """Import the plugin an id's entry points name and check it fits this longpole."""
     name = entries[0].name
     if len(entries) > 1:
         values = ", ".join(entry.value for entry in entries)
@@ -93,12 +83,7 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
 
 
 def select(ids: Iterable[str]) -> tuple[Plugin, ...]:
-    """Load the plugins with these ids, in id order.
-
-    Raises:
-        UsageError: An id is not an installed plugin, the core ids included.
-        PluginError: A plugin cannot be loaded (see :func:`load`).
-    """
+    """Load the plugins with these ids, in id order."""
     chosen = set(ids)
     if not chosen:
         return ()

@@ -6,7 +6,7 @@ each hook delivers. The report of a build is a SQLite file that answers SQL: wha
 for, and what gated the build.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ capture      Store what an instrumentation index delivers; CMake runs this at each hook.         │
+│ capture      Store what an instrumentation index delivers.                                       │
 │ query        Run one SQL statement that only reads on a report, and print its rows.              │
 │ report       Build the report database of a build and print its path.                            │
 │ store        List the store; 'store prune' deletes from it.                                      │
@@ -56,7 +56,6 @@ app = App(
     result_action="return_int_as_exit_code_else_zero",
     default_parameter=Parameter(negative="", show_default=False, show_choices=False),
 )
-"""The commands. Nothing here exits the process or prints errors; :func:`main` does both."""
 app.command(capture.capture)
 app.command(query.query)
 app.command(report.report)
@@ -68,12 +67,7 @@ def launcher(
     *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
     log_level: Literal["debug", "info", "warning", "error"] = "warning",
 ) -> int:
-    """Apply the option that comes before the command word, then run the command.
-
-    This is the meta app in front of :data:`app`. ``--log-level`` is the one
-    option every command shares and the one thing that has to happen before
-    any command runs, so it lives here; everything else a command needs is
-    in its own signature.
+    """Set the log level, then run the command.
 
     Args:
         *tokens: The command and its arguments.
@@ -84,13 +78,7 @@ def launcher(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the command line and turn every outcome into an exit code.
-
-    Parses ``argv`` and runs the chosen command. Any failure, a bad command
-    line, an expected error or a bug alike, is logged as one line and becomes
-    exit code 1; ``--log-level debug`` adds the stack. Ctrl-C is left to
-    Python.
-    """
+    """Run the command line and turn every outcome into an exit code."""
     args = list(sys.argv[1:] if argv is None else argv)
     init_logging()
     try:
@@ -101,14 +89,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def init_logging() -> None:
-    """Put one stderr handler on the ``longpole`` logger, at level WARNING.
-
-    Our own handler, because the one Python falls back to prints bare text
-    and nothing below WARNING. Called on every :func:`main` rather than at
-    import: pytest swaps ``sys.stderr`` per test, and a handler keeps the
-    stream it was created with. :func:`launcher` applies ``--log-level``
-    afterwards.
-    """
+    # Per call, not at import: pytest swaps sys.stderr per test and a handler keeps its stream.
     logger = logging.getLogger("longpole")
     logger.handlers.clear()
     handler = logging.StreamHandler(sys.stderr)

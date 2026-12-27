@@ -1,9 +1,3 @@
-"""``longpole store``: what the store holds, by configure key.
-
-Without an action the command lists the configure keys, oldest first, each
-with its operations. ``prune`` deletes what is older than an age.
-"""
-
 from __future__ import annotations
 
 import json
@@ -22,7 +16,6 @@ from longpole.store import Operation, Store
 log = logging.getLogger(__name__)
 
 _NAME_WIDTH = len("2026-12-20_19-46-45.103")
-"""Width of the name column, so the operations of every key line up."""
 
 
 def _within_100_years(_type: type, age: timedelta) -> None:
@@ -44,9 +37,6 @@ def list_store(store: Path, /, *, output_format: Literal["text", "json"] = "text
         store: Store to list. Write a store named prune as ./prune: the bare word is the
             action.
         output_format: text, or json for a program.
-
-    Raises:
-        StoreFormatError: A manifest or a tree.json is malformed.
     """
     opened = Store(store)
     keys = opened.keys()
@@ -99,7 +89,6 @@ def prune(
 
 
 def _key_lines(key: str, tree: Tree | None, operations: list[tuple[Operation, Manifest]]) -> str:
-    """A key on one line with its tree, then one indented line per operation."""
     if tree is None:
         header = [key, "(no tree.json)"]
     else:
@@ -122,7 +111,6 @@ def _key_lines(key: str, tree: Tree | None, operations: list[tuple[Operation, Ma
 def _key_document(
     key: str, tree: Tree | None, operations: list[tuple[Operation, Manifest]]
 ) -> dict[str, object]:
-    """A key, its tree and its operations, for JSON."""
     return {
         "key": key,
         "tree": asdict(tree) if tree is not None else None,

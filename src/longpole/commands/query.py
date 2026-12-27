@@ -1,17 +1,3 @@
-"""``longpole query``: run one SQL statement on a report and print its rows.
-
-The command knows nothing of the store: it takes any report file and any
-statement that only reads. The report is opened read-only and the statement
-runs through :func:`longpole.database.read`, so a statement that would write,
-attach another file or change the connection is refused before it runs. For a
-new report:
-
-    $ longpole query report.db "SELECT name, id FROM roles WHERE id < 3"
-    name       id
-    configure  1
-    generate   2
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -40,11 +26,6 @@ def query(
         sql: One statement, such as SELECT or WITH; a write or a second statement is refused.
         output_format: table (the default) for a terminal, json for a list of objects
             keyed by column name, csv for a spreadsheet.
-
-    Raises:
-        ReportFormatError: The report is missing, is not a report, or has another schema version.
-        QueryError: The statement is not valid SQL, is more than one statement, or would
-            do more than read, or json is asked for and two columns have the same name.
     """
     conn = database.open_read_only(report)
     try:
