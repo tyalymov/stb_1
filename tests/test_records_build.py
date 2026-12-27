@@ -17,7 +17,6 @@ from tests.support.text import normalize
 
 
 def _records(store: Path) -> Run:
-    """The run ``report`` would read for the newest build of the store."""
     where = Store(store)
     return records.load(where, where.find_build("latest"))
 
@@ -25,7 +24,6 @@ def _records(store: Path) -> Run:
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_binary: Path) -> None:
-    """With -ftime-trace each compile command points at its trace file in its operation."""
     if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
     project = make_project("chain", tmp_path, cmake_binary)
@@ -47,7 +45,6 @@ def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_binary: Path) 
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_binary: Path) -> None:
-    """``ctest -N`` after the real run is flagged by CMake's showOnly and left out."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store = tmp_path / "store"
     project.configure(*recording_options(store))
@@ -63,7 +60,6 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_bin
 
 
 def _built(project: CMakeProject, store: Path) -> Run:
-    """Configure and build ``project`` into ``store`` and read the run of the build."""
     project.configure(*recording_options(store))
     project.build()
     return _records(store)
@@ -81,7 +77,6 @@ def _classified(run: Run) -> tuple[RootedPath, RootedPath, RootedPath]:
 def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """-S and -B spelled through a symlink classify like the real directories."""
     real = tmp_path / "real"
     real.mkdir()
     project = make_project("workflow", real, cmake_binary)
@@ -105,7 +100,6 @@ def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
 def test_a_build_directory_inside_the_source_tree_is_build(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """The longest root wins: files of ``<source>/build`` are build, the rest source."""
     project = make_project("workflow", tmp_path, cmake_binary)
     inside = replace(project, build_dir=project.source_dir / "build")
     run = _built(inside, tmp_path / "store")

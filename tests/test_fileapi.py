@@ -18,7 +18,6 @@ from tests.support.text import normalize
 
 
 def test_no_reply_directory_means_no_reply(tmp_path: Path) -> None:
-    """A tree that was never generated with our query has nothing to read."""
     assert read_reply(reply_dir(tmp_path)) is None
 
 
@@ -106,7 +105,6 @@ def _write_reply(
 
 
 def _roots() -> PathRoots:
-    """The roots of the synthetic reply."""
     return PathRoots.of(build_dir="/build", source_dir="/src")
 
 
@@ -117,7 +115,6 @@ def test_an_index_without_the_codemodel_is_no_reply(tmp_path: Path) -> None:
 
 
 def test_broken_reply_file_is_a_file_api_error(tmp_path: Path) -> None:
-    """A target file that is not JSON is reported as a File API problem, with the location."""
     reply = _write_reply(tmp_path)
     (reply / "target-app.json").write_text("{not json", encoding="utf-8")
     loaded = read_reply(reply_dir(tmp_path))
@@ -153,7 +150,7 @@ def test_targets_come_with_paths_languages_labels_and_where_they_were_defined(
 
 
 def test_a_link_fragment_becomes_an_edge_without_a_dependency(tmp_path: Path) -> None:
-    """``-lm`` is no target, so the edge carries the fragment; the four kinds are kept apart."""
+    """``-lm`` is no target, so the edge carries the fragment."""
     _write_reply(tmp_path)
     reply = read_reply(reply_dir(tmp_path))
     assert reply is not None
@@ -221,7 +218,6 @@ def test_a_reply_path_that_leaves_the_reply_directory_is_not_followed(
 
 
 def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path: Path) -> None:
-    """The reply is malformed; the message names the target."""
     reply_files = _write_reply(tmp_path)
     app = json.loads((reply_files / "target-app.json").read_text(encoding="utf-8"))
     app["linkLibraries"] = [{"backtrace": 5}]
@@ -242,7 +238,6 @@ def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path:
     ],
 )
 def test_a_backtrace_that_does_not_fit_its_graph_is_a_field_error(node: Json) -> None:
-    """An index outside the arrays, or a parent loop, is reported instead of followed."""
     graph = Fields({"files": ["CMakeLists.txt"], "commands": ["add_library"], "nodes": [node]})
     with pytest.raises(FieldError):
         walk(read_graph(graph), 0, _roots(), base="/src")
@@ -289,7 +284,6 @@ def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
 def test_query_written_after_generate_is_answered_by_the_next_configure(
     chain: CMakeProject,
 ) -> None:
-    """The reply appears only once CMake has generated with the query in place."""
     chain.write_query(InstrumentationQuery(hooks=("postCMakeBuild",), callbacks=(chain.callback,)))
     chain.configure()
     assert read_reply(reply_dir(chain.build_dir)) is None
@@ -328,7 +322,6 @@ def test_shared_query_entries_at_the_top_of_the_index_are_read(tmp_path: Path) -
 def test_interface_and_imported_targets_are_nodes_with_their_interface_edges(
     tmp_path: Path,
 ) -> None:
-    """``abstractTargets`` become nodes; an imported one gets a flag, an interface one a type."""
     reply = _write_reply(tmp_path)
     iface: Json = {
         "id": "iface::@1",
@@ -376,7 +369,6 @@ def test_interface_and_imported_targets_are_nodes_with_their_interface_edges(
 def test_real_interface_library_is_a_node_and_the_generator_looks_through_it(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """Every edge ends at a node, and an app that links an interface library depends on its deep."""
     project = make_project("interface", tmp_path, cmake_binary)
     project.write_file_api_query()
     project.configure()

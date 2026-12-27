@@ -17,7 +17,7 @@ def _snippet(
     content: str | None = OLD,
     result: int | None = 0,
 ) -> Snippet:
-    """A snippet as the index would list it; a ``test`` snippet names no content file."""
+    """A ``test`` snippet names no content file."""
     return Snippet(
         name=f"{name}.json",
         role=role,
@@ -30,22 +30,18 @@ def _snippet(
 
 
 def _names(operation: NewOperation) -> list[str]:
-    """The snippet names of an operation, without the ``.json``."""
     return [snippet.name.removesuffix(".json") for snippet in operation.snippets]
 
 
 def _shape(operations: tuple[NewOperation, ...]) -> list[tuple[str, int, list[str]]]:
-    """Kind, start and snippet names of each operation, in the order ``split`` gave them."""
     return [(op.kind, op.start_ms, _names(op)) for op in operations]
 
 
 def test_an_empty_index_has_no_operations_and_no_warnings() -> None:
-    """A ``postCMakeWorkflow`` index lists nothing."""
     assert split([]) == ((), ())
 
 
 def test_configure_and_generate_form_one_configure_per_content_file() -> None:
-    """Two configures in one index stay apart; each starts with its earliest snippet."""
     operations, warnings = split(
         [
             _snippet("generate-1", "generate", 1500, 100),
@@ -63,7 +59,6 @@ def test_configure_and_generate_form_one_configure_per_content_file() -> None:
 
 
 def test_a_build_holds_the_steps_that_start_inside_it_bounds_included() -> None:
-    """``cmake --build`` and a plain ``ninja`` run are both builds; a step one ms late is not."""
     operations, warnings = split(
         [
             _snippet("cmakeBuild", "cmakeBuild", 1000, 500),
@@ -83,7 +78,6 @@ def test_a_build_holds_the_steps_that_start_inside_it_bounds_included() -> None:
 
 
 def test_two_builds_in_one_index_split_their_steps_by_time() -> None:
-    """An interrupted ``cmake --build`` arrives with the next one on CMake 4.5."""
     operations, warnings = split(
         [
             _snippet("cmakeBuild-interrupted", "cmakeBuild", 1000, 900),
@@ -101,7 +95,6 @@ def test_two_builds_in_one_index_split_their_steps_by_time() -> None:
 
 
 def test_tests_join_their_ctest_and_install_steps_a_build_or_an_install() -> None:
-    """``--target install`` writes ``install`` inside the build; a zero-length install holds one."""
     operations, warnings = split(
         [
             _snippet("ctest", "ctest", 1000, 300),
@@ -125,7 +118,6 @@ def test_tests_join_their_ctest_and_install_steps_a_build_or_an_install() -> Non
 
 
 def test_a_head_holds_only_the_roles_of_its_own_kind() -> None:
-    """A compile, a link or an install inside a ctest run and a test inside a build stay out."""
     operations, warnings = split(
         [
             _snippet("cmakeBuild", "cmakeBuild", 1000, 1000),
@@ -145,7 +137,6 @@ def test_a_head_holds_only_the_roles_of_its_own_kind() -> None:
 
 
 def test_steps_of_a_build_interrupted_before_4_5_are_one_summary_warning() -> None:
-    """CMake 4.3 and 4.4 keep the finished steps but write no ``cmakeBuild`` for them."""
     _, warnings = split(
         [
             *(_snippet(f"compile-{n}", "compile", 100 + n, 10) for n in range(5)),
@@ -207,7 +198,6 @@ def test_a_plain_build_takes_the_step_that_was_running_when_it_started() -> None
 
 
 def test_a_step_that_started_before_its_head_needs_one_plain_build_of_its_configure() -> None:
-    """Not a ``cmakeBuild``, not two builds, not a build of another configure."""
     _, warnings = split(
         [
             _snippet("compile-before-cmake-build", "compile", 999, 100),
@@ -256,7 +246,6 @@ def test_unknown_roles_are_left_out_with_one_warning() -> None:
 
 
 def test_one_index_holds_operations_of_two_configures() -> None:
-    """A plain build of the old configure arrives with a reconfigure and a build of the new."""
     operations, warnings = split(
         [
             _snippet("cmakeBuild", "cmakeBuild", 5000, 900, content=NEW),
@@ -277,7 +266,6 @@ def test_one_index_holds_operations_of_two_configures() -> None:
 
 
 def test_operations_that_start_together_are_ordered_by_kind() -> None:
-    """The order does not depend on the order of the index."""
     snippets = [
         _snippet("ctest", "ctest", 1000, 10),
         _snippet("cmakeBuild", "cmakeBuild", 1000, 10),
@@ -322,7 +310,7 @@ def test_a_failed_first_configure_gets_the_failed_generate_warning() -> None:
 
 
 def test_a_generate_without_a_result_is_not_a_failure() -> None:
-    """Older data may lack ``result``; only a non-zero one drops the configure."""
+    """Older data may lack ``result``."""
     operations, warnings = split(
         [
             _snippet("configure", "configure", 1000, 300, result=None),

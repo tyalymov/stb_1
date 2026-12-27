@@ -18,7 +18,6 @@ from tests.conftest import BuiltChain
 
 
 def test_missing_cache_reads_as_nothing(tmp_path: Path) -> None:
-    """A tree that was never configured has no cache; that is not an error."""
     assert read_cache(tmp_path) == CacheInfo(
         generator=None,
         ctest_command=None,
@@ -56,7 +55,6 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_real_cache_names_the_ctest_of_the_configuring_cmake(built_chain: BuiltChain) -> None:
-    """The cache of a tree built by a pinned CMake names the ctest of that release."""
     cache = read_cache(built_chain.project.build_dir)
     assert cache.generator == "Ninja"
     assert cache.ctest_command is not None
@@ -68,11 +66,7 @@ def test_real_cache_names_the_ctest_of_the_configuring_cmake(built_chain: BuiltC
 def test_ctest_show_only_lists_a_copy_and_names_the_build_tree(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """Tests from nested test files are listed, with their working directories in the real tree.
-
-    ``.cmake`` and the store are not walked: the link that leads nowhere in each would fail
-    the copy.
-    """
+    """A dead link in ``.cmake`` and in the store would fail a copy that walked them."""
     build = tmp_path / "build"
     for skipped in (build / ".cmake", build / "store"):
         skipped.mkdir(parents=True)

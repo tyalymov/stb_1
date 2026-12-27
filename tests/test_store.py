@@ -44,7 +44,6 @@ def _write(
     labels: tuple[str, ...] = (),
     show_only: bool = False,
 ) -> Operation:
-    """Store an operation of one snippet the way the callback does."""
 
     def fill(staging: Path) -> Manifest:
         snippet = {"role": kind, "timeStart": start_ms, "duration": 1}
@@ -61,7 +60,6 @@ def _write(
 
 
 def test_an_operation_is_written_whole_with_its_manifest_last(tmp_path: Path) -> None:
-    """The folder holds the snippets and the manifest; nothing of the staging stays."""
     store = Store(tmp_path / "store")
     build = _write(store, KEY_A, "build", START, labels=("ci",))
     assert build.id == f"{KEY_A}/build/{operation_name(START)}"
@@ -73,7 +71,6 @@ def test_an_operation_is_written_whole_with_its_manifest_last(tmp_path: Path) ->
 
 
 def test_a_fill_that_raises_leaves_nothing(tmp_path: Path) -> None:
-    """A crash while filling is passed on, and neither the folder nor the staging stays."""
     store = Store(tmp_path / "store")
 
     def fill(staging: Path) -> Manifest:
@@ -89,7 +86,6 @@ def test_a_fill_that_raises_leaves_nothing(tmp_path: Path) -> None:
 def test_a_second_configure_of_a_key_is_refused_before_anything_is_written(
     tmp_path: Path,
 ) -> None:
-    """A key has one configure; ``fill`` does not even run."""
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "configure", START)
 
@@ -113,7 +109,6 @@ def test_an_operation_folder_follows_the_umask(tmp_path: Path) -> None:
 
 
 def test_a_taken_name_gets_a_suffix(tmp_path: Path) -> None:
-    """Builds that start in one millisecond are all kept, in the order of their suffixes."""
     store = Store(tmp_path / "store")
     builds = [_write(store, KEY_A, "build", START) for _ in range(10)]
     name = operation_name(START)
@@ -123,7 +118,6 @@ def test_a_taken_name_gets_a_suffix(tmp_path: Path) -> None:
 
 
 def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
-    """The first capture of a key wins; a missing content file is reported, not raised."""
     store = Store(tmp_path / "store")
     first = Tree(build_dir="/a/build", source_dir="/a", cmake_version="4.4.4", generator="Ninja")
     store.keep_tree(KEY_A, first)
@@ -143,7 +137,6 @@ def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
 
 
 def test_operations_come_oldest_first_across_keys(tmp_path: Path) -> None:
-    """Times order them, not names; staging, unfinished and foreign folders are not read."""
     store = Store(tmp_path / "store")
     a_configure = _write(store, KEY_A, "configure", START)
     a_build = _write(store, KEY_A, "build", START + 1000)
@@ -178,7 +171,6 @@ def test_a_configure_comes_first_in_its_key_even_after_a_build_that_ran_it(
 
 
 def test_references_find_builds(tmp_path: Path) -> None:
-    """latest, latest~N, a whole name and label: name builds; a later test run is no build."""
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "configure", START)
     first = _write(store, KEY_A, "build", START + 1000, labels=("ci:7",))
@@ -192,7 +184,6 @@ def test_references_find_builds(tmp_path: Path) -> None:
 
 
 def test_a_build_id_is_a_reference(tmp_path: Path) -> None:
-    """``<key>/build/<name>`` names one build; the id of a configure names none."""
     store = Store(tmp_path / "store")
     configure = _write(store, KEY_A, "configure", START)
     first = _write(store, KEY_A, "build", START + 1000)
@@ -205,7 +196,6 @@ def test_a_build_id_is_a_reference(tmp_path: Path) -> None:
 
 
 def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
-    """Nothing found, too far back, no such label and an ambiguous prefix are distinct."""
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "build", START)
     later = _write(store, KEY_A, "build", START + 1000)
@@ -222,7 +212,7 @@ def test_references_that_find_nothing_say_why(tmp_path: Path) -> None:
 
 
 def test_a_whole_name_that_two_keys_share_is_ambiguous(tmp_path: Path) -> None:
-    """Two trees that share a store can build in one millisecond; neither is picked."""
+    """Two trees that share a store can build in one millisecond."""
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "build", START)
     _write(store, KEY_B, "build", START)
@@ -362,7 +352,6 @@ def test_a_pass_skips_a_test_listing_and_may_lack_a_configure(tmp_path: Path) ->
 
 
 def test_a_key_is_as_old_as_its_newest_operation(tmp_path: Path) -> None:
-    """A key of an old configure with a build of an hour ago stays; a key all old goes whole."""
     store = Store(tmp_path / "store")
     recent = int(time.time() * 1000) - 3_600_000
     _write(store, KEY_A, "configure", START)
@@ -373,7 +362,6 @@ def test_a_key_is_as_old_as_its_newest_operation(tmp_path: Path) -> None:
 
 
 def test_pruning_deletes_each_old_operation_of_a_key_that_stays(tmp_path: Path) -> None:
-    """Every kind but the configure goes by its own start; what is newer than the age stays."""
     store = Store(tmp_path / "store")
     recent = int(time.time() * 1000) - 3_600_000
     configure = _write(store, KEY_A, "configure", START)
@@ -388,7 +376,6 @@ def test_pruning_deletes_each_old_operation_of_a_key_that_stays(tmp_path: Path) 
 
 
 def test_pruning_keeps_a_recent_key_with_only_a_configure(tmp_path: Path) -> None:
-    """A key of an hour ago is within the age, also with no build."""
     store = Store(tmp_path / "store")
     moment = datetime.now(UTC) - timedelta(hours=1)
     key = configure_key(f"content/cmake-{moment:%Y-%m-%dT%H-%M-%S}-0000.json", Path("/c/build"))
@@ -399,7 +386,6 @@ def test_pruning_keeps_a_recent_key_with_only_a_configure(tmp_path: Path) -> Non
 
 
 def test_a_key_a_capture_is_writing_into_is_left_alone(tmp_path: Path) -> None:
-    """A staging folder keeps its key and is named, with what to do if no capture runs."""
     store = Store(tmp_path / "store")
     busy = _write(store, KEY_A, "build", START)
     _write(store, KEY_B, "build", START + 3_600_500)
@@ -416,7 +402,6 @@ def test_a_key_a_capture_is_writing_into_is_left_alone(tmp_path: Path) -> None:
 def test_a_folder_that_cannot_be_deleted_does_not_stop_the_prune(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The failure is reported with its key, and the next key is deleted all the same."""
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "build", START)
     _write(store, KEY_B, "build", START + 3_600_500)
@@ -438,7 +423,6 @@ def test_a_folder_that_cannot_be_deleted_does_not_stop_the_prune(
 
 
 def test_a_configure_key_is_cmakes_utc_time_and_a_hash_of_the_build_dir() -> None:
-    """The time is copied digit for digit; the suffix tells two trees apart."""
     content = "content/cmake-2026-12-20T19-46-44-0911.json"
     assert configure_key(content, Path("/work/build")) == "2026-12-20_19-46-44.0911_943988"
     assert configure_key(content, Path("/work/other")) == "2026-12-20_19-46-44.0911_b243c0"
@@ -455,13 +439,11 @@ def test_a_configure_key_is_cmakes_utc_time_and_a_hash_of_the_build_dir() -> Non
     ],
 )
 def test_a_configure_key_needs_the_name_of_a_content_file(content: str) -> None:
-    """Anything else in ``cmakeContent`` names no configure."""
     with pytest.raises(ValueError, match=re.escape(f"{content!r} is not the name of a CMake")):
         configure_key(content, Path("/work/build"))
 
 
 def test_an_operation_is_named_by_its_utc_start_to_the_millisecond() -> None:
-    """Milliseconds keep three digits, leading zeros included."""
     assert operation_name(1797796005103) == "2026-12-20_19-46-45.103"
     assert operation_name(1797814923007) == "2026-12-21_01-02-03.007"
 
@@ -469,7 +451,7 @@ def test_an_operation_is_named_by_its_utc_start_to_the_millisecond() -> None:
 def test_an_operation_name_does_not_depend_on_the_local_time_zone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """In Los Angeles the local date is a day earlier; the name stays UTC."""
+    """In Los Angeles the local date is a day earlier."""
     start_ms = 1797814923007
     monkeypatch.setenv("TZ", "America/Los_Angeles")
     time.tzset()
@@ -482,7 +464,6 @@ def test_an_operation_name_does_not_depend_on_the_local_time_zone(
 
 
 def test_names_read_back_as_utc_moments() -> None:
-    """An operation name gives back its start; a key gives back the content file's time."""
     start_ms = 1797796005103
     started = datetime(2026, 12, 20, 19, 46, 45, 103000, tzinfo=UTC)
     assert operation_time(operation_name(start_ms)) == started
@@ -504,7 +485,6 @@ def test_keys_and_operations_order_by_time_not_by_name() -> None:
     ["latest", "2026-12-20_19-46-44.911", "2026-12-20_19-46-44.0911_94398", "20261220T194644"],
 )
 def test_key_time_refuses_what_is_not_a_key(name: str) -> None:
-    """Compact times, operation names and short hashes are not keys."""
     with pytest.raises(ValueError, match=re.escape(f"{name!r} is not a configure key")):
         key_time(name)
 
@@ -519,6 +499,5 @@ def test_key_time_refuses_what_is_not_a_key(name: str) -> None:
     ],
 )
 def test_operation_time_refuses_what_is_not_an_operation_name(name: str) -> None:
-    """Keys, short milliseconds and a dangling dash are not operation names."""
     with pytest.raises(ValueError, match=re.escape(f"{name!r} is not an operation name")):
         operation_time(name)

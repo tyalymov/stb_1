@@ -20,7 +20,6 @@ from tests.conftest import BuiltChain
 
 
 def _compile_snippet(minor: int = 0, **overrides: object) -> Json:
-    """A compile snippet of the given data minor version."""
     snippet: Json = {
         "version": {"major": 1, "minor": minor},
         "role": "compile",
@@ -54,7 +53,6 @@ def test_show_only_is_read_from_the_snippet(tmp_path: Path) -> None:
 
 
 def test_a_missing_or_mistyped_snippet_is_an_error_when_asking_show_only(tmp_path: Path) -> None:
-    """A listed snippet that is gone is a real failure; a mistyped flag is a format error."""
     with pytest.raises(FileNotFoundError):
         read_show_only(tmp_path / "gone.json")
     bad = tmp_path / "ctest-1.json"
@@ -91,13 +89,12 @@ def test_a_snippet_becomes_a_command_with_rooted_paths_and_sized_outputs() -> No
 
 
 def test_an_empty_config_is_none() -> None:
-    """Single-config generators write an empty string; the run says no configuration."""
+    """Single-config generators write an empty string."""
     assert _command(_compile_snippet(config="")).config is None
     assert _command(_compile_snippet(config="Debug")).config == "Debug"
 
 
 def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
-    """Only ``version`` is dropped: stdout, trace file, labels and unknown fields go to extra."""
     snippet = _compile_snippet(
         minor=1,
         stdout="out",
@@ -117,7 +114,6 @@ def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
 
 
 def test_metrics_and_host_load_are_mapped() -> None:
-    """Data 1.1 and 1.2 extras land in their own fields, and are None otherwise."""
     command = _command(
         _compile_snippet(
             minor=2,
@@ -151,7 +147,6 @@ def test_metrics_and_host_load_are_mapped() -> None:
     ],
 )
 def test_a_snippet_that_does_not_fit_is_a_format_error(overrides: Json) -> None:
-    """The error names the command id."""
     snippet = _compile_snippet()
     snippet.update(overrides)
     with pytest.raises(SnippetFormatError, match="build:3"):
@@ -159,7 +154,7 @@ def test_a_snippet_that_does_not_fit_is_a_format_error(overrides: Json) -> None:
 
 
 def test_null_metrics_and_result_are_none() -> None:
-    """CMake writes ``null`` where it could not measure; that is not an error."""
+    """CMake writes ``null`` where it could not measure."""
     command = _command(_compile_snippet(minor=2, processMetrics=None, result=None))
     assert command.metrics is None
     assert command.result is None

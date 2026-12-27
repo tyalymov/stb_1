@@ -431,7 +431,6 @@ def test_data_version_follows_the_cmake_minor_line(tmp_path: Path, cmake_binary:
 
 
 def test_unknown_option_fails_the_configure(tmp_path: Path, cmake_binary: Path) -> None:
-    """An option the CMake does not know is a hard configure error, not an ignored line."""
     _, minor, _ = cmake_version_of(cmake_binary)
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(
@@ -646,7 +645,6 @@ def interrupt_build(project: CMakeProject, *, target: str, marker: Path) -> None
 
 
 def _default_sigint() -> None:
-    """Give SIGINT its default action in a child before it runs its program."""
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 

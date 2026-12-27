@@ -35,14 +35,12 @@ def _store(tmp_path: Path) -> tuple[Store, dict[str, str], dict[str, str]]:
 
 
 def _key(operation_id: str) -> str:
-    """The configure key of an operation id."""
     return operation_id.split("/")[0]
 
 
 def test_listing_shows_each_key_with_its_tree_and_operations(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Keys come oldest first; operations follow their key, one indented line each."""
     store, first, second = _store(tmp_path)
     assert main(["store", str(store.root)]) == 0
     lines = capsys.readouterr().out.splitlines()
@@ -58,7 +56,7 @@ def test_listing_shows_each_key_with_its_tree_and_operations(
 def test_listing_says_one_snippet_and_keeps_the_labels_in_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The install of the sample pass has one snippet; its labels start where the others do."""
+    """The install of the sample pass has one snippet."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "one", kinds=("build", "install"), labels=("ci:42",))
     assert main(["store", str(store.root)]) == 0
@@ -71,7 +69,6 @@ def test_listing_says_one_snippet_and_keeps_the_labels_in_line(
 def test_listing_as_json_names_every_operation(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The JSON form is a list of keys with their tree and operations."""
     store, first, second = _store(tmp_path)
     assert main(["store", str(store.root), "--output-format", "json"]) == 0
     listed = json.loads(capsys.readouterr().out)
@@ -90,7 +87,6 @@ def test_listing_as_json_names_every_operation(
 
 
 def test_an_empty_store_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """A store with nothing in it, or none at all, is warned about on stderr and is not an error."""
     assert main(["store", str(tmp_path / "none")]) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
@@ -104,7 +100,6 @@ def _pass_at(
     kinds: tuple[str, ...] = ("configure", "build", "test"),
     offset_ms: int = 0,
 ) -> dict[str, str]:
-    """:func:`sample_pass` of a tree whose configure ran at ``moment``, ``offset_ms`` later."""
     return sample_pass(
         store,
         tree,
@@ -115,12 +110,10 @@ def _pass_at(
 
 
 def _old_key(store: Store, tmp_path: Path) -> dict[str, str]:
-    """A pass 60 days old, which the default --older-than deletes."""
     return _pass_at(store, tmp_path / "old", datetime.now(UTC) - timedelta(days=60))
 
 
 def test_the_default_age_is_30_days(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """A key of 29 days stays and one of 31 days goes."""
     store = Store(tmp_path / "store")
     now = datetime.now(UTC)
     kept = _pass_at(store, tmp_path / "kept", now - timedelta(days=29))
@@ -133,7 +126,6 @@ def test_the_default_age_is_30_days(tmp_path: Path, capsys: pytest.CaptureFixtur
 def test_an_age_option_replaces_the_default(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """--older-than 12h deletes the key of a day ago that the default keeps."""
     store = Store(tmp_path / "store")
     day_old = _pass_at(store, tmp_path / "one", datetime.now(UTC) - timedelta(days=1))
     assert main(["store", "prune", str(store.root), "--older-than", "12h"]) == 0
@@ -144,7 +136,6 @@ def test_an_age_option_replaces_the_default(
 def test_prune_deletes_old_operations_and_keeps_the_configure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """In a key still built, the old build and test run go; the configure and the new build stay."""
     store = Store(tmp_path / "store")
     now = datetime.now(UTC)
     old = _pass_at(store, tmp_path / "one", now - timedelta(days=60))
@@ -163,7 +154,6 @@ def test_prune_deletes_old_operations_and_keeps_the_configure(
 def test_nothing_to_delete_prints_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A fresh key is within the default age; the output stays empty."""
     store = Store(tmp_path / "store")
     _pass_at(store, tmp_path / "one", datetime.now(UTC))
     before = store.operations()
@@ -175,7 +165,6 @@ def test_nothing_to_delete_prints_nothing(
 def test_prune_of_a_missing_store_says_so(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A path with no store prints no deleted path, and stderr says the store is empty."""
     assert main(["store", "prune", str(tmp_path / "none")]) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
@@ -185,7 +174,6 @@ def test_prune_of_a_missing_store_says_so(
 def test_prune_goes_on_past_a_key_in_use_and_exits_1(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A key a capture writes into stays and is named; the other old key goes and is printed."""
     store, first, second = _store(tmp_path)
     (store.root / _key(first["build"]) / ".staging-0123").mkdir()
     arguments = ["--log-level", "error", "store", "prune", str(store.root), "--older-than", "0m"]
@@ -201,7 +189,6 @@ def test_prune_goes_on_past_a_key_in_use_and_exits_1(
     [["--older-than=-1d"], ["--older-than", "99999999d"], ["--older-than", "soon"]],
 )
 def test_prune_refuses_a_value_out_of_range(tmp_path: Path, arguments: list[str]) -> None:
-    """A malformed, negative or excessive age deletes nothing; exit code 1."""
     store, _, _ = _store(tmp_path)
     _old_key(store, tmp_path)
     before = store.operations()

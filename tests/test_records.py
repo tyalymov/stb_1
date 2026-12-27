@@ -31,12 +31,10 @@ from tests.support.text import normalize
 
 
 def _steps(tmp_path: Path, *kinds: str) -> list[StepSpec]:
-    """The sample snippets of the given kinds, for counting."""
     return [step for kind in kinds for step in sample_steps(kind, tmp_path / "build")]
 
 
 def _records(store: Store, build: str = "latest") -> Run:
-    """The run ``report`` would read for a build."""
     return records.load(store, store.find_build(build))
 
 
@@ -58,14 +56,12 @@ def _pass(
     start_ms: int = START_MS,
     labels: tuple[str, ...] = (),
 ) -> dict[str, str]:
-    """Record a sample pass of ``tmp_path/build`` into ``tmp_path/store``."""
     return sample_pass(
         Store(tmp_path / "store"), tmp_path / "build", kinds=kinds, start_ms=start_ms, labels=labels
     )
 
 
 def test_sessions_follow_the_pipeline_with_span_times_and_host(tmp_path: Path) -> None:
-    """One session per operation; time is the span of its commands; the host comes along."""
     ids = _pass(tmp_path, kinds=("configure", "build", "test", "install"))
     run = _records(Store(tmp_path / "store"))
     assert [s.kind for s in run.sessions] == ["configure", "build", "test", "install"]
@@ -86,7 +82,6 @@ def test_sessions_follow_the_pipeline_with_span_times_and_host(tmp_path: Path) -
 
 
 def test_one_command_per_snippet_numbered_by_start(tmp_path: Path) -> None:
-    """The command count equals the snippet count, and ids follow the start times."""
     _pass(tmp_path)
     run = _records(Store(tmp_path / "store"))
     assert len(run.commands) == len(_steps(tmp_path, "configure", "build", "test"))
@@ -97,7 +92,6 @@ def test_one_command_per_snippet_numbered_by_start(tmp_path: Path) -> None:
 
 
 def test_labels_stay_with_their_session(tmp_path: Path) -> None:
-    """Each session has the labels of its operation, in the order they were given."""
     _pass(tmp_path, kinds=("configure",), labels=("sha:abc", "ci"))
     _pass(tmp_path, kinds=("build",), labels=("ci", "nightly"))
     run = _records(Store(tmp_path / "store"))
@@ -105,7 +99,6 @@ def test_labels_stay_with_their_session(tmp_path: Path) -> None:
 
 
 def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path) -> None:
-    """Two trees in one store: the build that started last makes the run, with its own tree."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "a" / "build", kinds=("configure", "build"))
     newer = sample_pass(
@@ -118,7 +111,6 @@ def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path
 
 
 def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
-    """A build reference names a build; the tests are those before the next build of the key."""
     ids = _pass(tmp_path)
     newer = _pass(tmp_path, kinds=("build", "test"), start_ms=START_MS + 60_000)
     store = Store(tmp_path / "store")
@@ -134,7 +126,7 @@ def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
 def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
     tmp_path: Path,
 ) -> None:
-    """Without tree.json the build directory is unknown, so the tests are too; the run says so."""
+    """Without tree.json the build directory is unknown, so the tests are too."""
     ids = _pass(tmp_path)
     key = ids["build"].split("/")[0]
     (tmp_path / "store" / key / "tree.json").unlink()
@@ -145,7 +137,6 @@ def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
 
 
 def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Path) -> None:
-    """A folder with a manifest and no snippet is a broken store, not an index error."""
     ids = _pass(tmp_path)
     (test,) = Store(tmp_path / "store").operations(("test",))
     for snippet in test.snippet_paths():
@@ -166,7 +157,6 @@ def test_the_header_names_the_build_its_key_and_its_tree(tmp_path: Path) -> None
 
 
 def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Path) -> None:
-    """A build alone is a usable run; the warning names the key."""
     ids = _pass(tmp_path, kinds=("build",))
     run = _records(Store(tmp_path / "store"))
     key = ids["build"].split("/")[0]
@@ -176,7 +166,6 @@ def test_a_build_without_its_configure_has_no_targets_and_says_why(tmp_path: Pat
 
 
 def test_the_source_dir_comes_from_the_tree(tmp_path: Path) -> None:
-    """Paths under either tree are rooted."""
     _pass(tmp_path)
     run = _records(Store(tmp_path / "store"))
     source = str(tmp_path.resolve())
@@ -191,7 +180,6 @@ def test_the_source_dir_comes_from_the_tree(tmp_path: Path) -> None:
 
 
 def test_retargeting_a_symlink_after_capture_leaves_the_run_unchanged(tmp_path: Path) -> None:
-    """Both the project and an SDK outside it are recorded through symlinks."""
     old, new, link, sdk = (tmp_path / name for name in ("old", "new", "link", "sdk"))
     old.mkdir()
     new.mkdir()
@@ -221,7 +209,7 @@ def test_retargeting_a_symlink_after_capture_leaves_the_run_unchanged(tmp_path: 
 
 
 def test_a_corrupt_snippet_stops_the_read_and_names_the_file(tmp_path: Path) -> None:
-    """The store is broken and must be fixed or pruned; nothing partial comes out."""
+    """The store is broken and must be fixed or pruned."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     victim = sorted((tmp_path / "store" / ids["build"]).glob("*.json"))[1]
     victim.write_text("{broken", encoding="utf-8")
@@ -233,7 +221,6 @@ def test_a_corrupt_snippet_stops_the_read_and_names_the_file(tmp_path: Path) -> 
 def test_a_snippet_without_a_field_stops_the_read_and_names_the_file(
     tmp_path: Path, field: str
 ) -> None:
-    """A snippet that is JSON but not v1 data is as broken as one that is not JSON."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     victim = sorted((tmp_path / "store" / ids["build"]).glob("*.json"))[1]
     document = json.loads(victim.read_text(encoding="utf-8"))
@@ -247,7 +234,6 @@ def test_a_snippet_without_a_field_stops_the_read_and_names_the_file(
 def test_an_unreadable_codemodel_costs_the_targets_only(
     tmp_path: Path, content: str | None
 ) -> None:
-    """A broken File API reply is a warning; sessions and commands stand."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     reply = tmp_path / "store" / ids["configure"] / "fileapi"
     for codemodel in reply.glob("codemodel-*.json"):
@@ -285,7 +271,6 @@ def test_an_unreadable_target_file_costs_the_targets_only(
 def test_an_unreadable_test_listing_costs_the_tests_only(
     tmp_path: Path, listing: str, cause: str
 ) -> None:
-    """A broken ``ctest.json`` is a warning naming its operation; targets and commands stand."""
     ids = _pass(tmp_path, kinds=("configure", "build"))
     (tmp_path / "store" / ids["build"] / "ctest.json").write_text(listing, encoding="utf-8")
     run = _records(Store(tmp_path / "store"))
@@ -324,7 +309,6 @@ def test_a_malformed_or_refused_tree_or_listing_is_a_warning(
 def test_an_unreadable_content_file_costs_the_labels_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str
 ) -> None:
-    """The targets stay, without labels, and the warning names the file."""
     ids = _pass(tmp_path)
     key_dir = tmp_path / "store" / ids["configure"].split("/")[0]
     (content,) = (key_dir / "content").iterdir()
@@ -392,7 +376,6 @@ def test_the_run_carries_the_target_graph_of_the_configure_reply(tmp_path: Path)
 
 
 def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path: Path) -> None:
-    """The trace CMake wrote is in the operation's folder; one CMake named but lost is not."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "build", kinds=("configure",))
     tree = (tmp_path / "build").resolve()
@@ -419,7 +402,6 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
 
 
 def test_the_manifest_warnings_of_the_pass_stay_with_their_session(tmp_path: Path) -> None:
-    """What capture noted about an operation is in its session, apart from the run's warnings."""
     _pass(tmp_path, kinds=("configure", "build"))
     run = _records(Store(tmp_path / "store"))
     for session in run.sessions:
@@ -429,7 +411,6 @@ def test_the_manifest_warnings_of_the_pass_stay_with_their_session(tmp_path: Pat
 
 
 def test_a_plain_build_that_brought_no_steps_says_so_in_its_session(tmp_path: Path) -> None:
-    """Its manifest's warning, that the steps may have been dropped, reaches its session."""
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "build", kinds=("configure",))
     tree = (tmp_path / "build").resolve()
@@ -445,7 +426,6 @@ def test_a_plain_build_that_brought_no_steps_says_so_in_its_session(tmp_path: Pa
 
 
 def _write_listing(operation: Path, command: list[str] | None, config: str | None = None) -> None:
-    """Write a ``ctest.json`` listing one test, ``t``, with or without a command."""
     test: dict[str, object] = {"name": "t", "properties": []}
     if command is not None:
         test["command"] = command

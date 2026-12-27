@@ -44,7 +44,6 @@ KEY = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\d{4}_([0-9a-f]{6})$")
 
 
 def _roles(operation: Operation) -> dict[str, int]:
-    """Count the snippets of an operation by role."""
     counts: dict[str, int] = {}
     for path in operation.snippet_paths():
         role = json.loads(path.read_text("utf-8"))["role"]
@@ -53,12 +52,10 @@ def _roles(operation: Operation) -> dict[str, int]:
 
 
 def _kinds(store: Store) -> list[str]:
-    """The kinds of the stored operations, oldest first."""
     return [op.kind for op in store.operations()]
 
 
 def _target_names(operation: Operation) -> list[str]:
-    """Names of the targets in the File API reply a configure holds."""
     reply = fileapi.read_reply(operation.path / "fileapi")
     assert reply is not None
     (configuration,) = Fields(reply.codemodel).objects("configurations")
@@ -66,7 +63,6 @@ def _target_names(operation: Operation) -> list[str]:
 
 
 def _head_start(operation: Operation, role: str) -> int:
-    """The ``timeStart`` of the operation's snippet of a role."""
     for path in operation.snippet_paths():
         snippet = json.loads(path.read_text("utf-8"))
         if snippet["role"] == role:
@@ -77,7 +73,6 @@ def _head_start(operation: Operation, role: str) -> int:
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary: Path) -> None:
-    """Configure, build, ctest and install give one key with all four and the tree's files."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
     project.configure(*recording_options(store_dir), "-DLONGPOLE_LABELS=nightly")
@@ -271,7 +266,6 @@ def test_a_plain_build_and_the_reconfigure_it_runs_land_under_their_own_keys(
 def test_an_install_through_the_build_is_stored_with_its_build(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """``cmake --build --target install`` writes its install step inside the build."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
     project.configure(
@@ -287,7 +281,6 @@ def test_an_install_through_the_build_is_stored_with_its_build(
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_workflow_stores_its_steps(tmp_path: Path, cmake_binary: Path) -> None:
-    """`cmake --workflow` stores each step from its own hook."""
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
     # `cmake --workflow` takes no -D, so the configure preset sets the module's variables.
@@ -313,7 +306,7 @@ def test_a_workflow_stores_its_steps(tmp_path: Path, cmake_binary: Path) -> None
 def test_a_tree_configured_before_the_query_records_nothing_until_configured_again(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
-    """Its snippets name no content file, so there is no key; the warning says what to do."""
+    """Its snippets name no content file, so there is no key."""
     project = make_project("chain", tmp_path, cmake_binary)
     project.configure()
     store_dir = tmp_path / "store"
@@ -370,7 +363,6 @@ def test_a_build_tree_with_a_space_in_its_path_is_recorded(
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_compile_traces_are_stored_with_their_build(tmp_path: Path, cmake_binary: Path) -> None:
-    """With -ftime-trace and compileTrace, each compile's trace lies in its build's folder."""
     if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
     project = make_project("chain", tmp_path, cmake_binary)
@@ -385,7 +377,6 @@ def test_compile_traces_are_stored_with_their_build(tmp_path: Path, cmake_binary
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path) -> None:
-    """The configure of a project with tests holds ctest's listing for the tree."""
     project = make_project("with_tests", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
     project.configure(*recording_options(store_dir))
@@ -405,7 +396,6 @@ def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path)
 
 
 def test_a_sample_pass_is_stored_with_its_files_and_manifests(tmp_path: Path) -> None:
-    """Each index stores its operation; the key keeps one tree.json and one content file."""
     build_dir = fake_tree(tmp_path / "build")
     store = Store(tmp_path / "store")
     record_index(
@@ -462,7 +452,6 @@ def test_a_sample_pass_is_stored_with_its_files_and_manifests(tmp_path: Path) ->
 def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_gets_the_listing(
     tmp_path: Path,
 ) -> None:
-    """CMake 4.5 delivers an interrupted build with the next one; each keeps its own steps."""
     build_dir = fake_tree(tmp_path / "build")
     store = Store(tmp_path / "store")
     first = sample_steps("build", build_dir)
@@ -495,7 +484,7 @@ def test_of_two_builds_in_one_index_with_one_start_the_second_gets_the_listing(
 
 
 def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path: Path) -> None:
-    """The reply on disk is the one the last generate wrote; the older configure gets none."""
+    """The reply on disk is the one the last generate wrote."""
     build_dir = fake_tree(tmp_path / "build")
     store = Store(tmp_path / "store")
     newer = "content/cmake-2026-12-01T00-00-06-0000.json"
@@ -519,7 +508,6 @@ def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path
 
 
 def test_a_second_build_that_starts_in_the_same_millisecond_gets_a_suffix(tmp_path: Path) -> None:
-    """The name of the folder is taken, so the second gets ``-2``."""
     build_dir = fake_tree(tmp_path / "build")
     store = Store(tmp_path / "store")
     for _ in range(2):
@@ -535,7 +523,6 @@ def test_a_second_build_that_starts_in_the_same_millisecond_gets_a_suffix(tmp_pa
 
 
 def test_a_configure_that_is_stored_already_is_kept_and_the_second_warns(tmp_path: Path) -> None:
-    """One key has one configure; the first one stays."""
     build_dir = fake_tree(tmp_path / "build")
     store = Store(tmp_path / "store")
     spec = IndexSpec(hook="postGenerate", steps=sample_steps("configure", build_dir))
@@ -547,7 +534,6 @@ def test_a_configure_that_is_stored_already_is_kept_and_the_second_warns(tmp_pat
 
 
 def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) -> None:
-    """Trace files keep their data-relative paths; a missing or outside one only warns."""
     build_dir = fake_tree(tmp_path / "build")
     data = build_dir / ".cmake" / "instrumentation" / "v1" / "data"
     (data / "compile-trace").mkdir(parents=True)
@@ -592,7 +578,6 @@ def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) 
 
 
 def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
-    """Without the name of a CMake content file there is no configure key to store under."""
     build_dir = fake_tree(tmp_path / "build")
     odd = sample_steps("build", build_dir, content="content/odd.json")
     store = Store(tmp_path / "store")
@@ -637,7 +622,6 @@ def test_a_plain_build_run_without_steps_warns_that_they_may_be_lost(
 
 
 def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> None:
-    """A snippet without a start cannot be read; the rest of the index is stored."""
     build_dir = fake_tree(tmp_path / "build")
     head, *steps = sample_steps("build", build_dir)
     broken = replace(steps[0], extra={"timeStart": "soon"})
@@ -656,7 +640,6 @@ def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> Non
 def test_a_snippet_that_is_not_utf8_is_left_out_with_a_warning(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """It is one snippet that cannot be read, not a failed capture."""
     configure = {"role": "configure", "timeStart": START_MS, "duration": 1, "cmakeContent": CONTENT}
     index = _index(tmp_path / "build", ("configure-1.json", configure), ("odd-1.json", {}))
     (index.parent / "odd-1.json").write_bytes(b'{"role": "\xff"}')
@@ -693,7 +676,6 @@ def _index(build: Path, *snippets: tuple[str, Mapping[str, object]], minor: int 
 
 
 def test_a_newer_data_version_is_stored_unchanged(tmp_path: Path) -> None:
-    """A data version longpole does not know is copied anyway, byte for byte."""
     build = tmp_path / "build"
     index = _index(build, ("configure-1.json", {}), minor=3)
     written = (
@@ -713,7 +695,6 @@ def test_a_newer_data_version_is_stored_unchanged(tmp_path: Path) -> None:
 def test_a_ctest_that_fails_is_a_warning_and_leaves_no_listing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Without a usable ctest the configure is still stored; the manifest says what is missing."""
     build = tmp_path / "build"
     failing = shutil.which("false")
     assert failing is not None
@@ -751,7 +732,6 @@ def test_a_test_file_that_cannot_be_copied_costs_the_listing_only(tmp_path: Path
 def test_a_missing_snippet_stores_nothing_and_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The callback exits 1 and names the file; nothing is left in the store."""
     configure = {"role": "configure", "timeStart": START_MS, "duration": 1, "cmakeContent": CONTENT}
     index = _index(tmp_path / "build", ("configure-1.json", configure))
     document = json.loads(index.read_text())
@@ -780,7 +760,7 @@ def test_a_file_where_the_builds_go_fails_the_capture(
 def test_a_content_file_that_is_gone_is_a_warning(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """CMake deletes the content files of older configures; the build is stored without it."""
+    """CMake deletes the content files of older configures."""
     gone = "content/cmake-2026-11-30T00-00-00-0000.json"
     build = {"role": "cmakeBuild", "timeStart": START_MS, "duration": 1, "cmakeContent": gone}
     index = _index(tmp_path / "build", ("cmakeBuild-1.json", build))

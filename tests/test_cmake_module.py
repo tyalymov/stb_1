@@ -57,7 +57,6 @@ def test_capture_from_a_module_of_another_protocol_stores_nothing(
 
 @pytest.fixture
 def module_project(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
-    """The ``module`` test project with the module copied into it the way a user does."""
     project = make_project("module", tmp_path, cmake_binary)
     cmake_dir = project.source_dir / "cmake"
     cmake_dir.mkdir()
@@ -111,7 +110,6 @@ def _callback(project: CMakeProject) -> str:
 
 
 def _stub(directory: Path, body: str) -> Path:
-    """A program named longpole that runs the shell commands ``body``."""
     path = directory / "longpole"
     path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
@@ -123,7 +121,6 @@ def _stub(directory: Path, body: str) -> Path:
 def test_module_registers_the_query_and_the_build_is_recorded(
     module_project: CMakeProject, cmake_version: tuple[int, int, int]
 ) -> None:
-    """One include line records the configure and the build into the store, labels intact."""
     said = _configure(module_project, "-DLONGPOLE_LABELS=sha:1;ci:a b")
     assert "longpole: recording into" in said
 
@@ -153,7 +150,6 @@ def _disabled(
     executable: Path | None = LONGPOLE,
     path_first: Path | None = None,
 ) -> str:
-    """Configure with the module unable to record; assert nothing was registered."""
     said = _configure(project, *args, executable=executable, path_first=path_first)
     assert not (project.instrumentation_dir / "query" / "generated").exists(), NO_QUERY
     assert not (project.build_dir / ".cmake" / "api").exists(), NO_QUERY
@@ -163,12 +159,10 @@ def _disabled(
 @pytest.mark.cmake
 @pytest.mark.slow
 def test_module_does_nothing_when_switched_off(module_project: CMakeProject) -> None:
-    """`-DLONGPOLE=OFF` is a status line, not a warning."""
     assert "longpole: off" in _disabled(module_project, "-DLONGPOLE=OFF")
 
 
 def _without_longpole(project: CMakeProject, *args: str) -> str:
-    """Configure with find_program unable to see any longpole; assert nothing was registered."""
     ninja = require_tool("ninja")
     # These switches also hide the build tool from CMake, so it is named.
     return _disabled(
@@ -187,7 +181,6 @@ def _without_longpole(project: CMakeProject, *args: str) -> str:
 def test_module_warns_when_longpole_is_not_on_the_path(
     module_project: CMakeProject, required: bool
 ) -> None:
-    """With find_program failing every time, the module says what to set."""
     args = ["-DCMAKE_FIND_REQUIRED=ON"] if required else []
     assert "longpole not found" in _without_longpole(module_project, *args)
 
@@ -198,7 +191,7 @@ def test_module_warns_when_longpole_is_not_on_the_path(
 def test_module_refuses_an_executable_that_cannot_run(
     module_project: CMakeProject, tmp_path: Path, kind: str
 ) -> None:
-    """A path the user set is never replaced by the one on PATH, and is not registered."""
+    """A path the user set is never replaced by the one on PATH."""
     if kind == "missing":
         bad = tmp_path / "typo" / "longpole"
     elif kind == "directory":
@@ -216,10 +209,7 @@ def test_module_refuses_an_executable_that_cannot_run(
 def test_a_module_of_another_protocol_fails_at_each_hook(
     module_project: CMakeProject,
 ) -> None:
-    """The module registers the callback, and capture refuses it at each hook and stores nothing.
-
-    Configure and build still succeed: CMake prints what a failed callback said and goes on.
-    """
+    """Configure and build still succeed: CMake prints what a failed callback said and goes on."""
     module = module_project.source_dir / "cmake" / "longpole.cmake"
     text = module.read_text("utf-8")
     module.write_text(
@@ -277,7 +267,6 @@ def test_module_refuses_an_executable_with_a_semicolon(
 def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
     module_project: CMakeProject,
 ) -> None:
-    """`a;;b` is two labels, and `-x` is a value, not an option."""
     _configure(module_project, "-DLONGPOLE_LABELS=a;;-x;b")
     callback = _callback(module_project)
     # A command line: spaces split the arguments, so the callback is compared as written.
@@ -299,7 +288,6 @@ def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
 def test_module_resolves_the_store_against_the_build_directory(
     module_project: CMakeProject, args: list[str], relative: str
 ) -> None:
-    """A relative path or no value lands under the build directory, never in the cwd."""
     _configure(module_project, *args)
     wanted = module_project.build_dir / relative
     # A command line: the store is its last argument, since CMake appends the index after it.
@@ -324,7 +312,7 @@ def test_module_resolves_a_relative_executable_against_the_build_directory(
 def test_module_records_with_spaces_and_a_colon_in_the_executable_and_the_store(
     module_project: CMakeProject, tmp_path: Path
 ) -> None:
-    """Spaces are quoted by CMake and a colon stays, and the capture lands where it was told."""
+    """Spaces are quoted by CMake and a colon stays."""
     home = tmp_path / "a b"
     home.mkdir()
     wrapper = _stub(home, f'exec "{LONGPOLE}" "$@"')
@@ -337,7 +325,6 @@ def test_module_records_with_spaces_and_a_colon_in_the_executable_and_the_store(
 
 
 def _write_copy(source: Path) -> None:
-    """Copy the module into ``source``/cmake and include it, as a project does."""
     (source / "cmake").mkdir(exist_ok=True)
     shutil.copy(MODULE, source / "cmake" / "longpole.cmake")
     with (source / "CMakeLists.txt").open("a", encoding="utf-8") as lists:
@@ -349,7 +336,6 @@ def _write_copy(source: Path) -> None:
 def test_a_module_included_twice_at_the_top_level_registers_once(
     module_project: CMakeProject,
 ) -> None:
-    """The project's include line and ``CMAKE_PROJECT_TOP_LEVEL_INCLUDES`` together."""
     said = _configure(module_project, f"-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={MODULE}")
     assert said.count("longpole: recording into") == 1
     assert _callback(module_project)
@@ -362,7 +348,6 @@ def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
     module_project: CMakeProject,
     dep_lists: str,
 ) -> None:
-    """Only the top-level directory records; a dependency's copy leaves no trace."""
     source = module_project.source_dir
     (source / "CMakeLists.txt").write_text(
         "cmake_minimum_required(VERSION 3.20)\nproject(consumer NONE)\nadd_subdirectory(dep)\n",

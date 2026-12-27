@@ -20,7 +20,6 @@ ROOTS = PathRoots.of(build_dir="/w/build", source_dir="/w/src")
 
 
 def _listing() -> Json:
-    """Two tests: one that runs a built program, one with no command and a relative directory."""
     return {
         "kind": "ctestInfo",
         "backtraceGraph": {
@@ -67,7 +66,6 @@ def test_a_test_has_its_command_program_directory_and_definition() -> None:
 
 
 def test_a_test_without_a_command_has_no_argv_and_a_relative_directory_is_under_the_build() -> None:
-    """Missing pieces are None, not guesses."""
     _, bare = ctest.tests_from_listing(_listing(), ROOTS, build_dir="/w/build")
     assert bare.argv is None
     assert bare.program is None
@@ -76,7 +74,6 @@ def test_a_test_without_a_command_has_no_argv_and_a_relative_directory_is_under_
 
 
 def test_a_listing_with_no_tests_is_empty() -> None:
-    """A project that never called enable_testing lists nothing."""
     assert ctest.tests_from_listing({"tests": []}, ROOTS, build_dir="/w/build") == ()
 
 
