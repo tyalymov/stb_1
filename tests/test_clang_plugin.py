@@ -156,6 +156,12 @@ def test_two_spellings_of_one_header_are_one_read_with_the_times_added(
     assert f"build:1 included {path} (-ftime-trace)" in normalize(read.reason)
 
 
+def test_a_header_that_includes_itself_by_another_spelling_is_counted_once(tmp_path: Path) -> None:
+    text = trace(*pair("../s/include/x.h", 20, 60), *pair("/s/include/x.h", 0, 100))
+    read = traced(tmp_path, {1: text}).discovered()[("file:source:include/x.h", A_CPP)]
+    assert read.ext == {"us": 100, "self_us": 100, "count": 2}
+
+
 def test_a_relative_header_without_a_compile_directory_is_skipped(tmp_path: Path) -> None:
     """With no build root in the run, a relative path has nothing to be joined to."""
     file = tmp_path / "trace.json"

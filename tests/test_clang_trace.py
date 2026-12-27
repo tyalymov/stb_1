@@ -44,11 +44,13 @@ def test_nested_order_of_begin_and_end_events_matches_through_the_stack() -> Non
 
 
 def test_pairs_of_different_threads_do_not_mix() -> None:
-    """Two threads that use the same ``id`` are two tracks."""
-    first, second = pair("a.h", 0, 10, tid=1), pair("b.h", 5, 25, tid=2)
-    events = [first[0], second[0], first[1], second[1]]
-    by_path = {i.path: i.us for i in summarize(doc(*events)).includes}
-    assert by_path == {"a.h": 10, "b.h": 20}
+    """Two threads that use the same ``id`` are two tracks, and neither nests in the other."""
+    first, second = pair("a.h", 0, 100, tid=1), pair("b.h", 10, 30, tid=2)
+    events = [first[0], second[0], first[1], second[1], *pair("a.h", 40, 60, tid=2)]
+    assert summarize(doc(*events)).includes == (
+        Include(path="a.h", us=120, self_us=120, count=2),
+        Include(path="b.h", us=20, self_us=20, count=1),
+    )
 
 
 def test_x_events_are_read_as_the_older_form() -> None:

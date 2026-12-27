@@ -81,7 +81,7 @@ rule, cause `data`:
 
 The plugin roots a header as the compiler spelled it, and does not
 resolve paths, to keep the file system out of it. Spellings that differ only
-by `..` or by being relative are one node, with their times added up. A
+by `..` or by being relative are one node and, for the times, one header. A
 header reached through a symlink, or spelled in a different case on macOS, is
 a node apart from the output of the command that wrote it. Then the file rule
 does not find that writer, and the compile waits by the target rule only.

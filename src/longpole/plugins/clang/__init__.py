@@ -79,8 +79,8 @@ The rules behind it:
   paths, to keep the file system out of it. A header reached through a symlink,
   or spelled in a different case on macOS, is a node apart from the output of
   the command that wrote it, so the file rule does not find that writer.
-  Spellings that differ only by ``..`` or by being relative are one node, with
-  their times added up.
+  Spellings that differ only by ``..`` or by being relative are one node and,
+  for the times, one header.
 * All times are integer microseconds, as in the trace; a header that costs
   under a millisecond is the common case.
 * ``us`` of a header is inclusive: it holds the time of the headers it
@@ -97,6 +97,7 @@ The rules behind it:
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from functools import cache
@@ -237,26 +238,34 @@ def _read_trace(
     """Read and sum up the trace of a compile command; ``None`` if it cannot be used.
 
     Besides the summary, give the times of each header the compile read, its
-    source left out, with every spelling of one header added up.
+    source left out.
     """
+    places: dict[str, RootedPath] = {}
+
+    # Before the times are summed: a header may include itself under another spelling.
+    def normalize(path: str) -> str:
+        try:
+            place = rooted(path, command.working_dir)
+        except ValueError:  # a relative path, and the compile has no directory to join it to
+            return os.path.normpath(path)
+        key = f"{place.root}:{place.path}"
+        places[key] = place
+        return key
+
     try:
         document = json.loads(command.trace.read_text(encoding="utf-8"))
-        summary = summarize(document)
+        summary = summarize(document, normalize)
     except (OSError, ValueError, OverflowError, RecursionError) as exc:
         # a pruned file, bad JSON, another format, a number or nesting no one can read
         warnings.append(f"trace of {command.key} skipped: {exc}")
         return None
     headers: dict[RootedPath, _Times] = {}
     for include in summary.includes:
-        try:
-            place = rooted(include.path, command.working_dir)
-        except ValueError:  # a relative path, and the compile has no directory to join it to
+        place = places.get(include.path)
+        if place is None:
             warnings.append(f"{command.key}: header {include.path} skipped, no base directory")
-            continue
-        if place == action.source:  # the core already has the compile reading its source
-            continue
-        us, self_us, count = headers.get(place, (0, 0, 0))
-        headers[place] = (us + include.us, self_us + include.self_us, count + include.count)
+        elif place != action.source:  # the core already has the compile reading its source
+            headers[place] = (include.us, include.self_us, include.count)
     return summary, headers
 
 

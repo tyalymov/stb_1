@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypeGuard
 
@@ -40,7 +41,7 @@ class Phase:
 class Include:
     """One header, summed over every time the translation unit entered it."""
 
-    # As the compiler spelled it, normalized with ``os.path.normpath``.
+    # What ``normalize`` made of the compiler's spelling.
     path: str
     # Inclusive: the header and everything it includes. A header that includes itself
     # is counted once for the outermost entry.
@@ -77,9 +78,11 @@ class _Interval:
     path: str
     start: int
     end: int
+    # ``pid`` and ``tid``: an interval nests only in one of the same thread.
+    thread: tuple[object, object]
 
 
-def summarize(doc: object) -> TraceSummary:
+def summarize(doc: object, normalize: Callable[[str], str] = os.path.normpath) -> TraceSummary:
     """Skip events of an unexpected shape, and drop a ``b`` event that never gets its ``e``."""
     if not isinstance(doc, dict) or not isinstance(events := doc.get("traceEvents"), list):  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
         raise ValueError("not a -ftime-trace document: no traceEvents list")
@@ -105,7 +108,7 @@ def summarize(doc: object) -> TraceSummary:
         backend_us=_us(totals, "Backend"),
         headers_us=_us(totals, "Source"),
         phases=_phases(totals),
-        includes=_includes(intervals),
+        includes=_includes(intervals, normalize),
     )
 
 
@@ -158,23 +161,26 @@ def _read_source(
     ts = fields.get("ts")
     if not _finite(ts):
         return
+    thread = (fields.get("pid"), fields.get("tid"))
     if phase == "X":
         dur, detail = fields.get("dur"), _detail(fields)
         if _finite(dur) and _finite(ts + dur) and detail is not None and not detail.startswith("<"):
-            intervals.append(_Interval(path=detail, start=int(ts), end=int(ts + dur)))
+            intervals.append(
+                _Interval(path=detail, start=int(ts), end=int(ts + dur), thread=thread)
+            )
         return
     # Async events are matched per track; pairs from one thread may nest or follow each other.
-    key = (fields.get("pid"), fields.get("tid"), fields.get("cat"), fields.get("id"))
+    key = (*thread, fields.get("cat"), fields.get("id"))
     if phase == "b":
         # A ``<...>`` detail is still pushed, so that its ``e`` does not pop a real header.
         open_pairs.setdefault(key, []).append((_detail(fields) or "<unknown>", int(ts)))
     elif phase == "e" and (stack := open_pairs.get(key)):
         path, start = stack.pop()
         if not path.startswith("<"):
-            intervals.append(_Interval(path=path, start=start, end=int(ts)))
+            intervals.append(_Interval(path=path, start=start, end=int(ts), thread=thread))
 
 
-def _includes(intervals: list[_Interval]) -> tuple[Include, ...]:
+def _includes(intervals: list[_Interval], normalize: Callable[[str], str]) -> tuple[Include, ...]:
     """Sum the intervals per header; self time is the length minus the direct children.
 
     Inclusive time is added only for an interval that has no open ancestor with
@@ -188,11 +194,12 @@ def _includes(intervals: list[_Interval]) -> tuple[Include, ...]:
         key=lambda index: (intervals[index].start, -intervals[index].end, -index),
     )
     ordered = [intervals[index] for index in order]
-    paths = [os.path.normpath(interval.path) for interval in ordered]
+    paths = [normalize(interval.path) for interval in ordered]
     child_us = [0] * len(ordered)
     nested = [False] * len(ordered)  # an open ancestor has the same path
-    parents: list[int] = []
+    open_by_thread: dict[tuple[object, object], list[int]] = {}
     for index, interval in enumerate(ordered):
+        parents = open_by_thread.setdefault(interval.thread, [])
         while parents and ordered[parents[-1]].end <= interval.start:
             parents.pop()
         if parents and interval.end <= ordered[parents[-1]].end:
