@@ -262,14 +262,12 @@ INSERT INTO edge_types (name, description) VALUES
     ('writes', 'From an action to a file: the action produced the file.'),
     ('reads', 'From a file to an action: the action consumed the file. The read kind says how.'),
     ('artifact_of', 'From a file to a target: the file is an artifact of the target.'),
-    ('defined_in', 'From an action or a target to a file: the CMakeLists.txt that holds the add_test call of a test, or that defines the target.'),
+    ('defined_in', 'From a test action to a file: the CMakeLists.txt that holds its add_test call.'),
     ('waited_for', 'From an action to an action: the source could not start before the target ended. Only the schedule of the core makes it, and the wait cause says why. A longest path over these edges is a lower bound of the build time.');
 
 INSERT INTO read_kinds (name, description) VALUES
     ('explicit', 'An input the build declares, such as the source of a compile, the objects of a link or the program of a test.'),
-    ('discovered', 'An input the tool found as it ran, such as a header of a compile.'),
-    ('order_only', 'A file the build only orders before the action.'),
-    ('tool', 'A program the action ran to do its work, such as a code generator.');
+    ('discovered', 'An input the tool found as it ran, such as a header of a compile.');
 
 INSERT INTO wait_causes (name, description) VALUES
     ('data', 'The waiter read a file the other action wrote.'),
@@ -325,7 +323,6 @@ INSERT INTO edge_ends (edge_type, source_type, target_type) VALUES
     ('reads', 'file', 'action'),
     ('artifact_of', 'file', 'target'),
     ('defined_in', 'action', 'file'),
-    ('defined_in', 'target', 'file'),
     ('waited_for', 'action', 'action');
 
 -- The facts of the build. They hold what CMake recorded and nothing derived from it. The

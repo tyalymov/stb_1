@@ -30,7 +30,7 @@ LOOKUPS = {
     "outcomes": ["executed", "failed"],
     "node_types": ["action", "file", "target"],
     "edge_types": ["belongs_to", "writes", "reads", "artifact_of", "defined_in", "waited_for"],
-    "read_kinds": ["explicit", "discovered", "order_only", "tool"],
+    "read_kinds": ["explicit", "discovered"],
     "wait_causes": ["data", "order", "session"],
     "origins": ["measured", "matched", "modeled"],
     "roots": ["source", "build", "external"],
@@ -96,7 +96,6 @@ def test_the_lookups_hold_the_vocabulary_of_the_model(conn: database.Connection)
 
 
 def test_the_allowed_edge_ends_are_those_of_the_model(conn: database.Connection) -> None:
-    """``defined_in`` is the one edge type with two kinds of source."""
     rows = conn.execute(
         "SELECT edge_type, source_type, target_type FROM edge_ends ORDER BY id"
     ).fetchall()
@@ -106,7 +105,6 @@ def test_the_allowed_edge_ends_are_those_of_the_model(conn: database.Connection)
         ("reads", "file", "action"),
         ("artifact_of", "file", "target"),
         ("defined_in", "action", "file"),
-        ("defined_in", "target", "file"),
         ("waited_for", "action", "action"),
     ]
     with pytest.raises(database.IntegrityError, match="UNIQUE constraint failed: edge_ends"):
@@ -465,10 +463,8 @@ def test_a_graph_walks_from_a_file_to_its_readers_and_their_waits(
 
 
 def test_an_edge_between_the_right_node_types_is_taken(graph: database.Connection) -> None:
-    """``defined_in`` joins both an action and a target to a file."""
-    graph.execute(edge("defined_in", 4, 2))
     graph.execute(edge("defined_in", 1, 2))
-    assert graph.execute("SELECT count(*) FROM edges").fetchone() == (7,)
+    assert graph.execute("SELECT count(*) FROM edges").fetchone() == (6,)
 
 
 def test_a_number_is_taken_in_any_spelling(graph: database.Connection) -> None:

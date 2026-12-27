@@ -217,7 +217,7 @@ value of one enumeration. These are the values of schema version 1:
 | `outcomes` | executed, failed | `actions.outcome` |
 | `node_types` | action, file, target | `nodes.type`, `edge_ends` |
 | `edge_types` | belongs_to, writes, reads, artifact_of, defined_in, waited_for | `edges.type`, `edge_ends` |
-| `read_kinds` | explicit, discovered, order_only, tool | `edge_reads.kind` |
+| `read_kinds` | explicit, discovered | `edge_reads.kind` |
 | `wait_causes` | data, order, session | `edge_waits.cause` |
 | `origins` | measured, matched, modeled | `edges.origin` |
 | `roots` | source, build, external | `paths.root`, `root_spellings.root` |
@@ -241,7 +241,6 @@ does not know. The report keeps it: the writer adds the value to `roles` or
 | `reads` | file | action |
 | `artifact_of` | file | target |
 | `defined_in` | action | file |
-| `defined_in` | target | file |
 | `waited_for` | action | action |
 
 [graph.md](graph.md) says what each node and edge means and which step of

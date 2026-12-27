@@ -205,7 +205,7 @@ There is at most one edge of a type between two nodes.
 | `writes` | action to file | The action produced the file. |
 | `reads` | file to action | The action consumed the file. |
 | `artifact_of` | file to target | The file is an artifact of the target. |
-| `defined_in` | action or target to file | The `CMakeLists.txt` that holds the `add_test` of a test, or that defines the target. The core makes it for tests; for a target, nothing makes it yet. |
+| `defined_in` | test action to file | The `CMakeLists.txt` that holds its `add_test` call. |
 | `waited_for` | action to action | The waiter, at the source, could not start before the action it waited for ended. Only the schedule makes it. |
 
 The schema refuses an edge whose ends have other types than the table
@@ -219,9 +219,6 @@ the file:
 - `discovered`: an input the tool found as it ran, such as a header. The
   `clang` plugin sets it for the headers in the trace of a compile
   ([plugins/clang.md](plugins/clang.md)).
-- `order_only`: a file the build only orders before the action.
-- `tool`: a program the action ran to do its work, such as a code
-  generator.
 
 A `waited_for` edge has a cause in `edge_waits` that says why the waiter
 waited ([Waits](#waits)):
