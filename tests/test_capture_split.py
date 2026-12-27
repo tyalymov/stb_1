@@ -269,12 +269,13 @@ def test_one_index_holds_operations_of_two_configures() -> None:
 
 def test_operations_that_start_together_are_ordered_by_kind() -> None:
     snippets = [
+        _snippet("cmakeInstall", "cmakeInstall", 1000, 10),
         _snippet("ctest", "ctest", 1000, 10),
         _snippet("cmakeBuild", "cmakeBuild", 1000, 10),
     ]
     forward, _ = split(snippets)
     backward, _ = split(list(reversed(snippets)))
-    assert [op.kind for op in forward] == ["build", "test"]
+    assert [op.kind for op in forward] == ["build", "test", "install"]
     assert forward == backward
 
 
