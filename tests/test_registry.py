@@ -97,6 +97,15 @@ def test_a_plugin_for_another_api_version_is_refused(
         _ids("acme.probe")
 
 
+def test_a_plugin_without_a_string_version_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = plugin_source("acme.probe").replace('    version = "1.0"\n', "")
+    _install(tmp_path, monkeypatch, "acme.probe", source)
+    with pytest.raises(PluginError, match=r"plugin acme\.probe has no string version"):
+        _ids("acme.probe")
+
+
 def test_a_plugin_that_cannot_be_imported_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

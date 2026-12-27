@@ -37,6 +37,8 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
     plugin_id = getattr(loaded, "id", None)
     if plugin_id != name:
         raise PluginError(f"plugin entry point {name} holds a plugin whose id is {plugin_id!r}")
+    if not isinstance(getattr(loaded, "version", None), str):
+        raise PluginError(f"plugin {name} has no string version")
     return loaded
 
 

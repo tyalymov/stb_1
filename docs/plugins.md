@@ -206,6 +206,7 @@ These errors stop the whole command before any plugin runs:
 - an id that is not an installed plugin;
 - a plugin that cannot be imported;
 - a wrong `api_version`;
+- a missing `version`, or one that is not a string;
 - an `id` that is not the entry point name.
 
 ## A complete example
