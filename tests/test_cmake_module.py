@@ -375,18 +375,11 @@ def _write_copy(source: Path) -> None:
 
 @pytest.mark.cmake
 @pytest.mark.slow
-def test_a_second_copy_of_the_module_in_a_subdirectory_registers_nothing_more(
+def test_a_module_included_twice_at_the_top_level_registers_once(
     module_project: CMakeProject,
 ) -> None:
-    """A copy in a subdirectory of the top-level project returns at once."""
-    sub = module_project.source_dir / "sub"
-    sub.mkdir()
-    (sub / "CMakeLists.txt").write_text("", encoding="utf-8")
-    _write_copy(sub)
-    with (module_project.source_dir / "CMakeLists.txt").open("a", encoding="utf-8") as lists:
-        lists.write("add_subdirectory(sub)\n")
-
-    said = _configure(module_project)
+    """The project's include line and ``CMAKE_PROJECT_TOP_LEVEL_INCLUDES`` together."""
+    said = _configure(module_project, f"-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={MODULE}")
     assert said.count("longpole: recording into") == 1
     assert _callback(module_project)
 
