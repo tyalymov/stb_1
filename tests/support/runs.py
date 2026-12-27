@@ -106,13 +106,6 @@ def target(
     )
 
 
-def links(dependent: str, dependency: str) -> TargetEdge:
-    """A ``links`` edge between two File API ids."""
-    return TargetEdge(
-        kind="links", target=dependent, dependency=dependency, fragment=None, backtrace=()
-    )
-
-
 def target_edge(
     kind: EdgeKind,
     dependent: str,
@@ -121,7 +114,7 @@ def target_edge(
     line: int | None = None,
     command: str | None = None,
 ) -> TargetEdge:
-    """A target edge of any kind; ``line`` gives it a backtrace frame in ``CMakeLists.txt``."""
+    """``line`` gives the edge a backtrace frame in ``CMakeLists.txt``."""
     frames = (
         ()
         if line is None

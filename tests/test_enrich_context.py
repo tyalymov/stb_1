@@ -15,7 +15,7 @@ from longpole.paths import PathRoots, RootedPath
 from longpole.pipeline import add_plugin_row
 from longpole.plugins.api import EnrichContext, Reason
 from tests.support.database import built, rows
-from tests.support.runs import command, links, listed_test, run_of, target
+from tests.support.runs import command, listed_test, run_of, target, target_edge
 from tests.support.text import normalize
 
 COMPILE = "compile:a::@1:source:a.c"
@@ -40,7 +40,7 @@ def conn(tmp_path: Path) -> Generator[Connection]:
             target("a::@1", "a", artifacts=("liba.a",), generated=("gen.c",)),
             target("b::@1", "b"),
         ],
-        edges=[links("a::@1", "b::@1")],
+        edges=[target_edge("links", "a::@1", "b::@1")],
         tests=[
             listed_test("t"),
             replace(listed_test("t"), config="Debug"),
@@ -186,10 +186,10 @@ def test_add_edge_writes_a_reads_edge_with_its_kind_facts_and_author(conn: Conne
 def test_every_kind_of_fact_pointer_leads_to_its_row(conn: Connection) -> None:
     """One pointer of each kind, kept in the order given."""
     ctx = _context(conn)
-    (target_edge,) = rows(conn, "SELECT id FROM target_edges")
+    (target_edge_row,) = rows(conn, "SELECT id FROM target_edges")
     facts = (
         "test:u",
-        f"target_edge:{target_edge[0]}",
+        f"target_edge:{target_edge_row[0]}",
         "target:b::@1",
         "command:build:0",
     )

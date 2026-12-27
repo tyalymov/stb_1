@@ -10,7 +10,7 @@ from pathlib import Path
 from longpole import core
 from longpole.database import Connection
 from tests.support.database import built, edge_facts, report_db, rows
-from tests.support.runs import command, links, listed_test, run_of, sample_run, target
+from tests.support.runs import command, listed_test, run_of, sample_run, target, target_edge
 from tests.support.text import normalize
 
 LIB = target("a::@1", "a", artifacts=("liba.a",))
@@ -193,7 +193,7 @@ def test_a_link_between_targets_is_no_edge(tmp_path: Path) -> None:
     run = run_of(
         command("build:1", "link", target="a"),
         targets=[LIB, target("b::@1", "b")],
-        edges=[links("a::@1", "b::@1")],
+        edges=[target_edge("links", "a::@1", "b::@1")],
     )
     with built(tmp_path, run) as conn:
         assert rows(conn, "SELECT type FROM edges ORDER BY type") == [
