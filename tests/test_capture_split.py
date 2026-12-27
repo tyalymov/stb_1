@@ -176,13 +176,15 @@ def test_a_step_joins_only_a_build_of_its_own_configure() -> None:
             _snippet("cmakeBuild-new", "cmakeBuild", 1500, 1000, content=NEW),
             _snippet("compile-old", "compile", 1600, 10),
             _snippet("compile-new", "compile", 1700, 10, content=NEW),
+            _snippet("compile-unkeyed", "compile", 1800, 10, content=None),
         ]
     )
     assert _shape(operations) == [
         ("build", 1000, ["build-old", "compile-old"]),
         ("build", 1500, ["cmakeBuild-new", "compile-new"]),
     ]
-    assert warnings == ()
+    (warning,) = warnings
+    assert normalize(warning).endswith("holds them: 1 compile")
 
 
 def test_a_plain_build_takes_the_step_that_was_running_when_it_started() -> None:

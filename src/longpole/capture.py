@@ -140,7 +140,7 @@ def _holder(member: Snippet, heads: Sequence[Snippet]) -> int | None:
     holders: list[int] = []
     late: list[int] = []
     for position, head in enumerate(heads):
-        same_configure = member.content in (None, head.content)
+        same_configure = member.role == "test" or member.content == head.content
         if head.role not in _MEMBER_HEADS[member.role] or not same_configure:
             continue
         if head.start_ms <= member.start_ms <= head.start_ms + head.duration_ms:
