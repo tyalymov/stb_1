@@ -218,9 +218,7 @@ These are the rules for plugins in this repository.
   When a core step changes what it adds, change its rows in the tables of
   `docs/graph.md` too.
 - No plugin runs by default. `clang` ships with longpole and runs only
-  when `--plugin` selects it. The ids `core` and `core.*` are reserved for
-  longpole itself; the registry ignores an installed package that claims
-  one.
+  when `--plugin` selects it.
 - A plugin in this repository, like `clang`, is a package
   under `src/longpole/plugins/`. It is registered in the entry points of
   `pyproject.toml` and chosen by `--plugin`.

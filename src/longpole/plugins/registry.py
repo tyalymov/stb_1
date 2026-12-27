@@ -22,8 +22,6 @@ ID_PATTERN = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")
 def available() -> dict[str, tuple[EntryPoint, ...]]:
     """Entry points of every installed plugin, by plugin id, nothing imported.
 
-    The ids ``core`` and ``core.*`` are reserved for longpole: a package that
-    claims one is ignored, like a name that is not a valid id, with a warning.
     Several packages may claim one id; :func:`load` refuses it, so it hurts
     only a run that selects that id.
     """
@@ -32,10 +30,6 @@ def available() -> dict[str, tuple[EntryPoint, ...]]:
         if not ID_PATTERN.fullmatch(ep.name):
             log.warning(
                 "plugin entry point %r (%s) ignored: not a valid plugin id", ep.name, ep.value
-            )
-        elif ep.name == "core" or ep.name.startswith("core."):
-            log.warning(
-                "plugin entry point %r (%s) ignored: core.* ids are reserved", ep.name, ep.value
             )
         else:
             found.setdefault(ep.name, []).append(ep)

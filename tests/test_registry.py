@@ -51,7 +51,7 @@ def test_a_selected_plugin_loads_in_id_order(
     assert _ids("acme.probe", "acme.first", "acme.probe") == ["acme.first", "acme.probe"]
 
 
-@pytest.mark.parametrize("plugin_id", ["acme.later", "core.schedule", "core", "cla*"])
+@pytest.mark.parametrize("plugin_id", ["acme.later", "cla*"])
 def test_an_id_that_is_not_an_installed_plugin_is_a_usage_error(plugin_id: str) -> None:
     """The message names the id and lists what is installed; nothing is guessed or globbed."""
     with pytest.raises(UsageError, match=rf"--plugin {re.escape(plugin_id)}: .*installed: clang"):
@@ -67,19 +67,15 @@ def test_an_id_that_differs_from_the_entry_point_name_is_refused(
         _ids("acme.one")
 
 
-def test_core_names_and_invalid_names_are_ignored_with_a_warning(
+def test_an_invalid_entry_point_name_is_ignored_with_a_warning(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A package cannot take a core.* id and pass for a part of longpole."""
-    _install(tmp_path, monkeypatch, "core.evil")
     _install(tmp_path, monkeypatch, "Not-Valid")
     with caplog.at_level(logging.WARNING):
         known = registry.available()
     assert "clang" in known
-    assert "core.evil" not in known
     assert "Not-Valid" not in known
     logged = [normalize(message) for message in caplog.messages]
-    assert any("'core.evil'" in line and "core.* ids are reserved" in line for line in logged)
     assert any("'Not-Valid'" in line and "not a valid plugin id" in line for line in logged)
 
 

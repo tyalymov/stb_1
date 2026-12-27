@@ -50,8 +50,6 @@ Rules:
 
 - The module must hold an object, such as `PLUGIN = Slow()`, not a class.
 - The `id` of the object must be equal to the entry point name.
-- The ids `core` and `core.*` are reserved. An entry point with such a name
-  is ignored, with a warning.
 - An entry point whose name is not a valid id is ignored, with a warning.
 - If two packages claim one id, longpole refuses to load it. This matters
   only when `--plugin` selects that id.
