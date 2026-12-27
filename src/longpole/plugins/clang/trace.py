@@ -88,7 +88,7 @@ def summarize(doc: object, normalize: Callable[[str], str] = os.path.normpath) -
         raise ValueError("not a -ftime-trace document: no traceEvents list")
     totals: dict[str, Phase] = {}
     intervals: list[_Interval] = []
-    open_pairs: dict[tuple[object, object, object, object], list[tuple[str, int]]] = {}
+    open_pairs: dict[tuple[object, object, object, object], list[tuple[str, int | None]]] = {}
     for event in events:  # pyright: ignore[reportUnknownVariableType]
         if not isinstance(event, dict):
             continue
@@ -148,14 +148,20 @@ def _total(name: str, fields: dict[str, object]) -> Phase | None:
 def _detail(fields: dict[str, object]) -> str | None:
     args = fields.get("args")
     detail = args.get("detail") if isinstance(args, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-    return detail if isinstance(detail, str) else None
+    if not isinstance(detail, str):
+        return None
+    try:
+        detail.encode()  # SQLite cannot store an unpaired surrogate, which JSON can escape
+    except UnicodeEncodeError:
+        return None
+    return detail
 
 
 def _read_source(
     fields: dict[str, object],
     phase: object,
     intervals: list[_Interval],
-    open_pairs: dict[tuple[object, object, object, object], list[tuple[str, int]]],
+    open_pairs: dict[tuple[object, object, object, object], list[tuple[str, int | None]]],
 ) -> None:
     """Add the interval of one ``Source`` event, or finish an open ``b``/``e`` pair."""
     ts = fields.get("ts")
@@ -163,30 +169,34 @@ def _read_source(
     # Async events are matched per track; pairs from one thread may nest or follow each other.
     key = (*thread, fields.get("cat"), fields.get("id"))
     # A list or an object cannot be part of a dictionary key.
-    if not _finite(ts) or any(isinstance(part, list | dict) for part in key):
+    if any(isinstance(part, list | dict) for part in key):
         return
+    time = int(ts) if _finite(ts) else None
     if phase == "X":
         dur, detail = fields.get("dur"), _detail(fields)
-        if _finite(dur) and dur >= 0 and detail is not None and not detail.startswith("<"):
-            start = int(ts)
-            intervals.append(
-                _Interval(path=detail, start=start, end=start + int(dur), thread=thread)
-            )
+        if (
+            time is not None
+            and _finite(dur)
+            and dur >= 0
+            and detail is not None
+            and not detail.startswith("<")
+        ):
+            intervals.append(_Interval(path=detail, start=time, end=time + int(dur), thread=thread))
         return
     if phase == "b":
-        # A ``<...>`` detail is still pushed, so that its ``e`` does not pop a real header.
-        open_pairs.setdefault(key, []).append((_detail(fields) or "<unknown>", int(ts)))
+        # Pushed even with no usable detail or time, so that its ``e`` does not pop another header.
+        open_pairs.setdefault(key, []).append((_detail(fields) or "<unknown>", time))
     elif phase == "e" and (stack := open_pairs.get(key)):
         path, start = stack.pop()
-        if not path.startswith("<") and int(ts) >= start:
-            intervals.append(_Interval(path=path, start=start, end=int(ts), thread=thread))
+        if not path.startswith("<") and start is not None and time is not None and time >= start:
+            intervals.append(_Interval(path=path, start=start, end=time, thread=thread))
 
 
 def _includes(intervals: list[_Interval], normalize: Callable[[str], str]) -> tuple[Include, ...]:
     """Sum the intervals per header; self time is the length minus the direct children.
 
-    Inclusive time is added only for an interval that has no open ancestor with
-    the same path, so a header that includes itself is not counted per nesting.
+    Inclusive time is added only for an interval that no interval with the same path
+    contains, so a header that includes itself is not counted per nesting.
     """
     # Parents come before the children they contain. The longer interval comes first on a tie;
     # for equal intervals the later one in the input comes first, because Clang writes the
@@ -198,16 +208,19 @@ def _includes(intervals: list[_Interval], normalize: Callable[[str], str]) -> tu
     ordered = [intervals[index] for index in order]
     paths = [normalize(interval.path) for interval in ordered]
     child_us = [0] * len(ordered)
-    nested = [False] * len(ordered)  # an open ancestor has the same path
+    nested = [False] * len(ordered)  # a containing interval has the same path
     open_by_thread: dict[tuple[object, object], list[int]] = {}
     for index, interval in enumerate(ordered):
-        parents = open_by_thread.setdefault(interval.thread, [])
-        while parents and ordered[parents[-1]].end <= interval.start:
-            parents.pop()
-        if parents and interval.end <= ordered[parents[-1]].end:
+        still_open = [
+            other
+            for other in open_by_thread.get(interval.thread, [])
+            if ordered[other].end > interval.start
+        ]
+        parents = [other for other in still_open if interval.end <= ordered[other].end]
+        if parents:
             child_us[parents[-1]] += interval.end - interval.start
         nested[index] = any(paths[parent] == paths[index] for parent in parents)
-        parents.append(index)
+        open_by_thread[interval.thread] = [*still_open, index]
     sums: dict[str, tuple[int, int, int]] = {}
     for index, interval in enumerate(ordered):
         length = interval.end - interval.start

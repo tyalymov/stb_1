@@ -70,6 +70,28 @@ def test_x_events_are_read_as_the_older_form() -> None:
     )
 
 
+def test_partly_overlapping_intervals_do_not_contain_each_other() -> None:
+    events = [
+        complete("a.h", 0, 50),
+        complete("b.h", 30, 50),
+        complete("a.h", 60, 10),
+        complete("b.h", 75, 20),
+    ]
+    assert summarize(doc(*events)).includes == (
+        Include(path="b.h", us=70, self_us=60, count=2),
+        Include(path="a.h", us=60, self_us=60, count=2),
+    )
+
+
+@pytest.mark.parametrize(("start", "end"), [(True, 30), (10, True)])
+def test_a_pair_with_a_bad_timestamp_leaves_the_outer_pair_whole(start: Any, end: Any) -> None:
+    outer, inner = pair("outer.h", 0, 100), pair("inner.h", start, end)
+    events = [outer[0], *inner, outer[1]]
+    assert summarize(doc(*events)).includes == (
+        Include(path="outer.h", us=100, self_us=100, count=1),
+    )
+
+
 def test_details_in_angle_brackets_are_not_headers() -> None:
     """``<command line>`` and ``<built-in>`` have no file; skipping them leaves the others alone."""
     events = [

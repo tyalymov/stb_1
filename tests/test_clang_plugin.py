@@ -278,6 +278,21 @@ def test_a_list_or_object_in_the_track_of_an_event_skips_only_that_event(tmp_pat
     }
 
 
+def test_a_header_name_with_an_unpaired_surrogate_skips_only_that_header(tmp_path: Path) -> None:
+    outer, bad = pair(LIGHT, 0, 100), pair("/s/include/\ud800.hpp", 10, 30)
+    text = trace(outer[0], *bad, outer[1])
+    report = traced(tmp_path, {1: text, 2: two_traces()[2]})
+    assert (report.clang_status, report.clang_warnings) == ("ok", ())
+    reads = report.discovered()
+    assert set(reads) == {
+        ("file:source:include/light.hpp", A_CPP),
+        ("file:source:include/heavy.hpp", B_CPP),
+    }
+    assert reads["file:source:include/light.hpp", A_CPP].ext == {
+        "us": 100, "self_us": 100, "count": 1,
+    }  # fmt: skip
+
+
 def test_header_keys_do_not_depend_on_a_symlink_that_is_gone(tmp_path: Path) -> None:
     """The source dir was configured as ``link``, which is resolved to ``real`` in the run.
 
