@@ -8,7 +8,7 @@ keeps them for the stage that matches a test to the artifact it runs.
 
 from __future__ import annotations
 
-from longpole.cmake.fileapi import backtrace
+from longpole.cmake.fileapi import BacktraceGraph, read_graph, walk
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots
 from longpole.run import TestDefinition
@@ -27,13 +27,13 @@ def tests_from_listing(
     """
     listing = Fields(doc)
     trace = listing.optional_object("backtraceGraph")
-    return tuple(
-        _test(item, Fields(trace) if trace is not None else None, roots, build_dir)
-        for item in listing.objects("tests")
-    )
+    graph = read_graph(Fields(trace)) if trace is not None else None
+    return tuple(_test(item, graph, roots, build_dir) for item in listing.objects("tests"))
 
 
-def _test(item: Fields, graph: Fields | None, roots: PathRoots, build_dir: str) -> TestDefinition:
+def _test(
+    item: Fields, graph: BacktraceGraph | None, roots: PathRoots, build_dir: str
+) -> TestDefinition:
     properties: dict[str, object] = {}
     for entry in item.objects("properties"):
         properties[entry.string("name")] = entry.value("value")
@@ -51,6 +51,8 @@ def _test(item: Fields, graph: Fields | None, roots: PathRoots, build_dir: str) 
         argv=argv,
         program=roots.rooted(argv[0]) if argv and argv[0].startswith("/") else None,
         working_dir=roots.rooted(working, base=build_dir) if isinstance(working, str) else None,
-        defined_at=backtrace(graph, node, roots, base=build_dir) if graph is not None else (),
+        defined_at=walk(graph, node, roots, base=build_dir)
+        if node is not None and graph is not None
+        else (),
         properties=properties,
     )

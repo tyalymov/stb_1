@@ -165,7 +165,7 @@ def _target(
     target_id = target.string("id")
     name = target.string("name")
     trace = target.optional_object("backtraceGraph")
-    graph = _read_graph(Fields(trace)) if trace is not None else None
+    graph = read_graph(Fields(trace)) if trace is not None else None
 
     def trace_of(owner: Fields) -> Backtrace:
         index = owner.optional_int("backtrace")
@@ -173,7 +173,7 @@ def _target(
             return ()
         if graph is None:
             raise FieldError(f"target {name!r} has a backtrace but no backtraceGraph")
-        return _walk(graph, index, roots, base=source_dir)
+        return walk(graph, index, roots, base=source_dir)
 
     groups = target.objects("compileGroups")
     sources: list[Source] = []
@@ -222,7 +222,7 @@ def _target(
 
 
 @dataclass(frozen=True, kw_only=True)
-class _BacktraceGraph:
+class BacktraceGraph:
     """A ``backtraceGraph`` with its three arrays wrapped once, for many walks."""
 
     nodes: tuple[Fields, ...]
@@ -230,30 +230,16 @@ class _BacktraceGraph:
     commands: tuple[str, ...]
 
 
-def _read_graph(graph: Fields) -> _BacktraceGraph:
-    return _BacktraceGraph(
+def read_graph(graph: Fields) -> BacktraceGraph:
+    return BacktraceGraph(
         nodes=graph.objects("nodes"),
         files=graph.strings("files"),
         commands=graph.strings("commands"),
     )
 
 
-def backtrace(graph: Fields, node: int | None, roots: PathRoots, *, base: str) -> Backtrace:
-    """Walk a File API ``backtraceGraph`` from one node to the top, innermost call first.
-
-    ``graph`` is the ``backtraceGraph`` object of a target file or of the
-    ``ctest`` listing. The top-level file, which CMake records as a node with
-    neither ``command`` nor ``line``, is left out. File paths relative to
-    ``base`` (the top source dir) are rooted against it.
-    """
-    if node is None:
-        return ()
-    return _walk(_read_graph(graph), node, roots, base=base)
-
-
-def _walk(graph: _BacktraceGraph, node: int | None, roots: PathRoots, *, base: str) -> Backtrace:
-    if node is None:
-        return ()
+def walk(graph: BacktraceGraph, node: int, roots: PathRoots, *, base: str) -> Backtrace:
+    """The calls from ``node`` up, innermost first; a relative file name is under ``base``."""
     nodes, files, commands = graph.nodes, graph.files, graph.commands
     frames: list[Frame] = []
     current: int | None = node

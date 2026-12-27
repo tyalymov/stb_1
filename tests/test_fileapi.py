@@ -8,11 +8,12 @@ from pathlib import Path
 import pytest
 
 from longpole.cmake.fileapi import (
-    backtrace,
     codemodel_paths,
+    read_graph,
     read_reply,
     reply_dir,
     target_graph,
+    walk,
 )
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json
@@ -268,12 +269,7 @@ def test_a_backtrace_that_does_not_fit_its_graph_is_a_field_error(node: Json) ->
     """An index outside the arrays, or a parent loop, is reported instead of followed."""
     graph = Fields({"files": ["CMakeLists.txt"], "commands": ["add_library"], "nodes": [node]})
     with pytest.raises(FieldError):
-        backtrace(graph, 0, _roots(), base="/src")
-
-
-def test_no_backtrace_node_is_no_frames() -> None:
-    """A target without a recorded call has an empty backtrace."""
-    assert backtrace(Fields({}), None, _roots(), base="/src") == ()
+        walk(read_graph(graph), 0, _roots(), base="/src")
 
 
 @pytest.mark.cmake
