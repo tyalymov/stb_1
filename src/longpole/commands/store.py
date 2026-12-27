@@ -65,6 +65,8 @@ def prune(
 ) -> int:
     """Delete what is older than an age.
 
+    Do not run prune while a build records into this store.
+
     Every build, test run and install that started longer than AGE ago goes. A configure
     stays while its key holds something newer; a key with nothing newer goes whole. What
     went is printed, one store path per line. A folder that cannot be deleted, or a key
