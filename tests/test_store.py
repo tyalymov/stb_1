@@ -326,11 +326,10 @@ def test_pruning_deletes_each_old_operation_of_a_key_that_stays(tmp_path: Path) 
     build = _write(store, KEY_A, "build", START + 1000)
     test = _write(store, KEY_A, "test", START + 2000)
     install = _write(store, KEY_A, "install", START + 3000)
-    other = _write(store, KEY_A, "other", START + 4000)
     later = _write(store, KEY_A, "build", recent)
     later_test = _write(store, KEY_A, "test", recent + 1000)
     pruned = store.prune(timedelta(days=1))
-    assert pruned == Pruned(deleted=(build.id, test.id, install.id, other.id), failed=())
+    assert pruned == Pruned(deleted=(build.id, test.id, install.id), failed=())
     assert store.operations() == [configure, later, later_test]
 
 

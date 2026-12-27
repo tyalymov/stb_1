@@ -190,8 +190,7 @@ def test_an_operation_without_a_content_file_is_skipped_with_one_warning() -> No
     assert unkeyed in normalize(warning)
 
 
-def test_unknown_roles_go_to_one_other_operation_per_content_file() -> None:
-    """A role newer CMake adds is kept; without a content file it has no key either."""
+def test_unknown_roles_are_left_out_with_one_warning() -> None:
     operations, warnings = split(
         [
             _snippet("cmakeBuild", "cmakeBuild", 1000, 500),
@@ -201,14 +200,9 @@ def test_unknown_roles_go_to_one_other_operation_per_content_file() -> None:
             _snippet("lost", "lost", 8000, 10, content=None),
         ]
     )
-    assert _shape(operations) == [
-        ("build", 1000, ["cmakeBuild"]),
-        ("other", 1100, ["scan", "package"]),
-        ("other", 7000, ["scan-new"]),
-    ]
-    assert [op.content for op in operations] == [OLD, OLD, NEW]
+    assert _shape(operations) == [("build", 1000, ["cmakeBuild"])]
     (warning,) = warnings
-    assert "they name no configure: 1 lost;" in normalize(warning)
+    assert normalize(warning).endswith("does not know: 1 cpack, 1 lost, 2 scan")
 
 
 def test_one_index_holds_operations_of_two_configures() -> None:

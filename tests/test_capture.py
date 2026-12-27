@@ -609,21 +609,17 @@ def test_a_misnamed_content_file_gives_no_key(tmp_path: Path) -> None:
     assert "'content/odd.json' is not the name of a CMake content file" in normalize(warning)
 
 
-def test_an_unknown_role_is_stored_under_other_with_one_warning(tmp_path: Path) -> None:
-    """The warning is in the manifest of the ``other`` operation and once in the recording."""
+def test_an_unknown_role_is_not_stored_and_gets_one_warning(tmp_path: Path) -> None:
     build_dir = fake_tree(tmp_path / "build")
     (install,) = sample_steps("install", build_dir)
-    store = Store(tmp_path / "store")
     recording = record_index(
-        store,
+        Store(tmp_path / "store"),
         build_dir,
         IndexSpec(hook="postCMakeInstall", steps=(replace(install, role="cpack"),)),
     )
-    (other,) = recording.stored
-    assert other.kind == "other"
+    assert recording.stored == ()
     (warning,) = recording.warnings
-    assert "does not know: cpack" in normalize(warning)
-    assert store.manifest(other).warnings == recording.warnings
+    assert "does not know: 1 cpack" in normalize(warning)
 
 
 @pytest.mark.parametrize(

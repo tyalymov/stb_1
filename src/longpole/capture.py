@@ -2,12 +2,11 @@
 
 CMake calls the callback once per hook with an index of every snippet that
 piled up in its data directory since the last hook. :func:`split` groups those
-snippets into operations: a configure, a build, a test run, an install, or
-``other`` for a role longpole does not know. :func:`record` stores each one
-under its configure key (:mod:`longpole.store`): the snippets unchanged, the
-compile traces they name, the configure's content file, the File API reply
-and the test listing. Nothing is parsed beyond what the split needs, so data of a
-CMake newer than longpole is stored all the same.
+snippets into operations: a configure, a build, a test run or an install.
+:func:`record` stores each one under its configure key (:mod:`longpole.store`):
+the snippets unchanged, the compile traces they name, the configure's content
+file, the File API reply and the test listing. Nothing is parsed beyond what
+the split needs, so fields a newer CMake adds are stored all the same.
 """
 
 from __future__ import annotations
@@ -94,7 +93,7 @@ class NewOperation:
     Attributes:
         kind: What the operation is; also the folder it goes to.
         content: The content file that ties the operation to its configure key.
-        start_ms: When it started: its head's ``timeStart``, or for a configure and ``other``
+        start_ms: When it started: its head's ``timeStart``, or for a configure
             the earliest of its snippets.
         snippets: Every snippet of the operation, by start, then name.
     """
@@ -110,17 +109,18 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
 
     A configure is all ``configure`` and ``generate`` snippets that name one content file. A
     build, test run or install is a head snippet plus each member whose start lies in the
-    head's ``[timeStart, timeStart + duration]``. Snippets of a role this module does not know
-    form one ``other`` operation per content file. An index may hold operations of several
+    head's ``[timeStart, timeStart + duration]``. An index may hold operations of several
     configures; each carries its own content file. A configure whose ``generate`` failed is
     dropped: it names the content file of the configure before it, or none when no configure
     generated yet. Returns the operations and one warning for each kind of loss: members no
-    head holds, operations that name no content file, a failed configure.
+    head holds, operations that name no content file, a failed configure, roles this module
+    does not know.
     """
     heads = [snippet for snippet in snippets if snippet.role in _HEAD_KIND]
     by_head: list[list[Snippet]] = [[head] for head in heads]
-    by_content: dict[tuple[OperationKind, str | None], list[Snippet]] = {}
+    by_content: dict[str | None, list[Snippet]] = {}
     orphans: list[Snippet] = []
+    unknown: list[Snippet] = []
     for snippet in snippets:
         if snippet.role in _HEAD_KIND:
             continue
@@ -131,14 +131,16 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
             else:
                 by_head[holder].append(snippet)
             continue
-        kind: OperationKind = "configure" if snippet.role in _CONFIGURE_ROLES else "other"
-        by_content.setdefault((kind, snippet.content), []).append(snippet)
+        if snippet.role in _CONFIGURE_ROLES:
+            by_content.setdefault(snippet.content, []).append(snippet)
+        else:
+            unknown.append(snippet)
 
     # A head comes first in its group, and a group by content shares one content file.
     groups: list[tuple[OperationKind, list[Snippet]]] = [
         (_HEAD_KIND[group[0].role], group) for group in by_head
     ]
-    groups.extend((kind, group) for (kind, _), group in by_content.items())
+    groups.extend(("configure", group) for group in by_content.values())
     operations: list[NewOperation] = []
     unkeyed: list[Snippet] = []
     warnings: list[str] = []
@@ -171,6 +173,8 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
             f"not recorded, they name no configure: {_count_roles(unkeyed)}; "
             "the tree was configured before recording started, configure it once more"
         )
+    if unknown:
+        warnings.append(f"not recorded, roles this longpole does not know: {_count_roles(unknown)}")
     return tuple(operations), tuple(warnings)
 
 
@@ -374,8 +378,6 @@ def _store_operation(
     if not store.keep_content(key, index.data_dir / operation.content):
         notes.append(f"{operation.content}: referenced but missing, not stored")
     roles = {snippet.role for snippet in operation.snippets}
-    if operation.kind == "other":
-        notes.append(f"roles this longpole does not know: {', '.join(sorted(roles))}")
     if "build" in roles and not roles & _BUILD_STEPS:
         notes.append(
             "no compile, link or custom step came with this ninja or make run: either "

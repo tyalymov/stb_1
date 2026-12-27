@@ -22,8 +22,7 @@ lies in the store. Only `longpole store prune` deletes from the store
 │   ├── build/<op time>/              one build each: manifest.json, snippets,
 │   │                                 compile-trace/, ctest.json
 │   ├── test/<op time>/               one ctest run each
-│   ├── install/<op time>/            one `cmake --install` each
-│   └── other/<op time>/              snippets of a role this longpole does not know
+│   └── install/<op time>/            one `cmake --install` each
 ```
 
 Nothing is normalised at capture time. The callback runs while CMake is
@@ -70,7 +69,6 @@ arrive with the next hook of any kind. Each snippet goes by its `role`:
 | `test` | the test run that holds its `timeStart` |
 | `cmakeInstall` | a new `install/<op time>/` |
 | `install` | the build or install that holds its `timeStart`: `cmake --build --target install` and `ninja install` write it inside the build, `cmake --install` writes none |
-| anything else | one `other/<op time>/` per key and index, with a warning |
 
 The key of an operation comes from the `cmakeContent` of its snippets. Every
 snippet but a `test` names the content file of the configure that generated
@@ -92,7 +90,8 @@ These are left out, with a warning on standard error:
   the next hook, and storing them would put a failed configure under the key
   of a good one;
 - a snippet that is not UTF-8, not a JSON object, or lacks `role`, `timeStart`
-  or `duration`. The other snippets of the index are stored.
+  or `duration`. The other snippets of the index are stored;
+- a snippet of a role that is not in the table above.
 
 The store is written one operation at a time, each whole or not at all: the
 callback fills a staging folder inside the key and renames it into place.
@@ -133,7 +132,7 @@ One per operation, written last.
 | `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`, ...). A plain `ninja` build arrives with the next hook. |
 | `labels` | array of strings | What `LONGPOLE_LABELS` gave the callback. |
 | `host` | object or null | The index's `staticSystemInformation` as CMake wrote it: OS, host name, processor, `numberOfLogicalCPU`, memory. |
-| `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. In `other/`, also the roles this longpole does not know. A build of a plain `ninja` or `make` run without a `compile`, `link` or `custom` snippet gets a note. Either nothing was out of date, or the steps reached an earlier hook before the run's `build` snippet and were dropped there (`docs/cmake-behaviors.md`, row 22). `report` copies the warnings of the operations it reads into the report. |
+| `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. A build of a plain `ninja` or `make` run without a `compile`, `link` or `custom` snippet gets a note. Either nothing was out of date, or the steps reached an earlier hook before the run's `build` snippet and were dropped there (`docs/cmake-behaviors.md`, row 22). `report` copies the warnings of the operations it reads into the report. |
 
 ## The files of an operation
 
@@ -200,7 +199,7 @@ longer than `--older-than AGE` ago goes. AGE is a Cyclopts duration: a number an
 a unit, such as `30m`, `12h` or `90d`, or several of them, such as `1h30m`.
 It is not negative and at most `36500d`. The default is `30d`.
 
-The rule applies to each build, test run, install and `other/` folder on
+The rule applies to each build, test run and install on
 its own. A configure stays while its key holds something newer, because the
 newer operations ran on it. A key with nothing newer goes as a whole. The
 time of the key itself counts as an operation.

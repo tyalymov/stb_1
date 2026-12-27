@@ -51,7 +51,7 @@ FILEAPI: Final = "fileapi"
 CONTENT: Final = "content"
 """A key's folder with its configure's content file; a snippet's ``cmakeContent`` starts with it."""
 
-OperationKind = Literal["configure", "build", "test", "install", "other"]
+OperationKind = Literal["configure", "build", "test", "install"]
 """What an operation under a configure key is; also the name of the folder it lies in."""
 
 ALL_KINDS: Final[tuple[OperationKind, ...]] = get_args(OperationKind)
@@ -129,7 +129,7 @@ def _utc(seconds: str, millis: str) -> datetime:
 
 @dataclass(frozen=True, kw_only=True)
 class Operation:
-    """One stored configure, build, test run, install or ``other``.
+    """One stored configure, build, test run or install.
 
     Attributes:
         key: The configure key it lies under.
@@ -274,7 +274,7 @@ class Store:
 
         ``fill`` gets an empty staging folder inside the key; the manifest is written last and
         the folder is renamed into place only then, so a crash never leaves half an operation.
-        A build, test run, install or ``other`` whose name is taken gets ``-2``, ``-3``, ...;
+        A build, test run or install whose name is taken gets ``-2``, ``-3``, ...;
         ``name`` is ``None`` for the configure, which goes to ``<key>/configure``. When ``fill``
         raises, the staging folder is removed and nothing is stored.
 
