@@ -10,22 +10,21 @@ from typing import Final
 from longpole.core.actions import TARGETS_BY_NAME, first_commands
 from longpole.database import Connection
 
+# The column of ``edge_facts`` for each name in ``fact_types``.
 FACT_COLUMNS: Final = {
     "command": "command_id",
     "target": "target_fact_id",
     "target_edge": "target_edge_id",
     "test": "test_id",
 }
-"""The column of ``edge_facts`` for each name in ``fact_types``."""
 
+# ``files.generated`` of the path ``p``.
 GENERATED: Final = (
     "CASE WHEN EXISTS (SELECT 1 FROM command_outputs o JOIN commands c ON c.id = o.command_id"
     " WHERE o.path_id = p.id AND COALESCE(c.result, 0) = 0)"
     " OR EXISTS (SELECT 1 FROM target_sources s WHERE s.path_id = p.id AND s.generated = 1)"
     " THEN 1 ELSE 0 END"
 )
-"""``files.generated`` of the path ``p``: 1 when a command wrote it or a target lists it as a
-generated source."""
 
 
 def insert_edge_facts(facts: str) -> str:
@@ -248,6 +247,7 @@ JOIN paths p ON p.id = t.program_path_id
 CROSS JOIN fact_positions fp
 """
 
+# A name that several targets share is warned about once, when the actions are written.
 _CUSTOM_WARNINGS: Final = """
 SELECT cn.action_id AS first_action_id,
     cn.key || ' names target ' || cn.target_name || ', which the run lacks' AS text
@@ -256,8 +256,6 @@ WHERE NOT EXISTS (
     SELECT 1 FROM target_facts tf WHERE tf.imported = 0 AND tf.name = cn.target_name
 )
 """
-"""A warning for each custom command that names a target the run lacks. A name that several
-targets share is warned about once, when the actions are written."""
 
 _UNTIED_TESTS: Final = """
 SELECT a.node_id AS first_action_id,

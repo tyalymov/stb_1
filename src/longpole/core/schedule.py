@@ -16,19 +16,17 @@ from longpole.core.actions import first_commands
 from longpole.core.edges import FACT_COLUMNS, insert_edge_facts
 from longpole.database import Connection
 
+# How far a wait may overlap in the measured times before it is dropped. CMake rounds start
+# times to milliseconds, and a start and an end of two commands can disagree by that much.
 _SLACK_MS: Final = 2
-"""How far a wait may overlap in the measured times before it is dropped.
-
-CMake rounds start times to milliseconds, and a start and an end of two
-commands can disagree by that much."""
 
 _Rule = Literal["file", "target", "session"]
 
+# Strongest rule first.
 _CAUSES: Final[dict[_Rule, str]] = {"file": "data", "target": "order", "session": "session"}
-"""The wait cause each rule gives, strongest rule first."""
 
+# (fact type, id of its row), such as ("command", 4).
 _Fact = tuple[str, int]
-"""A fact as its type and the id of its row, such as ``("command", 4)``."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -41,8 +39,8 @@ class _Action:
     first_command: int
     start_ms: int
     end_ms: int
+    # What a person calls it in a reason, such as ``compile main.c``.
     label: str
-    """What a person calls it in a reason, such as ``compile main.c``."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -96,10 +94,10 @@ class _Members:
 
     compiles: list[int] = field(default_factory=list[int])
     links: list[int] = field(default_factory=list[int])
+    # The custom actions that name the target, as only build events do.
     build_events: list[int] = field(default_factory=list[int])
-    """The custom actions that name the target, as only build events do."""
+    # Every custom action of the target, build events included.
     customs: list[int] = field(default_factory=list[int])
-    """Every custom action of the target, build events included."""
 
     def gating(self, *, utility: bool) -> list[int]:
         """The custom commands a compile of this target, or of one ordered after it, waits for.
@@ -124,8 +122,8 @@ class _Targets:
 
     names: dict[int, str]
     utilities: frozenset[int]
+    # The target fact of each target node.
     fact_of_node: dict[int, int]
-    """The target fact of each target node."""
     edges: list[_TargetEdge]
 
 

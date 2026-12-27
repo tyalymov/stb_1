@@ -16,7 +16,6 @@ from longpole.errors import PluginError
 from longpole.paths import PathRoots, RootedPath
 
 PLUGIN_API_VERSION = 1
-"""The plugin API this longpole provides; a plugin must declare exactly this."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -125,8 +124,7 @@ class EnrichContext:
         """Add an edge of a type the lookup ``edge_types`` lists, and return its id.
 
         A ``reads`` edge has a ``kind`` from ``read_kinds``, and no other edge
-        has one. A ``waited_for`` edge is refused: the schedule derives the
-        waits after every plugin has run.
+        has one.
         """
         call = f"add_edge({type!r}, {source!r}, {target!r})"
         with self._write(call):
@@ -208,10 +206,9 @@ class EnrichContext:
 class Plugin(Protocol):
     """A part of longpole that ``--plugin`` can choose.
 
-    ``id`` names the plugin. ``api_version`` is the plugin API the plugin was
-    written for. ``report`` calls ``enrich`` after the graph of the core and
-    before the waits; it writes through ``ctx`` and returns warnings, and
-    raising means the plugin failed and nothing it wrote is kept.
+    ``report`` calls ``enrich`` after the graph of the core and before the
+    waits; it writes through ``ctx`` and returns warnings, and raising means
+    the plugin failed and nothing it wrote is kept.
     """
 
     id: str

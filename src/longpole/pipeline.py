@@ -21,11 +21,7 @@ log = logging.getLogger(__name__)
 
 
 def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str, str]:
-    """Write the report of the run over ``output``; return failures by plugin id.
-
-    Only a complete report is renamed into place: when a step of the facts or of
-    the core raises, ``output`` stays as it was.
-    """
+    """Returns the failures by plugin id. When the facts or the core raise, output is as it was."""
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(f"{output.name}.{uuid.uuid4().hex}.tmp")
     try:

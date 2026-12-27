@@ -311,8 +311,8 @@ def graph(facts: database.Connection) -> database.Connection:
     return facts
 
 
+# The nodes of the ``graph`` fixture.
 NODE_TYPES = {1: "action", 2: "file", 3: "file", 4: "target", 5: "action"}
-"""The type of each node of the ``graph`` fixture."""
 
 
 def edge(type_: str, source: int, target: int) -> str:
@@ -390,8 +390,8 @@ LOOKUP_VALUES = [
         id="lookup-warning_source",
     ),
 ]
-"""Writes of a value the lookup of the column does not list."""
 
+# Node 2 is a file, so no action has id 2.
 MISSING_ROWS = [
     pytest.param(
         "UPDATE commands SET working_dir_path_id = 99", FOREIGN_KEY, id="missing-working_dir"
@@ -425,8 +425,9 @@ MISSING_ROWS = [
         id="missing-fact",
     ),
 ]
-"""Writes of a reference to a row that is not there. Node 2 is a file, so no action has id 2."""
 
+# The type sits in each subtype row and on both ends of each edge, so the foreign keys to
+# ``(id, type)`` and to ``edge_ends`` check it.
 NODE_AND_EDGE_TYPES = [
     pytest.param(
         "INSERT INTO actions (node_id, kind, session_id) VALUES (2, 'compile', 1)",
@@ -464,11 +465,6 @@ NODE_AND_EDGE_TYPES = [
     pytest.param(edge("belongs_to", 4, 1), FOREIGN_KEY, id="edge-belongs_to-target-to-action"),
     pytest.param(edge("defined_in", 2, 3), FOREIGN_KEY, id="edge-defined_in-file-to-file"),
 ]
-"""Writes that join a node or an edge to a row of the wrong type.
-
-The type sits in each subtype row and on both ends of each edge, so the
-foreign keys to ``(id, type)`` and to ``edge_ends`` check it.
-"""
 
 
 NUMBERS = [
@@ -648,7 +644,6 @@ RULES = [
         id="warning-text-empty",
     ),
 ]
-"""Writes that break a rule of one row, which a CHECK states."""
 
 DUPLICATES = [
     pytest.param(
@@ -725,7 +720,6 @@ DUPLICATES = [
         id="edge-ends",
     ),
 ]
-"""Writes of a second copy of what the report holds once."""
 
 
 @pytest.mark.parametrize(

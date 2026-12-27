@@ -9,7 +9,6 @@ from longpole.database import Connection
 
 
 def build(conn: Connection) -> None:
-    """The facts must be written already. A step that raises leaves no part of the graph."""
     with database.transaction(conn):
         add_actions(conn)
         add_targets(conn)

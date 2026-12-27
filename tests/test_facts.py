@@ -57,7 +57,6 @@ FACT_TABLES = (
     "test_properties",
     "warnings",
 )
-"""Every table :func:`longpole.facts.write_facts` fills."""
 
 OTHER_HOST = SystemInfo(
     os_name="Linux",

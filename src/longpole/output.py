@@ -21,7 +21,6 @@ from longpole.database import Result, Value
 from longpole.errors import QueryError
 
 RowsFormat = Literal["table", "json", "csv"]
-"""How :func:`rows` prints a query: aligned columns, objects by column name, or CSV."""
 
 
 def rows(found: Result, output_format: RowsFormat) -> None:
@@ -70,7 +69,6 @@ def rows(found: Result, output_format: RowsFormat) -> None:
 
 
 def _cell(value: Value) -> str:
-    """A value as text: NULL as nothing, a blob as hex."""
     if value is None:
         return ""
     if isinstance(value, bytes):

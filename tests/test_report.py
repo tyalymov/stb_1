@@ -511,6 +511,7 @@ def test_clang_runs_in_report_and_says_how_to_get_traces(
     assert _one(path, "SELECT status, message FROM plugins WHERE name = 'clang'") == ("ok", None)
 
 
+# Rules the schema cannot state and the writers keep; each query finds what breaks one.
 _BROKEN_RULES = {
     "a node without exactly one subtype row": """
         SELECT n.key FROM nodes n
@@ -534,7 +535,6 @@ _BROKEN_RULES = {
         WHERE NOT EXISTS (SELECT 1 FROM commands WHERE action_id = a.node_id)
     """,
 }
-"""Rules the schema cannot state and the writers keep; each query finds what breaks one."""
 
 
 def _broken_rules(path: Path) -> dict[str, list[tuple[Value, ...]]]:
@@ -572,7 +572,6 @@ _BUILD_SPANS = """
     JOIN sessions s ON s.id = a.session_id
     WHERE s.kind = 'build' GROUP BY a.node_id
 """
-"""The span of each action of the build session."""
 
 _PEAK = f"""
     WITH span AS ({_BUILD_SPANS})
@@ -580,8 +579,8 @@ _PEAK = f"""
                 WHERE other.start_ms <= one.start_ms AND one.start_ms < other.end_ms))
     FROM span one
 """
-"""The most actions of the build that ran at one time."""
 
+# From the action that ended last, each step back to the action it waited for that ended last.
 _CHAIN = f"""
     WITH RECURSIVE span AS ({_BUILD_SPANS}),
     chain (id, kind, start_ms, end_ms, depth) AS (
@@ -597,7 +596,6 @@ _CHAIN = f"""
     )
     SELECT kind, start_ms, end_ms FROM chain ORDER BY depth DESC
 """
-"""From the action that ended last, each step back to the action it waited for that ended last."""
 
 
 @pytest.mark.cmake

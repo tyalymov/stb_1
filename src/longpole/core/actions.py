@@ -11,12 +11,12 @@ from typing import Final
 
 from longpole.database import Connection
 
+# The target fact of each name that one non-imported target has. A command names its
+# target by name, so only such a name ties the command to a target.
 TARGETS_BY_NAME: Final = """
 SELECT name, MIN(id) AS target_fact_id FROM target_facts WHERE imported = 0
 GROUP BY name HAVING COUNT(*) = 1
 """
-"""The target fact of each name that one non-imported target has. A command names its
-target by name, so only such a name ties the command to a target."""
 
 
 def first_commands(condition: str = "TRUE") -> str:
