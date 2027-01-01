@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 from collections.abc import Mapping
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -515,7 +514,7 @@ def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) 
     (tmp_path / "outside.json").write_text("{}")
     head, *steps = sample_steps("build", build_dir)
     traced = [
-        replace(step, trace_file=trace)
+        {**step, "traceFile": trace}
         for step, trace in zip(
             steps[:4],
             (
@@ -581,10 +580,10 @@ def test_a_plain_build_run_without_steps_warns_that_they_may_be_lost(
     """
     build_dir = fake_tree(tmp_path / "build")
     first, step, *_ = sample_steps("build", build_dir)
-    held = tuple(replace(step, role=role) for role in members)
+    held = tuple({**step, "role": role} for role in members)
     store = Store(tmp_path / "store")
     returned = record_index(
-        store, build_dir, IndexSpec(hook="postCTest", steps=(replace(first, role=head), *held))
+        store, build_dir, IndexSpec(hook="postCTest", steps=({**first, "role": head}, *held))
     )
     (build,) = store.operations()
     warnings = store.manifest(build).warnings
@@ -598,7 +597,7 @@ def test_a_plain_build_run_without_steps_warns_that_they_may_be_lost(
 def test_an_unreadable_snippet_is_left_out_with_a_warning(tmp_path: Path) -> None:
     build_dir = fake_tree(tmp_path / "build")
     head, *steps = sample_steps("build", build_dir)
-    broken = replace(steps[0], extra={"timeStart": "soon"})
+    broken = {**steps[0], "timeStart": "soon"}
     store = Store(tmp_path / "store")
     warnings = record_index(
         store,

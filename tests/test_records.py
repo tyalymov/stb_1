@@ -6,7 +6,6 @@ import json
 import re
 import sqlite3
 from contextlib import closing
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -14,13 +13,13 @@ import pytest
 from longpole import records
 from longpole.cli import main
 from longpole.errors import SnippetFormatError
+from longpole.jsonfields import Json
 from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
 from tests.support.captures import (
     START_MS,
     IndexSpec,
-    StepSpec,
     TargetSpec,
     fake_tree,
     record_index,
@@ -30,7 +29,7 @@ from tests.support.captures import (
 from tests.support.text import normalize
 
 
-def _steps(tmp_path: Path, *kinds: str) -> list[StepSpec]:
+def _steps(tmp_path: Path, *kinds: str) -> list[Json]:
     return [step for kind in kinds for step in sample_steps(kind, tmp_path / "build")]
 
 
@@ -434,7 +433,7 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
     (data / "trace" / "a.json").write_text("{}", encoding="utf-8")
     names = iter(("trace/a.json", "trace/b.json"))
     steps = tuple(
-        replace(step, trace_file=next(names, None)) if step.role == "compile" else step
+        {**step, "traceFile": next(names, None)} if step["role"] == "compile" else step
         for step in sample_steps("build", tree, start_ms=START_MS + 10_000)
     )
     record_index(store, tree, IndexSpec(hook="postCMakeBuild", steps=steps))
@@ -464,7 +463,7 @@ def test_a_plain_build_that_brought_no_steps_says_so_in_its_session(tmp_path: Pa
     store = Store(tmp_path / "store")
     sample_pass(store, tmp_path / "build", kinds=("configure",))
     tree = (tmp_path / "build").resolve()
-    head = replace(sample_steps("build", tree, start_ms=START_MS + 10_000)[0], role="build")
+    head = {**sample_steps("build", tree, start_ms=START_MS + 10_000)[0], "role": "build"}
     record_index(store, tree, IndexSpec(hook="postCTest", steps=(head,)))
     (build,) = store.operations(("build",))
     (_, session) = _records(store).sessions

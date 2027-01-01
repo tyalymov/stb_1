@@ -11,13 +11,12 @@ install only when its ``kinds`` asks for one.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from longpole.capture import record
 from longpole.cmake import fileapi
 from longpole.jsonfields import Json
-from longpole.model import HostLoad, ProcessMetrics
 from longpole.store import Store
 
 CONTENT = "content/cmake-2026-12-01T00-00-00-0000.json"
@@ -46,38 +45,6 @@ SYSTEM: dict[str, object] = {
 
 
 @dataclass(frozen=True, kw_only=True)
-class StepSpec:
-    """One snippet to write: the fields the writer uses, named as the snippet spells them.
-
-    ``cmake_content`` names :data:`CONTENT` unless told otherwise; CMake writes none for a
-    ``test`` snippet, so a test step passes ``None``.
-    """
-
-    role: str
-    command: str | None
-    working_dir: str
-    result: int | None
-    time_start_ms: int
-    duration_ms: int
-    target: str | None = None
-    target_labels: tuple[str, ...] = ()
-    outputs: tuple[str, ...] = ()
-    output_sizes: tuple[int, ...] = ()
-    source: str | None = None
-    language: str | None = None
-    config: str | None = None
-    test_name: str | None = None
-    show_only: bool | None = None
-    cmake_content: str | None = CONTENT
-    trace_file: str | None = None
-    stdout: str | None = None
-    stderr: str | None = None
-    process_metrics: ProcessMetrics | None = None
-    host_load: HostLoad | None = None
-    extra: dict[str, object] = field(default_factory=dict[str, object])
-
-
-@dataclass(frozen=True, kw_only=True)
 class TargetSpec:
     id: str
     name: str
@@ -89,7 +56,7 @@ class TargetSpec:
 @dataclass(frozen=True, kw_only=True)
 class IndexSpec:
     hook: str
-    steps: tuple[StepSpec, ...]
+    steps: tuple[Json, ...]
     # Of a File API reply to write first.
     targets: tuple[TargetSpec, ...] | None = None
     # (dependent_id, dependency_id).
@@ -127,10 +94,11 @@ def record_index(
     version: Json = {"major": 1, "minor": 2}
     names: list[str] = []
     for position, step in enumerate(spec.steps):
-        name = f"{step.role}-{position:03d}.json"
-        (data / name).write_text(json.dumps(_snippet(step, version)), encoding="utf-8")
+        name = f"{step['role']}-{position:03d}.json"
+        (data / name).write_text(json.dumps({"version": version, **step}), encoding="utf-8")
         names.append(name)
-        content = data / step.cmake_content if step.cmake_content is not None else None
+        referenced = step.get("cmakeContent")
+        content = data / referenced if isinstance(referenced, str) else None
         if content is not None and not content.exists():
             content.parent.mkdir(parents=True, exist_ok=True)
             content.write_text("{}", encoding="utf-8")
@@ -151,53 +119,6 @@ def record_index(
     finally:
         for name in (*names, index_path.name):
             (data / name).unlink(missing_ok=True)
-
-
-def _snippet(step: StepSpec, version: Json) -> Json:
-    """The inverse of ``snippets.command_from_snippet``."""
-    document: Json = {
-        "version": version,
-        "role": step.role,
-        "workingDir": step.working_dir,
-        "result": step.result,
-        "timeStart": step.time_start_ms,
-        "duration": step.duration_ms,
-    }
-    optional: dict[str, object] = {
-        "command": step.command,
-        "target": step.target,
-        "source": step.source,
-        "language": step.language,
-        "config": step.config,
-        "testName": step.test_name,
-        "showOnly": step.show_only,
-        "cmakeContent": step.cmake_content,
-        "traceFile": step.trace_file,
-        "stdout": step.stdout,
-        "stderr": step.stderr,
-    }
-    document.update({key: value for key, value in optional.items() if value is not None})
-    if step.target_labels:
-        document["targetLabels"] = list(step.target_labels)
-    if step.outputs:
-        document["outputs"] = list(step.outputs)
-    if step.output_sizes:
-        document["outputSizes"] = list(step.output_sizes)
-    if step.process_metrics is not None:
-        document["processMetrics"] = {
-            "maxRSS": step.process_metrics.max_rss_kib,
-            "userTime": step.process_metrics.user_time_us,
-            "systemTime": step.process_metrics.system_time_us,
-        }
-    if step.host_load is not None:
-        document["dynamicSystemInformation"] = {
-            "beforeHostMemoryUsed": step.host_load.memory_used_before_kib,
-            "afterHostMemoryUsed": step.host_load.memory_used_after_kib,
-            "beforeCPULoadAverage": step.host_load.load_average_before,
-            "afterCPULoadAverage": step.host_load.load_average_after,
-        }
-    document.update(step.extra)
-    return document
 
 
 def _write_reply(reply_dir: Path, spec: IndexSpec, build_dir: str) -> None:
@@ -254,7 +175,7 @@ SAMPLE_EDGES = (("b::@1", "a::@1"), ("c::@1", "b::@1"), ("c::@1", "a::@1"))
 
 def sample_steps(
     kind: str, build_dir: Path, *, start_ms: int = START_MS, content: str = CONTENT
-) -> tuple[StepSpec, ...]:
+) -> tuple[Json, ...]:
     """The snippets of one operation of a small chain project, starting at ``start_ms``.
 
     A configure is a ``configure`` and a ``generate``; a build is a ``cmakeBuild`` holding
@@ -264,121 +185,120 @@ def sample_steps(
     """
     build = str(build_dir)
     source = str(build_dir.parent)
-    load = HostLoad(
-        memory_used_before_kib=27907856.0,
-        memory_used_after_kib=27908112.0,
-        load_average_before=3.5,
-        load_average_after=3.6,
-    )
+    load = {
+        "beforeHostMemoryUsed": 27907856.0,
+        "afterHostMemoryUsed": 27908112.0,
+        "beforeCPULoadAverage": 3.5,
+        "afterCPULoadAverage": 3.6,
+    }
     if kind == "configure":
         return (
-            StepSpec(
-                role="configure",
-                command="cmake -S . -B build -G Ninja",
-                working_dir=source,
-                result=0,
-                time_start_ms=start_ms,
-                duration_ms=272,
-                cmake_content=content,
-                host_load=load,
-            ),
-            StepSpec(
-                role="generate",
-                command="cmake -S . -B build -G Ninja",
-                working_dir=source,
-                result=0,
-                time_start_ms=start_ms + 272,
-                duration_ms=40,
-                cmake_content=content,
-            ),
+            {
+                "role": "configure",
+                "command": "cmake -S . -B build -G Ninja",
+                "workingDir": source,
+                "result": 0,
+                "timeStart": start_ms,
+                "duration": 272,
+                "cmakeContent": content,
+                "dynamicSystemInformation": load,
+            },
+            {
+                "role": "generate",
+                "command": "cmake -S . -B build -G Ninja",
+                "workingDir": source,
+                "result": 0,
+                "timeStart": start_ms + 272,
+                "duration": 40,
+                "cmakeContent": content,
+            },
         )
     if kind == "test":
-        tests = tuple(
-            StepSpec(
-                role="test",
-                command=f"{build}/c --{name}",
-                working_dir=build,
-                result=0,
-                time_start_ms=start_ms + 10 + offset * 100,
-                duration_ms=80,
-                test_name=name,
-                cmake_content=None,
-            )
+        tests: tuple[Json, ...] = tuple(
+            {
+                "role": "test",
+                "command": f"{build}/c --{name}",
+                "workingDir": build,
+                "result": 0,
+                "timeStart": start_ms + 10 + offset * 100,
+                "duration": 80,
+                "testName": name,
+            }
             for offset, name in enumerate(("fast", "slow"))
         )
-        ctest = StepSpec(
-            role="ctest",
-            command=f"ctest --test-dir {build}",
-            working_dir=source,
-            result=0,
-            time_start_ms=start_ms,
-            duration_ms=300,
-            cmake_content=content,
-        )
+        ctest: Json = {
+            "role": "ctest",
+            "command": f"ctest --test-dir {build}",
+            "workingDir": source,
+            "result": 0,
+            "timeStart": start_ms,
+            "duration": 300,
+            "cmakeContent": content,
+        }
         return (ctest, *tests)
     if kind == "install":
         return (
-            StepSpec(
-                role="cmakeInstall",
-                command=f"cmake --install {build}",
-                working_dir=source,
-                result=0,
-                time_start_ms=start_ms,
-                duration_ms=5,
-                cmake_content=content,
-            ),
+            {
+                "role": "cmakeInstall",
+                "command": f"cmake --install {build}",
+                "workingDir": source,
+                "result": 0,
+                "timeStart": start_ms,
+                "duration": 5,
+                "cmakeContent": content,
+            },
         )
-    metrics = ProcessMetrics(max_rss_kib=27216, user_time_us=10889, system_time_us=9964)
-    steps = [
-        StepSpec(
-            role="cmakeBuild",
-            command=f"cmake --build {build}",
-            working_dir=source,
-            result=0,
-            time_start_ms=start_ms,
-            duration_ms=1500,
-            cmake_content=content,
-        )
+    metrics = {"maxRSS": 27216, "userTime": 10889, "systemTime": 9964}
+    steps: list[Json] = [
+        {
+            "role": "cmakeBuild",
+            "command": f"cmake --build {build}",
+            "workingDir": source,
+            "result": 0,
+            "timeStart": start_ms,
+            "duration": 1500,
+            "cmakeContent": content,
+        }
     ]
     for offset, name in enumerate(("a", "b", "c")):
         start = start_ms + 100 + offset * 400
         steps.append(
-            StepSpec(
-                role="compile",
-                command=f"cc -c gen_{name}.c -o {name}.o",
-                working_dir=build,
-                result=0,
-                time_start_ms=start,
-                duration_ms=24,
-                target=name,
-                target_labels=("core",) if name == "a" else (),
-                outputs=(f"CMakeFiles/{name}.dir/gen_{name}.c.o",),
-                output_sizes=(552 + offset,),
-                source=f"{build}/gen_{name}.c",
-                language="C",
-                config="",
-                cmake_content=content,
-                process_metrics=metrics,
-                host_load=load,
-                extra={"futureField": offset} if name == "c" else {},
-            )
+            {
+                "role": "compile",
+                "command": f"cc -c gen_{name}.c -o {name}.o",
+                "workingDir": build,
+                "result": 0,
+                "timeStart": start,
+                "duration": 24,
+                "target": name,
+                **({"targetLabels": ["core"]} if name == "a" else {}),
+                "outputs": [f"CMakeFiles/{name}.dir/gen_{name}.c.o"],
+                "outputSizes": [552 + offset],
+                "source": f"{build}/gen_{name}.c",
+                "language": "C",
+                "config": "",
+                "cmakeContent": content,
+                "processMetrics": metrics,
+                "dynamicSystemInformation": load,
+                **({"futureField": offset} if name == "c" else {}),
+            }
         )
         steps.append(
-            StepSpec(
-                role="link",
-                command=f"cc -o lib{name}.dylib {name}.o",
-                working_dir=build,
-                result=0,
-                time_start_ms=start + 30,
-                duration_ms=36,
-                target=name,
-                outputs=(f"lib{name}.dylib",),
-                output_sizes=(33336,),
-                language="C",
-                config="",
-                cmake_content=content,
-                process_metrics=metrics,
-            )
+            {
+                "role": "link",
+                "command": f"cc -o lib{name}.dylib {name}.o",
+                "workingDir": build,
+                "result": 0,
+                "timeStart": start + 30,
+                "duration": 36,
+                "target": name,
+                "outputs": [f"lib{name}.dylib"],
+                "outputSizes": [33336],
+                "language": "C",
+                "config": "",
+                "cmakeContent": content,
+                "processMetrics": metrics,
+            }
         )
     return tuple(steps)
 

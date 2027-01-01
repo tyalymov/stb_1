@@ -259,7 +259,7 @@ def test_a_null_output_is_no_extra_field(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
     tree = fake_tree(tmp_path / "build")
     first, *others = sample_steps("build", tree)
-    silent = replace(first, extra={"stdout": None, "stderr": None})
+    silent = {**first, "stdout": None, "stderr": None}
     record_index(store, tree, IndexSpec(hook=HOOKS["build"], steps=(silent, *others)))
     run = records.load(store, store.find_build("latest"))
     with closing(report_db(tmp_path, run)) as conn:
