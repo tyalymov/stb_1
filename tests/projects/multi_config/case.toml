@@ -11,6 +11,7 @@
 # test_programs pins that the listing gives its Release program.
 steps = ["configure", "build"]
 build = ["--config", "Release"]
+queries = ["test_programs"]
 
 [query.test_programs]
 sql = '''

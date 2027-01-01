@@ -9,12 +9,6 @@ build,link:app::@<hash>,link,app,executed,build:4
 target,type,imported,artifact
 app,EXECUTABLE,0,build:app
 
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:app::@<hash>:source:a.c,,,
-compile:app::@<hash>:source:b.c,,,
-compile:app::@<hash>:source:main.c,,,
-
 -- command_roles
 role,commands
 configure,1

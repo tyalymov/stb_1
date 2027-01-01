@@ -23,18 +23,6 @@ build,link:fanout::@<hash>,link,fanout,executed,build:18
 target,type,imported,artifact
 fanout,EXECUTABLE,0,build:fanout
 
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:fanout::@<hash>:build:part0.c,,,
-compile:fanout::@<hash>:build:part1.c,,,
-compile:fanout::@<hash>:build:part2.c,,,
-compile:fanout::@<hash>:build:part3.c,,,
-compile:fanout::@<hash>:build:part4.c,,,
-compile:fanout::@<hash>:build:part5.c,,,
-compile:fanout::@<hash>:build:part6.c,,,
-compile:fanout::@<hash>:build:part7.c,,,
-compile:fanout::@<hash>:source:main.c,,,
-
 -- command_roles
 role,commands
 configure,1

@@ -19,6 +19,7 @@
 # metrics counts the commands of each role that have them, never the
 # values.
 steps = ["configure", "build"]
+queries = ["reads_generated", "metrics"]
 
 [sleep]
 "gen_a.c.o" = 1200

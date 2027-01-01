@@ -9,12 +9,6 @@ build,link:app::@<hash>,link,app,executed,build:4
 target,type,imported,artifact
 app,EXECUTABLE,0,build:app
 
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:app::@<hash>:source:a.cpp,2,1,1
-compile:app::@<hash>:source:b.cpp,1,1,1
-compile:app::@<hash>:source:c.cpp,1,1,1
-
 -- command_roles
 role,commands
 configure,1
@@ -130,4 +124,10 @@ compile:app::@<hash>:source:a.cpp,file:source:include/heavy.hpp,discovered,measu
 compile:app::@<hash>:source:a.cpp,file:source:include/light.hpp,discovered,measured,clang
 compile:app::@<hash>:source:b.cpp,file:source:include/heavy.hpp,discovered,measured,clang
 compile:app::@<hash>:source:c.cpp,file:source:include/light.hpp,discovered,measured,clang
+
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:app::@<hash>:source:a.cpp,2,1,1
+compile:app::@<hash>:source:b.cpp,1,1,1
+compile:app::@<hash>:source:c.cpp,1,1,1
 

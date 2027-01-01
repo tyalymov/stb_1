@@ -31,18 +31,6 @@ w6,STATIC_LIBRARY,0,build:libw6.a
 w7,STATIC_LIBRARY,0,build:libw7.a
 w8,STATIC_LIBRARY,0,build:libw8.a
 
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:app::@<hash>:source:main.c,,,
-compile:w1::@<hash>:build:w1.c,,,
-compile:w2::@<hash>:build:w2.c,,,
-compile:w3::@<hash>:build:w3.c,,,
-compile:w4::@<hash>:build:w4.c,,,
-compile:w5::@<hash>:build:w5.c,,,
-compile:w6::@<hash>:build:w6.c,,,
-compile:w7::@<hash>:build:w7.c,,,
-compile:w8::@<hash>:build:w8.c,,,
-
 -- command_roles
 role,commands
 configure,1

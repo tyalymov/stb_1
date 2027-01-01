@@ -8,6 +8,7 @@
 # which keeps good first in slowest_targets.
 steps = ["configure", "build"]
 fails = ["build"]
+queries = ["failed_actions", "links_never_run"]
 
 [sleep]
 "good.c.o" = 1500

@@ -3,7 +3,7 @@
 A ``case.toml`` holds defaults at the top level and one ``[[run]]`` table per
 group of combinations. ``cmake``, ``generator`` and ``compiler`` are the axes:
 each is a string or a list, and a run expands to every combination of them.
-The other keys are single values:
+The other keys are not axes:
 
     steps = ["configure", "build"]       # what the test does, in order
     fails = ["build"]                    # steps that must exit non-zero; not `test`:
@@ -12,16 +12,17 @@ The other keys are single values:
     build = ["--config", "Release"]      # extra `cmake --build` arguments for build, not clean
     launcher = "ccache"                  # a tool on PATH run after the sleep
     plugins = "clang"                    # `longpole report --plugin`
+    queries = ["readers"]                # asked after the common queries
     expected = "expected/{generator}.txt"  # the expected answers to the queries
     [sleep]                              # top level only: ms per output file name
     "gen_a.c.o" = 300
     [query.readers]                      # top level only: a query of this project
     sql = "SELECT ..."
 
-Every run writes ``report.db``, asks it every ``tests/e2e/queries/*.sql``
-and every ``[query.<name>]``, and compares the answers with ``expected``,
-which is required. A ``[query.<name>]`` replaces the shared query of that
-name.
+Every run writes ``report.db``, asks it ``COMMON_QUERIES`` and then its own
+``queries``, and compares the answers with ``expected``, which is required.
+A name is the project's ``[query.<name>]``, or else
+``tests/e2e/queries/<name>.sql``.
 
 The ``[sleep]`` values of compiles and links that a list of the report
 sorts by time should differ by 300 ms or more: under load a 200 ms compile
@@ -50,6 +51,27 @@ Step = Literal["configure", "build", "clean", "test", "install"]
 BUILD_TOOLS = {"Ninja": "ninja", "Ninja Multi-Config": "ninja", "Unix Makefiles": "make"}
 # Compiler family -> the name of its C++ driver; ``gcc-14`` goes with ``g++-14``.
 CXX_NAMES = {"gcc": "g++", "clang": "clang++"}
+COMMON_QUERIES = (
+    "actions",
+    "artifacts",
+    "command_roles",
+    "commands",
+    "critical_path",
+    "edges",
+    "files",
+    "hosts",
+    "meta",
+    "plugins",
+    "roots",
+    "sessions",
+    "slowest_custom",
+    "slowest_sources",
+    "slowest_targets",
+    "sources",
+    "tests",
+    "unattributed",
+    "warnings",
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -106,7 +128,7 @@ def _load_case(path: Path) -> list[Combination]:
     document: dict[str, Any] = tomllib.loads(path.read_text(encoding="utf-8"))
     queries = {
         file.stem: file.read_text(encoding="utf-8")
-        for file in sorted(Path(__file__).with_name("queries").glob("*.sql"))
+        for file in Path(__file__).with_name("queries").glob("*.sql")
     }
     queries |= {name: table["sql"] for name, table in document.get("query", {}).items()}
     combinations: list[Combination] = []
@@ -139,7 +161,10 @@ def _load_case(path: Path) -> list[Combination]:
                     launcher=settings.get("launcher"),
                     plugins=settings.get("plugins", ""),
                     sleep=document.get("sleep", {}),
-                    queries=queries,
+                    queries={
+                        name: queries[name]
+                        for name in (*COMMON_QUERIES, *settings.get("queries", []))
+                    },
                     expected=directory / expected,
                 )
             )

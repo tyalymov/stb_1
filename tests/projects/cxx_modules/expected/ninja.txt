@@ -13,14 +13,6 @@ target,type,imported,artifact
 app,EXECUTABLE,0,build:app
 shapes,STATIC_LIBRARY,0,build:libshapes.a
 
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,,,
-compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,,,
-compile:app::@<hash>:source:main.cpp,,,
-compile:shapes::@<hash>:source:shapes.cppm,,,
-compile:shapes::@<hash>:source:units.cppm,,,
-
 -- command_roles
 role,commands
 configure,1

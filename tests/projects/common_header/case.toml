@@ -10,6 +10,7 @@
 # the discovered reads, and clang_ext the compiles the plugin measured.
 # Nothing in the build writes the header, so those reads add no wait.
 steps = ["configure", "build"]
+queries = ["readers_of_common"]
 
 [sleep]
 "a.cpp.o" = 1200
@@ -49,6 +50,7 @@ generator = "Ninja"
 compiler = "clang-19"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 plugins = "clang"
+queries = ["readers_of_common", "clang_ext"]
 expected = "expected/{generator}-clang-plugin.txt"
 
 [[run]]
@@ -57,4 +59,5 @@ generator = "Unix Makefiles"
 compiler = "clang-21"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 plugins = "clang"
+queries = ["readers_of_common", "clang_ext"]
 expected = "expected/{generator}-clang-plugin.txt"

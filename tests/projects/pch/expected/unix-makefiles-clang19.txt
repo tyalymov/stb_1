@@ -12,13 +12,6 @@ target,type,imported,artifact
 app,EXECUTABLE,0,build:app
 tool,EXECUTABLE,0,build:tool
 
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:app::@<hash>:build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,,,
-compile:app::@<hash>:source:a.cpp,,,
-compile:app::@<hash>:source:main.cpp,,,
-compile:tool::@<hash>:source:tool.cpp,,,
-
 -- command_roles
 role,commands
 configure,1

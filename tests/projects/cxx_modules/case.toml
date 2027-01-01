@@ -17,6 +17,7 @@
 # them last in slowest_sources, std.cc first. The two differ by about
 # 25 ms, the thinnest margin of the matrix.
 steps = ["configure", "build"]
+queries = ["compile_commands"]
 
 [sleep]
 "units.cppm.o" = 900

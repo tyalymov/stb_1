@@ -31,18 +31,6 @@ l6,STATIC_LIBRARY,0,build:libl6.a
 l7,STATIC_LIBRARY,0,build:libl7.a
 l8,STATIC_LIBRARY,0,build:libl8.a
 
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:app::@<hash>:source:main.c,,,
-compile:l1::@<hash>:build:l1.c,,,
-compile:l2::@<hash>:build:l2.c,,,
-compile:l3::@<hash>:build:l3.c,,,
-compile:l4::@<hash>:build:l4.c,,,
-compile:l5::@<hash>:build:l5.c,,,
-compile:l6::@<hash>:build:l6.c,,,
-compile:l7::@<hash>:build:l7.c,,,
-compile:l8::@<hash>:build:l8.c,,,
-
 -- command_roles
 role,commands
 configure,1

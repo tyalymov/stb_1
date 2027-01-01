@@ -10,6 +10,7 @@
 # reads hdr.h: readers_of_hdr pins the discovered read, edges the wait by
 # the file rule, and clang_ext the compiles the plugin measured.
 steps = ["configure", "build"]
+queries = ["readers_of_hdr"]
 
 [sleep]
 "main.c.o" = 600
@@ -42,4 +43,5 @@ generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
 configure = ["-DCMAKE_C_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 plugins = "clang"
+queries = ["readers_of_hdr", "clang_ext"]
 expected = "expected/{generator}-clang-plugin.txt"

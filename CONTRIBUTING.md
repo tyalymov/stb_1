@@ -325,20 +325,23 @@ actions of each target, who reads a file, the order of the critical path.
 Its answer leaves out times, sizes and versions, so it is the same on every
 run. A query that sorts by time selects no time, and the sleeps of the
 launcher keep its order apart (see
-[Why the answers are stable](#why-the-answers-are-stable)). Every
-combination asks all of `tests/e2e/queries/<name>.sql`, each with a
-comment that says what it pins. A query of one project only is a
-`[query.<name>]` table in its `case.toml`.
+[Why the answers are stable](#why-the-answers-are-stable)). The shared
+queries are in `tests/e2e/queries/<name>.sql`, each with a comment that
+says what it pins. Every combination asks the ones that `COMMON_QUERIES`
+in `tests/e2e/cases.py` lists. The `queries` key of a `case.toml` names
+what a combination asks after them. A query of one project only is a
+`[query.<name>]` table in that file.
 
 ### Adding a project
 
 A project is a folder under `tests/projects/` with a plain
 `CMakeLists.txt` that a person could build by hand, a `case.toml`, and
 the expected files. No Python changes. This is the `case.toml` of
-`workflow`, without its comments and its own query:
+`workflow`, without its comments and the SQL of its own query:
 
 ```toml
 steps = ["configure", "build", "test", "install"]
+queries = ["install_session"]
 configure = ["-DINSTALL_SLEEP=0.3"]
 
 [sleep]

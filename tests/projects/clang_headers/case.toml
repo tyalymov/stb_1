@@ -8,6 +8,7 @@
 # there are no traces and read no header.
 steps = ["configure", "build"]
 plugins = "clang"
+queries = ["headers_read", "clang_ext"]
 
 [sleep]
 "a.cpp.o" = 900

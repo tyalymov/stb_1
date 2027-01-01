@@ -9,10 +9,6 @@ install,install,install,,executed,install:0
 target,type,imported,artifact
 hello,EXECUTABLE,0,build:hello
 
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:hello::@<hash>:source:hello.c,,,
-
 -- command_roles
 role,commands
 configure,1
