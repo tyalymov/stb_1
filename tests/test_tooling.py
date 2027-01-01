@@ -56,6 +56,23 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("generator", "build_type", "multi_config"),
+    [("Ninja", "Release", False), ("Ninja Multi-Config", None, True)],
+)
+def test_the_generator_decides_whether_the_build_type_counts(
+    tmp_path: Path, generator: str, build_type: str | None, multi_config: bool
+) -> None:
+    (tmp_path / "CMakeCache.txt").write_text(
+        "CMAKE_BUILD_TYPE:STRING=Release\n"
+        "CMAKE_CONFIGURATION_TYPES:STRING=Debug;Release\n"
+        f"CMAKE_GENERATOR:INTERNAL={generator}\n",
+        encoding="utf-8",
+    )
+    cache = read_cache(tmp_path)
+    assert (cache.build_type, cache.multi_config) == (build_type, multi_config)
+
+
 @pytest.mark.cmake
 def test_real_cache_names_the_ctest_of_the_configuring_cmake(
     tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]

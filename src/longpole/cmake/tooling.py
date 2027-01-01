@@ -23,6 +23,7 @@ class CacheInfo:
     cmake_version: str | None
     # With symlinks resolved.
     source_dir: str | None
+    # None under a multi-config generator, which ignores ``CMAKE_BUILD_TYPE``.
     build_type: str | None
     multi_config: bool
 
@@ -37,13 +38,17 @@ def read_cache(build_dir: Path) -> CacheInfo:
     parts = [entries.get(f"CMAKE_CACHE_{part}_VERSION") for part in ("MAJOR", "MINOR", "PATCH")]
     version = ".".join(part for part in parts if part) if all(parts) else None
     source = entries.get("CMAKE_HOME_DIRECTORY")
+    generator = entries.get("CMAKE_GENERATOR")
+    # longpole.cmake refuses the other multi-config generators. A project or a preset can set
+    # CMAKE_CONFIGURATION_TYPES under any generator, so that entry does not tell.
+    multi_config = generator == "Ninja Multi-Config"
     return CacheInfo(
-        generator=entries.get("CMAKE_GENERATOR"),
+        generator=generator,
         ctest_command=Path(ctest) if ctest else None,
         cmake_version=version,
         source_dir=os.path.realpath(source) if source else None,
-        build_type=entries.get("CMAKE_BUILD_TYPE") or None,
-        multi_config="CMAKE_CONFIGURATION_TYPES" in entries,
+        build_type=None if multi_config else entries.get("CMAKE_BUILD_TYPE") or None,
+        multi_config=multi_config,
     )
 
 
