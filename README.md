@@ -221,7 +221,11 @@ includes the gaps between the commands of an action, such as between a module
 scan and its compile. A wait may overlap by up to 2 ms in the measured times.
 The query in [The critical path](docs/schema.md#the-critical-path) of the
 schema description finds the chain. It is checked in as
-[critical_path.sql](tests/e2e/queries/critical_path.sql); pass its text:
+[critical_path.sql](tests/e2e/queries/critical_path.sql). It walks every chain,
+so use it only on small examples: in a line of libraries, each new library can
+double the number of chains. For a large report, compute the longest path in your
+own code, taking the actions in topological order over the `waited_for` edges.
+Pass the text of the query:
 
 ```console
 $ longpole query report.db "$(cat tests/e2e/queries/critical_path.sql)"
