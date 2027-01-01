@@ -2,12 +2,27 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import pytest
 
-from longpole.plugins.clang.trace import Include, Phase, summarize
+from longpole.paths import RootedPath
+from longpole.plugins.clang.trace import Include, Phase, TraceSummary
+from longpole.plugins.clang.trace import summarize as summarize_with
 from tests.support.clang import pair, total
+
+
+def external(path: str) -> RootedPath:
+    return RootedPath(root="external", path=os.path.normpath(path))
+
+
+def summarize(document: object) -> TraceSummary:
+    return summarize_with(document, external)
+
+
+def include(path: str, *, us: int, self_us: int, count: int) -> Include:
+    return Include(path=external(path), us=us, self_us=self_us, count=count)
 
 
 def doc(*events: object) -> dict[str, object]:
@@ -27,15 +42,15 @@ def test_nested_pairs_in_completion_order_give_inclusive_and_self_time() -> None
     events = [*pair("/inc/inner.h", 20, 50), *pair("/inc/outer.h", 10, 100)]
     summary = summarize(doc(*events))
     assert summary.includes == (
-        Include(path="/inc/outer.h", us=90, self_us=60, count=1),
-        Include(path="/inc/inner.h", us=30, self_us=30, count=1),
+        include("/inc/outer.h", us=90, self_us=60, count=1),
+        include("/inc/inner.h", us=30, self_us=30, count=1),
     )
 
 
 def test_self_time_takes_only_direct_children_off() -> None:
     """A grandchild is inside the child, so it is taken off once, with the child."""
     events = [*pair("c.h", 30, 40), *pair("b.h", 20, 60), *pair("a.h", 10, 100)]
-    by_path = {i.path: i for i in summarize(doc(*events)).includes}
+    by_path = {i.path.path: i for i in summarize(doc(*events)).includes}
     assert (by_path["a.h"].us, by_path["a.h"].self_us) == (90, 50)
     assert (by_path["b.h"].us, by_path["b.h"].self_us) == (40, 30)
     assert (by_path["c.h"].us, by_path["c.h"].self_us) == (10, 10)
@@ -45,7 +60,7 @@ def test_nested_order_of_begin_and_end_events_matches_through_the_stack() -> Non
     """``b b e e`` works as well as ``b e b e``."""
     outer, inner = pair("outer.h", 0, 100), pair("inner.h", 10, 30)
     events = [outer[0], inner[0], inner[1], outer[1]]
-    by_path = {i.path: i for i in summarize(doc(*events)).includes}
+    by_path = {i.path.path: i for i in summarize(doc(*events)).includes}
     assert (by_path["outer.h"].us, by_path["outer.h"].self_us) == (100, 80)
     assert (by_path["inner.h"].us, by_path["inner.h"].self_us) == (20, 20)
 
@@ -55,8 +70,8 @@ def test_pairs_of_different_threads_do_not_mix() -> None:
     first, second = pair("a.h", 0, 100, tid=1), pair("b.h", 10, 30, tid=2)
     events = [first[0], second[0], first[1], second[1], *pair("a.h", 40, 60, tid=2)]
     assert summarize(doc(*events)).includes == (
-        Include(path="a.h", us=120, self_us=120, count=2),
-        Include(path="b.h", us=20, self_us=20, count=1),
+        include("a.h", us=120, self_us=120, count=2),
+        include("b.h", us=20, self_us=20, count=1),
     )
 
 
@@ -64,8 +79,8 @@ def test_x_events_are_read_as_the_older_form() -> None:
     """Older Clang versions wrote ``Source`` as complete events."""
     events = [complete("o.h", 10, 90), complete("i.h", 20, 30)]
     assert summarize(doc(*events)).includes == (
-        Include(path="o.h", us=90, self_us=60, count=1),
-        Include(path="i.h", us=30, self_us=30, count=1),
+        include("o.h", us=90, self_us=60, count=1),
+        include("i.h", us=30, self_us=30, count=1),
     )
 
 
@@ -77,8 +92,8 @@ def test_partly_overlapping_intervals_do_not_contain_each_other() -> None:
         complete("b.h", 75, 20),
     ]
     assert summarize(doc(*events)).includes == (
-        Include(path="b.h", us=70, self_us=60, count=2),
-        Include(path="a.h", us=60, self_us=60, count=2),
+        include("b.h", us=70, self_us=60, count=2),
+        include("a.h", us=60, self_us=60, count=2),
     )
 
 
@@ -86,9 +101,7 @@ def test_partly_overlapping_intervals_do_not_contain_each_other() -> None:
 def test_a_pair_with_a_bad_timestamp_leaves_the_outer_pair_whole(start: Any, end: Any) -> None:
     outer, inner = pair("outer.h", 0, 100), pair("inner.h", start, end)
     events = [outer[0], *inner, outer[1]]
-    assert summarize(doc(*events)).includes == (
-        Include(path="outer.h", us=100, self_us=100, count=1),
-    )
+    assert summarize(doc(*events)).includes == (include("outer.h", us=100, self_us=100, count=1),)
 
 
 def test_details_in_angle_brackets_are_not_headers() -> None:
@@ -98,24 +111,24 @@ def test_details_in_angle_brackets_are_not_headers() -> None:
         *pair("<built-in>", 3, 8),
         *pair("real.h", 10, 20),
     ]
-    assert [i.path for i in summarize(doc(*events)).includes] == ["real.h"]
+    assert [i.path.path for i in summarize(doc(*events)).includes] == ["real.h"]
 
 
 def test_a_header_entered_twice_is_summed() -> None:
     events = [*pair("h.h", 0, 10), *pair("h.h", 20, 50)]
-    assert summarize(doc(*events)).includes == (Include(path="h.h", us=40, self_us=40, count=2),)
+    assert summarize(doc(*events)).includes == (include("h.h", us=40, self_us=40, count=2),)
 
 
 def test_paths_are_normalized() -> None:
     """Two spellings of one header are one header."""
     events = [*pair("/a/b/../h.h", 0, 10), *pair("/a/./h.h", 20, 30)]
-    assert summarize(doc(*events)).includes == (Include(path="/a/h.h", us=20, self_us=20, count=2),)
+    assert summarize(doc(*events)).includes == (include("/a/h.h", us=20, self_us=20, count=2),)
 
 
 def test_an_unmatched_begin_or_end_is_ignored() -> None:
     """A trace cut short leaves a ``b`` without an ``e``; the other headers are still read."""
     events = [pair("lost.h", 0, 1)[1], *pair("ok.h", 10, 20), pair("cut.h", 30, 40)[0]]
-    assert [i.path for i in summarize(doc(*events)).includes] == ["ok.h"]
+    assert [i.path.path for i in summarize(doc(*events)).includes] == ["ok.h"]
 
 
 def test_totals_fill_the_named_fields_and_the_rest_are_phases() -> None:
@@ -142,20 +155,20 @@ def test_totals_fill_the_named_fields_and_the_rest_are_phases() -> None:
 def test_a_header_that_includes_itself_is_counted_once_per_nesting() -> None:
     """The X-macro pattern: only the outermost entry adds to the inclusive time."""
     events = [*pair("x.h", 20, 40), *pair("x.h", 10, 60), *pair("x.h", 0, 100)]
-    assert summarize(doc(*events)).includes == (Include(path="x.h", us=100, self_us=100, count=3),)
+    assert summarize(doc(*events)).includes == (include("x.h", us=100, self_us=100, count=3),)
 
 
 def test_the_same_header_twice_in_a_row_is_still_summed() -> None:
     """Siblings are not nested, so both add up."""
     events = [*pair("a.h", 0, 100), *pair("x.h", 10, 30), *pair("x.h", 40, 70)]
-    by_path = {i.path: i for i in summarize(doc(*events)).includes}
-    assert by_path["x.h"] == Include(path="x.h", us=50, self_us=50, count=2)
+    by_path = {i.path.path: i for i in summarize(doc(*events)).includes}
+    assert by_path["x.h"] == include("x.h", us=50, self_us=50, count=2)
 
 
 def test_equal_intervals_make_the_later_event_the_parent() -> None:
     """Clang writes the inner include first, so the later one of two equal ones is the outer."""
     events = [*pair("in.h", 0, 10), *pair("out.h", 0, 10)]
-    by_path = {i.path: i for i in summarize(doc(*events)).includes}
+    by_path = {i.path.path: i for i in summarize(doc(*events)).includes}
     assert (by_path["out.h"].us, by_path["out.h"].self_us) == (10, 0)
     assert (by_path["in.h"].us, by_path["in.h"].self_us) == (10, 10)
 
@@ -169,7 +182,7 @@ def test_negative_numbers_and_reversed_pairs_are_skipped() -> None:
         total("Negative", 7, -1),
     ]
     summary = summarize(doc(*events))
-    assert summary.includes == (Include(path="ok.h", us=100, self_us=100, count=1),)
+    assert summary.includes == (include("ok.h", us=100, self_us=100, count=1),)
     assert summary.frontend_us is None
     assert summary.phases == (Phase(name="Negative", us=7, count=0),)
 

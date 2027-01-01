@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import cast
@@ -13,7 +13,7 @@ from typing import cast
 from longpole import __version__
 from longpole.paths import Root, RootedPath
 from longpole.plugins.api import PLUGIN_API_VERSION, EnrichContext, Reason
-from longpole.plugins.clang.trace import TraceSummary, summarize
+from longpole.plugins.clang.trace import Include, TraceSummary, summarize
 
 # Every command with its working directory made absolute on the machine of the build, through
 # the spelling of its root at position 0, the one with symlinks resolved; its compile action, if
@@ -77,13 +77,12 @@ class Clang:
                     f"skipped the one of {command.key}"
                 )
                 continue
-            found = _read_trace(command, action, rooted, warnings)
-            if found is None:
+            summary = _read_trace(command, action, rooted, warnings)
+            if summary is None:
                 continue
-            summary, headers = found
-            _add_trace(ctx, action, command, summary, headers)
+            _add_trace(ctx, action, command, summary)
             traced.add(action.node)
-            any_headers = any_headers or bool(headers)
+            any_headers = any_headers or bool(summary.includes)
             any_include_time = any_include_time or bool(summary.headers_us)
         if not traced:
             warnings.append(
@@ -129,23 +128,15 @@ def _read_trace(
     action: _Compile,
     rooted: Callable[[str, str], RootedPath],
     warnings: list[str],
-) -> tuple[TraceSummary, dict[RootedPath, tuple[int, int, int]]] | None:
-    """Read and sum up the trace of a compile command; ``None`` if it cannot be used.
-
-    Besides the summary, give the times of each header the compile read, its
-    source left out.
-    """
-    places: dict[str, RootedPath] = {}
+) -> TraceSummary | None:
+    """``None`` if the trace cannot be used. The includes leave out the compile's source."""
 
     # Before the times are summed: a header may include itself under another spelling.
-    def normalize(path: str) -> str:
+    def normalize(path: str) -> RootedPath:
         try:
-            place = rooted(path, command.working_dir)
+            return rooted(path, command.working_dir)
         except ValueError:  # a relative path, and the compile has no directory to join it to
-            return os.path.normpath(path)
-        key = f"{place.root}:{place.path}"
-        places[key] = place
-        return key
+            return RootedPath(root="external", path=os.path.normpath(path))
 
     try:
         document = json.loads(command.trace.read_text(encoding="utf-8"))
@@ -153,22 +144,18 @@ def _read_trace(
     except (OSError, ValueError) as exc:  # a pruned file, bad JSON or another format
         warnings.append(f"trace of {command.key} skipped: {exc}")
         return None
-    headers: dict[RootedPath, tuple[int, int, int]] = {}
+    headers: list[Include] = []
     for include in summary.includes:
-        place = places.get(include.path)
-        if place is None:
-            warnings.append(f"{command.key}: header {include.path} skipped, no base directory")
-        elif place != action.source:  # the core already has the compile reading its source
-            headers[place] = (include.us, include.self_us, include.count)
-    return summary, headers
+        path = include.path
+        if path.root == "external" and not path.path.startswith("/"):
+            warnings.append(f"{command.key}: header {path.path} skipped, no base directory")
+        elif path != action.source:  # the core already has the compile reading its source
+            headers.append(include)
+    return replace(summary, includes=tuple(headers))
 
 
 def _add_trace(
-    ctx: EnrichContext,
-    action: _Compile,
-    command: _Command,
-    summary: TraceSummary,
-    headers: dict[RootedPath, tuple[int, int, int]],
+    ctx: EnrichContext, action: _Compile, command: _Command, summary: TraceSummary
 ) -> None:
     """Write the compile's ``ext`` and a ``discovered`` read of each header it read.
 
@@ -182,7 +169,7 @@ def _add_trace(
             "frontend_us": summary.frontend_us,
             "backend_us": summary.backend_us,
             "headers_us": summary.headers_us,
-            "headers": len(headers),
+            "headers": len(summary.includes),
             "phases": [asdict(phase) for phase in summary.phases],
         },
     )
@@ -193,8 +180,8 @@ def _add_trace(
             "SELECT source_id FROM edges WHERE type = 'reads' AND target_id = ?", action.node
         )
     }
-    for path, (us, self_us, count) in headers.items():
-        header = ctx.file(path)
+    for include in summary.includes:
+        header = ctx.file(include.path)
         if header in read:
             continue
         edge = ctx.add_edge(
@@ -206,11 +193,13 @@ def _add_trace(
             reason=Reason(
                 # The times stay in ext: a reason says why the edge holds, and a measured
                 # number in it would make each run's text differ.
-                text=f"{command.key} included {path.path} (-ftime-trace)",
+                text=f"{command.key} included {include.path.path} (-ftime-trace)",
                 facts=(("command", command.id),),
             ),
         )
-        ctx.set_edge_ext(edge, {"us": us, "self_us": self_us, "count": count})
+        ctx.set_edge_ext(
+            edge, {"us": include.us, "self_us": include.self_us, "count": include.count}
+        )
 
 
 PLUGIN = Clang()

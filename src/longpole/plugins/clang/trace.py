@@ -20,9 +20,10 @@ Facts about the documents, checked on Clang 21 output:
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from dataclasses import dataclass
+
+from longpole.paths import RootedPath
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -39,8 +40,7 @@ class Phase:
 class Include:
     """One header, summed over every time the translation unit entered it."""
 
-    # What ``normalize`` made of the compiler's spelling.
-    path: str
+    path: RootedPath
     # Inclusive: the header and everything it includes. A header that includes itself
     # is counted once for the outermost entry.
     us: int
@@ -80,7 +80,7 @@ class _Interval:
     thread: tuple[object, object]
 
 
-def summarize(doc: object, normalize: Callable[[str], str] = os.path.normpath) -> TraceSummary:
+def summarize(doc: object, normalize: Callable[[str], RootedPath]) -> TraceSummary:
     """Skip events of an unexpected shape, and drop a ``b`` event that never gets its ``e``."""
     if not isinstance(doc, dict) or not isinstance(events := doc.get("traceEvents"), list):  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
         raise ValueError("not a -ftime-trace document: no traceEvents list")
@@ -180,7 +180,9 @@ def _read_source(
             intervals.append(_Interval(path=path, start=start, end=time, thread=thread))
 
 
-def _includes(intervals: list[_Interval], normalize: Callable[[str], str]) -> tuple[Include, ...]:
+def _includes(
+    intervals: list[_Interval], normalize: Callable[[str], RootedPath]
+) -> tuple[Include, ...]:
     """Sum the intervals per header; self time is the length minus the direct children.
 
     Inclusive time is added only for an interval that no interval with the same path
@@ -209,7 +211,7 @@ def _includes(intervals: list[_Interval], normalize: Callable[[str], str]) -> tu
             child_us[parents[-1]] += interval.end - interval.start
         nested[index] = any(paths[parent] == paths[index] for parent in parents)
         open_by_thread[interval.thread] = [*still_open, index]
-    sums: dict[str, tuple[int, int, int]] = {}
+    sums: dict[RootedPath, tuple[int, int, int]] = {}
     for index, interval in enumerate(ordered):
         length = interval.end - interval.start
         us, self_us, count = sums.get(paths[index], (0, 0, 0))
@@ -219,5 +221,5 @@ def _includes(intervals: list[_Interval], normalize: Callable[[str], str]) -> tu
             count + 1,
         )
     includes = [Include(path=path, us=us, self_us=s, count=n) for path, (us, s, n) in sums.items()]
-    includes.sort(key=lambda include: (-include.us, include.path))
+    includes.sort(key=lambda include: (-include.us, include.path.root, include.path.path))
     return tuple(includes)
