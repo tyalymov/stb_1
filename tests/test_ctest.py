@@ -6,6 +6,7 @@ The module is imported whole: pytest would collect ``tests_from_listing`` as a t
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -14,7 +15,7 @@ from longpole.cmake.tooling import ctest_show_only
 from longpole.jsonfields import FieldError, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
-from tests.support.cmake import CMakeProject
+from tests.conftest import make_project
 
 ROOTS = PathRoots.of(source=["/w/src"], build=["/w/build"])
 
@@ -83,8 +84,9 @@ def test_a_broken_listing_is_a_field_error() -> None:
 
 
 @pytest.mark.cmake
-def test_the_real_listing_of_the_with_tests_project(with_tests: CMakeProject) -> None:
+def test_the_real_listing_of_the_with_tests_project(tmp_path: Path, cmake_binary: Path) -> None:
     """Four tests, defined on lines 9 to 12 of the project's CMakeLists.txt."""
+    with_tests = make_project("with_tests", tmp_path, cmake_binary)
     with_tests.configure()
     listing = ctest_show_only(
         with_tests.ctest, with_tests.build_dir, store_dir=with_tests.build_dir / ".longpole"

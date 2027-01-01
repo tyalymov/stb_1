@@ -82,9 +82,10 @@ def test_post_generate_indexes_configure_and_generate(tmp_path: Path, cmake_bina
 
 
 def test_without_post_generate_the_build_index_carries_configure_and_generate(
-    chain: CMakeProject,
+    tmp_path: Path, cmake_binary: Path, generator: str
 ) -> None:
     """Configure and generate snippets wait for the first hook, here the build's."""
+    chain = make_project("chain", tmp_path, cmake_binary, generator)
     chain.write_query(InstrumentationQuery(hooks=("postCMakeBuild",), callbacks=(chain.callback,)))
     chain.configure()
     chain.build()
@@ -99,8 +100,11 @@ def test_without_post_generate_the_build_index_carries_configure_and_generate(
     }
 
 
-def test_data_is_gone_after_callbacks_ran(chain: CMakeProject) -> None:
+def test_data_is_gone_after_callbacks_ran(
+    tmp_path: Path, cmake_binary: Path, generator: str
+) -> None:
     """CMake deletes the index and snippets once callbacks return; the copy is all we keep."""
+    chain = make_project("chain", tmp_path, cmake_binary, generator)
     chain.write_query(InstrumentationQuery(hooks=("postCMakeBuild",), callbacks=(chain.callback,)))
     chain.configure()
     chain.build()
@@ -418,11 +422,9 @@ def test_ctest_records_tests_without_the_dashboard_variable(
     assert roles["test"] == 4
 
 
-def test_data_version_follows_the_cmake_minor_line(
-    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
-) -> None:
+def test_data_version_follows_the_cmake_minor_line(tmp_path: Path, cmake_binary: Path) -> None:
     """Snippets and index carry data version 1.0 on 4.3, 1.1 on 4.4 and 1.2 on 4.5."""
-    expected_minor = data_minor(cmake_version)
+    expected_minor = data_minor(cmake_version_of(cmake_binary))
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(
         InstrumentationQuery(hooks=("postGenerate",), callbacks=(project.callback,))

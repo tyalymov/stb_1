@@ -16,6 +16,7 @@ from longpole.paths import RootedPath
 from longpole.pipeline import write_report
 from longpole.plugins.api import EnrichContext
 from longpole.store import Store
+from tests.conftest import make_project
 from tests.support.captures import START_MS, sample_pass
 from tests.support.cmake import CMakeProject, recording_options
 from tests.support.database import rows, with_sessions
@@ -600,13 +601,14 @@ _CHAIN = f"""
 
 @pytest.mark.cmake
 def test_a_parallel_build_overlaps_its_generators_and_its_chain_is_short(
-    tmp_path: Path, fanout: CMakeProject, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cmake_binary: Path, generator: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Eight independent sleeps under eight jobs overlap, so the chain is one sleep long.
 
     The e2e matrix builds on one job, so this is the only check that overlap
     reaches the report and its waits.
     """
+    fanout = make_project("fanout", tmp_path, cmake_binary, generator)
     store = tmp_path / "store"
     fanout.configure(*recording_options(store))
     fanout.build("--parallel", "8")

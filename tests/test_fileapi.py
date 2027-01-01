@@ -12,8 +12,8 @@ from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
-from tests.conftest import BuiltChain
-from tests.support.cmake import CMakeProject, InstrumentationQuery
+from tests.conftest import BuiltChain, make_project
+from tests.support.cmake import InstrumentationQuery
 from tests.support.text import normalize
 
 
@@ -281,8 +281,9 @@ def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
 
 @pytest.mark.cmake
 def test_query_written_after_generate_is_answered_by_the_next_configure(
-    chain: CMakeProject,
+    tmp_path: Path, cmake_binary: Path
 ) -> None:
+    chain = make_project("chain", tmp_path, cmake_binary)
     chain.write_query(InstrumentationQuery(hooks=("postCMakeBuild",), callbacks=(chain.callback,)))
     chain.configure()
     assert read_reply(reply_dir(chain.build_dir)) is None

@@ -15,7 +15,7 @@ from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.commands.capture import MODULE_PROTOCOL
 from longpole.store import Store
-from tests.conftest import make_project
+from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import (
     EVERY_HOOK,
     LONGPOLE,
@@ -110,8 +110,9 @@ def _stub(directory: Path, body: str) -> Path:
 
 @pytest.mark.cmake
 def test_module_registers_the_query_and_the_build_is_recorded(
-    module_project: CMakeProject, cmake_version: tuple[int, int, int]
+    module_project: CMakeProject,
 ) -> None:
+    version = cmake_version_of(module_project.cmake)
     said = _configure(module_project, "-DLONGPOLE_LABELS=sha:1;ci:a b")
     assert "longpole: recording into" in said
 
@@ -120,8 +121,8 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     query = json.loads(queries[0].read_text("utf-8"))
     # CMake writes the hooks and options back in its own order.
     assert sorted(query["hooks"]) == sorted(EVERY_HOOK)
-    assert sorted(query["options"]) == sorted(instrumentation_options(cmake_version))
-    assert query["version"] == {"major": 1, "minor": data_minor(cmake_version)}
+    assert sorted(query["options"]) == sorted(instrumentation_options(version))
+    assert query["version"] == {"major": 1, "minor": data_minor(version)}
     callback: str = query["callbacks"][0]
     # A command line: spaces split the arguments, so the callback is compared as written.
     assert callback.startswith(f"{LONGPOLE} capture --module-protocol {MODULE_PROTOCOL} ")

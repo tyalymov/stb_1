@@ -73,9 +73,8 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Give every test its own home, CMake config and ccache directories, and drop build settings.
 
     Tests call longpole in-process and CMake through subprocesses that inherit
-    ``os.environ``, so the change goes there. Session fixtures run before it:
-    ``cmake_version`` only asks ``cmake --version``, which reads no user state;
-    ``built_chain`` is function-scoped and builds under the first test that
+    ``os.environ``, so the change goes there. ``built_chain`` is
+    function-scoped, so it builds inside the isolation of the first test that
     asks for it.
     """
     for name in list(os.environ):
@@ -113,11 +112,6 @@ def cmake_binary() -> Path:
     return require_tool(os.environ.get("LONGPOLE_CMAKE", "cmake")).resolve()
 
 
-@pytest.fixture(scope="session")
-def cmake_version(cmake_binary: Path) -> tuple[int, int, int]:
-    return cmake_version_of(cmake_binary)
-
-
 @pytest.fixture(params=["Ninja", "Unix Makefiles"])
 def generator(request: pytest.FixtureRequest) -> str:
     """Each generator that supports instrumentation, one test run per value."""
@@ -135,28 +129,6 @@ def make_project(name: str, tmp_path: Path, cmake: Path, generator: str = "Ninja
         cmake=cmake,
         generator=generator,
     )
-
-
-@pytest.fixture
-def chain(tmp_path: Path, cmake_binary: Path, generator: str) -> CMakeProject:
-    """The ``chain`` test project: three targets in a strict dependency chain."""
-    return make_project("chain", tmp_path, cmake_binary, generator)
-
-
-@pytest.fixture
-def fanout(tmp_path: Path, cmake_binary: Path, generator: str) -> CMakeProject:
-    """The ``fanout`` test project: eight independent generated sources, one executable."""
-    return make_project("fanout", tmp_path, cmake_binary, generator)
-
-
-@pytest.fixture
-def with_tests(tmp_path: Path, cmake_binary: Path) -> CMakeProject:
-    """The ``with_tests`` test project: four ctest tests, one failing, nothing to compile.
-
-    Uses Ninja only; the generator does not matter for a project with no
-    languages, and ctest writes test snippets itself.
-    """
-    return make_project("with_tests", tmp_path, cmake_binary)
 
 
 @dataclass(frozen=True, kw_only=True)
