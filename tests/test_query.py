@@ -32,7 +32,6 @@ def report(tmp_path: Path) -> Path:
 
 
 def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]:
-    """Run longpole and return its exit code, stdout and stderr."""
     code = main(list(argv))
     captured = capsys.readouterr()
     return code, captured.out, captured.err

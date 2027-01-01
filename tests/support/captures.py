@@ -82,7 +82,7 @@ def record_index(
 ) -> tuple[str, ...]:
     """Write an index and its files into ``build_dir`` as CMake would, and record it.
 
-    The snippets, the content files they name go into the tree's data
+    The snippets and the content files they name go into the tree's data
     directory, the reply into its File API reply directory. Like CMake, the index and
     its snippets are deleted once the callback returns; content files stay.
     """
@@ -165,7 +165,6 @@ SAMPLE_TARGETS = (
     TargetSpec(id="b::@1", name="b", type="SHARED_LIBRARY", artifacts=("libb.dylib",)),
     TargetSpec(id="c::@1", name="c", type="EXECUTABLE", artifacts=("c",)),
 )
-"""The targets of the sample configure's reply: ``c`` links ``b`` links ``a``."""
 
 SAMPLE_EDGES = (("b::@1", "a::@1"), ("c::@1", "b::@1"), ("c::@1", "a::@1"))
 

@@ -68,17 +68,14 @@ class Combination:
 
 
 def generator_id(generator: str) -> str:
-    """``Unix Makefiles`` becomes ``unix-makefiles``."""
     return generator.lower().replace(" ", "-")
 
 
 def compiler_id(compiler: str) -> str:
-    """``clang-19`` becomes ``clang19``."""
     return compiler.replace("-", "")
 
 
 def load_cases(projects: Path) -> list[Combination]:
-    """Every combination of every ``<projects>/*/case.toml``, ordered by project."""
     return [
         combination
         for path in sorted(projects.glob("*/case.toml"))

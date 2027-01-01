@@ -60,7 +60,6 @@ def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:
 
 
 def data_minor(version: tuple[int, int, int]) -> int:
-    """The instrumentation data minor a CMake of ``version`` writes: 4.3 writes 1.0, 4.4 1.1."""
     return {(4, 3): 0, (4, 4): 1}.get(version[:2], 2)
 
 
@@ -136,7 +135,6 @@ class CMakeProject:
 
     @property
     def callback(self) -> str:
-        """Callback command line that saves each index into ``capture_root``."""
         return f"{sys.executable} {CAPTURE_STUB} {self.capture_root}"
 
     @property

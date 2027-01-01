@@ -16,7 +16,6 @@ from tests.support.plugins import install_plugin, plugin_source
 def _install(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plugin_id: str, source: str | None = None
 ) -> str:
-    """Install one plugin in its own package and return its module name."""
     return install_plugin(
         tmp_path,
         monkeypatch,

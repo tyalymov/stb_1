@@ -11,7 +11,6 @@ from tests.support.clang import pair, total
 
 
 def doc(*events: object) -> dict[str, object]:
-    """A trace document with these events."""
     return {"traceEvents": list(events), "beginningOfTime": 1}
 
 
