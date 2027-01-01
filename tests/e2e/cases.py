@@ -36,10 +36,6 @@ from pathlib import Path
 from typing import Any, Literal
 
 Step = Literal["configure", "build", "clean", "test", "install"]
-# Generator name -> the build tool it drives.
-BUILD_TOOLS = {"Ninja": "ninja", "Ninja Multi-Config": "ninja", "Unix Makefiles": "make"}
-# Compiler family -> the name of its C++ driver; ``gcc-14`` goes with ``g++-14``.
-CXX_NAMES = {"gcc": "g++", "clang": "clang++"}
 
 
 @dataclass(frozen=True, kw_only=True)

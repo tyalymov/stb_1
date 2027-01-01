@@ -20,13 +20,17 @@ import pytest
 from longpole.cli import main
 from tests.conftest import PROJECTS, make_project
 from tests.e2e import launcher
-from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, Step, load_cases
+from tests.e2e.cases import Combination, Step, load_cases
 from tests.e2e.normalize import normalize_text
 from tests.support.cmake import CMakeProject, recording_options
 from tests.support.tools import require_tool
 
 COMBINATIONS = load_cases(PROJECTS)
 LAUNCHER = Path(launcher.__file__)
+# Generator name -> the build tool it drives.
+BUILD_TOOLS = {"Ninja": "ninja", "Ninja Multi-Config": "ninja", "Unix Makefiles": "make"}
+# Compiler family -> the name of its C++ driver; ``gcc-14`` goes with ``g++-14``.
+CXX_NAMES = {"gcc": "g++", "clang": "clang++"}
 
 # Expected file -> (text, combination id) written by --update-expected in this session.
 _written: dict[Path, tuple[str, str]] = {}
