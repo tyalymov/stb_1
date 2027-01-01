@@ -46,7 +46,6 @@ The entry point must point at the plugin object:
 
 Rules:
 
-- The `id` of the object must be equal to the entry point name.
 - If two packages claim one id, longpole refuses to load it. This matters
   only when `--plugin` selects that id.
 - A plugin must not import another plugin.
