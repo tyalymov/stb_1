@@ -8,6 +8,10 @@ build,link:uses_hdr::@<hash>,link,uses_hdr,executed,build:4
 target,type,imported,artifact
 uses_hdr,EXECUTABLE,0,build:uses_hdr
 
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:uses_hdr::@<hash>:source:main.c,1,1,1
+
 -- command_roles
 role,commands
 configure,1
@@ -108,8 +112,4 @@ source,plugin,session,text
 -- readers_of_hdr
 writer,reader,read_kind
 custom:build:hdr.h,compile:uses_hdr::@<hash>:source:main.c,discovered
-
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:uses_hdr::@<hash>:source:main.c,1,1,1
 

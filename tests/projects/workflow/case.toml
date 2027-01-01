@@ -8,7 +8,6 @@
 # ran actions: build, test and install. install_session pins that the
 # cmakeInstall command is the install action, which belongs to no target.
 steps = ["configure", "build", "test", "install"]
-queries = ["install_session"]
 configure = ["-DINSTALL_SLEEP=0.3"]
 
 [sleep]

@@ -213,10 +213,9 @@ run. A query that sorts by time selects no time, and the sleeps of the
 launcher keep its order apart (see
 [Why the answers are stable](#why-the-answers-are-stable)). The shared
 queries are in `tests/e2e/queries/<name>.sql`, each with a comment that
-says what it pins. Every combination asks the ones that `COMMON_QUERIES`
-in `tests/e2e/cases.py` lists. The `queries` key of a `case.toml` names
-what a combination asks after them. A query of one project only is a
-`[query.<name>]` table in that file.
+says what it pins. A query of one project only is a `[query.<name>]` table
+in its `case.toml`. Every combination asks the shared queries by name, then
+the project's.
 
 ### Adding a project
 
@@ -227,7 +226,6 @@ the expected files. No Python changes. This is the `case.toml` of
 
 ```toml
 steps = ["configure", "build", "test", "install"]
-queries = ["install_session"]
 configure = ["-DINSTALL_SLEEP=0.3"]
 
 [sleep]

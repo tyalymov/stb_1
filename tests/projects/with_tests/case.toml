@@ -16,7 +16,6 @@
 # failing, fast.
 steps = ["configure", "build", "test"]
 configure = ["-DSAME_NAME=ON"]
-queries = ["slowest_tests"]
 
 [query.slowest_tests]
 sql = '''

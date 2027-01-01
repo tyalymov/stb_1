@@ -13,7 +13,6 @@
 # the cache or compiled it.
 steps = ["configure", "build", "clean", "build"]
 launcher = "ccache"
-queries = ["compiles_through_ccache"]
 
 [sleep]
 "a.c.o" = 900

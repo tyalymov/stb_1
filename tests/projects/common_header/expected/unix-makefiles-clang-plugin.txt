@@ -10,6 +10,13 @@ build,link:app::@<hash>,link,app,executed,build:5
 target,type,imported,artifact
 app,EXECUTABLE,0,build:app
 
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:app::@<hash>:source:a.cpp,1,1,1
+compile:app::@<hash>:source:b.cpp,1,1,1
+compile:app::@<hash>:source:c.cpp,1,1,1
+compile:app::@<hash>:source:main.cpp,1,1,1
+
 -- command_roles
 role,commands
 configure,1
@@ -134,11 +141,4 @@ compile:app::@<hash>:source:a.cpp,discovered
 compile:app::@<hash>:source:b.cpp,discovered
 compile:app::@<hash>:source:c.cpp,discovered
 compile:app::@<hash>:source:main.cpp,discovered
-
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:app::@<hash>:source:a.cpp,1,1,1
-compile:app::@<hash>:source:b.cpp,1,1,1
-compile:app::@<hash>:source:c.cpp,1,1,1
-compile:app::@<hash>:source:main.cpp,1,1,1
 

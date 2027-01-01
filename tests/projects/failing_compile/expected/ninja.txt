@@ -10,6 +10,12 @@ target,type,imported,artifact
 app,EXECUTABLE,0,build:app
 good,STATIC_LIBRARY,0,build:libgood.a
 
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:app::@<hash>:source:broken.c,,,
+compile:app::@<hash>:source:main.c,,,
+compile:good::@<hash>:source:good.c,,,
+
 -- command_roles
 role,commands
 configure,1

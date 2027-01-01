@@ -16,6 +16,12 @@ a,SHARED_LIBRARY,0,build:liba.so
 b,SHARED_LIBRARY,0,build:libb.so
 c,EXECUTABLE,0,build:c
 
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:a::@<hash>:build:gen_a.c,,,
+compile:b::@<hash>:build:gen_b.c,,,
+compile:c::@<hash>:build:gen_c.c,,,
+
 -- command_roles
 role,commands
 configure,1

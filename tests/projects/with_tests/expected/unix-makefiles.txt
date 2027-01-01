@@ -9,6 +9,9 @@ test,test:slow,test,,executed,test:3
 -- artifacts
 target,type,imported,artifact
 
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+
 -- command_roles
 role,commands
 configure,1

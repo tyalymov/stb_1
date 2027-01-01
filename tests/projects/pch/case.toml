@@ -12,7 +12,6 @@
 #
 # GCC and Clang name the precompiled header differently, so each compiler
 # has its own file.
-queries = ["pch_readers"]
 
 [sleep]
 "cmake_pch.hxx.gch" = 1500

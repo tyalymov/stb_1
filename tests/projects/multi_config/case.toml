@@ -10,7 +10,6 @@
 # core.c, the archive of core, then the link of app. app is also a test;
 # test_programs pins that the listing gives its Release program.
 build = ["--config", "Release"]
-queries = ["test_programs"]
 
 [query.test_programs]
 sql = '''

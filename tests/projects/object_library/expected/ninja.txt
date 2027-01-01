@@ -14,6 +14,13 @@ common,OBJECT_LIBRARY,0,build:CMakeFiles/common.dir/log.c.o
 tool1,EXECUTABLE,0,build:tool1
 tool2,EXECUTABLE,0,build:tool2
 
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:common::@<hash>:source:log.c,,,
+compile:common::@<hash>:source:util.c,,,
+compile:tool1::@<hash>:source:tool1.c,,,
+compile:tool2::@<hash>:source:tool2.c,,,
+
 -- command_roles
 role,commands
 configure,1

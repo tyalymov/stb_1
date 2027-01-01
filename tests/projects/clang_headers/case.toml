@@ -7,7 +7,6 @@
 # records no compile traces, and GCC writes none, so those runs warn that
 # there are no traces and read no header.
 plugins = "clang"
-queries = ["headers_read", "clang_ext"]
 
 [sleep]
 "a.cpp.o" = 900

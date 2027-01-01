@@ -10,6 +10,11 @@ target,type,imported,artifact
 app,EXECUTABLE,0,build:Release/app
 core,STATIC_LIBRARY,0,build:Release/libcore.a
 
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:app::@<hash>:source:main.c,,,
+compile:core::@<hash>:source:core.c,,,
+
 -- command_roles
 role,commands
 configure,1
