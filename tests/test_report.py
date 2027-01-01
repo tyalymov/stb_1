@@ -629,6 +629,7 @@ def test_a_parallel_build_overlaps_its_generators_and_its_chain_is_short(
 
 
 @pytest.mark.cmake
+@pytest.mark.slow
 def test_tests_of_one_name_in_two_directories_are_two_actions(
     tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
