@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -34,13 +34,10 @@ def first_commands(condition: str = "TRUE") -> str:
 
 @dataclass(frozen=True, kw_only=True)
 class _Command:
-    """The facts of a command that decide its action."""
-
     id: int
     key: str
     session_id: int
     session_kind: str
-    start_ms: int
     role: str
     result: int | None
     target_name: str | None
@@ -108,7 +105,7 @@ def _commands(conn: Connection) -> list[_Command]:
         outputs.setdefault(command_id, []).append(output)
     # CMake ignores the case of a configuration name.
     rows = conn.execute(
-        "SELECT c.id, c.key, c.session_id, s.kind, c.start_ms, c.role, c.result, c.target_name,"
+        "SELECT c.id, c.key, c.session_id, s.kind, c.role, c.result, c.target_name,"
         " p.root || ':' || p.path, c.test_name, COUNT(t.id),"
         " CASE WHEN COUNT(t.id) = 1"
         " AND COALESCE(MIN(t.config) = c.config COLLATE NOCASE, TRUE) THEN MIN(t.id) END"
@@ -123,7 +120,6 @@ def _commands(conn: Connection) -> list[_Command]:
             key=key,
             session_id=session_id,
             session_kind=session_kind,
-            start_ms=start_ms,
             role=role,
             result=result,
             target_name=target_name,
@@ -138,7 +134,6 @@ def _commands(conn: Connection) -> list[_Command]:
             key,
             session_id,
             session_kind,
-            start_ms,
             role,
             result,
             target_name,
@@ -169,27 +164,21 @@ def _ids_of_targets(conn: Connection, warnings: dict[str, None]) -> dict[str, st
 
 
 def _groups(
-    commands: Iterable[_Command], ids: dict[str, str | None], warnings: dict[str, None]
+    commands: Sequence[_Command], ids: dict[str, str | None], warnings: dict[str, None]
 ) -> list[_Group]:
-    """Group the commands, each of a session and a key, in order of their first command.
-
-    A ``cmakeInstall`` command joins a group only when its session has no
-    ``install`` command, so the per-script commands win over their wrapper.
-    """
-    groups: dict[tuple[int, str], tuple[str, list[_Command]]] = {}
-    stand_ins: dict[tuple[int, str], tuple[str, list[_Command]]] = {}
-    for command in commands:
+    """Commands arrive in start order, so each group takes the place of its first command."""
+    scripted = {c.session_id for c in commands if c.role == "install"}
+    selected = (c for c in commands if c.role != "cmakeInstall" or c.session_id not in scripted)
+    groups: dict[tuple[int, str, str], list[_Command]] = {}
+    for command in selected:
         found = _key_and_kind(command, ids, warnings)
-        if found is None:
-            continue
-        key, kind = found
-        where = stand_ins if command.role == "cmakeInstall" else groups
-        where.setdefault((command.session_id, key), (kind, []))[1].append(command)
-    made = [
+        if found is not None:
+            key, kind = found
+            groups.setdefault((command.session_id, key, kind), []).append(command)
+    return [
         _Group(key=key, kind=kind, commands=tuple(group))
-        for (_, key), (kind, group) in (stand_ins | groups).items()
+        for (_, key, kind), group in groups.items()
     ]
-    return sorted(made, key=lambda g: (g.commands[0].start_ms, g.commands[0].id))
 
 
 def _key_and_kind(
