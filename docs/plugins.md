@@ -37,7 +37,7 @@ and returns a tuple of warning strings, empty if there are none.
 ## Register the plugin
 
 A package registers a plugin in the entry point group `longpole.plugins`.
-The entry point name is the plugin id. It must point at the plugin object:
+The entry point must point at the plugin object:
 
 ```toml
 [project.entry-points."longpole.plugins"]
@@ -46,7 +46,6 @@ The entry point name is the plugin id. It must point at the plugin object:
 
 Rules:
 
-- The module must hold an object, such as `PLUGIN = Slow()`, not a class.
 - The `id` of the object must be equal to the entry point name.
 - If two packages claim one id, longpole refuses to load it. This matters
   only when `--plugin` selects that id.
@@ -266,25 +265,9 @@ correct.
 
 ## Testing a plugin
 
-In this repository, `tests/support/plugins.py` has `install_plugin(root,
-monkeypatch, plugin_id=..., source=...)`. It writes a module and a `dist-info`
-directory onto `sys.path`, so `importlib.metadata` finds the entry point the
-way it finds an installed package. `plugin_source()` makes a small plugin
-for probes. `Probe` is a plugin made in the test itself, whose hook runs a
-function the test gives.
-
-Then drive the command line through `longpole.cli.main([...])` with `tmp_path`
-and `capsys`, and read `report.db` with `longpole.database`. Build a store
-with `tests/support/captures.py`: `sample_pass` records a configure, a build
-and a test run through the real capture code. A hand-made run is in
-`tests/support/runs.py` (`run_of`, `command`, `target`), and
-`longpole.pipeline.write_report(run, plugins, path)` writes its report with
-the plugins. Use the `cmake` mark for tests that run a real build. The patterns
-to copy are in `tests/test_report.py` and `tests/test_clang_plugin.py`.
-
-For a package outside this repository, install it into the same environment as
-longpole and call `main([...])` the same way. The `dist-info` trick works there
-too.
+Install your package into the same environment as longpole, call
+`longpole.cli.main([...])` and read `report.db`. Inside this repository,
+`tests/test_clang_plugin.py` is the pattern to copy.
 
 ## See also
 
