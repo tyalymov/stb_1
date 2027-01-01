@@ -136,7 +136,7 @@ One per operation, written last.
 | Field | Type | Meaning |
 |-------|------|---------|
 | `format_version` | integer | `1` for this layout. A reader refuses any other number. |
-| `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`, ...). A plain `ninja` build arrives with the next hook. |
+| `hook` | string | Hook whose index delivered the operation (`postGenerate`, `postCMakeBuild`, `postCTest`, `postCMakeInstall`). A plain `ninja` build arrives with the next hook. |
 | `labels` | array of strings | What `LONGPOLE_LABELS` gave the callback. |
 | `host` | object or null | The index's `staticSystemInformation` as CMake wrote it: OS, host name, processor, `numberOfLogicalCPU`, memory. |
 | `warnings` | array of strings | What could not be stored while the rest is usable: a referenced file that is missing, or the test listing. A build of a plain `ninja` or `make` run without a `compile`, `link` or `custom` snippet gets a note. Either nothing was out of date, or the steps reached an earlier hook before the run's `build` snippet and were dropped there (`docs/cmake-behaviors.md`, row 22). `report` copies the warnings of the operations it reads into the report. |

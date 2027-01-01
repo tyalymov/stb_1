@@ -14,9 +14,8 @@ reads a header. You build as before. CMake puts its instrumentation
 launchers in the generated build system, and there is no separate build
 wrapper.
 
-CMake calls `longpole capture` after each configure that generates, and after
-each build, install and test run. The callback copies what CMake recorded into
-the store before CMake deletes it. `longpole report` turns what is stored into
+CMake calls back `longpole capture`, which copies what CMake recorded into the
+store before CMake deletes it. `longpole report` turns what is stored into
 `report.db`, and `longpole query` or any SQLite client reads it. Plugins can
 add to the graph that `report` builds.
 
@@ -43,8 +42,7 @@ Plugins from other packages go into the same environment. For example:
 
 Recording has one switch: the CMake module `longpole.cmake`. When CMake
 includes it, it registers the callback with `cmake_instrumentation()` and
-asks for the File API reply with `cmake_file_api()`. Every configure of the
-tree that generates is then recorded.
+asks for the File API reply with `cmake_file_api()`.
 
 Take the module from the longpole repository, where it is
 `src/longpole/cmake/longpole.cmake`, or from an installed longpole. To find
@@ -92,9 +90,6 @@ longpole report build/.longpole
 longpole query report.db "SELECT build FROM meta"
 ```
 
-The store is inside the build tree. `store` and `report` take the store path as
-the first argument. `query` takes the path of the report.
-
 These cache variables change what the module does:
 
 | Variable | Meaning | Default |
@@ -125,18 +120,18 @@ file, CMake older than 4.3, the Visual Studio or Xcode generators, and a
 longpole path, store or label with a quote, a backslash, a semicolon, a tab or
 a newline in it.
 
-CMake runs `longpole capture --module-protocol 1 [--label=...] STORE INDEX`
-after each configure that generates, and after each build, test and install.
-The module and longpole must speak the same protocol. When they differ, `capture` stores nothing and names
-the module file to copy again. Copy the module again after you upgrade
-longpole.
+The callback is `longpole capture --module-protocol 1 [--label=...] STORE INDEX`.
+The module and longpole must speak the same protocol. When they differ,
+`capture` stores nothing and names the module file to copy again. Copy the
+module again after you upgrade longpole.
+
+CMake runs the callback after each configure that generates, and after each
+`cmake --build`, `cmake --install` and `ctest` run. A plain `ninja` or `make`
+in the build tree is recorded, but it reaches the store only when the next
+`cmake` or `ctest` command fires a hook. Until then `report` does not see it.
 
 The callback reports warnings and errors only. `longpole store` shows what was
 stored.
-
-A plain `ninja` or `make` in the build tree is recorded, but it reaches the
-store only when the next `cmake` or `ctest` command fires a hook. Until then
-`report` does not see it.
 
 Every command takes the global option `--log-level`, such as
 `longpole --log-level debug report build/.longpole`. The levels are `debug`,
