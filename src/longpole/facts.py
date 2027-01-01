@@ -211,11 +211,9 @@ class _Tables:
                 load_average_after=load.load_average_after,
             )
         for name, value in command.extra.items():
-            # Two of these name files in the store; targetLabels repeats the labels of a target.
-            if name not in {"cmakeContent", "targetLabels", "traceFile"}:
-                self.add(
-                    "command_extra", command_id=command_id, name=name, value_json=json.dumps(value)
-                )
+            self.add(
+                "command_extra", command_id=command_id, name=name, value_json=json.dumps(value)
+            )
 
     def _path(self, path: RootedPath) -> int:
         return self.paths.setdefault(path, len(self.paths) + 1)

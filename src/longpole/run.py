@@ -117,7 +117,7 @@ class Command:
     test_name: str | None
     metrics: ProcessMetrics | None
     host_load: HostLoad | None
-    # Snippet fields without a field of their own, verbatim.
+    # Snippet fields longpole does not know, verbatim.
     extra: dict[str, object]
     # In the operation's folder. None also when the snippet's trace file is not there.
     trace: Path | None = None

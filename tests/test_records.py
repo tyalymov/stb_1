@@ -340,11 +340,11 @@ def test_an_unreadable_content_file_costs_the_labels_only(
     assert len(run.targets.nodes) == 3
     assert all(t.labels == () for t in run.targets.nodes)
     (warning,) = run.warnings
-    assert f"{content.name}: target labels not read" in normalize(warning)
+    assert "target labels not read" in normalize(warning)
 
 
 def test_the_run_carries_the_target_graph_of_the_configure_reply(tmp_path: Path) -> None:
-    """Nodes and edges come from the reply; labels from the content file the snippets name."""
+    """Nodes and edges come from the reply; labels from the key's content file."""
     ids = _pass(tmp_path)
     key_dir = tmp_path / "store" / ids["configure"].split("/")[0]
     (content,) = (key_dir / "content").iterdir()

@@ -62,7 +62,7 @@ def load(store: Store, build: Operation) -> Run:
     config = configs.pop() if len(configs) == 1 else None
     targets = TargetGraph()
     if configure is not None and reply is not None:
-        targets = _targets(configure, reply, commands, config, roots, warnings)
+        targets = _targets(configure, reply, config, roots, warnings)
     tests = _tests(store, found, tree, config, roots, warnings)
     capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
     for warning in (*capture_warnings, *warnings):
@@ -116,7 +116,7 @@ def _session(
             )
         except LongpoleError as exc:
             raise LongpoleError(f"snippet file {path}: {exc}") from exc
-        name = command.extra.get("traceFile")
+        name = document.get("traceFile")
         if isinstance(name, str):
             trace = operation.path / name
             if trace.is_file():
@@ -141,12 +141,11 @@ def _session(
 def _targets(
     configure: Operation,
     reply: fileapi.Reply,
-    commands: list[Command],
     config: str | None,
     roots: PathRoots,
     warnings: list[str],
 ) -> TargetGraph:
-    labels = _labels(configure, commands, warnings)
+    labels = _labels(configure, warnings)
     try:
         graph, found = fileapi.target_graph(reply, roots, labels=labels, configuration=config)
     except FileApiError as exc:
@@ -156,22 +155,18 @@ def _targets(
     return graph
 
 
-def _labels(
-    configure: Operation, commands: list[Command], warnings: list[str]
-) -> dict[str, tuple[str, ...]]:
-    for command in commands:
-        name = command.extra.get("cmakeContent")
-        if command.session != "configure" or not isinstance(name, str):
-            continue
-        path = configure.key_dir / name
-        try:
-            targets = Fields(load_object(path)).optional_object("targets") or {}
-            found = Fields(targets)
-            return {target: found.object(target).strings("labels") for target in targets}
-        except (FieldError, OSError) as exc:
-            warnings.append(f"{path.name}: target labels not read: {exc}")
-            return {}
-    return {}
+def _labels(configure: Operation, warnings: list[str]) -> dict[str, tuple[str, ...]]:
+    path = next((configure.key_dir / "content").glob("*.json"), None)
+    if path is None:
+        warnings.append("target labels not read: no content file is stored")
+        return {}
+    try:
+        targets = Fields(load_object(path)).optional_object("targets") or {}
+        found = Fields(targets)
+        return {target: found.object(target).strings("labels") for target in targets}
+    except (FieldError, OSError) as exc:
+        warnings.append(f"{path.name}: target labels not read: {exc}")
+        return {}
 
 
 def _tests(

@@ -79,7 +79,6 @@ class Operation:
     # The UTC start of its head, None for the configure.
     name: str | None
     path: Path
-    # A snippet's ``cmakeContent`` is relative to it.
     key_dir: Path
 
     @property

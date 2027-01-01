@@ -6,9 +6,9 @@ from longpole.model import HostLoad, OperationKind, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
 from longpole.run import Command, Output
 
-# Do not add cmakeContent or traceFile: longpole.records reads them from Command.extra.
 MAPPED_FIELDS = frozenset(
     {
+        "version",
         "role",
         "command",
         "workingDir",
@@ -26,6 +26,9 @@ MAPPED_FIELDS = frozenset(
         "testName",
         "processMetrics",
         "dynamicSystemInformation",
+        "cmakeContent",
+        "traceFile",
+        "targetLabels",
     }
 )
 
@@ -69,11 +72,7 @@ def command_from_snippet(
             test_name=fields.optional_string("testName"),
             metrics=_process_metrics(metrics) if metrics is not None else None,
             host_load=_host_load(load) if load is not None else None,
-            extra={
-                key: value
-                for key, value in snippet.items()
-                if key not in MAPPED_FIELDS and key != "version"
-            },
+            extra={key: value for key, value in snippet.items() if key not in MAPPED_FIELDS},
         )
     except (FieldError, ValueError) as exc:
         raise LongpoleError(f"snippet {id}: {exc}") from exc

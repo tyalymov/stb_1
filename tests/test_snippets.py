@@ -71,19 +71,13 @@ def test_an_empty_config_is_none() -> None:
     assert _command(_compile_snippet(config="Debug")).config == "Debug"
 
 
-def test_unmapped_fields_are_kept_and_the_version_is_dropped() -> None:
+def test_only_unknown_fields_are_kept() -> None:
     snippet = _compile_snippet(
         minor=1,
         traceFile="compile-trace/a.json",
         futureField={"nested": [1]},
     )
-    command = _command(snippet)
-    assert command.extra == {
-        "traceFile": "compile-trace/a.json",
-        "futureField": {"nested": [1]},
-        "targetLabels": ["core"],
-        "cmakeContent": "content/cmake-1.json",
-    }
+    assert _command(snippet).extra == {"futureField": {"nested": [1]}}
 
 
 def test_metrics_and_host_load_are_mapped() -> None:
@@ -187,7 +181,6 @@ def test_real_build_snippets_become_commands(
     commands: list[Command] = []
     for number, document in enumerate(capture.snippets):
         command = command_from_snippet(document, id=f"build:{number}", session="build", roots=roots)
-        assert "version" not in command.extra
         commands.append(command)
     compiles = [c for c in commands if c.role == "compile"]
     assert {c.target for c in compiles} == {"a", "b", "c"}

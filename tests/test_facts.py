@@ -89,13 +89,7 @@ def _rich_run() -> Run:
             ),
             stdout="warning: unused variable",
             stderr="",
-            extra={
-                "cmakeContent": "content/cmake-2026-12-01T00-00-00-0000.json",
-                "traceFile": "trace/a.json",
-                "targetLabels": ["core"],
-                "futureField": {"depth": [1, 2]},
-                "showOnly": False,
-            },
+            extra={"futureField": {"depth": [1, 2]}, "showOnly": False},
         )
         if c.id == "build:2"
         else c
@@ -234,8 +228,8 @@ def test_unknown_snippet_fields_are_kept_as_json(tmp_path: Path, store_run: Run)
     assert extra == [("build:5", "futureField", "2")]
 
 
-def test_output_goes_to_columns_and_the_rest_of_extra_to_json(tmp_path: Path) -> None:
-    """Stdout and stderr are columns, an object stays one JSON value, store pointers are gone."""
+def test_output_goes_to_columns_and_extra_to_json(tmp_path: Path) -> None:
+    """Stdout and stderr are columns, an object stays one JSON value."""
     with closing(report_db(tmp_path, _rich_run())) as conn:
         output = rows(conn, "SELECT stdout, stderr FROM commands WHERE key = 'build:2'")
         extra = rows(conn, "SELECT name, value_json FROM command_extra ORDER BY name")
