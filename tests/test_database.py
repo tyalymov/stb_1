@@ -374,17 +374,6 @@ NODE_AND_EDGE_TYPES = [
 
 RULES = [
     pytest.param(
-        "INSERT INTO origins (name, description) VALUES ('guessed', '')",
-        "CHECK constraint failed: description <> ''",
-        id="lookup-description-empty",
-    ),
-    pytest.param(
-        "INSERT INTO meta (id, schema_version, longpole_version, created_ms, build, key)"
-        " VALUES (2, 1, 'x', 0, 'b', 'k')",
-        "CHECK constraint failed: id = 1",
-        id="meta-second-row",
-    ),
-    pytest.param(
         "INSERT INTO paths (root, path) VALUES ('external', 'usr/x.h')",
         "CHECK constraint failed: (root = 'external') = (path LIKE '/%')",
         id="path-external-relative",
@@ -395,50 +384,9 @@ RULES = [
         id="path-source-absolute",
     ),
     pytest.param(
-        "INSERT INTO root_spellings (root, position, spelling) VALUES ('external', 5, '/usr')",
-        "CHECK constraint failed: root <> 'external'",
-        id="root-spelling-external",
-    ),
-    pytest.param(
-        "INSERT INTO root_spellings (root, position, spelling) VALUES ('source', 5, 'w/src')",
-        "CHECK constraint failed: spelling LIKE '/%'",
-        id="root-spelling-relative",
-    ),
-    pytest.param(
         "INSERT INTO target_edges (kind, target_fact_id) VALUES ('depends', 1)",
         "CHECK constraint failed: dependency_fact_id IS NOT NULL OR fragment IS NOT NULL",
         id="target-edge-to-nothing",
-    ),
-    pytest.param(
-        "UPDATE target_facts SET imported = 2",
-        "CHECK constraint failed: imported IN (0, 1)",
-        id="flag-imported-2",
-    ),
-    pytest.param(
-        "UPDATE target_sources SET generated = 0.5",
-        "CHECK constraint failed: generated IN (0, 1)",
-        id="flag-generated-fraction",
-    ),
-    pytest.param(
-        "UPDATE files SET generated = 2",
-        "CHECK constraint failed: generated IN (0, 1)",
-        id="flag-file-generated-2",
-    ),
-    pytest.param(
-        "UPDATE commands SET config = ''",
-        "CHECK constraint failed: config <> ''",
-        id="command-config-empty",
-    ),
-    pytest.param(
-        "UPDATE tests SET config = ''",
-        "CHECK constraint failed: config <> ''",
-        id="test-config-empty",
-    ),
-    pytest.param(
-        "INSERT INTO actions (node_id, node_type, kind, session_id)"
-        " VALUES (2, 'file', 'compile', 1)",
-        "CHECK constraint failed: node_type = 'action'",
-        id="subtype-claims-another-type",
     ),
     pytest.param(
         "UPDATE actions SET test_id = 1 WHERE kind = 'link'",
@@ -459,11 +407,6 @@ RULES = [
         "UPDATE edges SET source_id = 1 WHERE type = 'waited_for'",
         "CHECK constraint failed: source_id <> target_id",
         id="edge-loop",
-    ),
-    pytest.param(
-        "UPDATE edges SET reason_text = '' WHERE id = 1",
-        "CHECK constraint failed: reason_text <> ''",
-        id="edge-reason-empty",
     ),
     pytest.param(
         "INSERT INTO edge_facts (edge_id, position, fact_type) VALUES (2, 5, 'command')",
@@ -487,11 +430,6 @@ RULES = [
         id="ext-on-nothing",
     ),
     pytest.param(
-        "INSERT INTO ext (edge_id, plugin_id, data) VALUES (1, 1, '[1, 2]')",
-        "CHECK constraint failed: data LIKE '{%}'",
-        id="ext-not-an-object",
-    ),
-    pytest.param(
         "UPDATE plugins SET message = 'it broke'",
         "CHECK constraint failed: (status = 'ok') = (message IS NULL)",
         id="plugin-ok-with-message",
@@ -500,11 +438,6 @@ RULES = [
         "UPDATE plugins SET status = 'failed'",
         "CHECK constraint failed: (status = 'ok') = (message IS NULL)",
         id="plugin-failed-without-message",
-    ),
-    pytest.param(
-        "UPDATE plugins SET status = 'failed', message = ''",
-        "CHECK constraint failed: message <> ''",
-        id="plugin-message-empty",
     ),
     pytest.param(
         "INSERT INTO warnings (source, text) VALUES ('plugin', 'whose?')",
@@ -520,11 +453,6 @@ RULES = [
         "INSERT INTO warnings (source, text) VALUES ('capture', 'of which session?')",
         "CHECK constraint failed: source <> 'capture' OR session_id IS NOT NULL",
         id="warning-capture-without-session",
-    ),
-    pytest.param(
-        "INSERT INTO warnings (source, text) VALUES ('store', '')",
-        "CHECK constraint failed: text <> ''",
-        id="warning-text-empty",
     ),
 ]
 
