@@ -333,7 +333,6 @@ def test_a_build_tree_with_a_space_in_its_path_is_recorded(
         build_dir=root / "build dir",
         cmake=cmake_binary,
         generator="Ninja",
-        capture_root=root / "capture",
     )
     store_dir = root / "store"
     project.configure(*recording_options(store_dir))

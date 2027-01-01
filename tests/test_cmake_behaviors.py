@@ -21,7 +21,13 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import cmake_version_of, make_project
-from tests.support.cmake import CAPTURE_STUB, CMakeProject, InstrumentationQuery, Json
+from tests.support.cmake import (
+    CAPTURE_STUB,
+    CMakeProject,
+    InstrumentationQuery,
+    Json,
+    data_minor,
+)
 from tests.support.text import normalize
 
 pytestmark = pytest.mark.cmake
@@ -328,7 +334,7 @@ def test_each_snippet_but_a_test_names_the_content_file_of_its_configure(
 
 
 def test_the_content_file_is_named_by_the_utc_end_of_generate(
-    tmp_path: Path, cmake_binary: Path
+    tmp_path: Path, cmake_binary: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The time in `content/cmake-<time>.json` is UTC, and its four digits are milliseconds.
 
@@ -341,7 +347,7 @@ def test_the_content_file_is_named_by_the_utc_end_of_generate(
     project.write_query(
         InstrumentationQuery(hooks=("postGenerate",), callbacks=(project.callback,))
     )
-    project.set_env(TZ="America/Los_Angeles")
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
     project.configure()
 
     (generate,) = project.captured()[0].with_role("generate")
@@ -412,13 +418,11 @@ def test_ctest_records_tests_without_the_dashboard_variable(
     assert roles["test"] == 4
 
 
-def test_data_version_follows_the_cmake_minor_line(tmp_path: Path, cmake_binary: Path) -> None:
+def test_data_version_follows_the_cmake_minor_line(
+    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
+) -> None:
     """Snippets and index carry data version 1.0 on 4.3, 1.1 on 4.4 and 1.2 on 4.5."""
-    _, minor, _ = cmake_version_of(cmake_binary)
-    expected_minor = {3: 0, 4: 1, 5: 2}.get(minor)
-    if expected_minor is None:
-        pytest.skip(f"no recorded expectation for CMake 4.{minor}")
-
+    expected_minor = data_minor(cmake_version)
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(
         InstrumentationQuery(hooks=("postGenerate",), callbacks=(project.callback,))
@@ -540,7 +544,6 @@ def test_a_test_has_no_command_before_its_program_is_built(
         build_dir=tmp_path / "build",
         cmake=cmake_binary,
         generator="Ninja",
-        capture_root=tmp_path / "capture",
     )
 
     def command() -> object:
@@ -614,7 +617,6 @@ def inline_project(tmp_path: Path, cmake: Path, body: str) -> CMakeProject:
         build_dir=tmp_path / "build",
         cmake=cmake,
         generator="Ninja",
-        capture_root=tmp_path / "capture",
     )
 
 

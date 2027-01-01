@@ -650,7 +650,6 @@ def test_tests_of_one_name_in_two_directories_are_two_actions(
         build_dir=tmp_path / "build",
         cmake=cmake_binary,
         generator="Ninja",
-        capture_root=tmp_path / "capture",
     )
     store = tmp_path / "store"
     project.configure(*recording_options(store))

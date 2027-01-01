@@ -283,8 +283,6 @@ Helpers in `tests/support/`:
 
 - `cmake.py`: runs a test project through a given CMake and collects what
   it recorded.
-- `isolation.py`: the private home, XDG, CMake config and ccache directories
-  every test runs with, and the build settings it drops from the environment.
 - `tools.py`: `require_tool`, which finds a tool on `PATH` and fails the test
   when it is missing.
 - `captures.py`: a fake build tree and the CMake files of an index, stored

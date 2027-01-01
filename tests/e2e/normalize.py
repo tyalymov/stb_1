@@ -29,15 +29,11 @@ FILE_API_HASH = re.compile(r"::@[0-9a-f]+")
 def normalize_text(text: str, paths: Mapping[Path, str]) -> str:
     """``text`` with its paths placed and its File API hashes masked; the rest stays."""
     spellings = {str(path): placeholder for path, placeholder in paths.items()}
-    pattern = _path_pattern(spellings)
-    if pattern is not None:
-        text = pattern.sub(lambda match: spellings[match.group()], text)
+    text = _path_pattern(spellings).sub(lambda match: spellings[match.group()], text)
     return FILE_API_HASH.sub("::@<hash>", text)
 
 
-def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str] | None:
-    if not spellings:
-        return None
+def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str]:
     longest_first = sorted(spellings, key=len, reverse=True)
     alternatives = "|".join(re.escape(spelling) for spelling in longest_first)
     # A path starts where no name goes on before it. It ends where a name cannot

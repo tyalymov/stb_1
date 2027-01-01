@@ -13,11 +13,10 @@ which includes the packaged CMake module the way a user's project does, e.g.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -128,12 +127,14 @@ class CMakeProject:
     build_dir: Path
     cmake: Path
     generator: str
-    capture_root: Path
-    _env: dict[str, str] = field(default_factory=dict[str, str], repr=False)
 
     @property
     def ctest(self) -> Path:
         return self.cmake.with_name("ctest")
+
+    @property
+    def capture_root(self) -> Path:
+        return self.build_dir.parent / "capture"
 
     @property
     def callback(self) -> str:
@@ -148,10 +149,6 @@ class CMakeProject:
     def data_dir(self) -> Path:
         """Where CMake accumulates snippets until a hook indexes them."""
         return self.instrumentation_dir / "data"
-
-    def set_env(self, **variables: str) -> None:
-        """Add environment variables to every subsequent CMake invocation."""
-        self._env.update(variables)
 
     def write_query(self, query: InstrumentationQuery) -> Path:
         query_dir = self.instrumentation_dir / "query"
@@ -249,7 +246,6 @@ class CMakeProject:
         return subprocess.run(
             [str(part) for part in command],
             cwd=cwd or self.build_dir.parent,
-            env={**os.environ, **self._env},
             capture_output=True,
             text=True,
             check=check,

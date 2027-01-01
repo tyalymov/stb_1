@@ -23,9 +23,6 @@ CLI_MODULE = Path(__file__).resolve().parents[1] / "src" / "longpole" / "cli.py"
 def main() -> int:
     """Replace the docstring at the top of the module with the current help text."""
     text = CLI_MODULE.read_text(encoding="utf-8")
-    if not text.startswith('"""'):
-        sys.stderr.write(f"{CLI_MODULE}: expected a module docstring first\n")
-        return 1
     end = text.index('"""', 3)
     updated = '"""' + help_text() + text[end:]
     if updated != text:

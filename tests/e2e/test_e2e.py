@@ -142,9 +142,6 @@ def _build(
         build_dir=layout.build,
         cmake=tools.cmake,
         generator=combination.generator,
-        # The runner never installs the callback stub that writes here:
-        # the CMake module registers longpole, and the store gets the data.
-        capture_root=layout.root / "capture",
     )
     for step in combination.steps:
         try:

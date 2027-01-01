@@ -16,12 +16,37 @@ from tests.support.cmake import (
     InstrumentationQuery,
     instrumentation_options,
 )
-from tests.support.isolation import isolated_environment
 from tests.support.tools import require_tool
 
 PROJECTS = Path(__file__).parent / "projects"
 # The e2e case and its expected outputs sit in a project's folder but are not part of it.
 NOT_PROJECT_FILES = shutil.ignore_patterns("case.toml", "expected", "*.actual.*")
+
+# CMAKE_* and CTEST_* hold defaults for the generator, build type, parallelism,
+# launchers, toolchain, install prefix and colours, plus CTest's own switches
+# such as CTEST_USE_INSTRUMENTATION. CCACHE_* turns caching off or moves it.
+DROPPED_PREFIXES = ("CMAKE_", "CTEST_", "CCACHE_")
+
+DROPPED_NAMES = frozenset(
+    {
+        # CMake takes the first compiler and its flags from these on configure.
+        "CC",
+        "CXX",
+        "CFLAGS",
+        "CXXFLAGS",
+        "LDFLAGS",
+        # make exports these to its children: under `make check` they carry the
+        # caller's -j and jobserver into the builds the tests start.
+        "MAKEFLAGS",
+        "MFLAGS",
+        "MAKELEVEL",
+        "GNUMAKEFLAGS",
+        # Moves every installed file under another root.
+        "DESTDIR",
+        # Forces colour codes into compiler and CMake output.
+        "CLICOLOR_FORCE",
+    }
+)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -53,11 +78,23 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ``built_chain`` is function-scoped and builds under the first test that
     asks for it.
     """
-    environment = isolated_environment(tmp_path / "isolated", os.environ)
-    for name in os.environ.keys() - environment.keys():
-        monkeypatch.delenv(name)
-    for name, value in environment.items():
-        monkeypatch.setenv(name, value)
+    for name in list(os.environ):
+        if name in DROPPED_NAMES or name.startswith(DROPPED_PREFIXES):
+            monkeypatch.delenv(name)
+    home = tmp_path / "isolated" / "home"
+    private = {
+        "HOME": home,
+        "XDG_CONFIG_HOME": home / ".config",
+        "XDG_CACHE_HOME": home / ".cache",
+        "XDG_DATA_HOME": home / ".local" / "share",
+        "XDG_STATE_HOME": home / ".local" / "state",
+        # Where CMake looks for user-level instrumentation queries.
+        "CMAKE_CONFIG_DIR": home / ".config" / "cmake",
+        "CCACHE_DIR": home / ".cache" / "ccache",
+    }
+    for name, directory in private.items():
+        directory.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv(name, str(directory))
 
 
 def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
@@ -97,7 +134,6 @@ def make_project(name: str, tmp_path: Path, cmake: Path, generator: str = "Ninja
         build_dir=tmp_path / "build",
         cmake=cmake,
         generator=generator,
-        capture_root=tmp_path / "capture",
     )
 
 
