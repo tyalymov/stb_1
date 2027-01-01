@@ -13,6 +13,12 @@ from longpole.store import Store
 log = logging.getLogger(__name__)
 
 
+def _not_negative(_type: type, age: timedelta) -> None:
+    # The limit would lie in the future, and prune would delete everything.
+    if age < timedelta():
+        raise ValueError("must not be negative")
+
+
 app = App(
     name="store",
     help="List the store; 'store prune' deletes from it.",
@@ -41,7 +47,9 @@ def prune(
     store: Path,
     /,
     *,
-    older_than: Annotated[timedelta, Parameter(metavar="AGE")] = timedelta(days=30),
+    older_than: Annotated[timedelta, Parameter(metavar="AGE", validator=_not_negative)] = timedelta(
+        days=30
+    ),
 ) -> int:
     """Delete what is older than an age.
 
