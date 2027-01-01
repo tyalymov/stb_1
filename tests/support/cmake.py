@@ -2,10 +2,10 @@
 
 The tests configure and build small projects under ``tests/projects`` with the
 instrumentation API switched on, then look at the indexes and snippets CMake
-produced. :class:`CMakeProject` wraps that cycle; :class:`InstrumentationQuery`
-builds the query file; :class:`CapturedIndex` is what the callback stub saved.
+produced. `CMakeProject` wraps that cycle; `InstrumentationQuery`
+builds the query file; `CapturedIndex` is what the callback stub saved.
 
-A test that records into a store configures with :func:`recording_options`,
+A test that records into a store configures with `recording_options`,
 which includes the packaged CMake module the way a user's project does, e.g.
 ``project.configure(*recording_options(tmp_path / "store"))``.
 """

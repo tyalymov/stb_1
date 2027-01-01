@@ -65,7 +65,7 @@ def test_a_failed_create_closes_the_connection(tmp_path: Path) -> None:
 
 
 def test_a_read_only_report_refuses_any_write(report: Path) -> None:
-    """Even a statement that bypasses :func:`database.read` cannot change the file."""
+    """Even a statement that bypasses `database.read` cannot change the file."""
     conn = database.open_read_only(report)
     with pytest.raises(sqlite3.OperationalError, match="readonly database"):
         conn.execute("UPDATE meta SET build = 'other'")

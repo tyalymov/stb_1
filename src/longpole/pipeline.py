@@ -58,10 +58,10 @@ def write_report(run: Run, plugins: Mapping[str, Plugin], output: Path) -> dict[
 def _run_plugin(
     conn: Connection, name: str, plugin: Plugin, roots: PathRoots, traces: dict[str, Path]
 ) -> str | None:
-    """Run one plugin's enrich hook, keep what it wrote only if it ended well, and record it.
+    """Returns why the plugin failed.
 
-    The ``plugins`` row is written first, since the nodes and edges the plugin
-    makes point at it as their author. Why the plugin failed is returned.
+    The `plugins` row is written first: the nodes and edges the plugin makes
+    point at it as their author.
     """
     inserted = conn.execute(
         "INSERT INTO plugins (name, version, status, elapsed_ms, message)"

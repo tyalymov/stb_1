@@ -137,7 +137,7 @@ class Operation:
 class Pass:
     build: Operation
     configure: Operation | None
-    # The newest test run and install in the build's window, see :meth:`Store.pass_for`.
+    # The newest test run and install in the build's window, see `Store.pass_for`.
     test: Operation | None
     install: Operation | None
     # Those with a test listing, the preferred one first: the build, the earlier builds of the

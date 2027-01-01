@@ -134,10 +134,9 @@ def test_csv_keeps_line_breaks_inside_a_value(
     ("output_format", "expected"),
     [("table", "id  text\n"), ("csv", "id,text\n"), ("json", "[]\n")],
 )
-def test_no_rows_print_the_header_alone(
+def test_no_rows_print_a_header_or_an_empty_list(
     report: Path, capsys: pytest.CaptureFixture[str], output_format: str, expected: str
 ) -> None:
-    """A query that matches nothing still says which columns it has, where the format can."""
     sql = "SELECT id, text FROM warnings WHERE source = 'plugin'"
     code, out, _ = run(capsys, "query", str(report), sql, "--output-format", output_format)
     assert code == 0

@@ -62,7 +62,7 @@ class EnrichContext:
 
     @property
     def roots(self) -> PathRoots:
-        """The spellings of the source and build roots, to make a :class:`RootedPath`."""
+        """The spellings of the source and build roots, to make a `RootedPath`."""
         return self._roots
 
     def rows(self, sql: str, *params: Value) -> list[tuple[Value, ...]]:
@@ -179,7 +179,7 @@ class EnrichContext:
         """Run the statements of one call so that they all happen or none does.
 
         A constraint of the schema that refuses a statement becomes a
-        :class:`PluginError` that names the call.
+        `PluginError` that names the call.
         """
         try:
             with database.savepoint(self._conn):

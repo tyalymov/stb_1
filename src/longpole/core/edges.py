@@ -33,7 +33,7 @@ def insert_edge_facts(facts: str) -> str:
 
     ``facts`` is a ``SELECT`` with the columns edge_id, position, fact_type and
     fact_id, the id of the row the fact points at; the ``INSERT`` puts that id
-    in the column :data:`FACT_COLUMNS` names for the type.
+    in the column `FACT_COLUMNS` names for the type.
     """
     columns = ", ".join(FACT_COLUMNS.values())
     ids = ", ".join(f"CASE WHEN f.fact_type = '{t}' THEN f.fact_id END" for t in FACT_COLUMNS)
@@ -289,7 +289,7 @@ def add_edges(conn: Connection) -> None:
 def _add_edges(conn: Connection, rule: str) -> None:
     """Write the edges of a rule with their read kinds and facts.
 
-    ``rule`` follows :data:`_SHARED_CTES`: a ``SELECT``, or more common table
+    ``rule`` follows `_SHARED_CTES`: a ``SELECT``, or more common table
     expressions and then one, whose rows have the columns type, source_id,
     target_id, origin, reason_text, read_kind, backtrace_id, position,
     fact_type and fact_id. Every row of one edge carries the same edge columns.
@@ -321,7 +321,6 @@ def _add_edges(conn: Connection, rule: str) -> None:
 
 
 def _add_files(conn: Connection) -> None:
-    """Write a file node for each path of :data:`_FILE_PATHS`, keyed ``file:<root>:<path>``."""
     conn.execute(
         "INSERT INTO nodes (type, key) SELECT 'file', 'file:' || p.root || ':' || p.path"
         f" FROM paths p WHERE p.id IN ({_SHARED_CTES}{_FILE_PATHS}) ORDER BY p.id"

@@ -18,8 +18,9 @@ def query(
 ) -> int:
     """Run one SQL statement that only reads on a report, and print its rows.
 
-    The output starts with a header row, also when no row matches. Values are
-    never cut or wrapped; NULL is an empty cell, a blob is lowercase hex.
+    A table or CSV starts with a header row, also when no row matches, and
+    NULL is an empty cell there. JSON keeps null, and no rows give an empty
+    list. Values are never cut or wrapped; a blob is lowercase hex.
 
     Args:
         report: Report file to read.

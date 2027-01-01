@@ -1,6 +1,6 @@
 """Exceptions longpole raises on purpose.
 
-Every error a user can hit is a :class:`LongpoleError`, with a message
+Every error a user can hit is a `LongpoleError`, with a message
 that says what happened and what to do about it. ``main`` logs the message and
 exits with 1, whatever the class; the classes exist so callers can catch one
 kind of failure and let the rest through.

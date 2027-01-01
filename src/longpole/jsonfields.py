@@ -2,7 +2,7 @@
 
 CMake's instrumentation and File API files are plain JSON. ``json.loads``
 gives back ``object``-shaped data; these helpers check each field's runtime
-type and raise :class:`FieldError` naming the field, so a malformed file is
+type and raise `FieldError` naming the field, so a malformed file is
 reported as such instead of surfacing as a ``TypeError`` three calls later.
 """
 

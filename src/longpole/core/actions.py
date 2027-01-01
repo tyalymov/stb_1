@@ -187,7 +187,6 @@ def _groups(
 def _key_and_kind(
     command: _Command, ids: dict[str, str | None], warnings: dict[str, None]
 ) -> tuple[str, str] | None:
-    """The key and kind of the action a command belongs to, or ``None`` when it makes none."""
     role = command.role
     if role in ("compile", "link"):
         name = command.target_name
@@ -232,28 +231,24 @@ def _key_and_kind(
 
 
 def _write(conn: Connection, groups: list[_Group]) -> None:
-    """Write the nodes and actions, and set ``action_id`` on each of their commands."""
     conn.executemany(
         "INSERT INTO nodes (type, key) VALUES ('action', ?)", [(g.key,) for g in groups]
     )
     conn.executemany(
         "INSERT INTO actions (node_id, kind, session_id, outcome, test_id)"
         " SELECT id, ?, ?, ?, ? FROM nodes WHERE key = ?",
-        [_action_row(g) for g in groups],
+        [
+            (
+                g.kind,
+                g.commands[0].session_id,
+                "failed" if g.commands[-1].result not in (0, None) else "executed",
+                g.commands[0].test_id,
+                g.key,
+            )
+            for g in groups
+        ],
     )
     conn.executemany(
         "UPDATE commands SET action_id = (SELECT id FROM nodes WHERE key = ?) WHERE id = ?",
         [(g.key, command.id) for g in groups for command in g.commands],
-    )
-
-
-def _action_row(group: _Group) -> tuple[str | int | None, ...]:
-    """The parameters of the ``actions`` row of a group, in the order of ``_write``'s insert."""
-    first, last = group.commands[0], group.commands[-1]
-    return (
-        group.kind,
-        first.session_id,
-        "failed" if last.result not in (0, None) else "executed",
-        first.test_id,
-        group.key,
     )

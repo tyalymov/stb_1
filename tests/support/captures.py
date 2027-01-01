@@ -3,7 +3,7 @@
 The store keeps what CMake wrote and parses it when read, so a test that wants
 known numbers in a store writes an index, its snippets, the content file and a
 File API reply into a build tree of its own, and lets the real
-:func:`longpole.capture.record` store them. :func:`sample_pass` does that for a
+`longpole.capture.record` store them. `sample_pass` does that for a
 small chain project: a configure, a build and a test run by default, and an
 install only when its ``kinds`` asks for one.
 """
@@ -317,8 +317,8 @@ def sample_pass(
 ) -> dict[str, str]:
     """Record one index per kind for a tree, ten seconds apart in pipeline order.
 
-    The tree gets a :func:`fake_tree` cache if it has none. The configure's index
-    carries the File API reply of :data:`SAMPLE_TARGETS`. Returns the stored
+    The tree gets a `fake_tree` cache if it has none. The configure's index
+    carries the File API reply of `SAMPLE_TARGETS`. Returns the stored
     operation ids by kind.
     """
     if not (build_dir / "CMakeCache.txt").is_file():

@@ -25,10 +25,13 @@ lies in the store. Only `longpole store prune` deletes from the store
 │   └── install/<op time>/            one `cmake --install` each
 ```
 
-Nothing is normalised at capture time. The callback runs while CMake is
-about to delete its data, so it sorts the snippets into operations, copies
-them unchanged and stops. `longpole report` parses them when it reads a
-build. [graph.md](graph.md#which-operations) says which operations it reads
+CMake's snippets and traces are not normalised at capture time. The callback
+runs while CMake is about to delete its data, so it sorts the snippets into
+operations and copies them and their traces unchanged. It also writes
+[tree.json](#treejson) from the tree's cache, copies the
+[File API reply](#configurefileapi) and takes a [test listing](#ctestjson).
+`longpole report` parses the snippets when it reads a build.
+[graph.md](graph.md#which-operations) says which operations it reads
 with a build, and the rest of that page describes the graph the core
 builds.
 

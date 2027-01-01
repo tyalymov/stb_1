@@ -1,7 +1,7 @@
 """The one place that writes to standard output.
 
 Standard output carries results: tables, JSON, paths. Tests and pipes parse
-it, so nothing else may end up there. Messages go through :mod:`logging`,
+it, so nothing else may end up there. Messages go through `logging`,
 which ``longpole.cli`` configures.
 
 The stream is looked up when a function is called, not at import time, so output
@@ -24,13 +24,7 @@ RowsFormat = Literal["table", "json", "csv"]
 
 
 def rows(found: Result, output_format: RowsFormat) -> None:
-    """Print the rows of a query, a header first, with every value whole.
-
-    The table pads each column to its widest value and never wraps or cuts
-    one, so a pipe gets what the database holds. NULL is an empty cell in the
-    table and in CSV, and ``null`` in JSON. A blob is written as lowercase hex
-    in every format, since none of them can hold bytes.
-    """
+    """A blob is written as hex, since no format can hold bytes."""
     if output_format == "json":
         if len(set(found.columns)) < len(found.columns):
             raise QueryError(

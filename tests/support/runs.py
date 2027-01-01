@@ -1,7 +1,7 @@
 """Hand-made runs for tests of the facts, the core and the plugins.
 
-:func:`run_of` makes a run of hand-made commands, targets and tests;
-:func:`sample_run` is a small chain build, for tests that need a whole pass.
+`run_of` makes a run of hand-made commands, targets and tests;
+`sample_run` is a small chain build, for tests that need a whole pass.
 """
 
 from __future__ import annotations

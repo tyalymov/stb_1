@@ -200,7 +200,6 @@ def _label(
     outputs: list[str],
     command_line: str | None,
 ) -> str:
-    """What an action is called in a reason, such as ``compile main.c``."""
     if kind == "compile" and source is not None:
         name = source
     elif kind == "test" and test is not None:
@@ -497,7 +496,6 @@ def _ordered_wait(
 
 
 def _could_wait(actions: dict[int, _Action], waiter: int, waited: int) -> bool:
-    """Whether the measured times allow ``waiter`` to have waited for ``waited``."""
     return actions[waited].end_ms - actions[waiter].start_ms <= _SLACK_MS
 
 
@@ -597,7 +595,6 @@ def _write(
     actions: dict[int, _Action],
     warnings: list[str],
 ) -> None:
-    """Write the waits in the order of the keys of their ends, and the warnings."""
     waits = sorted(kept.values(), key=lambda w: (actions[w.waiter].key, actions[w.waited].key))
     conn.executemany(
         "INSERT INTO edges (type, source_id, source_type, target_id, target_type, origin,"

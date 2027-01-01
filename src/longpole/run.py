@@ -140,7 +140,7 @@ class Command:
     start_ms: int
     duration_ms: int
     outputs: tuple[Output, ...]
-    # The name as the snippet gives it; :mod:`longpole.core.actions` matches it to a
+    # The name as the snippet gives it; `longpole.core.actions` matches it to a
     # File API id.
     target: str | None
     source: RootedPath | None
