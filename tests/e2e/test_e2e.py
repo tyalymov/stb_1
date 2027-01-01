@@ -30,7 +30,6 @@ import csv
 import difflib
 import io
 import json
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -40,7 +39,7 @@ from typing import assert_never
 import pytest
 
 from longpole.cli import main
-from tests.conftest import NOT_PROJECT_FILES, PROJECTS
+from tests.conftest import PROJECTS, make_project
 from tests.e2e import launcher
 from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, Step, load_cases
 from tests.e2e.normalize import normalize_text
@@ -65,32 +64,6 @@ class Tools:
     cxx: Path | None
 
 
-@dataclass(frozen=True, kw_only=True)
-class Layout:
-    """Where one combination's files go inside its temp directory."""
-
-    root: Path
-    source: Path
-    build: Path
-    store: Path
-    prefix: Path
-    # The launcher's table of sleeps.
-    sleep: Path
-    report: Path
-
-    @classmethod
-    def under(cls, root: Path) -> Layout:
-        return cls(
-            root=root,
-            source=root / "src",
-            build=root / "build",
-            store=root / "store",
-            prefix=root / "prefix",
-            sleep=root / "sleep.json",
-            report=root / "report.db",
-        )
-
-
 @pytest.mark.e2e
 @pytest.mark.parametrize("combination", [pytest.param(c, id=c.id) for c in COMBINATIONS])
 def test_e2e(
@@ -102,10 +75,10 @@ def test_e2e(
 ) -> None:
     update = bool(request.config.getoption("--update-expected"))
     tools = _tools(combination)
-    layout = Layout.under(tmp_path)
-    _build(combination, tools, layout, monkeypatch)
-    paths = {layout.source: "<src>", layout.build: "<build>"}
-    answers = normalize_text(_answers(combination, layout, capsys), paths)
+    project = make_project(combination.directory.name, tmp_path, tools.cmake, combination.generator)
+    _build(combination, tools, project, tmp_path, monkeypatch)
+    paths = {project.source_dir: "<src>", project.build_dir: "<build>"}
+    answers = normalize_text(_answers(combination, tmp_path, capsys), paths)
     failure = _check(combination.expected, answers, combination.id, update)
     if failure is not None:
         pytest.fail(failure, pytrace=False)
@@ -125,27 +98,20 @@ def _tools(combination: Combination) -> Tools:
 
 
 def _build(
-    combination: Combination, tools: Tools, layout: Layout, monkeypatch: pytest.MonkeyPatch
+    combination: Combination,
+    tools: Tools,
+    project: CMakeProject,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Copy the project and run the case's steps, recorded and all on one job."""
-    shutil.copytree(
-        combination.directory,
-        layout.source,
-        ignore=NOT_PROJECT_FILES,
-    )
-    layout.sleep.write_text(json.dumps(dict(combination.sleep)), encoding="utf-8")
+    """Run the case's steps, recorded and all on one job."""
+    (tmp_path / "sleep.json").write_text(json.dumps(dict(combination.sleep)), encoding="utf-8")
     monkeypatch.setenv("CMAKE_BUILD_PARALLEL_LEVEL", "1")
     monkeypatch.setenv("CTEST_PARALLEL_LEVEL", "1")
 
-    project = CMakeProject(
-        source_dir=layout.source,
-        build_dir=layout.build,
-        cmake=tools.cmake,
-        generator=combination.generator,
-    )
     for step in combination.steps:
         try:
-            _run_step(step, project, combination, tools, layout)
+            _run_step(step, project, combination, tools, tmp_path)
         except subprocess.CalledProcessError as error:
             if step not in combination.fails:
                 # The tool's own output says why; a traceback of the runner would not.
@@ -159,13 +125,13 @@ def _build(
 
 
 def _run_step(
-    step: Step, project: CMakeProject, combination: Combination, tools: Tools, layout: Layout
+    step: Step, project: CMakeProject, combination: Combination, tools: Tools, tmp_path: Path
 ) -> None:
     match step:
         case "configure":
             project.configure(
-                *recording_options(layout.store),
-                *_compiler_options(tools, layout, combination.launcher),
+                *recording_options(tmp_path / "store"),
+                *_compiler_options(tools, tmp_path / "sleep.json", combination.launcher),
                 *combination.configure,
             )
         case "build":
@@ -175,12 +141,12 @@ def _run_step(
         case "test":
             project.run_ctest("--parallel", "1")
         case "install":
-            project.install(layout.prefix)
+            project.install(tmp_path / "prefix")
         case _:
             assert_never(step)
 
 
-def _compiler_options(tools: Tools, layout: Layout, launcher: str | None) -> list[str]:
+def _compiler_options(tools: Tools, sleep: Path, launcher: str | None) -> list[str]:
     """Pick the compilers and put the sleeping launcher in front of every compile and link.
 
     A case's own ``launcher`` follows the sleeping one in front of the compiles
@@ -188,7 +154,7 @@ def _compiler_options(tools: Tools, layout: Layout, launcher: str | None) -> lis
     """
     if tools.cc is None or tools.cxx is None:
         return []
-    sleeper = ";".join([sys.executable, "-S", str(LAUNCHER), str(layout.sleep)])
+    sleeper = ";".join([sys.executable, "-S", str(LAUNCHER), str(sleep)])
     compile_launcher = sleeper if launcher is None else f"{sleeper};{launcher}"
     options: list[str] = []
     for language, compiler in (("C", tools.cc), ("CXX", tools.cxx)):
@@ -200,19 +166,19 @@ def _compiler_options(tools: Tools, layout: Layout, launcher: str | None) -> lis
     return options
 
 
-def _answers(combination: Combination, layout: Layout, capsys: pytest.CaptureFixture[str]) -> str:
+def _answers(combination: Combination, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> str:
     """Write ``report.db`` and ask it the case's queries: one ``-- <name>`` block of CSV each."""
     plugins = ["--plugin", combination.plugins] if combination.plugins else []
+    report = tmp_path / "report.db"
     capsys.readouterr()
-    code = main(["report", str(layout.store), "--output", str(layout.report), *plugins])
+    code = main(["report", str(tmp_path / "store"), "--output", str(report), *plugins])
     if code != 0:
         message = f"{combination.id}: report exited {code}\n{capsys.readouterr().err}"
         pytest.fail(message, pytrace=False)
-    meta = _query(layout.report, "SELECT cmake_version FROM meta", capsys)
+    meta = _query(report, "SELECT cmake_version FROM meta", capsys)
     _check_cmake_version(combination, next(csv.DictReader(io.StringIO(meta)))["cmake_version"])
     blocks = [
-        f"-- {name}\n{_query(layout.report, sql, capsys)}\n"
-        for name, sql in combination.queries.items()
+        f"-- {name}\n{_query(report, sql, capsys)}\n" for name, sql in combination.queries.items()
     ]
     return "".join(blocks)
 

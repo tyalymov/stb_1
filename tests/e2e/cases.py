@@ -76,7 +76,6 @@ COMMON_QUERIES = (
 
 @dataclass(frozen=True, kw_only=True)
 class Combination:
-    project: str
     directory: Path
     # A version such as ``4.4.5``; the tool is ``cmake-4.4.5``.
     cmake: str
@@ -98,7 +97,7 @@ class Combination:
     @property
     def id(self) -> str:
         """``{project}-cmake{cmake}-{generator}[-{compiler}]`` in id form."""
-        parts = [self.project, f"cmake{self.cmake}", generator_id(self.generator)]
+        parts = [self.directory.name, f"cmake{self.cmake}", generator_id(self.generator)]
         if self.compiler is not None:
             parts.append(compiler_id(self.compiler))
         return "-".join(parts)
@@ -149,7 +148,6 @@ def _load_case(path: Path) -> list[Combination]:
             )
             combinations.append(
                 Combination(
-                    project=directory.name,
                     directory=directory,
                     cmake=cmake,
                     generator=generator,

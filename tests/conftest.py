@@ -13,8 +13,6 @@ from tests.support.cmake import CMakeProject
 from tests.support.tools import require_tool
 
 PROJECTS = Path(__file__).parent / "projects"
-# The e2e case and its expected outputs sit in a project's folder but are not part of it.
-NOT_PROJECT_FILES = shutil.ignore_patterns("case.toml", "expected", "*.actual.*")
 
 # CMAKE_* and CTEST_* hold defaults for the generator, build type, parallelism,
 # launchers, toolchain, install prefix and colours, plus CTest's own switches
@@ -114,7 +112,9 @@ def generator(request: pytest.FixtureRequest) -> str:
 def make_project(name: str, tmp_path: Path, cmake: Path, generator: str = "Ninja") -> CMakeProject:
     """Copies the sources, so a test may edit them without touching the checked-in files."""
     source = tmp_path / "source"
-    shutil.copytree(PROJECTS / name, source, ignore=NOT_PROJECT_FILES)
+    # The e2e case and its expected outputs sit in a project's folder but are not part of it.
+    not_project_files = shutil.ignore_patterns("case.toml", "expected", "*.actual.*")
+    shutil.copytree(PROJECTS / name, source, ignore=not_project_files)
     return CMakeProject(
         source_dir=source,
         build_dir=tmp_path / "build",
