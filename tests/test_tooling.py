@@ -16,7 +16,7 @@ from longpole.cmake.tooling import (
     read_cache,
 )
 from longpole.errors import CMakeToolError
-from tests.conftest import cmake_version_of, make_project
+from tests.conftest import make_project
 
 
 def test_missing_cache_reads_as_nothing(tmp_path: Path) -> None:
@@ -56,7 +56,7 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
 
 @pytest.mark.cmake
 def test_real_cache_names_the_ctest_of_the_configuring_cmake(
-    tmp_path: Path, cmake_binary: Path
+    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
 ) -> None:
     project = make_project("chain", tmp_path, cmake_binary)
     project.configure()
@@ -64,7 +64,7 @@ def test_real_cache_names_the_ctest_of_the_configuring_cmake(
     assert cache.generator == "Ninja"
     assert cache.ctest_command is not None
     assert cache.ctest_command.resolve() == project.ctest.resolve()
-    assert cache.cmake_version == ".".join(map(str, cmake_version_of(cmake_binary)))
+    assert cache.cmake_version == ".".join(map(str, cmake_version))
 
 
 @pytest.mark.cmake

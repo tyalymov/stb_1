@@ -81,18 +81,21 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(name, str(directory))
 
 
-def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
-    output = subprocess.run([str(cmake), "--version"], capture_output=True, text=True, check=True)
-    match = re.match(r"cmake version (\d+)\.(\d+)\.(\d+)", output.stdout)
-    if match is None:
-        raise RuntimeError(f"unexpected `cmake --version` output: {output.stdout!r}")
-    return int(match[1]), int(match[2]), int(match[3])
-
-
 @pytest.fixture(scope="session")
 def cmake_binary() -> Path:
     """Symlinks followed, so that the ``ctest`` next to it is of the same release."""
     return require_tool(os.environ.get("LONGPOLE_CMAKE", "cmake")).resolve()
+
+
+@pytest.fixture(scope="session")
+def cmake_version(cmake_binary: Path) -> tuple[int, int, int]:
+    output = subprocess.run(
+        [str(cmake_binary), "--version"], capture_output=True, text=True, check=True
+    )
+    match = re.match(r"cmake version (\d+)\.(\d+)\.(\d+)", output.stdout)
+    if match is None:
+        raise RuntimeError(f"unexpected `cmake --version` output: {output.stdout!r}")
+    return int(match[1]), int(match[2]), int(match[3])
 
 
 @pytest.fixture(params=["Ninja", "Unix Makefiles"])

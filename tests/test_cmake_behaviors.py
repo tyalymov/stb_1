@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import cmake_version_of, make_project
+from tests.conftest import make_project
 from tests.support.cmake import (
     CAPTURE_STUB,
     CMakeProject,
@@ -366,7 +366,7 @@ def test_the_content_file_is_named_by_the_utc_end_of_generate(
 
 
 def test_an_interrupted_cmake_build_is_recorded_from_4_5_on(
-    tmp_path: Path, cmake_binary: Path
+    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
 ) -> None:
     """Ctrl-C in `cmake --build` fires no hook; what it left arrives with the next build.
 
@@ -399,7 +399,7 @@ def test_an_interrupted_cmake_build_is_recorded_from_4_5_on(
     assert [capture.hook for capture in captured] == ["postGenerate", "postCMakeBuild"]
     (touched,) = captured[1].with_role("custom")
     builds = sorted(captured[1].with_role("cmakeBuild"), key=lambda snippet: snippet["timeStart"])
-    if cmake_version_of(cmake_binary)[:2] >= (4, 5):
+    if cmake_version[:2] >= (4, 5):
         assert [build["result"] for build in builds] == [130, 0]
         assert builds[0]["timeStart"] <= touched["timeStart"] <= end_of(builds[0])
     else:
@@ -422,9 +422,11 @@ def test_ctest_records_tests_without_the_dashboard_variable(
     assert roles["test"] == 4
 
 
-def test_data_version_follows_the_cmake_minor_line(tmp_path: Path, cmake_binary: Path) -> None:
+def test_data_version_follows_the_cmake_minor_line(
+    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
+) -> None:
     """Snippets and index carry data version 1.0 on 4.3, 1.1 on 4.4 and 1.2 on 4.5."""
-    expected_minor = data_minor(cmake_version_of(cmake_binary))
+    expected_minor = data_minor(cmake_version)
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(
         InstrumentationQuery(hooks=("postGenerate",), callbacks=(project.callback,))
@@ -436,14 +438,16 @@ def test_data_version_follows_the_cmake_minor_line(tmp_path: Path, cmake_binary:
     assert capture.snippets[0]["version"] == {"major": 1, "minor": expected_minor}
 
 
-def test_unknown_option_fails_the_configure(tmp_path: Path, cmake_binary: Path) -> None:
+def test_unknown_option_fails_the_configure(
+    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
+) -> None:
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(
         InstrumentationQuery(
             hooks=("postGenerate",),
             callbacks=(project.callback,),
             options=("noSuchOption",),
-            minor=data_minor(cmake_version_of(cmake_binary)),
+            minor=data_minor(cmake_version),
         )
     )
     with pytest.raises(subprocess.CalledProcessError) as raised:
@@ -461,9 +465,11 @@ def test_query_for_a_newer_minor_is_ignored_whole(tmp_path: Path, cmake_binary: 
     assert project.captured() == []
 
 
-def test_compile_trace_does_not_add_the_compiler_flag(tmp_path: Path, cmake_binary: Path) -> None:
+def test_compile_trace_does_not_add_the_compiler_flag(
+    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
+) -> None:
     """The option collects what -ftime-trace writes; without the flag traceFile is null."""
-    _, minor, _ = cmake_version_of(cmake_binary)
+    _, minor, _ = cmake_version
     if minor < 4:
         pytest.skip("compileTrace needs CMake 4.4")
     project = make_project("chain", tmp_path, cmake_binary)

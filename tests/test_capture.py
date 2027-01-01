@@ -18,7 +18,7 @@ from longpole.cmake import fileapi
 from longpole.jsonfields import Fields
 from longpole.paths import RootedPath
 from longpole.store import Operation, Store, configure_key, operation_name
-from tests.conftest import PROJECTS, cmake_version_of, make_project
+from tests.conftest import PROJECTS, make_project
 from tests.support.captures import (
     CONTENT,
     SAMPLE_TARGETS,
@@ -69,7 +69,9 @@ def _head_start(operation: Operation, role: str) -> int:
 
 
 @pytest.mark.cmake
-def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary: Path) -> None:
+def test_a_full_pass_lands_under_one_configure_key(
+    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
+) -> None:
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
     project.configure(*recording_options(store_dir), "-DLONGPOLE_LABELS=nightly")
@@ -90,7 +92,7 @@ def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary:
     assert tree is not None
     assert tree.build_dir == str(resolved)
     assert tree.generator == "Ninja"
-    assert tree.cmake_version == ".".join(map(str, cmake_version_of(cmake_binary)))
+    assert tree.cmake_version == ".".join(map(str, cmake_version))
 
     assert _roles(configure) == {"configure": 1, "generate": 1}
     assert _target_names(configure) == ["hello"]

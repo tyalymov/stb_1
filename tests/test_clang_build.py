@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from longpole.cli import main
-from tests.conftest import cmake_version_of, make_project
+from tests.conftest import make_project
 from tests.support.cmake import CMakeProject, recording_options
 from tests.support.database import rows
 from tests.support.tools import require_tool
@@ -41,12 +41,13 @@ def _reads(report: Path, name: str) -> list[dict[str, Any]]:
 def _build(
     tmp_path: Path,
     cmake_binary: Path,
+    cmake_version: tuple[int, int, int],
     capsys: pytest.CaptureFixture[str],
     *,
     default_granularity: bool = False,
 ) -> Path:
     """Capture a build with ``-ftime-trace``, then report it with ``clang``."""
-    if cmake_version_of(cmake_binary)[:2] < (4, 4):
+    if cmake_version[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
     project: CMakeProject = make_project("clang_headers", tmp_path, cmake_binary)
     if default_granularity:
@@ -67,18 +68,27 @@ def _build(
 
 
 @pytest.fixture
-def built(tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]) -> Path:
+def built(
+    tmp_path: Path,
+    cmake_binary: Path,
+    cmake_version: tuple[int, int, int],
+    capsys: pytest.CaptureFixture[str],
+) -> Path:
     """The test project at granularity 0, as it sets itself."""
-    return _build(tmp_path, cmake_binary, capsys)
+    return _build(tmp_path, cmake_binary, cmake_version, capsys)
 
 
 def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
     built: Path, tmp_path_factory: pytest.TempPathFactory, cmake_binary: Path,
-    capsys: pytest.CaptureFixture[str],
+    cmake_version: tuple[int, int, int], capsys: pytest.CaptureFixture[str],
 ) -> None:  # fmt: skip
     """Short includes are dropped at 500 us, but heavy.hpp stays in both compiles."""
     coarse = _build(
-        tmp_path_factory.mktemp("coarse"), cmake_binary, capsys, default_granularity=True
+        tmp_path_factory.mktemp("coarse"),
+        cmake_binary,
+        cmake_version,
+        capsys,
+        default_granularity=True,
     )
     assert len(rows(coarse, _READS)) < len(rows(built, _READS))
     assert len(_reads(coarse, "include/heavy.hpp")) == 2

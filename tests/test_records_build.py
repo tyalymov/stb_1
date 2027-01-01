@@ -14,7 +14,7 @@ from longpole.cli import main
 from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
-from tests.conftest import cmake_version_of, make_project
+from tests.conftest import make_project
 from tests.support.cmake import CMakeProject, recording_options
 from tests.support.database import rows
 from tests.support.text import normalize
@@ -27,8 +27,10 @@ def _records(store: Path) -> Run:
 
 
 @pytest.mark.cmake
-def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_binary: Path) -> None:
-    if cmake_version_of(cmake_binary)[:2] < (4, 4):
+def test_each_compile_command_has_its_trace(
+    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
+) -> None:
+    if cmake_version[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
     project = make_project("chain", tmp_path, cmake_binary)
     store = tmp_path / "store"
