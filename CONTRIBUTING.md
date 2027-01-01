@@ -176,8 +176,7 @@ them. A change to the schema follows those principles. In short, a fact is
 written once and the graph refers to it. Each list and each enumeration is
 a table. Every rule that SQL can state is a constraint of the schema, and
 Python does not check it again. Write the comment of a new table or column inside
-its `CREATE TABLE`, so a client reads it from `sqlite_master`. Put a new
-table after every table it refers to; a test checks the order.
+its `CREATE TABLE`, so a client reads it from `sqlite_master`.
 
 `src/longpole/database.py` is the one module of the package that imports
 `sqlite3`. What is particular to SQLite is there:

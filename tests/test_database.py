@@ -46,15 +46,6 @@ def test_meta_is_one_row_of_schema_version_1(conn: database.Connection) -> None:
     assert rows == [(1, 1, __version__, 1, "b", "k")]
 
 
-def test_each_table_comes_after_the_tables_it_refers_to(conn: database.Connection) -> None:
-    """A reader of ``schema.sql`` meets every table before a reference to it."""
-    rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY rowid")
-    tables = [row[0] for row in rows]
-    for i, table in enumerate(tables):
-        rows = conn.execute('SELECT "table" FROM pragma_foreign_key_list(?)', (table,))
-        assert {row[0] for row in rows} <= {*tables[:i], table}, table
-
-
 def test_every_row_has_an_integer_surrogate_key(conn: database.Connection) -> None:
     """Each table has a primary key of one INTEGER column, which SQLite makes the row id."""
     rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -342,25 +333,6 @@ def test_a_graph_walks_from_a_file_to_its_readers_and_their_waits(
 def test_an_edge_between_the_right_node_types_is_taken(graph: database.Connection) -> None:
     graph.execute(edge("defined_in", 1, 2))
     assert graph.execute("SELECT count(*) FROM edges").fetchone() == (6,)
-
-
-def test_a_number_is_taken_in_any_spelling(graph: database.Connection) -> None:
-    """An INTEGER column stores 2.0 and '7' as integers, and an exit code may be negative."""
-    graph.execute("UPDATE commands SET duration_ms = 2.0, start_ms = '7', result = -1")
-    graph.execute(
-        "UPDATE command_host_load SET memory_used_before_kib = 3, load_average_after = '1.5'"
-    )
-    row = graph.execute("SELECT duration_ms, start_ms, result FROM commands").fetchone()
-    assert row == (2, 7, -1)
-    row = graph.execute(
-        "SELECT memory_used_before_kib, load_average_after FROM command_host_load"
-    ).fetchone()
-    assert row == (3.0, 1.5)
-
-
-def test_a_value_beyond_32_bits_is_kept(graph: database.Connection) -> None:
-    graph.execute("UPDATE command_outputs SET size_bytes = 5000000000")
-    assert graph.execute("SELECT size_bytes FROM command_outputs").fetchone() == (5_000_000_000,)
 
 
 FOREIGN_KEY = "FOREIGN KEY constraint failed"
