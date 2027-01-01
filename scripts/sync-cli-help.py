@@ -21,7 +21,6 @@ CLI_MODULE = Path(__file__).resolve().parents[1] / "src" / "longpole" / "cli.py"
 
 
 def main() -> int:
-    """Replace the docstring at the top of the module with the current help text."""
     text = CLI_MODULE.read_text(encoding="utf-8")
     end = text.index('"""', 3)
     updated = '"""' + help_text() + text[end:]
@@ -31,9 +30,9 @@ def main() -> int:
 
 
 def help_text() -> str:
-    """Render ``longpole --help`` at the app's width, without the trailing spaces rich pads with."""
     buffer = io.StringIO()
     cli.app.meta(["--help"], console=Console(file=buffer, width=cli.app.console.width))
+    # rich pads lines with trailing spaces
     return "".join(line.rstrip() + "\n" for line in buffer.getvalue().splitlines())
 
 

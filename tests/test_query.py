@@ -223,7 +223,6 @@ def test_sql_without_a_statement_is_refused(
 
 
 def test_bad_sql_is_refused(report: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """SQLite's own message names what is wrong."""
     code, _, err = run(capsys, "query", str(report), "SELECT nope FROM warnings")
     assert code == 1
     assert "ERROR: no such column: nope" in normalize(err)
@@ -256,7 +255,6 @@ def test_a_file_that_is_no_report_is_refused(
 def test_another_schema_version_is_refused(
     report: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A report of a schema this longpole does not read."""
     with closing(sqlite3.connect(report, isolation_level=None)) as conn:
         conn.execute("UPDATE meta SET schema_version = 2")
     code, _, err = run(capsys, "query", str(report), "SELECT 1")

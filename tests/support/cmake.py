@@ -24,14 +24,12 @@ from longpole.commands.capture import MODULE
 
 CAPTURE_STUB = Path(__file__).with_name("capture_stub.py")
 LONGPOLE = Path(sys.executable).with_name("longpole")
-"""The script of the environment the tests run in, so no test depends on PATH."""
 EVERY_HOOK = (
     "postGenerate",
     "postCMakeBuild",
     "postCMakeInstall",
     "postCTest",
 )
-"""Every hook the CMake module registers."""
 
 
 def recording_options(store: Path) -> list[str]:

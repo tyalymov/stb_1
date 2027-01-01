@@ -168,7 +168,6 @@ def test_read_refuses_a_write_the_connection_ran_before(conn: database.Connectio
 def test_read_names_what_is_wrong_with_a_query(
     conn: database.Connection, sql: str, message: str
 ) -> None:
-    """The message of SQLite says what to fix."""
     with pytest.raises(QueryError, match=message):
         database.read(conn, sql)
 

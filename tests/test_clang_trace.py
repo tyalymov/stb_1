@@ -103,7 +103,6 @@ def test_details_in_angle_brackets_are_not_headers() -> None:
 
 
 def test_a_header_entered_twice_is_summed() -> None:
-    """Two entries of one header add up, with the count."""
     events = [*pair("h.h", 0, 10), *pair("h.h", 20, 50)]
     assert summarize(doc(*events)).includes == (Include(path="h.h", us=40, self_us=40, count=2),)
 
@@ -215,7 +214,6 @@ def test_a_trace_without_includes_has_none() -> None:
 
 
 def test_malformed_events_are_skipped() -> None:
-    """Items of the wrong shape do not stop the others from being read."""
     events = ["text", {"name": 3}, {"name": "Source", "ph": "X", "ts": "x"}, total("Backend", 4)]
     assert summarize(doc(*events)).backend_us == 4
 

@@ -146,7 +146,6 @@ def store_run(tmp_path: Path) -> Run:
 
 
 def test_every_fact_table_gets_rows_and_every_reference_holds(tmp_path: Path) -> None:
-    """No fact table stays empty, and every foreign key finds its row."""
     with closing(report_db(tmp_path, _rich_run())) as conn:
         empty = [t for t in FACT_TABLES if rows(conn, f"SELECT COUNT(*) FROM {t}") == [(0,)]]
         assert empty == []
@@ -178,7 +177,6 @@ def test_a_path_is_written_once_whoever_names_it(tmp_path: Path) -> None:
 
 
 def test_the_outputs_keep_their_sizes(tmp_path: Path, store_run: Run) -> None:
-    """Every output of the sample build is a path with the size its snippet gave."""
     with closing(report_db(tmp_path, store_run)) as conn:
         sizes = rows(
             conn,
@@ -272,7 +270,6 @@ def test_a_null_output_is_no_extra_field(tmp_path: Path) -> None:
 def test_capture_warnings_name_their_session_and_store_warnings_none(
     tmp_path: Path, store_run: Run
 ) -> None:
-    """What capture noted stays with the operation it noted it for."""
     with closing(report_db(tmp_path, store_run)) as conn:
         warnings = rows(
             conn,
@@ -300,7 +297,6 @@ def test_the_warnings_of_reading_the_store_have_no_session(tmp_path: Path) -> No
 
 
 def test_labels_stay_with_each_session_in_order(tmp_path: Path, store_run: Run) -> None:
-    """Every stored operation keeps the labels it was stored with."""
     with closing(report_db(tmp_path, store_run)) as conn:
         labels = rows(
             conn,
@@ -428,7 +424,6 @@ def test_target_edges_join_both_targets(tmp_path: Path) -> None:
 
 
 def test_a_test_keeps_its_command_paths_and_properties(tmp_path: Path) -> None:
-    """The listing's test with its words, program, directory and JSON properties."""
     with closing(report_db(tmp_path, _rich_run())) as conn:
         test = rows(
             conn,

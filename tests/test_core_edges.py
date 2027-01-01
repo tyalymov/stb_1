@@ -423,7 +423,6 @@ def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge(tmp_path
 
 
 def test_a_listed_test_that_did_not_run_makes_no_node_and_no_warning(tmp_path: Path) -> None:
-    """The listing alone adds no action and no edge to the test."""
     run = run_of(targets=[APP], tests=[listed_test("later", "app", line=14)])
     with built(tmp_path, run) as conn:
         assert rows(conn, "SELECT count(*) FROM actions") == [(0,)]

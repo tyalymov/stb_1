@@ -42,7 +42,6 @@ def test_an_installed_plugin_that_is_not_selected_is_never_imported(
 def test_a_selected_plugin_loads_in_id_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The chosen plugins load ordered by id, whatever the order of the ids."""
     _install(tmp_path, monkeypatch, "acme.probe")
     _install(tmp_path, monkeypatch, "acme.first")
     assert _ids("acme.probe", "acme.first", "acme.probe") == ["acme.first", "acme.probe"]

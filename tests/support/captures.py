@@ -20,10 +20,8 @@ from longpole.jsonfields import Json
 from longpole.store import Store
 
 CONTENT = "content/cmake-2026-12-01T00-00-00-0000.json"
-"""The content file of the sample configure; its key time is 2026-12-01 00:00:00 UTC."""
 
-START_MS = 1_796_083_201_000
-"""When the sample pass starts by default: one second after :data:`CONTENT` was written."""
+START_MS = 1_796_083_201_000  # one second after the time in CONTENT's name
 
 HOOKS = {
     "configure": "postGenerate",
@@ -41,7 +39,6 @@ SYSTEM: dict[str, object] = {
     "numberOfPhysicalCPU": 12,
     "totalPhysicalMemory": 36864,
 }
-"""The ``staticSystemInformation`` of every sample index."""
 
 
 @dataclass(frozen=True, kw_only=True)

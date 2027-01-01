@@ -15,7 +15,6 @@ from longpole.plugins.api import EnrichContext
 
 
 def _nothing(ctx: EnrichContext) -> None:
-    """A hook body that does nothing."""
     del ctx
 
 
@@ -32,13 +31,11 @@ class Probe:
     api_version: int = 1
 
     def enrich(self, ctx: EnrichContext) -> tuple[str, ...]:
-        """Run the test's body."""
         result = self.body(ctx)
         return () if result is None else cast("tuple[str, ...]", result)
 
 
 def plugin_source(plugin_id: str, *, api_version: int = 1) -> str:
-    """Source of a plugin module whose enrich hook does nothing."""
     return f"""
 class Probe:
     id = {plugin_id!r}

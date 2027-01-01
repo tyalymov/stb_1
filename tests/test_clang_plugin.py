@@ -224,7 +224,6 @@ def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
 
 
 def test_selecting_no_plugin_does_not_import_the_plugin() -> None:
-    """No selected plugin leaves ``longpole.plugins.clang`` out of ``sys.modules``."""
     code = (
         "import sys; from longpole.plugins import registry; registry.select(()); "
         "sys.exit(1 if 'longpole.plugins.clang' in sys.modules else 0)"

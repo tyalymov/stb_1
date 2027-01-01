@@ -39,7 +39,6 @@ def test_help_prints_and_returns_zero(capsys: pytest.CaptureFixture[str]) -> Non
 
 
 def test_command_help_lists_its_own_arguments(capsys: pytest.CaptureFixture[str]) -> None:
-    """`longpole <command> --help` describes that command's arguments and returns 0."""
     assert main(["report", "--help"]) == 0
     out = normalize(capsys.readouterr().out)
     assert "Usage: longpole report" in out
@@ -57,13 +56,11 @@ def test_a_command_with_actions_lists_them(capsys: pytest.CaptureFixture[str]) -
 
 
 def test_version_prints_the_package_version(capsys: pytest.CaptureFixture[str]) -> None:
-    """`--version` prints `longpole <version>` and exits 0."""
     assert main(["--version"]) == 0
     assert normalize(capsys.readouterr().out) == f"longpole {__version__}"
 
 
 def test_bare_program_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
-    """No command means the help on stdout and exit code 0, like `--help`."""
     assert main([]) == 0
     captured = capsys.readouterr()
     assert normalize(captured.out) == normalize(cli.__doc__ or "")
@@ -134,5 +131,4 @@ def test_log_level_controls_what_reaches_stderr(
 
 
 def test_version_matches_installed_metadata() -> None:
-    """The version in code is the version the package declares to installers."""
     assert __version__ == importlib.metadata.version("longpole")

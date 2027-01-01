@@ -32,12 +32,10 @@ BUILD = RootedPath(root="build", path=".")
 
 
 def build_file(path: str) -> RootedPath:
-    """A path under the build tree."""
     return RootedPath(root="build", path=path)
 
 
 def source_file(path: str) -> RootedPath:
-    """A path under the source tree."""
     return RootedPath(root="source", path=path)
 
 

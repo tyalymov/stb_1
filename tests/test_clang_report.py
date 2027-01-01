@@ -21,7 +21,6 @@ def test_the_status_and_the_warnings_are_rows_of_the_report(tmp_path: Path) -> N
 
 
 def test_two_traced_compiles_give_no_warning(tmp_path: Path) -> None:
-    """Everything the plugin measured is in the graph, and it has nothing to say."""
     report = traced(tmp_path, two_traces())
     assert (report.clang_status, report.clang_warnings) == ("ok", ())
     assert report.discovered()
@@ -40,5 +39,4 @@ def test_include_time_without_include_events_gives_the_granularity_hint(tmp_path
 
 
 def test_traces_of_files_without_includes_give_no_granularity_hint(tmp_path: Path) -> None:
-    """A trace with no include time at all is not a granularity problem."""
     assert traced(tmp_path, {1: trace()}).clang_warnings == ()
