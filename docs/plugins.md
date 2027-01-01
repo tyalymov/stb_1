@@ -27,7 +27,6 @@ A plugin is an object, not a class, with these attributes:
 
 | Attribute | Meaning |
 |-----------|---------|
-| `id` | The entry point name is the plugin id. |
 | `version` | The plugin's own version, a string. |
 | `api_version` | `1`. It must equal `PLUGIN_API_VERSION` in `longpole.plugins.api`. longpole checks this when it loads the plugin. |
 
@@ -37,7 +36,8 @@ and returns a tuple of warning strings, empty if there are none.
 ## Register the plugin
 
 A package registers a plugin in the entry point group `longpole.plugins`.
-The entry point must point at the plugin object:
+The entry point name is the plugin id, and the entry point must point at the
+plugin object:
 
 ```toml
 [project.entry-points."longpole.plugins"]
@@ -203,8 +203,7 @@ These errors stop the whole command before any plugin runs:
 - an id that is not an installed plugin;
 - a plugin that cannot be imported;
 - a wrong `api_version`;
-- a missing `version`, or one that is not a string;
-- an `id` that is not the entry point name.
+- a missing `version`, or one that is not a string.
 
 ## A complete example
 
@@ -219,7 +218,6 @@ from __future__ import annotations
 
 from longpole.plugins.api import EnrichContext
 
-ID = "acme.slow"
 LIMIT_MS = 20
 
 COMPILES = """
@@ -233,7 +231,6 @@ ORDER BY n.key
 
 
 class Slow:
-    id = ID
     version = "0.1"
     api_version = 1
 

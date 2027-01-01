@@ -103,7 +103,7 @@ def test_a_header_read_an_earlier_plugin_added_keeps_that_edge(tmp_path: Path) -
         )
 
     run = run_of(command("build:1", "compile", target="app", source="a.cpp", trace=file))
-    report = with_clang(tmp_path, run, Probe("acme.headers", add_read))
+    report = with_clang(tmp_path, run, {"acme.headers": Probe(add_read)})
     plugins = rows(report.path, "SELECT name FROM plugins ORDER BY id")
     assert plugins == [("acme.headers",), ("clang",)]
     assert report.clang_status == "ok"

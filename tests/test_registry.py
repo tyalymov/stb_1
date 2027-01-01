@@ -20,13 +20,13 @@ def _install(
         tmp_path,
         monkeypatch,
         plugin_id=plugin_id,
-        source=plugin_source(plugin_id) if source is None else source,
+        source=plugin_source() if source is None else source,
         dist=f"dist_{plugin_id.replace('.', '_')}",
     )
 
 
 def _ids(*ids: str) -> list[str]:
-    return [plugin.id for plugin in registry.select(ids)]
+    return list(registry.select(ids))
 
 
 def test_an_installed_plugin_that_is_not_selected_is_never_imported(
@@ -54,15 +54,6 @@ def test_an_id_that_is_not_an_installed_plugin_is_refused(plugin_id: str) -> Non
         _ids("clang", plugin_id)
 
 
-def test_an_id_that_differs_from_the_entry_point_name_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The name the user selects by must be the name the plugin writes under."""
-    _install(tmp_path, monkeypatch, "acme.one", plugin_source("acme.other"))
-    with pytest.raises(PluginError, match=r"acme\.one.*acme\.other"):
-        _ids("acme.one")
-
-
 def test_a_duplicate_id_is_refused_only_when_it_is_selected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -71,7 +62,7 @@ def test_a_duplicate_id_is_refused_only_when_it_is_selected(
         tmp_path,
         monkeypatch,
         plugin_id="acme.probe",
-        source=plugin_source("acme.probe"),
+        source=plugin_source(),
         dist="one",
     )
     second = tmp_path / "two-1.0.dist-info"
@@ -87,7 +78,7 @@ def test_a_plugin_for_another_api_version_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The message says which API the plugin wants and which one this longpole has."""
-    _install(tmp_path, monkeypatch, "acme.probe", plugin_source("acme.probe", api_version=2))
+    _install(tmp_path, monkeypatch, "acme.probe", plugin_source(api_version=2))
     with pytest.raises(
         PluginError,
         match=r"plugin acme\.probe was written for plugin API 2; this longpole provides API 1",
@@ -98,7 +89,7 @@ def test_a_plugin_for_another_api_version_is_refused(
 def test_a_plugin_without_a_string_version_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source = plugin_source("acme.probe").replace('    version = "1.0"\n', "")
+    source = plugin_source().replace('    version = "1.0"\n', "")
     _install(tmp_path, monkeypatch, "acme.probe", source)
     with pytest.raises(PluginError, match=r"plugin acme\.probe has no string version"):
         _ids("acme.probe")

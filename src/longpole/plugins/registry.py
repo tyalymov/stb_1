@@ -34,15 +34,12 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
             f"plugin {name} was written for plugin API {api_version}; "
             f"this longpole provides API {PLUGIN_API_VERSION}"
         )
-    plugin_id = getattr(loaded, "id", None)
-    if plugin_id != name:
-        raise PluginError(f"plugin entry point {name} holds a plugin whose id is {plugin_id!r}")
     if not isinstance(getattr(loaded, "version", None), str):
         raise PluginError(f"plugin {name} has no string version")
     return loaded
 
 
-def select(ids: Iterable[str]) -> tuple[Plugin, ...]:
+def select(ids: Iterable[str]) -> dict[str, Plugin]:
     """Load the plugins with these ids, in id order."""
     known: dict[str, list[EntryPoint]] = {}
     for ep in entry_points(group="longpole.plugins"):
@@ -53,4 +50,4 @@ def select(ids: Iterable[str]) -> tuple[Plugin, ...]:
             f"--plugin {', '.join(unknown)}: not an installed plugin; "
             f"installed: {', '.join(sorted(known)) or 'none'}"
         )
-    return tuple(load(known[plugin_id]) for plugin_id in chosen)
+    return {plugin_id: load(known[plugin_id]) for plugin_id in chosen}

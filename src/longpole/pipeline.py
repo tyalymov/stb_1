@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
 
@@ -20,7 +20,7 @@ from longpole.run import Run
 log = logging.getLogger(__name__)
 
 
-def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str, str]:
+def write_report(run: Run, plugins: Mapping[str, Plugin], output: Path) -> dict[str, str]:
     """Returns the failures by plugin id. When the facts or the core raise, output is as it was."""
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(f"{output.name}.{uuid.uuid4().hex}.tmp")
@@ -31,9 +31,9 @@ def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str,
             core.build(conn)
             traces = {c.id: c.trace for c in run.commands if c.trace is not None}
             failures: dict[str, str] = {}
-            for plugin in sorted(plugins, key=lambda p: p.id):
-                if message := _run_plugin(conn, plugin, run.roots, traces):
-                    failures[plugin.id] = message
+            for name, plugin in sorted(plugins.items()):
+                if message := _run_plugin(conn, name, plugin, run.roots, traces):
+                    failures[name] = message
             schedule.add_waits(conn)
             for (text,) in conn.execute(
                 "SELECT text FROM warnings WHERE source IN ('graph', 'schedule') ORDER BY id"
@@ -49,7 +49,7 @@ def write_report(run: Run, plugins: Sequence[Plugin], output: Path) -> dict[str,
 
 
 def _run_plugin(
-    conn: Connection, plugin: Plugin, roots: PathRoots, traces: dict[str, Path]
+    conn: Connection, name: str, plugin: Plugin, roots: PathRoots, traces: dict[str, Path]
 ) -> str | None:
     """Run one plugin's enrich hook, keep what it wrote only if it ended well, and record it.
 
@@ -62,10 +62,10 @@ def _run_plugin(
     inserted = conn.execute(
         "INSERT INTO plugins (name, version, status, elapsed_ms, message)"
         " VALUES (?, ?, 'failed', 0, 'did not finish')",
-        (plugin.id, plugin.version),
+        (name, plugin.version),
     )
     author = cast("int", inserted.lastrowid)
-    context = EnrichContext(plugin.id, author, conn, roots=roots, traces=traces)
+    context = EnrichContext(name, author, conn, roots=roots, traces=traces)
     started = time.monotonic()
     message: str | None = None
     try:
@@ -85,7 +85,7 @@ def _run_plugin(
     status = "ok" if message is None else "failed"
     elapsed_ms = round((time.monotonic() - started) * 1000)
     for warning in warnings:
-        log.warning("%s: %s", plugin.id, warning)
+        log.warning("%s: %s", name, warning)
     conn.execute(
         "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE id = ?",
         (status, elapsed_ms, message, author),

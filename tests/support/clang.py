@@ -110,10 +110,10 @@ class Reported:
         return json.loads(str(data))
 
 
-def with_clang(directory: Path, run: Run, *others: Plugin) -> Reported:
+def with_clang(directory: Path, run: Run, others: Mapping[str, Plugin] = {}) -> Reported:
     """Write ``directory/report.db`` of the run with ``clang`` and the other plugins."""
     path = directory / "report.db"
-    write_report(run, [PLUGIN, *others], path)
+    write_report(run, {"clang": PLUGIN, **others}, path)
     return Reported(path=path)
 
 

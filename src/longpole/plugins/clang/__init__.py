@@ -53,7 +53,6 @@ class _Command:
 
 
 class Clang:
-    id = "clang"
     version = __version__
     api_version = PLUGIN_API_VERSION
 

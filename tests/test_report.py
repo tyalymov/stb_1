@@ -183,7 +183,6 @@ from longpole.paths import RootedPath
 from longpole.plugins.api import Reason
 
 class Probe:
-    id = "acme.probe"
     version = "1.0"
     api_version = 1
 
@@ -206,7 +205,6 @@ _BOOM = """
 from longpole.paths import RootedPath
 
 class Boom:
-    id = "acme.boom"
     version = "1.0"
     api_version = 1
 
@@ -221,7 +219,6 @@ _SLOPPY = """
 from longpole.paths import RootedPath
 
 class Sloppy:
-    id = "acme.sloppy"
     version = "1.0"
     api_version = 1
 
@@ -236,7 +233,6 @@ _BLANK = """
 from longpole.paths import RootedPath
 
 class Blank:
-    id = "acme.blank"
     version = "1.0"
     api_version = 1
 
@@ -251,7 +247,6 @@ _EXITS = """
 from longpole.paths import RootedPath
 
 class Exits:
-    id = "acme.exits"
     version = "1.0"
     api_version = 1
 
@@ -264,7 +259,6 @@ PLUGIN = Exits()
 
 _LOUD = """
 class Loud:
-    id = "acme.loud"
     version = "1.0"
     api_version = 1
 
@@ -341,7 +335,7 @@ def test_a_file_node_of_a_failed_plugin_is_made_again_by_the_next_one(tmp_path: 
 
     run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
     path = tmp_path / "report.db"
-    write_report(run, [Probe("acme.a", fails), Probe("acme.b", keeps)], path)
+    write_report(run, {"acme.a": Probe(fails), "acme.b": Probe(keeps)}, path)
     found = rows(
         path,
         "SELECT p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id"
@@ -357,7 +351,7 @@ def test_a_warning_that_cannot_be_stored_fails_only_its_plugin(tmp_path: Path) -
 
     run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
     path = tmp_path / "report.db"
-    failures = write_report(run, [Probe("acme.a", surrogate)], path)
+    failures = write_report(run, {"acme.a": Probe(surrogate)}, path)
     assert failures["acme.a"].startswith("UnicodeEncodeError: ")
     assert one(path, "SELECT status FROM plugins") == ("failed",)
     assert one(
@@ -373,7 +367,7 @@ def test_a_surrogate_in_an_exception_is_escaped_and_later_plugins_run(tmp_path: 
 
     run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
     path = tmp_path / "report.db"
-    plugins = [Probe("acme.a", surrogate), Probe("acme.b")]
+    plugins = {"acme.a": Probe(surrogate), "acme.b": Probe()}
     failures = write_report(run, plugins, path)
     message = r"RuntimeError: no such file: \udcff.h"
     assert failures == {"acme.a": message}
@@ -404,7 +398,6 @@ from longpole.paths import RootedPath
 from longpole.plugins.api import Reason
 
 class Careful:
-    id = "acme.careful"
     version = "1.0"
     api_version = 1
 

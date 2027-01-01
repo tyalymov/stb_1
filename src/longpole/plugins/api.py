@@ -211,7 +211,6 @@ class Plugin(Protocol):
     the plugin failed and nothing it wrote is kept.
     """
 
-    id: str
     version: str
     api_version: int
 

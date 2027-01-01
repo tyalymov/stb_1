@@ -31,7 +31,6 @@ from longpole.plugins.api import Reason
 
 
 class Bad:
-    id = "acme.bad"
     version = "1.0"
     api_version = 1
 
@@ -142,7 +141,7 @@ def test_a_wait_from_a_plugin_is_refused_with_the_guides_message(tmp_path: Path)
         command("build:2", "compile", target="a", source="a.c", outputs=("a.o",)),
         targets=[target("a::@1", "a")],
     )
-    write_report(run, [Probe("acme.slow", body)], tmp_path / "report.db")
+    write_report(run, {"acme.slow": Probe(body)}, tmp_path / "report.db")
     assert [normalize(m) for m in refused] == [
         _quoted(
             "plugin acme.slow: add_edge('waited_for', 1, 2) was refused: CHECK constraint failed: "

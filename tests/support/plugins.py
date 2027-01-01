@@ -25,7 +25,6 @@ class Probe:
     ``body`` may return the warnings; ``None`` means none.
     """
 
-    id: str
     body: Callable[[EnrichContext], object] = _nothing
     version: str = "1"
     api_version: int = 1
@@ -35,10 +34,9 @@ class Probe:
         return () if result is None else cast("tuple[str, ...]", result)
 
 
-def plugin_source(plugin_id: str, *, api_version: int = 1) -> str:
+def plugin_source(*, api_version: int = 1) -> str:
     return f"""
 class Probe:
-    id = {plugin_id!r}
     version = "1.0"
     api_version = {api_version!r}
 
