@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from longpole.cmake import ctest, fileapi, snippets
+from longpole.cmake import fileapi, snippets
 from longpole.errors import FileApiError, LongpoleError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.paths import PathRoots
@@ -179,7 +179,7 @@ def _tests(
             if config and store.manifest(operation).listing_config not in (None, config):
                 continue
             listing = load_object(operation.path / CTEST)
-            return ctest.tests_from_listing(listing, roots, build_dir=tree.build_dir)
+            return fileapi.tests_from_listing(listing, roots, build_dir=tree.build_dir)
         except (FieldError, OSError, StoreFormatError) as exc:
             warnings.append(f"{operation.id}: tests not read: {exc}")
             return ()

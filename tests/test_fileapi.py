@@ -1,4 +1,4 @@
-"""The File API gives us the target graph, or tells us it has not answered yet."""
+"""The target graph comes out of the File API reply, test definitions out of ctest's listing."""
 
 from __future__ import annotations
 
@@ -7,9 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from longpole.cmake import fileapi  # pytest would collect an imported tests_from_listing
 from longpole.cmake.fileapi import read_reply, reply_dir, target_graph
+from longpole.cmake.tooling import ctest_show_only
 from longpole.errors import FileApiError
-from longpole.jsonfields import Json
+from longpole.jsonfields import FieldError, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
 from tests.conftest import make_project
@@ -321,3 +323,90 @@ def test_interface_and_imported_targets_are_nodes_with_their_interface_edges(
     ]
     from_iface = [(e.kind, e.dependency) for e in graph.edges if e.target == "iface::@1"]
     assert from_iface == [("links", "lib::@1"), ("compiles_with", "lib::@1")]
+
+
+def _listing() -> Json:
+    return {
+        "kind": "ctestInfo",
+        "backtraceGraph": {
+            "files": ["/src/CMakeLists.txt"],
+            "commands": ["add_test"],
+            "nodes": [
+                {"file": 0},
+                {"file": 0, "line": 7, "command": 0, "parent": 0},
+                {"file": 0, "line": 9, "command": 0, "parent": 0},
+            ],
+        },
+        "tests": [
+            {
+                "name": "runs",
+                "config": "Debug",
+                "command": ["/build/hello", "--fast"],
+                "backtrace": 1,
+                "properties": [
+                    {"name": "WORKING_DIRECTORY", "value": "/build"},
+                    {"name": "ENVIRONMENT", "value": ["A=1"]},
+                ],
+            },
+            {
+                "name": "bare",
+                "backtrace": 2,
+                "properties": [{"name": "WORKING_DIRECTORY", "value": "sub"}],
+            },
+        ],
+    }
+
+
+def test_a_test_has_its_command_program_directory_and_definition() -> None:
+    """The program is argv[0] as a rooted path, so a test can be matched to an artifact."""
+    runs, _ = fileapi.tests_from_listing(_listing(), _roots(), build_dir="/build")
+    assert runs.name == "runs"
+    assert runs.config == "Debug"
+    assert runs.argv == ("/build/hello", "--fast")
+    assert runs.program == RootedPath(root="build", path="hello")
+    assert runs.working_dir == RootedPath(root="build", path=".")
+    assert runs.defined_at == (Frame(file=_src("CMakeLists.txt"), line=7, command="add_test"),)
+    assert runs.properties == {"WORKING_DIRECTORY": "/build", "ENVIRONMENT": ["A=1"]}
+
+
+def test_a_test_without_a_command_has_no_argv_and_a_relative_directory_is_under_the_build() -> None:
+    _, bare = fileapi.tests_from_listing(_listing(), _roots(), build_dir="/build")
+    assert bare.argv is None
+    assert bare.program is None
+    assert bare.config is None
+    assert bare.working_dir == RootedPath(root="build", path="sub")
+
+
+def test_a_listing_with_no_tests_is_empty() -> None:
+    assert fileapi.tests_from_listing({"tests": []}, _roots(), build_dir="/build") == ()
+
+
+def test_a_broken_listing_is_a_field_error() -> None:
+    with pytest.raises(FieldError, match="field 'name'"):
+        fileapi.tests_from_listing({"tests": [{"command": []}]}, _roots(), build_dir="/build")
+
+
+@pytest.mark.cmake
+def test_the_real_listing_of_the_with_tests_project(tmp_path: Path, cmake_binary: Path) -> None:
+    """Four tests, defined on lines 9 to 12 of the project's CMakeLists.txt."""
+    with_tests = make_project("with_tests", tmp_path, cmake_binary)
+    with_tests.configure()
+    listing = ctest_show_only(
+        with_tests.ctest, with_tests.build_dir, store_dir=with_tests.build_dir / ".longpole"
+    )
+    document = json.loads(listing)
+    roots = PathRoots.of(source=[str(with_tests.source_dir)], build=[str(with_tests.build_dir)])
+    tests = fileapi.tests_from_listing(document, roots, build_dir=str(with_tests.build_dir))
+    assert [test.name for test in tests] == ["fast", "medium", "slow", "failing"]
+    top = _src("CMakeLists.txt")
+    for test, line in zip(tests, (9, 10, 11, 12), strict=True):
+        assert test.defined_at == (Frame(file=top, line=line, command="add_test"),)
+        assert test.argv is not None
+        assert test.argv[1:3] in (
+            ("-E", "sleep"),
+            ("-P", str(with_tests.source_dir / "fail.cmake")),
+        )
+        assert test.working_dir == RootedPath(root="build", path=".")
+    assert tests[0].argv is not None
+    assert tests[0].program is not None
+    assert tests[0].program.root == "external"

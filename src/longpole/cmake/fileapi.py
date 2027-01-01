@@ -1,3 +1,5 @@
+"""The File API reply and the ``ctest`` listing, which share the ``backtraceGraph`` format."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -7,7 +9,16 @@ from pathlib import Path
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.paths import PathRoots
-from longpole.run import Backtrace, EdgeKind, Frame, Source, Target, TargetEdge, TargetGraph
+from longpole.run import (
+    Backtrace,
+    EdgeKind,
+    Frame,
+    Source,
+    Target,
+    TargetEdge,
+    TargetGraph,
+    TestDefinition,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -119,7 +130,7 @@ def _target(
 ) -> tuple[Target, tuple[TargetEdge, ...]]:
     target_id = target.string("id")
     name = target.string("name")
-    graph = read_graph(target)
+    graph = _read_graph(target)
     owner_name = f"target {name!r}"
     groups = target.objects("compileGroups")
     sources: list[Source] = []
@@ -139,7 +150,7 @@ def _target(
         type=target.string("type"),
         imported=target.optional_bool("imported") or False,
         labels=labels.get(name, ()),
-        defined_at=backtrace(graph, target, roots, base=source_dir, owner_name=owner_name),
+        defined_at=_backtrace(graph, target, roots, base=source_dir, owner_name=owner_name),
         artifacts=tuple(
             roots.rooted(item.string("path"), base=build_dir)
             for item in target.objects("artifacts")
@@ -155,14 +166,50 @@ def _target(
                     target=target_id,
                     dependency=item.optional_string("id"),
                     fragment=item.optional_string("fragment"),
-                    backtrace=backtrace(graph, item, roots, base=source_dir, owner_name=owner_name),
+                    backtrace=_backtrace(
+                        graph, item, roots, base=source_dir, owner_name=owner_name
+                    ),
                 )
             )
     return node, tuple(edges)
 
 
+def tests_from_listing(
+    doc: Json, roots: PathRoots, *, build_dir: str
+) -> tuple[TestDefinition, ...]:
+    """In the order ctest lists them. ``build_dir`` is the base for a relative working directory.
+
+    A test with no ``command`` has no ``argv`` and no ``program``.
+    """
+    listing = Fields(doc)
+    graph = _read_graph(listing)
+    return tuple(_test(item, graph, roots, build_dir) for item in listing.objects("tests"))
+
+
+def _test(
+    item: Fields, graph: _BacktraceGraph | None, roots: PathRoots, build_dir: str
+) -> TestDefinition:
+    properties: dict[str, object] = {}
+    for entry in item.objects("properties"):
+        properties[entry.string("name")] = entry.value("value")
+    command = item.value("command")
+    argv = None if command is None else item.strings("command")
+    working = properties.get("WORKING_DIRECTORY")
+    return TestDefinition(
+        name=item.string("name"),
+        config=item.optional_string("config"),
+        argv=argv,
+        program=roots.rooted(argv[0]) if argv and argv[0].startswith("/") else None,
+        working_dir=roots.rooted(working, base=build_dir) if isinstance(working, str) else None,
+        defined_at=_backtrace(
+            graph, item, roots, base=build_dir, owner_name=f"test {item.string('name')!r}"
+        ),
+        properties=properties,
+    )
+
+
 @dataclass(frozen=True, kw_only=True)
-class BacktraceGraph:
+class _BacktraceGraph:
     """A ``backtraceGraph`` with its three arrays wrapped once, for many walks."""
 
     nodes: tuple[Fields, ...]
@@ -170,20 +217,20 @@ class BacktraceGraph:
     commands: tuple[str, ...]
 
 
-def read_graph(owner: Fields) -> BacktraceGraph | None:
+def _read_graph(owner: Fields) -> _BacktraceGraph | None:
     trace = owner.optional_object("backtraceGraph")
     if trace is None:
         return None
     graph = Fields(trace)
-    return BacktraceGraph(
+    return _BacktraceGraph(
         nodes=graph.objects("nodes"),
         files=graph.strings("files"),
         commands=graph.strings("commands"),
     )
 
 
-def backtrace(
-    graph: BacktraceGraph | None, owner: Fields, roots: PathRoots, *, base: str, owner_name: str
+def _backtrace(
+    graph: _BacktraceGraph | None, owner: Fields, roots: PathRoots, *, base: str, owner_name: str
 ) -> Backtrace:
     """The calls that made ``owner``, innermost first; a relative file name is under ``base``."""
     node = owner.optional_int("backtrace")
@@ -194,7 +241,7 @@ def backtrace(
     return _walk(graph, node, roots, base=base)
 
 
-def _walk(graph: BacktraceGraph, node: int, roots: PathRoots, *, base: str) -> Backtrace:
+def _walk(graph: _BacktraceGraph, node: int, roots: PathRoots, *, base: str) -> Backtrace:
     nodes, files, commands = graph.nodes, graph.files, graph.commands
     frames: list[Frame] = []
     current: int | None = node
