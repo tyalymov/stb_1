@@ -252,7 +252,6 @@ def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
     chain = make_project("chain", tmp_path, cmake_binary)
     chain.write_file_api_query()
     chain.configure()
-    chain.build()
     reply = read_reply(reply_dir(chain.build_dir))
     assert reply is not None
     roots = PathRoots.of(source=[reply.source_dir], build=[reply.build_dir])
