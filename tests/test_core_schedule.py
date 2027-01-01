@@ -285,12 +285,33 @@ def test_a_compile_waits_for_every_command_of_a_utility_target(tmp_path: Path) -
     assert ("compile:b::@1:source:b.c", "custom:build:u.stamp") in waits
 
 
-def test_a_link_waits_for_a_pre_link_command_of_its_target(tmp_path: Path) -> None:
-    """A build event that ended before the link started is something the link waits for."""
-    waits, _ = _scheduled(tmp_path, _events(event_start=10))
+def test_a_pre_link_command_runs_between_the_compiles_and_the_link(tmp_path: Path) -> None:
+    waits, _ = _scheduled(tmp_path, _events(event_start=32))
+    assert ("custom:build:b.stamp", "compile:b::@1:source:b.c") in waits
     wait = waits[("link:b::@1", "custom:build:b.stamp")]
     assert "b.stamp is a build event of b, run before its link" in wait.text
     assert wait.facts == ("command:build:4", "target:b::@1")
+
+
+def test_a_utility_target_ends_with_its_commands_and_its_build_events(tmp_path: Path) -> None:
+    waits, _ = _scheduled(
+        tmp_path,
+        run_of(
+            command("build:1", "custom", start=0, outputs=("u.stamp",)),
+            command("build:2", "custom", start=20, target="u", outputs=("post.stamp",)),
+            command("build:3", "link", start=40, target="b", outputs=("libb.a",)),
+            targets=[
+                target("u::@1", "u", type_="UTILITY", generated=("u.stamp",)),
+                target("b::@1", "b", artifacts=("libb.a",)),
+            ],
+            edges=[target_edge("depends", "b::@1", "u::@1")],
+        ),
+    )
+    assert set(waits) == {
+        ("custom:build:post.stamp", "custom:build:u.stamp"),
+        ("link:b::@1", "custom:build:u.stamp"),
+        ("link:b::@1", "custom:build:post.stamp"),
+    }
 
 
 def test_a_build_event_after_the_link_waits_for_it_and_one_before_does_not(
@@ -300,7 +321,7 @@ def test_a_build_event_after_the_link_waits_for_it_and_one_before_does_not(
     after, _ = _scheduled(tmp_path / "after", _events(event_start=60))
     assert ("custom:build:b.stamp", "link:b::@1") in after
     assert ("link:b::@1", "custom:build:b.stamp") not in after
-    before, _ = _scheduled(tmp_path / "before", _events(event_start=10))
+    before, _ = _scheduled(tmp_path / "before", _events(event_start=32))
     assert ("link:b::@1", "custom:build:b.stamp") in before
     assert ("custom:build:b.stamp", "link:b::@1") not in before
 

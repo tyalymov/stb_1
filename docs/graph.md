@@ -365,18 +365,21 @@ pair, the strongest reason is kept, and it gives the cause:
      is not ordered after that. A utility target has no link, so a compile
      waits for all of its commands.
    - A link of T waits for what D ends with: its links and build events,
-     else its compiles and custom commands. A dependency with no actions,
+     or, when D has no link, its compiles and all its custom commands,
+     build events too. A dependency with no actions,
      such as an interface library, adds nothing, because `depends` already
      names the targets behind it.
    - A custom command of T waits for what D ends with, as a link does. This
      is how a generator that needs a tool, or a library linked first, is
      ordered.
    - A build event of T is ordered by the measured times. One that ended
-     before the link started is something the link waits for (`PRE_BUILD`,
-     `PRE_LINK`). One that started after the link ended waits for it
-     (`POST_BUILD`). When the two overlap, the one that started first goes
-     first, if it ended at most 2 ms after the other started. When the
-     times do not tell which ran first, there is no wait. The rule
+     before the link started waits for the compiles of T, and the link
+     waits for it (`PRE_BUILD`, `PRE_LINK`). One that started after the
+     link ended waits for the link (`POST_BUILD`). When the event and the
+     link overlap, the one that started first goes first, if it ended at
+     most 2 ms after the other started. When the times do not tell which
+     ran first, there is no wait between them. In a utility target, a
+     build event waits for the other custom commands of T. The rule
      proposes only a wait the times allow, so a build event never causes a
      dropped-wait warning.
 

@@ -97,7 +97,7 @@ class _Members:
     gating: tuple[int, ...] = ()
 
     def ended(self) -> tuple[int, ...]:
-        return self.links + self.build_events or self.compiles + self.customs
+        return self.links + self.build_events if self.links else self.compiles + self.customs
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -408,29 +408,35 @@ def _build_events(
     owner: int, own: _Members, targets: _Targets, actions: dict[int, _Action]
 ) -> list[_Wait]:
     """The facts do not say which side of the link a build event is on, so the times decide."""
+    # A utility target runs its build events after its other commands.
+    commands = own.customs if owner in targets.utilities else ()
     waits: list[_Wait] = []
     for event in own.build_events:
+        # (waiter, waited, when the event ran)
+        ordered = [(event, c, "after its commands") for c in commands if c not in own.build_events]
         for link in own.links:
             event_first = _ran_first(actions[event], actions[link])
             if event_first == _ran_first(actions[link], actions[event]):
                 continue
-            side, waiter, waited = (
-                ("before", link, event) if event_first else ("after", event, link)
+            if event_first:
+                ordered.append((link, event, "before its link"))
+                ordered += [(event, compile_, "before its link") for compile_ in own.compiles]
+            else:
+                ordered.append((event, link, "after its link"))
+        label, name = actions[event].label, targets.names[owner]
+        waits += [
+            _Wait(
+                waiter=waiter,
+                waited=waited,
+                rule="target",
+                reason=_Reason(
+                    text=f"{label} is a build event of {name}, run {when}",
+                    facts=(("command", actions[event].first_command), ("target", owner)),
+                ),
             )
-            if not _could_wait(actions, waiter, waited):
-                continue
-            label, name = actions[event].label, targets.names[owner]
-            waits.append(
-                _Wait(
-                    waiter=waiter,
-                    waited=waited,
-                    rule="target",
-                    reason=_Reason(
-                        text=f"{label} is a build event of {name}, run {side} its link",
-                        facts=(("command", actions[event].first_command), ("target", owner)),
-                    ),
-                )
-            )
+            for waiter, waited, when in ordered
+            if _could_wait(actions, waiter, waited)
+        ]
     return waits
 
 
