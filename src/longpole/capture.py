@@ -12,7 +12,6 @@ from longpole.cmake import fileapi, tooling
 from longpole.errors import CMakeToolError, LongpoleError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import Manifest, OperationKind, Tree
-from longpole.paths import stays_inside
 from longpole.store import (
     ALL_KINDS,
     CTEST,
@@ -235,8 +234,6 @@ def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
     found: list[Snippet] = []
     warnings: list[str] = []
     for name in index.snippets:
-        if not stays_inside(name):
-            raise ValueError(f"snippet {name!r} is not inside the data directory")
         try:
             fields = Fields(load_object(index.data_dir / name))
             found.append(
@@ -337,8 +334,6 @@ def _store_operation(
 
 
 def _copy_referenced(source_data: Path, target: Path, path: str) -> str | None:
-    if not stays_inside(path):
-        return f"{path}: not inside the data directory, not copied"
     source = source_data / path
     if not source.is_file():
         return f"{path}: referenced but missing, not copied"

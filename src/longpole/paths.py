@@ -22,11 +22,6 @@ class RootedPath:
     path: str
 
 
-def stays_inside(path: str) -> bool:
-    parts = PurePosixPath(path)
-    return not parts.is_absolute() and ".." not in parts.parts
-
-
 def _spellings(paths: Iterable[str | None]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(os.path.normpath(path) for path in paths if path))
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.paths import PathRoots, stays_inside
+from longpole.paths import PathRoots
 from longpole.run import Backtrace, EdgeKind, Frame, Source, Target, TargetEdge, TargetGraph
 
 
@@ -34,15 +34,13 @@ def read_reply(reply_dir: Path) -> Reply | None:
         # An entry without jsonFile is CMake's report of an error.
         if not isinstance(codemodel_file, str):
             return None
-        if not stays_inside(codemodel_file):
-            raise FieldError(f"codemodel path {codemodel_file!r} leaves the reply directory")
         codemodel = load_object(reply_dir / codemodel_file)
         paths = Fields(codemodel).object("paths")
         return Reply(
             reply_dir=reply_dir,
             codemodel=codemodel,
-            source_dir=paths.absolute_path("source"),
-            build_dir=paths.absolute_path("build"),
+            source_dir=paths.string("source"),
+            build_dir=paths.string("build"),
         )
     except (FieldError, OSError) as exc:
         raise FileApiError(f"File API reply in {reply_dir}: {exc}") from exc
@@ -100,22 +98,12 @@ def target_graph(
                 f"read the first, {chosen.optional_string('name')!r}"
             )
         for entry in (*chosen.objects("targets"), *chosen.objects("abstractTargets")):
-            json_file = entry.string("jsonFile")
-            if not stays_inside(json_file):
-                raise FieldError(f"target path {json_file!r} leaves the reply directory")
-            target = Fields(load_object(reply.reply_dir / json_file))
+            target = Fields(load_object(reply.reply_dir / entry.string("jsonFile")))
             node, target_edges = _target(
                 target, roots, source_dir=reply.source_dir, build_dir=reply.build_dir, labels=labels
             )
             nodes.append(node)
             edges.extend(target_edges)
-        names = {node.id: node.name for node in nodes}
-        for edge in edges:
-            if edge.dependency is not None and edge.dependency not in names:
-                raise FieldError(
-                    f"target {names[edge.target]!r} depends on {edge.dependency!r}, "
-                    "which is not listed"
-                )
     except (FieldError, OSError) as exc:
         raise FileApiError(f"File API codemodel in {reply.reply_dir}: {exc}") from exc
     return TargetGraph(nodes=tuple(nodes), edges=tuple(edges)), tuple(warnings)
@@ -137,8 +125,6 @@ def _target(
     sources: list[Source] = []
     for item in target.objects("sources"):
         group = item.optional_int("compileGroupIndex")
-        if group is not None and not 0 <= group < len(groups):
-            raise FieldError(f"source {item.string('path')!r} names compile group {group}")
         sources.append(
             Source(
                 path=roots.rooted(item.string("path"), base=source_dir),
@@ -163,16 +149,12 @@ def _target(
     edges: list[TargetEdge] = []
     for kind, key in _EDGES:
         for item in target.objects(key):
-            dependency = item.optional_string("id")
-            fragment = item.optional_string("fragment")
-            if dependency is None and fragment is None:
-                raise FieldError(f"an entry of {key!r} in {name!r} has neither id nor fragment")
             edges.append(
                 TargetEdge(
                     kind=kind,
                     target=target_id,
-                    dependency=dependency,
-                    fragment=fragment,
+                    dependency=item.optional_string("id"),
+                    fragment=item.optional_string("fragment"),
                     backtrace=backtrace(graph, item, roots, base=source_dir, owner_name=owner_name),
                 )
             )
@@ -216,17 +198,11 @@ def _walk(graph: BacktraceGraph, node: int, roots: PathRoots, *, base: str) -> B
     nodes, files, commands = graph.nodes, graph.files, graph.commands
     frames: list[Frame] = []
     current: int | None = node
-    for _ in range(len(nodes) + 1):
-        if current is None:
-            return tuple(frames)
-        if not 0 <= current < len(nodes):
-            raise FieldError(f"backtrace node {current} is outside the graph")
+    while current is not None:
         entry = nodes[current]
         file = entry.integer("file")
         command = entry.optional_int("command")
         line = entry.optional_int("line")
-        if not 0 <= file < len(files) or (command is not None and not 0 <= command < len(commands)):
-            raise FieldError(f"backtrace node {current} names a file or command that is not listed")
         # The top-level file is a node of its own with no call in it; it says nothing
         # the frames below it do not.
         if line is not None or command is not None:
@@ -238,4 +214,4 @@ def _walk(graph: BacktraceGraph, node: int, roots: PathRoots, *, base: str) -> B
                 )
             )
         current = entry.optional_int("parent")
-    raise FieldError("backtrace graph has a parent loop")
+    return tuple(frames)

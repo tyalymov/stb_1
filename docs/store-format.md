@@ -152,10 +152,9 @@ CMake's data directory:
   passes `-ftime-trace` and the query asks for `compileTrace`. A reader resolves
   `traceFile` against the operation's folder.
 
-A referenced file that is missing, absolute or climbs out with `..` is not
-copied and leaves a warning in the manifest. A reader does not follow an
-absolute name or one with `..` either. The index itself is not stored:
-the manifest keeps its hook and its `staticSystemInformation`.
+A referenced file that is missing is not copied and leaves a warning in the
+manifest. The index itself is not stored: the manifest keeps its hook and its
+`staticSystemInformation`.
 
 A snippet field this longpole has no column for lands in the table
 `command_extra` of the report ([schema.md](schema.md)).

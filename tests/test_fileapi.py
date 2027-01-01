@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from longpole.cmake.fileapi import backtrace, read_graph, read_reply, reply_dir, target_graph
+from longpole.cmake.fileapi import read_reply, reply_dir, target_graph
 from longpole.errors import FileApiError
-from longpole.jsonfields import FieldError, Fields, Json
+from longpole.jsonfields import Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
 from tests.conftest import make_project
@@ -198,50 +198,6 @@ def test_a_multi_config_codemodel_warns_when_no_configuration_is_named(
     assert [node.name for node in graph.nodes] == ["lib", "app"]
     read_first = "2 configurations in the codemodel; read the first, 'Debug'"
     assert [normalize(w) for w in warnings] == ([read_first] if warned else [])
-
-
-@pytest.mark.parametrize("field", ["codemodel", "target"])
-def test_a_reply_path_that_leaves_the_reply_directory_is_not_followed(
-    tmp_path: Path, field: str
-) -> None:
-    reply_files = _write_reply(tmp_path)
-    pattern, name = {
-        "codemodel": ("index-*.json", "codemodel-v2.json"),
-        "target": ("codemodel-v2.json", "target-app.json"),
-    }[field]
-    (document,) = reply_files.glob(pattern)
-    document.write_text(document.read_text().replace(f'"{name}"', f'"../reply/{name}"'))
-    with pytest.raises(FileApiError, match="leaves the reply directory"):
-        reply = read_reply(reply_dir(tmp_path))
-        assert reply is not None
-        target_graph(reply, _roots(), labels={})
-
-
-def test_a_dependency_with_neither_id_nor_fragment_is_a_file_api_error(tmp_path: Path) -> None:
-    reply_files = _write_reply(tmp_path)
-    app = json.loads((reply_files / "target-app.json").read_text(encoding="utf-8"))
-    app["linkLibraries"] = [{"backtrace": 5}]
-    (reply_files / "target-app.json").write_text(json.dumps(app), encoding="utf-8")
-    reply = read_reply(reply_dir(tmp_path))
-    assert reply is not None
-    with pytest.raises(FileApiError, match="'linkLibraries' in 'app' has neither id nor fragment"):
-        target_graph(reply, _roots(), labels={})
-
-
-@pytest.mark.parametrize(
-    "node",
-    [
-        pytest.param({"file": 0, "parent": 7}, id="parent-outside"),
-        pytest.param({"file": 3}, id="file-outside"),
-        pytest.param({"file": 0, "command": 9}, id="command-outside"),
-        pytest.param({"file": 0, "parent": 0}, id="loop"),
-    ],
-)
-def test_a_backtrace_that_does_not_fit_its_graph_is_a_field_error(node: Json) -> None:
-    graph: Json = {"files": ["CMakeLists.txt"], "commands": ["add_library"], "nodes": [node]}
-    owner = Fields({"backtrace": 0, "backtraceGraph": graph})
-    with pytest.raises(FieldError):
-        backtrace(read_graph(owner), owner, _roots(), base="/src", owner_name="target 'a'")
 
 
 @pytest.mark.cmake

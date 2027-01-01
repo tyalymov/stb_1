@@ -268,7 +268,6 @@ def test_a_folder_in_place_of_the_tree_file_is_refused(tmp_path: Path) -> None:
         ({"hook": 7}, "field 'hook' must be a string"),
         ({"labels": ["a", 4]}, "field 'labels' must be an array of strings"),
         ({"host": []}, "field 'host' must be an object"),
-        ({"surprise": 1}, "unknown field 'surprise'"),
     ],
 )
 def test_a_manifest_of_another_format_or_shape_is_refused(
@@ -289,30 +288,11 @@ def test_a_manifest_may_leave_out_what_has_a_default(tmp_path: Path) -> None:
     assert store.manifest(build) == Manifest(hook="manual")
 
 
-@pytest.mark.parametrize(
-    ("document", "message"),
-    [
-        ({"build_dir": None}, "field 'build_dir' must be a string"),
-        ({"surprise": 1}, "missing or unknown field 'surprise'"),
-    ],
-)
-def test_a_tree_file_of_another_shape_is_refused(
-    tmp_path: Path, document: dict[str, object], message: str
-) -> None:
-    store = Store(tmp_path / "store")
-    tree = Tree(build_dir="/a/build", source_dir=None, cmake_version=None, generator=None)
-    store.keep_tree(KEY_A, tree)
-    path = store.root / KEY_A / "tree.json"
-    path.write_text(json.dumps({**json.loads(path.read_text()), **document}))
-    with pytest.raises(StoreFormatError, match=message):
-        store.tree(KEY_A)
-
-
-def test_a_tree_file_has_every_field(tmp_path: Path) -> None:
+def test_a_tree_file_of_another_shape_is_refused(tmp_path: Path) -> None:
     path = tmp_path / KEY_A / "tree.json"
     path.parent.mkdir()
-    path.write_text('{"build_dir": "/a/build", "source_dir": null, "cmake_version": null}')
-    with pytest.raises(StoreFormatError, match="missing or unknown field 'generator'"):
+    path.write_text('{"build_dir": null}')
+    with pytest.raises(StoreFormatError, match="field 'build_dir' must be a string"):
         Store(tmp_path).tree(KEY_A)
 
 

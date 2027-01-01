@@ -12,7 +12,7 @@ import re
 import shutil
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, get_args
@@ -274,16 +274,10 @@ class Store:
     def tree(self, key: str) -> Tree | None:
         path = self.root / key / TREE
         try:
-            document = load_object(path)
-            wrong = document.keys() ^ {field.name for field in fields(Tree)}
-            if wrong:
-                raise FieldError(f"missing or unknown field {min(wrong)!r}")
-            values = Fields(document)
+            values = Fields(load_object(path))
             return Tree(
-                build_dir=values.absolute_path("build_dir"),
-                source_dir=(
-                    None if document["source_dir"] is None else values.absolute_path("source_dir")
-                ),
+                build_dir=values.string("build_dir"),
+                source_dir=values.optional_string("source_dir"),
                 cmake_version=values.optional_string("cmake_version"),
                 generator=values.optional_string("generator"),
             )
@@ -295,17 +289,13 @@ class Store:
     def manifest(self, operation: Operation) -> Manifest:
         path = operation.path / MANIFEST
         try:
-            document = load_object(path)
-            values = Fields(document)
+            values = Fields(load_object(path))
             found = values.integer("format_version")
             if found != STORE_FORMAT_VERSION:
                 raise StoreFormatError(
                     f"{operation.id} is store format {found}; "
                     f"this longpole reads format {STORE_FORMAT_VERSION}"
                 )
-            unknown = document.keys() - {field.name for field in fields(Manifest)}
-            if unknown:
-                raise FieldError(f"unknown field {min(unknown)!r}")
             return Manifest(
                 hook=values.string("hook"),
                 labels=values.strings("labels"),

@@ -515,46 +515,29 @@ def test_a_configure_that_is_stored_already_is_kept_and_the_second_warns(tmp_pat
     assert store.manifest(configure).labels == ("first",)
 
 
-def test_referenced_files_are_copied_once_and_the_odd_ones_warn(tmp_path: Path) -> None:
+def test_referenced_files_are_copied_and_a_missing_one_warns(tmp_path: Path) -> None:
     build_dir = fake_tree(tmp_path / "build")
     data = build_dir / ".cmake" / "instrumentation" / "v1" / "data"
     (data / "compile-trace").mkdir(parents=True)
     (data / "compile-trace" / "a.c-1.json").write_text("{}")
-    (tmp_path / "outside.json").write_text("{}")
-    head, *steps = sample_steps("build", build_dir)
-    traced = [
-        {**step, "traceFile": trace}
-        for step, trace in zip(
-            steps[:4],
-            (
-                "compile-trace/a.c-1.json",
-                "compile-trace/gone-1.json",
-                str(tmp_path / "outside.json"),
-                # From the operation's folder in the store this reaches outside.json.
-                "../../../../outside.json",
-            ),
-            strict=True,
-        )
-    ]
+    head, first, second, *steps = sample_steps("build", build_dir)
+    traced = (
+        {**first, "traceFile": "compile-trace/a.c-1.json"},
+        {**second, "traceFile": "compile-trace/gone-1.json"},
+    )
     store = Store(tmp_path / "store")
     warnings = record_index(
         store,
         build_dir,
-        IndexSpec(hook="postCTest", steps=(head, *traced, *steps[4:])),
+        IndexSpec(hook="postCTest", steps=(head, *traced, *steps)),
     )
 
     (build,) = store.operations()
     assert sorted(p.relative_to(build.path).as_posix() for p in build.path.rglob("*/*.json")) == [
         "compile-trace/a.c-1.json"
     ]
-    expected = (
-        "compile-trace/gone-1.json: referenced but missing",
-        f"{tmp_path / 'outside.json'}: not inside the data directory",
-        "../../../../outside.json: not inside the data directory",
-    )
-    assert len(warnings) == len(expected)
-    for warning, part in zip(warnings, expected, strict=True):
-        assert part in normalize(warning)
+    (warning,) = warnings
+    assert "compile-trace/gone-1.json: referenced but missing" in normalize(warning)
     traces = [c.trace for c in records.load(store, build).commands if c.trace is not None]
     assert traces == [build.path / "compile-trace" / "a.c-1.json"]
 
@@ -753,15 +736,3 @@ def test_a_content_file_that_is_gone_is_a_warning(
     (warning,) = store.manifest(stored).warnings
     assert f"{gone}: referenced but missing" in normalize(warning)
     assert not (stored.key_dir / "content").exists()
-
-
-def test_a_snippet_name_outside_the_data_directory_is_refused(tmp_path: Path) -> None:
-    """The index's snippet list gets the same check as the files the snippets name."""
-    (tmp_path / "outside.json").write_text("{}")
-    for name in ("../outside.json", str(tmp_path / "outside.json")):
-        index = _index(tmp_path / "build")
-        document = json.loads(index.read_text())
-        document["snippets"] = [name]
-        index.write_text(json.dumps(document))
-        assert main(["capture", str(tmp_path / "store"), str(index)]) == 1
-    assert not (tmp_path / "store").exists()
