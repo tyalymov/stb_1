@@ -5,8 +5,6 @@
 # pin that each link waits for the objects of common with
 # target_link_libraries as the reason: longpole looks for a link's objects
 # only among its own target's compiles.
-steps = ["configure", "build"]
-
 [sleep]
 "util.c.o" = 1500
 "log.c.o" = 900

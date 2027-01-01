@@ -18,7 +18,6 @@
 # process metrics and older versions write none, so 4.5 has its own files:
 # metrics counts the commands of each role that have them, never the
 # values.
-steps = ["configure", "build"]
 queries = ["reads_generated", "metrics"]
 
 [sleep]

@@ -9,7 +9,6 @@
 # Release paths, and warnings that nothing was guessed. critical_path is
 # core.c, the archive of core, then the link of app. app is also a test;
 # test_programs pins that the listing gives its Release program.
-steps = ["configure", "build"]
 build = ["--config", "Release"]
 queries = ["test_programs"]
 

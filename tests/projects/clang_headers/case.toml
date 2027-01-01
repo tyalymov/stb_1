@@ -6,7 +6,6 @@
 # measured. Nothing writes the headers, so the reads add no wait. CMake 4.3
 # records no compile traces, and GCC writes none, so those runs warn that
 # there are no traces and read no header.
-steps = ["configure", "build"]
 plugins = "clang"
 queries = ["headers_read", "clang_ext"]
 

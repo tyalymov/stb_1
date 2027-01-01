@@ -14,8 +14,6 @@
 # path through it never competes: the archives would decide that race.
 # slowest_targets follows the compiles, l2, l4, l6, l1, l7, l8, l3, l5,
 # then app.
-steps = ["configure", "build"]
-
 [sleep]
 "l1.c.o" = 1800
 "l2.c.o" = 2700

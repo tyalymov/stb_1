@@ -6,8 +6,6 @@
 # slowest_custom is the generators from part7.c down to part0.c. edges
 # pins that every compile of fanout waits for every generator, a command
 # of its own target, and reads the part its own generator wrote.
-steps = ["configure", "build"]
-
 [sleep]
 "part0.c.o" = 300
 "part1.c.o" = 600

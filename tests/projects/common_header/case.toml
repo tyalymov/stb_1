@@ -9,7 +9,6 @@
 # which finds that every compile reads common.hpp: readers_of_common pins
 # the discovered reads, and clang_ext the compiles the plugin measured.
 # Nothing in the build writes the header, so those reads add no wait.
-steps = ["configure", "build"]
 queries = ["readers_of_common"]
 
 [sleep]

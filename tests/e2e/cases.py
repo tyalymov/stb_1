@@ -5,7 +5,7 @@ group of combinations. ``cmake``, ``generator`` and ``compiler`` are the axes:
 each is a string or a list, and a run expands to every combination of them.
 The other keys are not axes:
 
-    steps = ["configure", "build"]       # what the test does, in order
+    steps = ["configure", "build"]       # what the test does, in order; the default
     fails = ["build"]                    # steps that must exit non-zero; not `test`:
                                          # ctest's exit code is not checked
     configure = ["-DX=1"]                # extra `cmake` arguments on configure
@@ -152,7 +152,7 @@ def _load_case(path: Path) -> list[Combination]:
                     cmake=cmake,
                     generator=generator,
                     compiler=compiler,
-                    steps=tuple(settings["steps"]),
+                    steps=tuple(settings.get("steps", ["configure", "build"])),
                     fails=frozenset(settings.get("fails", [])),
                     configure=tuple(settings.get("configure", [])),
                     build=tuple(settings.get("build", [])),
