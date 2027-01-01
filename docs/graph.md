@@ -423,8 +423,8 @@ hold under Makefiles too, and misses the extra ones.
 
 The core steps and the schedule warn about things that are wrong but not
 fatal. Their warnings go to `warnings` with source `graph` or `schedule`,
-after those of the store, and `report` also logs them. The graph gives
-each warning once. These are its warnings:
+after those of the store. `report` also logs every row of `warnings`. The
+graph gives each warning once. These are its warnings:
 
 - a target name that several targets share, or one the run lacks;
 - a compile or link without a target or source, or a test command without

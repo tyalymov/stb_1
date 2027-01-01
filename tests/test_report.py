@@ -136,9 +136,13 @@ def test_a_build_without_its_configure_gets_a_warning_and_no_targets(
     """The cause is named; the commands are there, the targets are not."""
     store = _store(tmp_path, kinds=("build",))
     path = tmp_path / "report.db"
-    assert _report(capsys, store.root, "--output", str(path))[0] == 0
+    code, _, err = _report(capsys, store.root, "--output", str(path))
+    assert code == 0
     warnings = [str(text) for (text,) in rows(path, "SELECT text FROM warnings")]
     assert any("not recorded: reconfigure once" in normalize(w) for w in warnings)
+    err = normalize(err)
+    assert f"WARNING: configure of {store.find_build('latest').key} not recorded" in err
+    assert f"WARNING: {store.find_build('latest').id}: tests not listed" in err
     (facts, targets, actions) = one(
         path,
         "SELECT (SELECT COUNT(*) FROM target_facts), (SELECT COUNT(*) FROM targets),"

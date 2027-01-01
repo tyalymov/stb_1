@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,8 +9,6 @@ from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.paths import PathRoots
 from longpole.run import Command, Run, Session, TargetGraph, TestDefinition
 from longpole.store import CTEST, FILEAPI, TREE, Manifest, Operation, Pass, Store, Tree
-
-_LOG = logging.getLogger(__name__)
 
 
 def load(store: Store, build: Operation) -> Run:
@@ -63,9 +60,6 @@ def load(store: Store, build: Operation) -> Run:
     if configure is not None and reply is not None:
         targets = _targets(configure, reply, config, roots, warnings)
     tests = _tests(store, found, tree, config, roots, warnings)
-    capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
-    for warning in (*capture_warnings, *warnings):
-        _LOG.warning("%s", warning)
     return Run(
         build=build.path.name,
         key=build.key,

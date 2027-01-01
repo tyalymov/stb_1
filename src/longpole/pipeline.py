@@ -41,7 +41,9 @@ def write_report(run: Run, plugins: Mapping[str, Plugin], output: Path) -> dict[
                     failures[name] = message
             schedule.add_waits(conn)
             for (text,) in conn.execute(
-                "SELECT text FROM warnings WHERE source IN ('graph', 'schedule') ORDER BY id"
+                "SELECT COALESCE(s.operation || ': ', p.name || ': ', '') || w.text"
+                " FROM warnings w LEFT JOIN sessions s ON s.id = w.session_id"
+                " LEFT JOIN plugins p ON p.id = w.plugin_id ORDER BY w.id"
             ):
                 log.warning("%s", text)
         finally:
@@ -74,18 +76,14 @@ def _run_plugin(
         # The warnings are written inside the savepoint, so a result that cannot be
         # stored leaves nothing either.
         with database.savepoint(conn):
-            warnings = tuple(plugin.enrich(context))
             conn.executemany(
                 "INSERT INTO warnings (source, plugin_id, text) VALUES ('plugin', ?, ?)",
-                [(author, warning) for warning in warnings],
+                [(author, warning) for warning in plugin.enrich(context)],
             )
     except Exception as exc:  # a plugin failing is data for the report
         message = f"{type(exc).__name__}: {exc}"
-        warnings = ()
     status = "ok" if message is None else "failed"
     elapsed_ms = round((time.monotonic() - started) * 1000)
-    for warning in warnings:
-        log.warning("%s: %s", name, warning)
     conn.execute(
         "UPDATE plugins SET status = ?, elapsed_ms = ?, message = ? WHERE id = ?",
         (status, elapsed_ms, message, author),
