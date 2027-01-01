@@ -64,7 +64,7 @@ class _TargetEdge:
     id: int
     kind: str
     dependent: int
-    dependency: int | None
+    dependency: int
     backtrace: int | None
     where: str
 
@@ -301,7 +301,7 @@ def _file_waits(
 
 
 def _targets(conn: Connection) -> _Targets:
-    """The targets with their nodes, and their edges with the innermost frame of each."""
+    """The targets with their nodes, and the edges between them with the innermost frame of each."""
     names: dict[int, str] = {}
     utilities: set[int] = set()
     for fact_id, name, type_ in conn.execute("SELECT id, name, type FROM target_facts"):
@@ -321,7 +321,8 @@ def _targets(conn: Connection) -> _Targets:
             "SELECT e.id, e.kind, e.target_fact_id, e.dependency_fact_id, e.backtrace_id,"
             " p.path, f.line, f.command FROM target_edges e"
             " LEFT JOIN frames f ON f.backtrace_id = e.backtrace_id AND f.position = 0"
-            " LEFT JOIN paths p ON p.id = f.path_id ORDER BY e.id"
+            " LEFT JOIN paths p ON p.id = f.path_id"
+            " WHERE e.dependency_fact_id IS NOT NULL ORDER BY e.id"
         )
     ]
     return _Targets(
@@ -344,8 +345,6 @@ def _target_waits(
     ordered_after: dict[int, list[_TargetEdge]] = {}
     direct: dict[tuple[int, int], _TargetEdge] = {}
     for edge in targets.edges:
-        if edge.dependency is None:
-            continue
         if edge.kind == "depends":
             ordered_after.setdefault(edge.dependent, []).append(edge)
         else:
@@ -488,11 +487,9 @@ def _closure(
     while queue:
         current = queue.popleft()
         for hop in ordered_after.get(current, []):
-            dependency = hop.dependency
-            if dependency is None or dependency == start or dependency in paths:
-                continue
-            paths[dependency] = [*paths.get(current, []), hop]
-            queue.append(dependency)
+            if hop.dependency != start and hop.dependency not in paths:
+                paths[hop.dependency] = [*paths.get(current, []), hop]
+                queue.append(hop.dependency)
     return paths
 
 
@@ -525,7 +522,6 @@ def _reason(
     that CMake orders them.
     """
     first, last = hops[0], hops[-1]
-    assert first.dependency is not None and last.dependency is not None  # chained edges have one
     nearest = direct.get((first.dependent, first.dependency))
     name, end = names[first.dependent], names[last.dependency]
     if len(hops) == 1 and nearest is not None:
@@ -538,7 +534,7 @@ def _reason(
     else:
         text = f"CMake orders {name} after {end}"
         if len(hops) > 1:
-            through = ", ".join(names[hop.dependency] for hop in hops[:-1] if hop.dependency)
+            through = ", ".join(names[hop.dependency] for hop in hops[:-1])
             text += f", through {through}"
     ids = [hop.id for hop in hops] + ([nearest.id] if nearest is not None else [])
     return _Reason(
