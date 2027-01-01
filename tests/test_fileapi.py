@@ -12,7 +12,7 @@ from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
-from tests.conftest import BuiltChain, make_project
+from tests.conftest import make_project
 from tests.support.cmake import InstrumentationQuery
 from tests.support.text import normalize
 
@@ -246,10 +246,14 @@ def test_a_backtrace_that_does_not_fit_its_graph_is_a_field_error(node: Json) ->
 
 @pytest.mark.cmake
 def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
-    built_chain: BuiltChain,
+    tmp_path: Path, cmake_binary: Path
 ) -> None:
     """On a real CMake: b links a, c links b, with the CMakeLists lines of the chain project."""
-    reply = read_reply(reply_dir(built_chain.project.build_dir))
+    chain = make_project("chain", tmp_path, cmake_binary)
+    chain.write_file_api_query()
+    chain.configure()
+    chain.build()
+    reply = read_reply(reply_dir(chain.build_dir))
     assert reply is not None
     roots = PathRoots.of(source=[reply.source_dir], build=[reply.build_dir])
     graph, warnings = target_graph(reply, roots, labels={})

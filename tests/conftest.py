@@ -5,17 +5,11 @@ from __future__ import annotations
 import os
 import re
 import shutil
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
-from tests.support.cmake import (
-    CapturedIndex,
-    CMakeProject,
-    InstrumentationQuery,
-    instrumentation_options,
-)
+from tests.support.cmake import CMakeProject
 from tests.support.tools import require_tool
 
 PROJECTS = Path(__file__).parent / "projects"
@@ -73,9 +67,7 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Give every test its own home, CMake config and ccache directories, and drop build settings.
 
     Tests call longpole in-process and CMake through subprocesses that inherit
-    ``os.environ``, so the change goes there. ``built_chain`` is
-    function-scoped, so it builds inside the isolation of the first test that
-    asks for it.
+    ``os.environ``, so the change goes there.
     """
     for name in list(os.environ):
         if name in DROPPED_NAMES or name.startswith(DROPPED_PREFIXES):
@@ -129,44 +121,3 @@ def make_project(name: str, tmp_path: Path, cmake: Path, generator: str = "Ninja
         cmake=cmake,
         generator=generator,
     )
-
-
-@dataclass(frozen=True, kw_only=True)
-class BuiltChain:
-    project: CMakeProject
-    version: tuple[int, int, int]
-    # Of ``postCMakeBuild``.
-    build_capture: CapturedIndex
-
-
-_BUILT_CHAINS: dict[Path, BuiltChain] = {}
-
-
-@pytest.fixture
-def built_chain(cmake_binary: Path, tmp_path_factory: pytest.TempPathFactory) -> BuiltChain:
-    """The chain project built once per session and shared by read-only tests.
-
-    A full configure and build costs a couple of seconds; tests that only
-    parse what CMake wrote share one build instead of repeating it. The File
-    API query is in place before configure, so the reply exists too. Tests
-    that modify the tree must not use this fixture.
-    """
-    if cmake_binary not in _BUILT_CHAINS:
-        version = cmake_version_of(cmake_binary)
-        project = make_project("chain", tmp_path_factory.mktemp("built-chain"), cmake_binary)
-        project.write_query(
-            InstrumentationQuery(
-                hooks=("postGenerate", "postCMakeBuild"),
-                callbacks=(project.callback,),
-                options=instrumentation_options(version),
-            )
-        )
-        project.write_file_api_query()
-        project.configure()
-        project.build()
-        _BUILT_CHAINS[cmake_binary] = BuiltChain(
-            project=project,
-            version=version,
-            build_capture=next(c for c in project.captured() if c.hook == "postCMakeBuild"),
-        )
-    return _BUILT_CHAINS[cmake_binary]
