@@ -73,8 +73,8 @@ def _run_plugin(
     started = time.monotonic()
     message: str | None = None
     try:
-        # The warnings are written inside the savepoint, so a result that cannot be
-        # stored leaves nothing either.
+        # The warnings are written inside the savepoint, so a failure to write them
+        # rolls the plugin back too.
         with database.savepoint(conn):
             conn.executemany(
                 "INSERT INTO warnings (source, plugin_id, text) VALUES ('plugin', ?, ?)",

@@ -158,8 +158,7 @@ longpole then does this:
 - It drops everything the plugin wrote. The whole hook runs inside a
   savepoint, and `report` rolls it back to the state before the hook. So
   the plugins after it and the waits see the report as if it had not been
-  selected. The returned warnings are written inside the savepoint too, so a
-  hook that returns a bad value leaves nothing.
+  selected. The returned warnings are written inside the savepoint too.
 - It marks the plugin `failed` in the table `plugins`, with the error as
   `<exception type>: <message>`, and the other plugins go on.
 - `report` still writes the report. A plugin that cannot be loaded is different:

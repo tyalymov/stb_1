@@ -248,7 +248,6 @@ PLUGIN = Loud()
 def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A plugin that raises or returns bad warnings is rolled back whole and named."""
     site = tmp_path / "site"
     for plugin_id, source in (
         ("acme.probe", _PROBE),
