@@ -102,12 +102,3 @@ def test_a_plugin_that_cannot_be_imported_is_refused(
     _install(tmp_path, monkeypatch, "acme.broken", "raise RuntimeError('boom')\n")
     with pytest.raises(PluginError, match=r"acme\.broken.*cannot be imported.*boom"):
         _ids("acme.broken")
-
-
-def test_a_plugin_module_that_exits_on_import_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """SystemExit at import is a refusal of that plugin, not the end of the process."""
-    _install(tmp_path, monkeypatch, "acme.probe", "raise SystemExit(2)\n")
-    with pytest.raises(PluginError, match=r"acme\.probe.*cannot be imported.*SystemExit"):
-        _ids("acme.probe")

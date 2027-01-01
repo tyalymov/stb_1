@@ -24,7 +24,7 @@ def load(entries: Sequence[EntryPoint]) -> Plugin:
         )
     try:
         loaded = entries[0].load()
-    except (Exception, SystemExit) as exc:  # foreign code failing, even by exiting, is a refusal
+    except Exception as exc:
         raise PluginError(
             f"plugin {name} ({entries[0].value}) cannot be imported: {type(exc).__name__}: {exc}"
         ) from exc

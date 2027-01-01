@@ -53,11 +53,8 @@ def _run_plugin(
 ) -> str | None:
     """Run one plugin's enrich hook, keep what it wrote only if it ended well, and record it.
 
-    Raising, exiting or returning anything but a tuple of non-empty strings that
-    SQLite can store marks the plugin failed: one plugin failing must not stop the
-    others. The ``plugins`` row is written first, since the nodes and edges the
-    plugin makes point at it as their author. Its warnings are logged. Why it
-    failed is returned, for ``report`` to print.
+    The ``plugins`` row is written first, since the nodes and edges the plugin
+    makes point at it as their author. Why the plugin failed is returned.
     """
     inserted = conn.execute(
         "INSERT INTO plugins (name, version, status, elapsed_ms, message)"
@@ -69,18 +66,16 @@ def _run_plugin(
     started = time.monotonic()
     message: str | None = None
     try:
-        # The warnings are checked and written inside the savepoint, so a result
-        # that cannot be stored leaves nothing either.
+        # The warnings are written inside the savepoint, so a result that cannot be
+        # stored leaves nothing either.
         with database.savepoint(conn):
-            warnings = _warnings(plugin.enrich(context))
+            warnings = tuple(plugin.enrich(context))
             conn.executemany(
                 "INSERT INTO warnings (source, plugin_id, text) VALUES ('plugin', ?, ?)",
                 [(author, warning) for warning in warnings],
             )
-    except (Exception, SystemExit) as exc:  # a plugin failing is data for the report
-        # SQLite refuses an unpaired surrogate, which a file name in the message can hold.
-        text = f"{type(exc).__name__}: {exc}"
-        message = text.encode(errors="backslashreplace").decode()
+    except Exception as exc:  # a plugin failing is data for the report
+        message = f"{type(exc).__name__}: {exc}"
         warnings = ()
     status = "ok" if message is None else "failed"
     elapsed_ms = round((time.monotonic() - started) * 1000)
@@ -91,12 +86,3 @@ def _run_plugin(
         (status, elapsed_ms, message, author),
     )
     return message
-
-
-def _warnings(result: object) -> tuple[str, ...]:
-    """The warnings a hook returned; plugin code is untyped at runtime, so look."""
-    kind = type(result).__name__
-    items = cast("tuple[object, ...]", result) if isinstance(result, tuple) else None
-    if items is not None and all(isinstance(item, str) and item for item in items):
-        return cast("tuple[str, ...]", items)
-    raise TypeError(f"enrich hook returned {kind}, not a tuple of non-empty strings")

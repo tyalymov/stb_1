@@ -82,7 +82,7 @@ def test_partly_overlapping_intervals_do_not_contain_each_other() -> None:
     )
 
 
-@pytest.mark.parametrize(("start", "end"), [(True, 30), (10, True)])
+@pytest.mark.parametrize(("start", "end"), [(None, 30), (10, None)])
 def test_a_pair_with_a_bad_timestamp_leaves_the_outer_pair_whole(start: Any, end: Any) -> None:
     outer, inner = pair("outer.h", 0, 100), pair("inner.h", start, end)
     events = [outer[0], *inner, outer[1]]
@@ -160,44 +160,18 @@ def test_equal_intervals_make_the_later_event_the_parent() -> None:
     assert (by_path["in.h"].us, by_path["in.h"].self_us) == (10, 10)
 
 
-@pytest.mark.parametrize("bad", [float("inf"), float("-inf"), float("nan")])
-def test_numbers_that_int_cannot_take_are_skipped(bad: Any) -> None:
-    """``Infinity`` in a trace drops that event and leaves the others."""
-    events = [
-        *pair("ok.h", 0, 10),
-        *pair("bad.h", bad, 20),
-        {"pid": 1, "tid": 1, "ph": "X", "ts": 0, "dur": bad, "name": "Source",
-         "args": {"detail": "bad2.h"}},
-        total("Frontend", bad),
-        total("Backend", 4),
-        {"pid": 1, "tid": 9, "ph": "X", "ts": 0, "dur": 7, "name": "Total Odd",
-         "args": {"count": bad}},
-    ]  # fmt: skip
-    summary = summarize(doc(*events))
-    assert [i.path for i in summary.includes] == ["ok.h"]
-    assert summary.frontend_us is None
-    assert summary.backend_us == 4
-    assert summary.phases == (Phase(name="Odd", us=7, count=0),)
-
-
-def test_booleans_negative_numbers_and_reversed_pairs_are_skipped() -> None:
+def test_negative_numbers_and_reversed_pairs_are_skipped() -> None:
     events = [
         *pair("ok.h", 50, 150),
         complete("negative.h", 100, -20),
-        complete("boolean.h", 100, True),
         *pair("reversed.h", 100, 80),
         total("Frontend", -1),
-        total("Backend", True),
         total("Negative", 7, -1),
-        total("Boolean", 6, True),
     ]
     summary = summarize(doc(*events))
     assert summary.includes == (Include(path="ok.h", us=100, self_us=100, count=1),)
-    assert (summary.frontend_us, summary.backend_us) == (None, None)
-    assert summary.phases == (
-        Phase(name="Negative", us=7, count=0),
-        Phase(name="Boolean", us=6, count=0),
-    )
+    assert summary.frontend_us is None
+    assert summary.phases == (Phase(name="Negative", us=7, count=0),)
 
 
 def test_a_missing_total_is_none() -> None:

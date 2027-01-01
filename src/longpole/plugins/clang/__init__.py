@@ -150,8 +150,7 @@ def _read_trace(
     try:
         document = json.loads(command.trace.read_text(encoding="utf-8"))
         summary = summarize(document, normalize)
-    except (OSError, ValueError, OverflowError, RecursionError) as exc:
-        # a pruned file, bad JSON, another format, a number or nesting no one can read
+    except (OSError, ValueError) as exc:  # a pruned file, bad JSON or another format
         warnings.append(f"trace of {command.key} skipped: {exc}")
         return None
     headers: dict[RootedPath, tuple[int, int, int]] = {}

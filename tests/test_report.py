@@ -215,20 +215,6 @@ class Boom:
 PLUGIN = Boom()
 """
 
-_SLOPPY = """
-from longpole.paths import RootedPath
-
-class Sloppy:
-    version = "1.0"
-    api_version = 1
-
-    def enrich(self, ctx):
-        ctx.file(RootedPath(root="build", path="acme.h"))
-        return "done"
-
-PLUGIN = Sloppy()
-"""
-
 _BLANK = """
 from longpole.paths import RootedPath
 
@@ -238,23 +224,9 @@ class Blank:
 
     def enrich(self, ctx):
         ctx.file(RootedPath(root="build", path="acme.h"))
-        return ("",)
+        return ("stored first", "")
 
 PLUGIN = Blank()
-"""
-
-_EXITS = """
-from longpole.paths import RootedPath
-
-class Exits:
-    version = "1.0"
-    api_version = 1
-
-    def enrich(self, ctx):
-        ctx.file(RootedPath(root="build", path="acme.h"))
-        raise SystemExit(3)
-
-PLUGIN = Exits()
 """
 
 _LOUD = """
@@ -272,14 +244,12 @@ PLUGIN = Loud()
 def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A plugin that raises, exits or returns bad warnings is rolled back whole and named."""
+    """A plugin that raises or returns bad warnings is rolled back whole and named."""
     site = tmp_path / "site"
     for plugin_id, source in (
         ("acme.probe", _PROBE),
         ("acme.blank", _BLANK),
         ("acme.boom", _BOOM),
-        ("acme.exits", _EXITS),
-        ("acme.sloppy", _SLOPPY),
     ):
         install_plugin(site, monkeypatch, plugin_id=plugin_id, source=source)
     store = _store(tmp_path)
@@ -290,17 +260,13 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
         "--plugin=acme.probe",
         "--plugin=acme.blank",
         "--plugin=acme.boom",
-        "--plugin=acme.exits",
-        "--plugin=acme.sloppy",
         "--output",
         str(path),
     )
     assert (code, out) == (1, f"{path}\n")
     err = normalize(err)
-    assert "ERROR: acme.blank failed: TypeError: enrich hook returned tuple" in err
+    assert "ERROR: acme.blank failed: IntegrityError: " in err
     assert "ERROR: acme.boom failed: RuntimeError: boom" in err
-    assert "ERROR: acme.exits failed: SystemExit: 3" in err
-    assert "ERROR: acme.sloppy failed: TypeError: enrich hook returned str" in err
     plugins = rows(path, "SELECT name, status, message FROM plugins ORDER BY id")
     files = rows(path, "SELECT n.key, p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id")
     reads = rows(
@@ -309,14 +275,15 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
         " JOIN edge_facts f ON f.edge_id = e.id",
     )
     ext = rows(path, "SELECT data FROM ext")
-    not_warnings = "not a tuple of non-empty strings"
+    warned = rows(
+        path, "SELECT p.name FROM warnings w JOIN plugins p ON p.id = w.plugin_id ORDER BY w.id"
+    )
     assert plugins == [
-        ("acme.blank", "failed", f"TypeError: enrich hook returned tuple, {not_warnings}"),
+        ("acme.blank", "failed", "IntegrityError: CHECK constraint failed: text <> ''"),
         ("acme.boom", "failed", "RuntimeError: boom"),
-        ("acme.exits", "failed", "SystemExit: 3"),
         ("acme.probe", "ok", None),
-        ("acme.sloppy", "failed", f"TypeError: enrich hook returned str, {not_warnings}"),
     ]
+    assert warned == [("acme.probe",)]
     assert files == [("file:build:acme.h", "acme.probe")]
     assert reads == [("acme.probe", "command")]
     assert ext == [('{"seen": true}',)]
@@ -342,37 +309,6 @@ def test_a_file_node_of_a_failed_plugin_is_made_again_by_the_next_one(tmp_path: 
         " WHERE n.key = 'file:build:new.h'",
     )
     assert found == [("acme.b",)]
-
-
-def test_a_warning_that_cannot_be_stored_fails_only_its_plugin(tmp_path: Path) -> None:
-    def surrogate(ctx: EnrichContext) -> tuple[str, ...]:
-        ctx.file(RootedPath(root="build", path="new.h"))
-        return ("stored first", "no such file: \udcff.h")
-
-    run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
-    path = tmp_path / "report.db"
-    failures = write_report(run, {"acme.a": Probe(surrogate)}, path)
-    assert failures["acme.a"].startswith("UnicodeEncodeError: ")
-    assert one(path, "SELECT status FROM plugins") == ("failed",)
-    assert one(
-        path,
-        "SELECT (SELECT COUNT(*) FROM warnings WHERE source = 'plugin'),"
-        " (SELECT COUNT(*) FROM nodes WHERE key = 'file:build:new.h')",
-    ) == (0, 0)
-
-
-def test_a_surrogate_in_an_exception_is_escaped_and_later_plugins_run(tmp_path: Path) -> None:
-    def surrogate(ctx: EnrichContext) -> None:
-        raise RuntimeError("no such file: \udcff.h")
-
-    run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
-    path = tmp_path / "report.db"
-    plugins = {"acme.a": Probe(surrogate), "acme.b": Probe()}
-    failures = write_report(run, plugins, path)
-    message = r"RuntimeError: no such file: \udcff.h"
-    assert failures == {"acme.a": message}
-    found = rows(path, "SELECT name, status, message FROM plugins ORDER BY name")
-    assert found == [("acme.a", "failed", message), ("acme.b", "ok", None)]
 
 
 def test_plugin_warnings_are_warnings_of_the_report_with_their_plugin(

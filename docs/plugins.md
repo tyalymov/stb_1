@@ -150,21 +150,18 @@ of `report.db` reads the entries with SQL, for example
 
 ## When a plugin fails
 
-A hook fails when it raises, when it calls `sys.exit`, or when it returns
-anything other than a tuple of non-empty strings. A warning that is not valid
-Unicode, such as a file name with an unpaired surrogate, fails it too. A call of
-the context that is refused raises `PluginError`, so it fails the plugin unless
-the plugin catches it.
+A hook fails when it raises, when it returns `None`, or when one of its
+warnings is an empty string. A call of the context that is refused raises
+`PluginError`, so it fails the plugin unless the plugin catches it.
 longpole then does this:
 
 - It drops everything the plugin wrote. The whole hook runs inside a
   savepoint, and `report` rolls it back to the state before the hook. So
   the plugins after it and the waits see the report as if it had not been
-  selected. The returned warnings are checked and written inside the savepoint
-  too, so a hook that returns a bad value leaves nothing.
+  selected. The returned warnings are written inside the savepoint too, so a
+  hook that returns a bad value leaves nothing.
 - It marks the plugin `failed` in the table `plugins`, with the error as
-  `<exception type>: <message>`, and the other plugins go on. An unpaired
-  surrogate in the message is written as an escape, such as `\udcff`.
+  `<exception type>: <message>`, and the other plugins go on.
 - `report` still writes the report. A plugin that cannot be loaded is different:
   the command stops before it writes, and an existing report stays as it was.
 - The command exits with 1.

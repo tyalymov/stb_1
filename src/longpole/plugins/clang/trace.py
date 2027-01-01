@@ -20,11 +20,9 @@ Facts about the documents, checked on Clang 21 output:
 
 from __future__ import annotations
 
-import math
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeGuard
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -128,11 +126,6 @@ def _phases(totals: dict[str, Phase]) -> tuple[Phase, ...]:
     return tuple(phases)
 
 
-def _finite(value: object) -> TypeGuard[int | float]:
-    """``Infinity``, ``1e999`` and ``true`` are not numbers to count with."""
-    return not isinstance(value, bool) and isinstance(value, int | float) and math.isfinite(value)
-
-
 def _total(name: str, fields: dict[str, object]) -> Phase | None:
     us = fields.get("dur")
     args = fields.get("args")
@@ -140,21 +133,19 @@ def _total(name: str, fields: dict[str, object]) -> Phase | None:
     if isinstance(args, dict):
         fields_of_args: dict[str, object] = args  # pyright: ignore[reportUnknownVariableType]
         count = fields_of_args.get("count")
-    if not _finite(us) or us < 0:
+    if not isinstance(us, int | float) or us < 0:
         return None
-    return Phase(name=name, us=int(us), count=int(count) if _finite(count) and count >= 0 else 0)
+    return Phase(
+        name=name,
+        us=int(us),
+        count=int(count) if isinstance(count, int | float) and count >= 0 else 0,
+    )
 
 
 def _detail(fields: dict[str, object]) -> str | None:
     args = fields.get("args")
     detail = args.get("detail") if isinstance(args, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-    if not isinstance(detail, str):
-        return None
-    try:
-        detail.encode()  # SQLite cannot store an unpaired surrogate, which JSON can escape
-    except UnicodeEncodeError:
-        return None
-    return detail
+    return detail if isinstance(detail, str) else None
 
 
 def _read_source(
@@ -168,15 +159,12 @@ def _read_source(
     thread = (fields.get("pid"), fields.get("tid"))
     # Async events are matched per track; pairs from one thread may nest or follow each other.
     key = (*thread, fields.get("cat"), fields.get("id"))
-    # A list or an object cannot be part of a dictionary key.
-    if any(isinstance(part, list | dict) for part in key):
-        return
-    time = int(ts) if _finite(ts) else None
+    time = int(ts) if isinstance(ts, int | float) else None
     if phase == "X":
         dur, detail = fields.get("dur"), _detail(fields)
         if (
             time is not None
-            and _finite(dur)
+            and isinstance(dur, int | float)
             and dur >= 0
             and detail is not None
             and not detail.startswith("<")
