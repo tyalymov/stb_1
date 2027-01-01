@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
-from contextlib import closing, contextmanager
 from pathlib import Path
 
 import pytest
 
-from longpole import database
 from longpole.cli import main
 from longpole.core import schedule
 from longpole.database import Connection, Value
@@ -19,7 +16,7 @@ from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.captures import START_MS, sample_pass
 from tests.support.cmake import CMakeProject, recording_options
-from tests.support.database import rows
+from tests.support.database import one, rows
 from tests.support.plugins import Probe, install_plugin
 from tests.support.runs import command, run_of
 from tests.support.text import normalize
@@ -38,18 +35,6 @@ def _report(capsys: pytest.CaptureFixture[str], store: Path, *args: str) -> tupl
     return code, captured.out, captured.err
 
 
-@contextmanager
-def _opened(path: Path) -> Generator[Connection]:
-    with closing(database.open_read_only(path)) as conn:
-        yield conn
-
-
-def _one(path: Path, sql: str) -> tuple[Value, ...]:
-    with _opened(path) as conn:
-        (found,) = rows(conn, sql)
-    return found
-
-
 def _leftovers(directory: Path) -> list[str]:
     """Names of temporary files the report left behind in ``directory``."""
     return sorted(p.name for p in directory.iterdir() if p.name.endswith(".tmp"))
@@ -64,7 +49,7 @@ def test_the_report_is_written_where_asked_and_its_path_printed(
     monkeypatch.chdir(tmp_path)
     code, out, _ = _report(capsys, store.root)
     assert (code, out) == (0, "report.db\n")
-    assert _one(tmp_path / "report.db", "SELECT build, key FROM meta") == (
+    assert one(tmp_path / "report.db", "SELECT build, key FROM meta") == (
         build.name,
         build.key,
     )
@@ -81,7 +66,7 @@ def test_an_existing_report_is_replaced_and_a_missing_directory_made(
     path.write_text("not a report", encoding="utf-8")
     code, out, _ = _report(capsys, store.root, "--output", str(path))
     assert (code, out) == (0, f"{path}\n")
-    assert _one(path, "SELECT COUNT(*) FROM sessions") == (3,)
+    assert one(path, "SELECT COUNT(*) FROM sessions") == (3,)
     assert sorted(p.name for p in path.parent.iterdir()) == ["r.db"]
 
 
@@ -99,9 +84,9 @@ def test_build_picks_the_older_build_with_its_own_tests(
     test_run = "SELECT m.build, s.operation FROM meta m, sessions s WHERE s.kind = 'test'"
     for ref in ("latest~1", older_name[:-2]):
         assert _report(capsys, store.root, "--build", ref, "--output", str(path))[0] == 0
-        assert _one(path, test_run) == (older_name, older["test"])
+        assert one(path, test_run) == (older_name, older["test"])
     assert _report(capsys, store.root, "--output", str(path))[0] == 0
-    assert _one(path, test_run) == (newer["build"].rsplit("/", 1)[1], newer["test"])
+    assert one(path, test_run) == (newer["build"].rsplit("/", 1)[1], newer["test"])
 
 
 def test_a_corrupt_snippet_fails_the_command_and_names_the_file(
@@ -152,15 +137,13 @@ def test_a_build_without_its_configure_gets_a_warning_and_no_targets(
     store = _store(tmp_path, kinds=("build",))
     path = tmp_path / "report.db"
     assert _report(capsys, store.root, "--output", str(path))[0] == 0
-    with _opened(path) as conn:
-        warnings = [str(text) for (text,) in rows(conn, "SELECT text FROM warnings")]
-        counts = rows(
-            conn,
-            "SELECT (SELECT COUNT(*) FROM target_facts), (SELECT COUNT(*) FROM targets),"
-            " (SELECT COUNT(*) FROM actions)",
-        )
+    warnings = [str(text) for (text,) in rows(path, "SELECT text FROM warnings")]
     assert any("not recorded: reconfigure once" in normalize(w) for w in warnings)
-    ((facts, targets, actions),) = counts
+    (facts, targets, actions) = one(
+        path,
+        "SELECT (SELECT COUNT(*) FROM target_facts), (SELECT COUNT(*) FROM targets),"
+        " (SELECT COUNT(*) FROM actions)",
+    )
     assert (facts, targets) == (0, 0)
     assert isinstance(actions, int) and actions > 0
 
@@ -324,18 +307,14 @@ def test_a_plugin_adds_to_the_graph_and_a_failed_one_leaves_only_its_status(
     assert "ERROR: acme.boom failed: RuntimeError: boom" in err
     assert "ERROR: acme.exits failed: SystemExit: 3" in err
     assert "ERROR: acme.sloppy failed: TypeError: enrich hook returned str" in err
-    with _opened(path) as conn:
-        plugins = rows(conn, "SELECT name, status, message FROM plugins ORDER BY id")
-        files = rows(
-            conn,
-            "SELECT n.key, p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id",
-        )
-        reads = rows(
-            conn,
-            "SELECT p.name, f.fact_type FROM edges e JOIN plugins p ON p.id = e.plugin_id"
-            " JOIN edge_facts f ON f.edge_id = e.id",
-        )
-        ext = rows(conn, "SELECT data FROM ext")
+    plugins = rows(path, "SELECT name, status, message FROM plugins ORDER BY id")
+    files = rows(path, "SELECT n.key, p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id")
+    reads = rows(
+        path,
+        "SELECT p.name, f.fact_type FROM edges e JOIN plugins p ON p.id = e.plugin_id"
+        " JOIN edge_facts f ON f.edge_id = e.id",
+    )
+    ext = rows(path, "SELECT data FROM ext")
     not_warnings = "not a tuple of non-empty strings"
     assert plugins == [
         ("acme.blank", "failed", f"TypeError: enrich hook returned tuple, {not_warnings}"),
@@ -363,12 +342,11 @@ def test_a_file_node_of_a_failed_plugin_is_made_again_by_the_next_one(tmp_path: 
     run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
     path = tmp_path / "report.db"
     write_report(run, [Probe("acme.a", fails), Probe("acme.b", keeps)], path)
-    with _opened(path) as conn:
-        found = rows(
-            conn,
-            "SELECT p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id"
-            " WHERE n.key = 'file:build:new.h'",
-        )
+    found = rows(
+        path,
+        "SELECT p.name FROM nodes n JOIN plugins p ON p.id = n.plugin_id"
+        " WHERE n.key = 'file:build:new.h'",
+    )
     assert found == [("acme.b",)]
 
 
@@ -381,8 +359,8 @@ def test_a_warning_that_cannot_be_stored_fails_only_its_plugin(tmp_path: Path) -
     path = tmp_path / "report.db"
     failures = write_report(run, [Probe("acme.a", surrogate)], path)
     assert failures["acme.a"].startswith("UnicodeEncodeError: ")
-    assert _one(path, "SELECT status FROM plugins") == ("failed",)
-    assert _one(
+    assert one(path, "SELECT status FROM plugins") == ("failed",)
+    assert one(
         path,
         "SELECT (SELECT COUNT(*) FROM warnings WHERE source = 'plugin'),"
         " (SELECT COUNT(*) FROM nodes WHERE key = 'file:build:new.h')",
@@ -399,8 +377,7 @@ def test_a_surrogate_in_an_exception_is_escaped_and_later_plugins_run(tmp_path: 
     failures = write_report(run, plugins, path)
     message = r"RuntimeError: no such file: \udcff.h"
     assert failures == {"acme.a": message}
-    with _opened(path) as conn:
-        found = rows(conn, "SELECT name, status, message FROM plugins ORDER BY name")
+    found = rows(path, "SELECT name, status, message FROM plugins ORDER BY name")
     assert found == [("acme.a", "failed", message), ("acme.b", "ok", None)]
 
 
@@ -413,7 +390,7 @@ def test_plugin_warnings_are_warnings_of_the_report_with_their_plugin(
     path = tmp_path / "report.db"
     code, _, err = _report(capsys, store.root, "--plugin=acme.probe", "--output", str(path))
     assert code == 0
-    found = _one(
+    found = one(
         path,
         "SELECT w.source, p.name, w.text FROM warnings w JOIN plugins p ON p.id = w.plugin_id",
     )
@@ -454,16 +431,13 @@ def test_a_plugin_that_catches_a_refused_write_keeps_its_other_writes(
     path = tmp_path / "report.db"
     code, _, _ = _report(capsys, store.root, "--plugin=acme.careful", "--output", str(path))
     assert code == 0
-    with _opened(path) as conn:
-        status = rows(conn, "SELECT status, message FROM plugins")
-        kept = rows(conn, "SELECT key FROM nodes WHERE plugin_id IS NOT NULL")
-        edges = rows(conn, "SELECT id FROM edges WHERE plugin_id IS NOT NULL")
-        warnings = [
-            normalize(str(text))
-            for (text,) in rows(
-                conn, "SELECT text FROM warnings WHERE source = 'plugin' ORDER BY id"
-            )
-        ]
+    status = rows(path, "SELECT status, message FROM plugins")
+    kept = rows(path, "SELECT key FROM nodes WHERE plugin_id IS NOT NULL")
+    edges = rows(path, "SELECT id FROM edges WHERE plugin_id IS NOT NULL")
+    warnings = [
+        normalize(str(text))
+        for (text,) in rows(path, "SELECT text FROM warnings WHERE source = 'plugin' ORDER BY id")
+    ]
     assert status == [("ok", None)]
     assert kept == [("file:build:acme.h",)]
     assert edges == []
@@ -483,9 +457,8 @@ def test_the_core_needs_no_plugin_and_none_runs_unless_chosen(
     path = tmp_path / "report.db"
     code, _, err = _report(capsys, store.root, "--output", str(path))
     assert code == 0, err
-    with _opened(path) as conn:
-        assert rows(conn, "SELECT COUNT(*) FROM plugins") == [(0,)]
-        edge_types = rows(conn, "SELECT DISTINCT type FROM edges ORDER BY type")
+    assert rows(path, "SELECT COUNT(*) FROM plugins") == [(0,)]
+    edge_types = rows(path, "SELECT DISTINCT type FROM edges ORDER BY type")
     assert ("waited_for",) in edge_types and ("reads",) in edge_types
 
 
@@ -509,7 +482,7 @@ def test_clang_runs_in_report_and_says_how_to_get_traces(
     code, _, err = _report(capsys, store.root, "--plugin", "clang", "--output", str(path))
     assert code == 0, err
     assert "clang: no compile traces: pass -ftime-trace to Clang" in normalize(err)
-    assert _one(path, "SELECT status, message FROM plugins WHERE name = 'clang'") == ("ok", None)
+    assert one(path, "SELECT status, message FROM plugins WHERE name = 'clang'") == ("ok", None)
 
 
 # Rules the schema cannot state and the writers keep; each query finds what breaks one.
@@ -539,8 +512,7 @@ _BROKEN_RULES = {
 
 
 def _broken_rules(path: Path) -> dict[str, list[tuple[Value, ...]]]:
-    with _opened(path) as conn:
-        found = {rule: rows(conn, sql) for rule, sql in _BROKEN_RULES.items()}
+    found = {rule: rows(path, sql) for rule, sql in _BROKEN_RULES.items()}
     return {rule: hits for rule, hits in found.items() if hits}
 
 
@@ -552,14 +524,12 @@ def test_a_report_keeps_the_rules_its_writers_guarantee(
     store = _store(tmp_path)
     path = tmp_path / "report.db"
     assert _report(capsys, store.root, "--plugin=acme.probe", "--output", str(path))[0] == 0
-    with _opened(path) as conn:
-        present = rows(
-            conn,
-            "SELECT (SELECT COUNT(DISTINCT type) FROM nodes),"
-            " (SELECT COUNT(*) FROM edges WHERE type = 'reads'),"
-            " (SELECT COUNT(*) FROM edges WHERE type = 'waited_for')",
-        )
-    ((node_types, reads, waits),) = present
+    (node_types, reads, waits) = one(
+        path,
+        "SELECT (SELECT COUNT(DISTINCT type) FROM nodes),"
+        " (SELECT COUNT(*) FROM edges WHERE type = 'reads'),"
+        " (SELECT COUNT(*) FROM edges WHERE type = 'waited_for')",
+    )
     assert node_types == 3
     assert isinstance(reads, int) and reads > 0
     assert isinstance(waits, int) and waits > 0
@@ -616,10 +586,9 @@ def test_a_parallel_build_overlaps_its_generators_and_its_chain_is_short(
     path = tmp_path / "report.db"
     assert _report(capsys, store, "--output", str(path))[0] == 0
     assert _broken_rules(path) == {}
-    with _opened(path) as conn:
-        ((peak,),) = rows(conn, _PEAK)
-        chain = rows(conn, _CHAIN)
-        ((busy_ms,),) = rows(conn, f"SELECT SUM(end_ms - start_ms) FROM ({_BUILD_SPANS})")
+    (peak,) = one(path, _PEAK)
+    chain = rows(path, _CHAIN)
+    (busy_ms,) = one(path, f"SELECT SUM(end_ms - start_ms) FROM ({_BUILD_SPANS})")
     assert isinstance(peak, int) and peak >= 4
     assert [kind for kind, _, _ in chain] == ["custom", "compile", "link"]
     lengths = [int(str(end)) - int(str(start)) for _, start, end in chain]
@@ -660,10 +629,9 @@ def test_tests_of_one_name_in_two_directories_are_two_actions(
     capsys.readouterr()
     path = tmp_path / "report.db"
     assert _report(capsys, store, "--output", str(path))[0] == 0
-    with _opened(path) as conn:
-        runs = rows(
-            conn,
-            "SELECT c.command_line LIKE '% a', a.outcome, a.test_id FROM actions a"
-            " JOIN commands c ON c.action_id = a.node_id ORDER BY 1",
-        )
+    runs = rows(
+        path,
+        "SELECT c.command_line LIKE '% a', a.outcome, a.test_id FROM actions a"
+        " JOIN commands c ON c.action_id = a.node_id ORDER BY 1",
+    )
     assert runs == [(0, "executed", None), (1, "failed", None)]

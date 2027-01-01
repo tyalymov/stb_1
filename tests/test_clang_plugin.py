@@ -20,6 +20,7 @@ from tests.support.clang import (
     two_traces,
     with_clang,
 )
+from tests.support.database import rows
 from tests.support.plugins import Probe
 from tests.support.runs import command, run_of
 from tests.support.text import normalize
@@ -30,7 +31,8 @@ B_CPP = "compile:app:source:b.cpp"
 
 def _authors(report: Reported, type_: str) -> dict[str, str | None]:
     """The key of each node of one type, and the plugin that made it."""
-    found = report.rows(
+    found = rows(
+        report.path,
         "SELECT n.key, p.name FROM nodes n LEFT JOIN plugins p ON p.id = n.plugin_id"
         " WHERE n.type = ?",
         type_,
@@ -102,7 +104,8 @@ def test_a_header_read_an_earlier_plugin_added_keeps_that_edge(tmp_path: Path) -
 
     run = run_of(command("build:1", "compile", target="app", source="a.cpp", trace=file))
     report = with_clang(tmp_path, run, Probe("acme.headers", add_read))
-    assert report.rows("SELECT name FROM plugins ORDER BY id") == [("acme.headers",), ("clang",)]
+    plugins = rows(report.path, "SELECT name FROM plugins ORDER BY id")
+    assert plugins == [("acme.headers",), ("clang",)]
     assert report.clang_status == "ok"
     (read,) = report.discovered().values()
     assert (read.plugin, read.ext) == ("acme.headers", None)
@@ -115,9 +118,10 @@ def test_the_compiles_own_source_in_the_trace_gets_no_discovered_read(tmp_path: 
     report = traced(tmp_path, {1: text})
     assert report.clang_status == "ok"
     assert list(report.discovered()) == [("file:source:include/light.hpp", A_CPP)]
-    reads = report.rows(
+    reads = rows(
+        report.path,
         "SELECT r.kind FROM edges e JOIN edge_reads r ON r.edge_id = e.id"
-        " JOIN nodes n ON n.id = e.source_id WHERE n.key = 'file:source:a.cpp'"
+        " JOIN nodes n ON n.id = e.source_id WHERE n.key = 'file:source:a.cpp'",
     )
     assert reads == [("explicit",)]
     assert report.ext(A_CPP)["headers"] == 1
@@ -251,7 +255,9 @@ def test_an_odd_event_is_skipped_and_an_unreadable_trace_warns(
     report = traced(tmp_path, {1: text, 2: two_traces()[2]})
     assert report.clang_status == "ok"
     assert [normalize(w).split(": ")[0] for w in report.clang_warnings] == warnings
-    found = report.rows("SELECT n.key FROM ext x JOIN nodes n ON n.id = x.node_id ORDER BY n.key")
+    found = rows(
+        report.path, "SELECT n.key FROM ext x JOIN nodes n ON n.id = x.node_id ORDER BY n.key"
+    )
     assert found == extended
     assert ("file:source:include/heavy.hpp", B_CPP) in report.discovered()
 

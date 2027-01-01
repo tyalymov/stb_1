@@ -8,18 +8,16 @@ granularity leaves out.
 from __future__ import annotations
 
 import json
-from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from longpole import database
 from longpole.cli import main
-from longpole.database import Value
 from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, recording_options
+from tests.support.database import rows
 from tests.support.tools import require_tool
 
 pytestmark = pytest.mark.cmake
@@ -39,15 +37,11 @@ JOIN ext x ON x.edge_id = e.id AND x.plugin_id = p.id
 class Built:
     report: Path
 
-    def rows(self, sql: str) -> list[tuple[Value, ...]]:
-        with closing(database.open_read_only(self.report)) as conn:
-            return database.read(conn, sql).rows
-
     def reads(self, name: str) -> list[dict[str, Any]]:
         """The ``ext.clang`` of each discovered read of the header whose key ends with ``name``."""
         return [
             json.loads(str(data))
-            for header, _, data in self.rows(_READS)
+            for header, _, data in rows(self.report, _READS)
             if str(header).endswith(name)
         ]
 
@@ -94,9 +88,9 @@ def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
     coarse = _build(
         tmp_path_factory.mktemp("coarse"), cmake_binary, capsys, default_granularity=True
     )
-    assert len(coarse.rows(_READS)) < len(built.rows(_READS))
+    assert len(rows(coarse.report, _READS)) < len(rows(built.report, _READS))
     assert len(coarse.reads("include/heavy.hpp")) == 2
-    assert coarse.rows("SELECT status FROM plugins WHERE name = 'clang'") == [("ok",)]
+    assert rows(coarse.report, "SELECT status FROM plugins WHERE name = 'clang'") == [("ok",)]
 
 
 def test_the_heavy_header_costs_more(built: Built) -> None:

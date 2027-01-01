@@ -5,14 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from tests.support.clang import total, trace, traced, two_traces
+from tests.support.database import one, rows
 
 
 def test_the_status_and_the_warnings_are_rows_of_the_report(tmp_path: Path) -> None:
     """A plugin that warns has its warnings in ``warnings`` with source ``plugin``."""
     report = traced(tmp_path, {})
-    assert report.rows("SELECT name, status, message FROM plugins") == [("clang", "ok", None)]
-    ((source, name, text),) = report.rows(
-        "SELECT w.source, p.name, w.text FROM warnings w JOIN plugins p ON p.id = w.plugin_id"
+    assert rows(report.path, "SELECT name, status, message FROM plugins") == [("clang", "ok", None)]
+    (source, name, text) = one(
+        report.path,
+        "SELECT w.source, p.name, w.text FROM warnings w JOIN plugins p ON p.id = w.plugin_id",
     )
     assert (source, name) == ("plugin", "clang")
     assert "pass -ftime-trace to Clang" in str(text)

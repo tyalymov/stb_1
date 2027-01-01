@@ -16,7 +16,7 @@ from longpole.pipeline import write_report
 from longpole.plugins.api import Plugin
 from longpole.plugins.clang import PLUGIN
 from longpole.run import Command, Run
-from tests.support.database import edge_facts
+from tests.support.database import edge_facts, one, rows
 from tests.support.runs import command, run_of
 
 LIGHT = "/s/include/light.hpp"
@@ -71,26 +71,23 @@ class Reported:
 
     @property
     def clang_status(self) -> Value:
-        ((status,),) = self.rows("SELECT status FROM plugins WHERE name = 'clang'")
+        (status,) = one(self.path, "SELECT status FROM plugins WHERE name = 'clang'")
         return status
 
     @property
     def clang_warnings(self) -> tuple[str, ...]:
-        found = self.rows(
+        found = rows(
+            self.path,
             "SELECT w.text FROM warnings w JOIN plugins p ON p.id = w.plugin_id"
-            " WHERE p.name = 'clang' ORDER BY w.id"
+            " WHERE p.name = 'clang' ORDER BY w.id",
         )
         return tuple(str(text) for (text,) in found)
-
-    def rows(self, sql: str, *params: Value) -> list[tuple[Value, ...]]:
-        with closing(database.open_read_only(self.path)) as conn:
-            return database.read(conn, sql, params).rows
 
     def discovered(self) -> dict[tuple[str, str], Read]:
         """The ``discovered`` reads, by the keys of (header file node, compile)."""
         with closing(database.open_read_only(self.path)) as conn:
             facts = edge_facts(conn)
-            found = database.read(conn, _DISCOVERED).rows
+            found = rows(conn, _DISCOVERED)
         return {
             (str(header), str(compile_)): Read(
                 plugin=None if plugin is None else str(plugin),
@@ -104,12 +101,13 @@ class Reported:
 
     def ext(self, key: str) -> dict[str, Any]:
         """The ``ext`` entry of ``clang`` on the node with this key; the node must have one."""
-        (found,) = self.rows(
+        (data,) = one(
+            self.path,
             "SELECT x.data FROM ext x JOIN nodes n ON n.id = x.node_id"
             " JOIN plugins p ON p.id = x.plugin_id WHERE n.key = ? AND p.name = 'clang'",
             key,
         )
-        return json.loads(str(found[0]))
+        return json.loads(str(data))
 
 
 def with_clang(directory: Path, run: Run, *others: Plugin) -> Reported:

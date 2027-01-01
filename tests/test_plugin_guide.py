@@ -7,20 +7,18 @@ writes its ``ext``.
 from __future__ import annotations
 
 import re
-from contextlib import closing
 from pathlib import Path
 
 import pytest
 
-from longpole import database
 from longpole.cli import main
-from longpole.database import Value
 from longpole.errors import PluginError
 from longpole.pipeline import write_report
 from longpole.plugins import registry
 from longpole.plugins.api import EnrichContext, Reason
 from longpole.store import Store
 from tests.support.captures import sample_pass
+from tests.support.database import one
 from tests.support.plugins import Probe, install_plugin
 from tests.support.runs import command, run_of, target
 from tests.support.text import normalize
@@ -67,13 +65,6 @@ def _example() -> str:
     return blocks[0]
 
 
-def _one(path: Path, sql: str) -> tuple[Value, ...]:
-    """The one row a query on the report at ``path`` gives."""
-    with closing(database.open_read_only(path)) as conn:
-        (row,) = database.read(conn, sql).rows
-    return row
-
-
 def _store(tmp_path: Path) -> Store:
     """A store with the sample pass: three compiles of 24 ms each."""
     store = Store(tmp_path / "store")
@@ -90,8 +81,8 @@ def test_the_guides_example_runs_through_report(
     path = tmp_path / "report.db"
     assert main(["report", str(store.root), SELECTION, "--output", str(path)]) == 0
     capsys.readouterr()
-    assert _one(path, "SELECT name, status FROM plugins") == ("acme.slow", "ok")
-    assert _one(path, "SELECT group_concat(text, '; ') FROM warnings WHERE source = 'plugin'") == (
+    assert one(path, "SELECT name, status FROM plugins") == ("acme.slow", "ok")
+    assert one(path, "SELECT group_concat(text, '; ') FROM warnings WHERE source = 'plugin'") == (
         "compile:a::@1:build:gen_a.c took 24 ms; "
         "compile:b::@1:build:gen_b.c took 24 ms; "
         "compile:c::@1:build:gen_c.c took 24 ms",
@@ -111,7 +102,7 @@ def test_the_guides_example_writes_ext_and_a_note(
     )
     path = tmp_path / "report.db"
     write_report(run, plugins, path)
-    assert _one(
+    assert one(
         path,
         "SELECT group_concat(n.key || ' ' || COALESCE(json_extract(x.data, '$.note'), '-')"
         " || ' ' || json_extract(x.data, '$.ms'), '; ')"

@@ -56,6 +56,13 @@ def edge_facts(conn: Connection) -> dict[int, tuple[str, ...]]:
     return found
 
 
-def rows(conn: Connection, sql: str) -> list[tuple[Value, ...]]:
-    """Every row the query gives, in its order."""
-    return database.read(conn, sql).rows
+def rows(source: Connection | Path, sql: str, *params: Value) -> list[tuple[Value, ...]]:
+    if isinstance(source, Path):
+        with closing(database.open_read_only(source)) as conn:
+            return rows(conn, sql, *params)
+    return database.read(source, sql, params).rows
+
+
+def one(source: Connection | Path, sql: str, *params: Value) -> tuple[Value, ...]:
+    (found,) = rows(source, sql, *params)
+    return found

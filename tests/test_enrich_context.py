@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from longpole.database import Connection, Value
+from longpole.database import Connection
 from longpole.errors import PluginError, QueryError
 from longpole.paths import PathRoots, RootedPath
 from longpole.plugins.api import EnrichContext, Reason
-from tests.support.database import built, rows
+from tests.support.database import built, one, rows
 from tests.support.runs import command, listed_test, run_of, target, target_edge
 from tests.support.text import normalize
 
@@ -62,11 +62,6 @@ def _context(conn: Connection, plugin_id: str = "acme") -> EnrichContext:
 def _node(conn: Connection, key: str) -> int:
     (found,) = rows(conn, f"SELECT id FROM nodes WHERE key = '{key}'")
     return int(str(found[0]))
-
-
-def _one(conn: Connection, sql: str) -> tuple[Value, ...]:
-    (found,) = rows(conn, sql)
-    return found
 
 
 def test_reads_any_query_with_parameters_and_knows_roots_and_traces(
@@ -128,7 +123,7 @@ def test_file_makes_a_node_with_its_path_and_generated_flag(
     """A new file is the plugin's; its path gets a row unless the facts named it."""
     paths = len(rows(conn, "SELECT id FROM paths"))
     node = _context(conn).file(path)
-    assert _one(
+    assert one(
         conn,
         "SELECT n.key, p.name, pa.root, pa.path, f.generated FROM nodes n"
         " JOIN plugins p ON p.id = n.plugin_id JOIN files f ON f.node_id = n.id"
@@ -147,7 +142,7 @@ def test_add_edge_writes_a_reads_edge_with_its_kind_facts_and_author(conn: Conne
     edge = ctx.add_edge(
         "reads", header, action, origin="measured", reason=reason, kind="discovered"
     )
-    assert _one(
+    assert one(
         conn,
         "SELECT e.type, e.source_id, e.source_type, e.target_id, e.target_type, e.origin,"
         " e.reason_text, e.reason_backtrace_id, p.name, r.kind FROM edges e"
