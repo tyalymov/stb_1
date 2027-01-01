@@ -38,7 +38,8 @@ would double the load.
 `make ci` is what CI runs. It changes no file and fails on anything that
 `make check` would fix. It also runs the unit tests on Python 3.14, and
 the CMake tests outside the e2e matrix on CMake 4.3.6 and 4.4.5. It takes
-about a minute and a half on 16 cores.
+about a minute and a half on 16 cores. CI runs neither on macOS nor on
+Python 3.12 and 3.13.
 
 Tests find their tools by name on `PATH`, and a missing tool fails the test.
 Tests outside the e2e matrix use the `cmake` on `PATH`, which in the image

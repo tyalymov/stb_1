@@ -30,6 +30,11 @@ reasons:
 - A client joins any analysis to the graph and to the facts with `JOIN`.
 - A million edges fit in tens of megabytes.
 
+The report holds no analysis, such as a table of the critical path: a client
+computes it with queries. The `waited_for` edges are in the report because a
+client cannot derive them from the raw commands. Advice for a person, such as
+what to fix, is left to the program that shows the report.
+
 ## Reading a report
 
 `longpole query` runs one SQL statement on a report and prints the rows:
