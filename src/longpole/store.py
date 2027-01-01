@@ -111,7 +111,6 @@ class Operation:
     # The UTC start of its head, None for the configure.
     name: str | None
     path: Path
-    key_dir: Path
 
     @property
     def id(self) -> str:
@@ -226,6 +225,9 @@ class Store:
         temporary.replace(target)
         return True
 
+    def content(self, key: str) -> Path | None:
+        return next((self.root / key / "content").glob("*.json"), None)
+
     def keys(self) -> list[str]:
         try:
             found = [
@@ -259,14 +261,12 @@ class Store:
                 folder = key_dir / kind
                 if kind == "configure":
                     if (folder / MANIFEST).is_file():
-                        found.append(
-                            Operation(key=key, kind=kind, name=None, path=folder, key_dir=key_dir)
-                        )
+                        found.append(Operation(key=key, kind=kind, name=None, path=folder))
                     continue
                 if not folder.is_dir():
                     continue
                 found.extend(
-                    Operation(key=key, kind=kind, name=path.name, path=path, key_dir=key_dir)
+                    Operation(key=key, kind=kind, name=path.name, path=path)
                     for path in folder.iterdir()
                     if _OPERATION_NAME.match(path.name) and (path / MANIFEST).is_file()
                 )

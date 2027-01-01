@@ -57,8 +57,8 @@ def load(store: Store, build: Operation) -> Run:
     configs = built or tested
     config = configs.pop() if len(configs) == 1 else None
     targets = TargetGraph()
-    if configure is not None and reply is not None:
-        targets = _targets(configure, reply, config, roots, warnings)
+    if reply is not None:
+        targets = _targets(store.content(build.key), reply, config, roots, warnings)
     tests = _tests(store, found, tree, config, roots, warnings)
     return Run(
         build=build.path.name,
@@ -133,13 +133,13 @@ def _session(
 
 
 def _targets(
-    configure: Operation,
+    content: Path | None,
     reply: fileapi.Reply,
     config: str | None,
     roots: PathRoots,
     warnings: list[str],
 ) -> TargetGraph:
-    labels = _labels(configure, warnings)
+    labels = _labels(content, warnings)
     try:
         graph, found = fileapi.target_graph(reply, roots, labels=labels, configuration=config)
     except FileApiError as exc:
@@ -149,8 +149,7 @@ def _targets(
     return graph
 
 
-def _labels(configure: Operation, warnings: list[str]) -> dict[str, tuple[str, ...]]:
-    path = next((configure.key_dir / "content").glob("*.json"), None)
+def _labels(path: Path | None, warnings: list[str]) -> dict[str, tuple[str, ...]]:
     if path is None:
         warnings.append("target labels not read: no content file is stored")
         return {}

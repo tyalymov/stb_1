@@ -697,4 +697,4 @@ def test_a_content_file_that_is_gone_is_a_warning(
     (stored,) = all_operations(store)
     (warning,) = store.manifest(stored).warnings
     assert f"{gone}: referenced but missing" in normalize(warning)
-    assert not (stored.key_dir / "content").exists()
+    assert store.content(stored.key) is None
