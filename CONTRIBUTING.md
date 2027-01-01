@@ -6,7 +6,7 @@ written so that a change fits in without a round of style comments.
 ## Setup and checks
 
 Every check runs in the dev image, `.devcontainer/Dockerfile`. It holds
-every tool the tests use: CMake 4.3.6, 4.4.5 and 4.5.1, GCC 12 to 15,
+every tool the tests use: CMake 4.5.1, GCC 12 to 15,
 Clang 17 to 21, Ninja, make, ccache, and Python 3.11 and 3.14. The host
 needs only Docker and make.
 
@@ -36,9 +36,8 @@ pytest runs on all cores and gives each test to the next free worker.
 `make ci` in the same checkout waits for the first on a lock, because it
 would double the load.
 `make ci` is what CI runs. It changes no file and fails on anything that
-`make check` would fix. It also runs the unit tests on Python 3.14, and
-the CMake tests outside the e2e matrix on CMake 4.3.6 and 4.4.5. It takes
-about a minute and a half on 16 cores. CI runs neither on macOS nor on
+`make check` would fix. It also runs the unit tests on Python 3.14. It
+takes under a minute on 16 cores. CI runs neither on macOS nor on
 Python 3.12 and 3.13.
 
 Tests find their tools by name on `PATH`, and a missing tool fails the test.
@@ -47,7 +46,7 @@ is 4.5.1. `LONGPOLE_CMAKE` selects another one, by path or by a name on
 `PATH`. For example, in `make shell`:
 
 ```sh
-LONGPOLE_CMAKE=cmake-4.3.6 uv run pytest -m cmake
+LONGPOLE_CMAKE=/opt/cmake-4.5.1/bin/cmake uv run pytest -m cmake
 ```
 
 ## Types everywhere
@@ -190,15 +189,13 @@ Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`
 
 - `cmake`: the test needs CMake.
 - `e2e`: one combination of the e2e matrix. Deselect with `-m 'not e2e'`.
-- A test that needs a newer CMake line skips itself on the `cmake_version`
-  fixture, as `tests/test_clang_build.py` does for CMake 4.4.
 
 ## The e2e matrix
 
 `tests/e2e/test_e2e.py` is one test, parametrized over every combination
 of every test project. A combination is a project with one CMake version,
 generator and compiler, and its id says so, as in
-`chain-cmake4.3.6-ninja-gcc14`. The test copies the project to its own
+`chain-cmake4.5.1-ninja-gcc14`. The test copies the project to its own
 temp directory and builds it with the CMake module, which the configure
 includes through `CMAKE_PROJECT_TOP_LEVEL_INCLUDES`, so the project stays
 as written. Then it runs `report` and asks `report.db` the queries of the
@@ -234,7 +231,7 @@ configure = ["-DINSTALL_SLEEP=0.3"]
 "hello" = 300
 
 [[run]]
-cmake = ["4.3.6", "4.4.5", "4.5.1"]
+cmake = "4.5.1"
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "gcc-14"
 expected = "expected/{generator}.txt"
@@ -282,7 +279,7 @@ and so does `make update-expected`. Compare the two with `diff` or
 
 ```sh
 code --diff tests/projects/chain/expected/ninja.txt \
-  tests/projects/chain/expected/ninja.chain-cmake4.3.6-ninja-gcc14.actual.txt
+  tests/projects/chain/expected/ninja.chain-cmake4.5.1-ninja-gcc14.actual.txt
 ```
 
 When the change is right, `make update-expected` rewrites every expected

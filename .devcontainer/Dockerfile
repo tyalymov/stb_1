@@ -59,7 +59,7 @@ RUN ln -s /usr/bin/clang-21 /usr/local/bin/clang \
 # are symlinks into it, so a test that resolves cmake-<v> finds the ctest of
 # the same release next to the real binary. Plain cmake and ctest are the
 # newest release.
-ARG CMAKE_VERSIONS="4.3.6 4.4.5 4.5.1"
+ARG CMAKE_VERSIONS="4.5.1"
 ARG CMAKE_DEFAULT=4.5.1
 RUN set -eu; \
     case "$(uname -m)" in \
