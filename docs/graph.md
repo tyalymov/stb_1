@@ -376,10 +376,11 @@ first. When several give the same pair, the strongest is kept:
      link ended waits for the link (`POST_BUILD`). When the event and the
      link overlap, the one that started first goes first, if it ended at
      most 2 ms after the other started. When the times do not tell which
-     ran first, there is no wait between them. In a utility target, a
-     build event waits for the other custom commands of T. The rule
-     proposes only a wait the times allow, so a build event never causes a
-     dropped-wait warning.
+     ran first, there is no wait between them. Two build events of T are
+     ordered in the same way. In a utility target, a build event also
+     waits for the other custom commands of T. The rule proposes only a
+     wait the times allow, so a build event never causes a dropped-wait
+     warning.
 
    The facts are the `target_edges` of the chain. When a `links`, `orders`
    or `compiles_with` edge joins the two targets, `reason_backtrace_id` is

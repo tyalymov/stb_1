@@ -411,6 +411,12 @@ def _build_events(
     for event in own.build_events:
         # (waiter, waited, when the event ran)
         ordered = [(event, c, "after its commands") for c in commands if c not in own.build_events]
+        ordered += [
+            (event, earlier, f"after {actions[earlier].label}")
+            for earlier in own.build_events
+            if _ran_first(actions[earlier], actions[event])
+            and not _ran_first(actions[event], actions[earlier])
+        ]
         for link in own.links:
             event_first = _ran_first(actions[event], actions[link])
             if event_first == _ran_first(actions[link], actions[event]):

@@ -293,6 +293,22 @@ def test_a_pre_link_command_runs_between_the_compiles_and_the_link(tmp_path: Pat
     assert wait.facts == ("command:build:4", "target:b::@1")
 
 
+def test_two_commands_before_a_link_wait_in_their_measured_order(tmp_path: Path) -> None:
+    waits, warnings = _scheduled(
+        tmp_path,
+        run_of(
+            command("build:1", "custom", start=0, target="a"),
+            command("build:2", "custom", start=20, target="a"),
+            command("build:3", "link", start=40, target="a"),
+            targets=[target("a::@1", "a")],
+        ),
+    )
+    first, second = "custom:#build:1", "custom:#build:2"
+    assert set(waits) == {(second, first), ("link:a::@1", first), ("link:a::@1", second)}
+    assert "is a build event of a, run after custom command" in waits[(second, first)].text
+    assert warnings == []
+
+
 def test_a_utility_target_ends_with_its_commands_and_its_build_events(tmp_path: Path) -> None:
     waits, _ = _scheduled(
         tmp_path,
