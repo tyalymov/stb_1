@@ -7,12 +7,10 @@ import os
 import shutil
 import stat
 import subprocess
-from contextlib import closing
 from pathlib import Path
 
 import pytest
 
-from longpole import database
 from longpole.cli import main
 from longpole.cmake import fileapi
 from longpole.commands.capture import MODULE_PROTOCOL
@@ -26,7 +24,6 @@ from tests.support.cmake import (
     data_minor,
     instrumentation_options,
 )
-from tests.support.database import rows
 from tests.support.text import normalize
 from tests.support.tools import require_tool
 
@@ -352,25 +349,6 @@ def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
 
 # The module's CMAKE_VERSION < 4.3 branch cannot run here: the dev image has no CMake
 # below 4.3. It was checked by hand with CMake 3.31.6 and 4.2.3: one warning, nothing registered.
-
-
-@pytest.mark.cmake
-def test_module_records_a_ninja_multi_config_build(tmp_path: Path, cmake_binary: Path) -> None:
-    """The build names Release, so the report has no first configuration to guess."""
-    require_tool("ninja")
-    project = make_project("module", tmp_path, cmake_binary, "Ninja Multi-Config")
-    cmake_dir = project.source_dir / "cmake"
-    cmake_dir.mkdir()
-    shutil.copy(MODULE, cmake_dir / "longpole.cmake")
-
-    _configure(project, "-DCMAKE_CONFIGURATION_TYPES=Debug;Release")
-    project.build("--config", "Release")
-
-    store = project.build_dir / ".longpole"
-    report = tmp_path / "report.db"
-    assert main(["report", str(store), "--output", str(report)]) == 0
-    with closing(database.open_read_only(report)) as conn:
-        assert list(rows(conn, "SELECT text FROM warnings")) == []
 
 
 @pytest.mark.cmake

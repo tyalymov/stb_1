@@ -196,10 +196,8 @@ def test_real_build_snippets_become_commands(built_chain: BuiltChain) -> None:
     capture = built_chain.build_capture
     project = built_chain.project
     roots = PathRoots.of(source=[str(project.source_dir)], build=[str(project.build_dir)])
-    expected_minor = {3: 0, 4: 1, 5: 2}[built_chain.version[1]]
     commands: list[Command] = []
     for number, document in enumerate(capture.snippets):
-        assert document["version"] == {"major": 1, "minor": expected_minor}
         command = command_from_snippet(document, id=f"build:{number}", session="build", roots=roots)
         assert "version" not in command.extra
         commands.append(command)

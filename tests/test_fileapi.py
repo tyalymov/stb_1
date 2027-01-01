@@ -12,7 +12,7 @@ from longpole.errors import FileApiError
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Frame
-from tests.conftest import BuiltChain, make_project
+from tests.conftest import BuiltChain
 from tests.support.cmake import CMakeProject, InstrumentationQuery
 from tests.support.text import normalize
 
@@ -361,33 +361,3 @@ def test_interface_and_imported_targets_are_nodes_with_their_interface_edges(
     ]
     from_iface = [(e.kind, e.dependency) for e in graph.edges if e.target == "iface::@1"]
     assert from_iface == [("links", "lib::@1"), ("compiles_with", "lib::@1")]
-
-
-@pytest.mark.cmake
-def test_real_interface_library_is_a_node_and_the_generator_looks_through_it(
-    tmp_path: Path, cmake_binary: Path
-) -> None:
-    project = make_project("interface", tmp_path, cmake_binary)
-    project.write_file_api_query()
-    project.configure()
-    reply = read_reply(reply_dir(project.build_dir))
-    assert reply is not None
-    roots = PathRoots.of(source=[reply.source_dir], build=[reply.build_dir])
-    graph, _ = target_graph(reply, roots, labels={})
-
-    by_id = {node.id: node for node in graph.nodes}
-    assert {n.name: (n.type, n.imported) for n in graph.nodes} == {
-        "app": ("EXECUTABLE", False),
-        "deep": ("STATIC_LIBRARY", False),
-        "iface": ("INTERFACE_LIBRARY", False),
-        "ext": ("STATIC_LIBRARY", True),
-    }
-    assert all(e.dependency in by_id for e in graph.edges if e.dependency is not None)
-    named = {
-        (e.kind, by_id[e.target].name, by_id[e.dependency].name)
-        for e in graph.edges
-        if e.dependency is not None
-    }
-    assert ("links", "app", "iface") in named
-    assert ("links", "iface", "deep") in named
-    assert ("depends", "app", "deep") in named

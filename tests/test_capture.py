@@ -34,7 +34,6 @@ from tests.support.cmake import (
     LONGPOLE,
     CMakeProject,
     InstrumentationQuery,
-    clang_with_traces,
     recording_options,
 )
 from tests.support.text import normalize
@@ -348,19 +347,6 @@ def test_a_build_tree_with_a_space_in_its_path_is_recorded(
     tree = store.tree(build.key)
     assert tree is not None
     assert tree.build_dir == str(project.build_dir.resolve())
-
-
-@pytest.mark.cmake
-def test_compile_traces_are_stored_with_their_build(tmp_path: Path, cmake_binary: Path) -> None:
-    if cmake_version_of(cmake_binary)[:2] < (4, 4):
-        pytest.skip("compileTrace needs CMake 4.4")
-    project = make_project("chain", tmp_path, cmake_binary)
-    store_dir = tmp_path / "store"
-    project.configure(*recording_options(store_dir), *clang_with_traces())
-    project.build()
-
-    (build,) = Store(store_dir).operations(("build",))
-    assert len(list((build.path / "compile-trace").glob("*.json"))) == 3
 
 
 @pytest.mark.cmake

@@ -15,7 +15,7 @@ from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import cmake_version_of, make_project
-from tests.support.cmake import CMakeProject, clang_with_traces, recording_options
+from tests.support.cmake import CMakeProject, recording_options
 from tests.support.database import rows
 from tests.support.text import normalize
 from tests.support.tools import require_tool
@@ -32,16 +32,20 @@ def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_binary: Path) 
         pytest.skip("compileTrace needs CMake 4.4")
     project = make_project("chain", tmp_path, cmake_binary)
     store = tmp_path / "store"
-    project.configure(*recording_options(store), *clang_with_traces())
+    # GCC, the default compiler on Linux, fails the configure on -ftime-trace.
+    clang = require_tool("clang")
+    project.configure(
+        *recording_options(store), f"-DCMAKE_C_COMPILER={clang}", "-DCMAKE_C_FLAGS=-ftime-trace"
+    )
     project.build()
 
     run = _records(store)
     (build,) = Store(store).operations(("build",))
     compiles = [c for c in run.commands if c.role == "compile"]
     assert len(compiles) == 3
-    assert all(c.trace is not None and c.trace.is_file() for c in compiles)
-    assert all(c.trace is not None and c.trace.is_relative_to(build.path) for c in compiles)
-    assert len({c.trace for c in compiles}) == 3
+    traces = set((build.path / "compile-trace").glob("*.json"))
+    assert len(traces) == 3
+    assert {c.trace for c in compiles} == traces
     assert not [c for c in run.commands if c.role != "compile" and c.trace is not None]
     assert not [w for w in run.warnings if "trace file" in normalize(w)]
 

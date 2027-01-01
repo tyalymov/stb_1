@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import Any
 
 from longpole.commands.capture import MODULE
-from tests.support.tools import require_tool
 
 CAPTURE_STUB = Path(__file__).with_name("capture_stub.py")
 LONGPOLE = Path(sys.executable).with_name("longpole")
@@ -34,18 +33,6 @@ EVERY_HOOK = (
     "postCTest",
 )
 """Every hook the CMake module registers."""
-
-
-def clang_with_traces(*, every_event: bool = False) -> tuple[str, str]:
-    """Configure arguments that compile C with Clang and ``-ftime-trace``.
-
-    The flag is Clang's, and GCC, the default compiler on Linux, fails the configure on it.
-    ``every_event`` adds ``-ftime-trace-granularity=0``, so that the trace keeps the
-    includes that take a few microseconds.
-    """
-    clang = require_tool("clang")
-    flags = "-ftime-trace -ftime-trace-granularity=0" if every_event else "-ftime-trace"
-    return f"-DCMAKE_C_COMPILER={clang}", f"-DCMAKE_C_FLAGS={flags}"
 
 
 def recording_options(store: Path) -> list[str]:

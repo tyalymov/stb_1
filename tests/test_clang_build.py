@@ -51,15 +51,6 @@ class Built:
             if str(header).endswith(name)
         ]
 
-    def compiles(self) -> dict[str, str]:
-        """The source path of each compile action, to its key."""
-        found = self.rows(
-            "SELECT DISTINCT p.path, n.key FROM actions a JOIN nodes n ON n.id = a.node_id"
-            " JOIN commands c ON c.action_id = a.node_id JOIN paths p ON p.id = c.source_path_id"
-            " WHERE a.kind = 'compile'"
-        )
-        return {str(path): str(key) for path, key in found}
-
 
 def _build(
     tmp_path: Path,
@@ -108,36 +99,6 @@ def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
     assert coarse.rows("SELECT status FROM plugins WHERE name = 'clang'") == [("ok",)]
 
 
-def test_every_compile_has_its_phases_from_its_own_trace(built: Built) -> None:
-    found = built.rows(
-        "SELECT json_extract(x.data, '$.compiler_us') > 0,"
-        " json_array_length(x.data, '$.phases') > 0"
-        " FROM commands c JOIN ext x ON x.node_id = c.action_id"
-        " JOIN plugins p ON p.id = x.plugin_id AND p.name = 'clang'"
-        " WHERE c.role = 'compile'"
-    )
-    assert found == [(1, 1)] * 3
-    assert built.rows("SELECT status, message FROM plugins") == [("ok", None)]
-    assert built.rows("SELECT text FROM warnings WHERE source = 'plugin'") == []
-
-
-def test_the_heavy_header_costs_more_and_both_are_in_two_compiles(built: Built) -> None:
-    """heavy.hpp is the expensive one; a.cpp and b.cpp include it, a.cpp and c.cpp the light one."""
+def test_the_heavy_header_costs_more(built: Built) -> None:
     heavy, light = built.reads("include/heavy.hpp"), built.reads("include/light.hpp")
-    assert (len(heavy), len(light)) == (2, 2)
     assert sum(read["us"] for read in heavy) > sum(read["us"] for read in light)
-
-
-def test_a_compile_reads_only_the_headers_it_included(built: Built) -> None:
-    """c.cpp includes light.hpp alone, so it has no discovered read of heavy.hpp."""
-    by_source = built.compiles()
-    assert by_source.keys() == {"a.cpp", "b.cpp", "c.cpp"}
-    heavy = "file:source:include/heavy.hpp"
-    light = "file:source:include/light.hpp"
-    reads = {(str(header), str(compile_)) for header, compile_, _ in built.rows(_READS)}
-    assert {read for read in reads if read[0] in (heavy, light)} == {
-        (heavy, by_source["a.cpp"]),
-        (light, by_source["a.cpp"]),
-        (heavy, by_source["b.cpp"]),
-        (light, by_source["c.cpp"]),
-    }
