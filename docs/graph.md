@@ -279,8 +279,8 @@ reads       file:build:CMakeFiles/b.dir/gen_b.c.o           link:b::@6890427a1f5
 
 ## Core steps
 
-`core.build` runs three steps in one transaction, after the facts are
-written.
+`longpole.pipeline.write_report` runs three steps in one transaction, after
+the facts are written.
 
 1. Actions, in Python (`core/actions.py`). Queries read the commands in
    start order, with their outputs. Python groups them by session and key, applies the wrapper

@@ -17,7 +17,7 @@ def write_facts(conn: Connection, run: Run) -> None:
     Every command must belong to a session of the run.
     """
     tables = _Tables(run)
-    with database.transaction(conn):
+    with database.savepoint(conn):
         tables.insert(conn)
 
 

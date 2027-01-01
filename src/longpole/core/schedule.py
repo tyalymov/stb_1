@@ -116,7 +116,7 @@ def add_waits(conn: Connection) -> None:
 
     It runs after the core and the plugins, in one transaction of its own.
     """
-    with database.transaction(conn):
+    with database.savepoint(conn):
         actions = _actions(conn)
         edges = _edges(conn)
         found: dict[tuple[int, int], _Wait] = {}

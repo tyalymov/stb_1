@@ -9,8 +9,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
 
-from longpole import core, database
+from longpole import database
 from longpole.core import schedule
+from longpole.core.actions import add_actions, add_targets
+from longpole.core.edges import add_edges
 from longpole.database import Connection
 from longpole.facts import write_facts
 from longpole.paths import PathRoots
@@ -28,7 +30,10 @@ def write_report(run: Run, plugins: Mapping[str, Plugin], output: Path) -> dict[
         conn = database.create(temporary, build=run.build, key=run.key, tree=run.tree)
         try:
             write_facts(conn, run)
-            core.build(conn)
+            with database.savepoint(conn):
+                add_actions(conn)
+                add_targets(conn)
+                add_edges(conn)
             traces = {c.id: c.trace for c in run.commands if c.trace is not None}
             failures: dict[str, str] = {}
             for name, plugin in sorted(plugins.items()):

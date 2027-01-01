@@ -6,7 +6,9 @@ from collections.abc import Generator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from longpole import core, database
+from longpole import database
+from longpole.core.actions import add_actions, add_targets
+from longpole.core.edges import add_edges
 from longpole.database import Connection, Value
 from longpole.facts import write_facts
 from longpole.run import Run
@@ -24,7 +26,10 @@ def built(tmp_path: Path, run: Run) -> Generator[Connection]:
     """A report of the run in ``tmp_path``, after the core."""
     tmp_path.mkdir(exist_ok=True)
     with closing(report_db(tmp_path, run)) as conn:
-        core.build(conn)
+        with database.savepoint(conn):
+            add_actions(conn)
+            add_targets(conn)
+            add_edges(conn)
         yield conn
 
 

@@ -78,17 +78,6 @@ def open_read_only(path: Path) -> Connection:
 
 
 @contextmanager
-def transaction(conn: Connection) -> Generator[None]:
-    conn.execute("BEGIN")
-    try:
-        yield
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
-    conn.execute("COMMIT")
-
-
-@contextmanager
 def savepoint(conn: Connection) -> Generator[None]:
     """Run the block so that, when it raises, everything it wrote is undone and the error goes on.
 

@@ -172,9 +172,9 @@ def test_read_names_what_is_wrong_with_a_query(
         database.read(conn, sql)
 
 
-def test_a_failed_transaction_leaves_nothing(conn: database.Connection) -> None:
+def test_a_failed_outermost_savepoint_leaves_nothing(conn: database.Connection) -> None:
     """The error goes on to the caller, and the rows of the block are gone."""
-    with pytest.raises(RuntimeError), database.transaction(conn):
+    with pytest.raises(RuntimeError), database.savepoint(conn):
         conn.execute("INSERT INTO origins (name, description) VALUES ('guessed', 'A guess.')")
         raise RuntimeError
     found = conn.execute("SELECT count(*) FROM origins WHERE name = 'guessed'")
@@ -185,7 +185,7 @@ def test_a_failed_transaction_leaves_nothing(conn: database.Connection) -> None:
 def test_a_failed_savepoint_undoes_only_its_own_rows(conn: database.Connection) -> None:
     """The transaction around it keeps what came before and goes on."""
     insert = "INSERT INTO origins (name, description) VALUES (?, 'A test value.')"
-    with database.transaction(conn):
+    with database.savepoint(conn):
         conn.execute(insert, ("before",))
         refused = pytest.raises(database.IntegrityError, match=r"UNIQUE constraint failed: origins")
         with refused, database.savepoint(conn):
