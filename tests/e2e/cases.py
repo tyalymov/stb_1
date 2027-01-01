@@ -22,9 +22,8 @@ Every run writes ``report.db``, asks it every ``tests/e2e/queries/*.sql`` in
 name order and then every ``[query.<name>]``, and compares the answers with
 ``expected``, which is required.
 
-Expected paths are templates relative to the project. ``{cmake}``,
-``{generator}`` and ``{compiler}`` take the id form of the value:
-``4.4.5``, ``unix-makefiles``, ``gcc14``.
+Expected paths are templates relative to the project. ``{generator}`` and
+``{compiler}`` take the id form of the value: ``unix-makefiles``, ``gcc14``.
 """
 
 from __future__ import annotations
@@ -110,7 +109,6 @@ def _load_case(path: Path) -> list[Combination]:
         ):
             expected = settings["expected"].format_map(
                 {
-                    "cmake": cmake,
                     "generator": generator_id(generator),
                     "compiler": compiler and compiler_id(compiler),
                 }
