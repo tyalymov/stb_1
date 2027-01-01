@@ -76,8 +76,7 @@ adds its own part. The waits come after the last plugin. So a plugin sees no
 account when it adds them.
 
 The row of the plugin in the table `plugins` is written before the hook runs
-and gets its status when the hook ends
-([schema.md](schema.md#plugins-and-warnings)).
+and gets its status when the hook ends.
 
 The context reads the report:
 

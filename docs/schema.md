@@ -14,7 +14,8 @@ no migration code.
 column. Its comments sit inside
 each `CREATE TABLE`, so SQLite keeps them in `sqlite_master`, and a client
 can learn the schema from the report itself (see
-[Reading the schema](#reading-the-schema)).
+[Reading the schema](#reading-the-schema)). [graph.md](graph.md) says what
+each node and edge means and which step of longpole makes it.
 
 ## Why SQLite
 
@@ -167,122 +168,6 @@ The [principles](#principles) give most rules of the schema. Three more:
   written. To make a path absolute again, join it to the spelling of its
   root at position 0 in `root_spellings`.
 - `NULL` means that the value is not known or does not apply.
-
-## Tables
-
-### meta
-
-One row, `id = 1`:
-
-| Column | Meaning |
-|---|---|
-| `schema_version` | The version of the schema, 1. `longpole query` refuses a report of another version. |
-| `longpole_version` | The longpole that wrote the report. |
-| `created_ms` | When the report was written. |
-| `build` | The operation name of the build, such as `2026-12-20_19-46-45.103`. |
-| `key` | The configure key the build lies under. |
-| `cmake_version` | The CMake that configured the build tree. `NULL` when unknown. |
-| `generator` | The CMake generator, such as `Ninja`. `NULL` when unknown. |
-
-### Lookups
-
-Each lookup has the columns `id`, `name` and `description`, and lists every
-value of one enumeration. These are the values of schema version 1:
-
-| Lookup | Values | Used by |
-|---|---|---|
-| `session_kinds` | configure, build, test, install | `sessions.kind` |
-| `roles` | configure, generate, compile, link, custom, build, cmakeBuild, cmakeInstall, install, ctest, test | `commands.role` |
-| `action_kinds` | compile, link, custom, test, install | `actions.kind` |
-| `outcomes` | executed, failed | `actions.outcome` |
-| `node_types` | action, file, target | `nodes.type`, `edge_ends` |
-| `edge_types` | belongs_to, writes, reads, artifact_of, defined_in, waited_for | `edges.type`, `edge_ends` |
-| `read_kinds` | explicit, discovered | `edge_reads.kind` |
-| `wait_causes` | data, order, session | `edge_waits.cause` |
-| `origins` | measured, matched, modeled | `edges.origin` |
-| `roots` | source, build, external | `paths.root`, `root_spellings.root` |
-| `target_types` | EXECUTABLE, STATIC_LIBRARY, SHARED_LIBRARY, MODULE_LIBRARY, OBJECT_LIBRARY, INTERFACE_LIBRARY, UTILITY, UNKNOWN_LIBRARY | `target_facts.type` |
-| `target_edge_kinds` | links, orders, compiles_with, depends | `target_edges.kind` |
-| `fact_types` | command, target, target_edge, test | `edge_facts.fact_type` |
-| `warning_sources` | capture, store, graph, schedule, plugin | `warnings.source` |
-| `plugin_statuses` | ok, failed | `plugins.status` |
-
-A newer CMake can write a target type that this longpole does not know. The
-report keeps it: the writer adds the value to `target_types` with the
-description "not known to this longpole", and a `store` warning names it.
-
-`edge_ends` lists the node types each edge type may join:
-
-| Edge type | From | To |
-|---|---|---|
-| `belongs_to` | action | target |
-| `writes` | action | file |
-| `reads` | file | action |
-| `artifact_of` | file | target |
-| `defined_in` | action | file |
-| `waited_for` | action | action |
-
-[graph.md](graph.md) says what each node and edge means and which step of
-longpole makes it.
-
-### Facts
-
-The facts hold what CMake recorded and nothing derived from it.
-
-| Table | One row is |
-|---|---|
-| `root_spellings` | One way the source root or the build directory was written. Position 0 is the path with symlinks resolved; the others are as CMake wrote them. |
-| `paths` | One path the report names, unique by root and path. |
-| `hosts` | One machine, from the `staticSystemInformation` of an index. `logical_cpus` is the number of cores the build could use at once. |
-| `sessions` | One stored operation, at most one of each kind. `start_ms` and `duration_ms` span its commands. |
-| `session_labels` | One label the operation was stored with, such as `sha:<commit>`. |
-| `commands` | One command CMake launched and timed, from one instrumentation snippet. Its `key` is `<session kind>:<n>`, with n counting the commands of the session in start order. Its `command_line` is the line as CMake wrote it, and `stdout` and `stderr` hold what it printed when CMake kept it, so a client can see why a command failed. Its `action_id` names its action, and is `NULL` for a wrapper such as `cmakeBuild`. |
-| `command_outputs` | One output a command names, with its size when the command ended. A failed command may not have written it. |
-| `command_metrics` | The resource usage of a command's child processes: peak memory and CPU time. |
-| `command_host_load` | The memory and load average of the whole machine before and after a command. |
-| `command_extra` | One snippet field this longpole has no column for, such as one of a newer CMake, as JSON. |
-| `backtraces` | One CMake call stack. |
-| `frames` | One call of a backtrace. Position 0 is the innermost call, such as `add_library`. |
-| `target_facts` | One target of the File API reply, built here or imported. `fileapi_id` is unique; `name` is not. |
-| `target_labels` | One value of the `LABELS` property of a target. |
-| `target_sources` | One source file of a target, in the order of the File API reply. |
-| `target_artifacts` | One file a target produces, such as its library or program. |
-| `target_edges` | One dependency of a target on another target, or on a link item that is no target, such as `-lm`. |
-| `tests` | One test of the listing of `ctest --show-only=json-v1`. A name is not unique: tests of one name can come from two directories. |
-| `test_args` | One word of the command of a test. A test without a command has no rows. |
-| `test_properties` | One property of a test, such as `TIMEOUT`, with its value as JSON. |
-
-### The graph
-
-| Table | One row is |
-|---|---|
-| `nodes` | One node of any type: its `type`, its stable `key` and the plugin that made it (`plugin_id`, `NULL` for the core). |
-| `actions` | An action node: something the build did, made of the commands whose `action_id` is this node. Its span runs from the earliest start to the latest end of those commands. `test_id` is set only for a test. |
-| `files` | A file node, with its path and whether the build produces it. |
-| `targets` | A target node, with its facts in `target_facts`. |
-| `edges` | One edge. There is at most one per type, source and target. Its `origin` says how it is known, its `reason_text` says why in one sentence, and its `reason_backtrace_id` points at the CMake call behind it, when there is one. |
-| `edge_reads` | How the action read the file, for a `reads` edge. |
-| `edge_waits` | Why the action waited, for a `waited_for` edge. |
-| `edge_facts` | One fact that makes an edge true, in the column that its `fact_type` names. |
-| `ext` | The data one plugin keeps on one node or one edge, a JSON object in the plugin's own shape. |
-
-`nodes.key` is the stable key of a node, such as `file:source:main.cpp`.
-[graph.md](graph.md#keys) lists the forms of the keys.
-
-### Plugins and warnings
-
-| Table | One row is |
-|---|---|
-| `plugins` | One plugin chosen for the report: its version, its status, the time it took and, when it failed, why. |
-| `warnings` | Something longpole noticed while it wrote the report: wrong, but not fatal. `source` says which part raised it. A `capture` warning names its session, and a `plugin` warning names its plugin. Ids follow the order the warnings were raised in. |
-
-`report` writes the row of a plugin before the plugin runs, because the
-nodes and edges the plugin makes refer to it as their author. Until the
-plugin ends, the row says `failed` with the message "did not finish". Then
-the row gets its real status. Of a plugin that fails, the report keeps this
-row and nothing else. A reader never sees the placeholder, because the
-report is written under a temporary name and renamed into place only when
-it is complete.
 
 ## Principles
 
@@ -467,42 +352,8 @@ For each session it walks every chain of `waited_for` edges and keeps the
 chain whose actions add up to the longest time. It walks every chain, which
 is fine for a small build.
 
-```sql
-WITH RECURSIVE
-span (action, session, ms, label) AS (
-  SELECT a.node_id, a.session_id, MAX(c.start_ms + c.duration_ms) - MIN(c.start_ms), n.key
-  FROM actions a
-  JOIN nodes n ON n.id = a.node_id
-  JOIN commands c ON c.action_id = a.node_id
-  GROUP BY a.node_id, a.session_id, n.key),
-wait (waiter, waited) AS (
-  -- A wait on an action of an earlier session starts no chain of this one.
-  SELECT e.source_id, e.target_id
-  FROM edges e
-  JOIN span w ON w.action = e.source_id
-  JOIN span d ON d.action = e.target_id
-  WHERE e.type = 'waited_for' AND w.session = d.session),
-chain (session, last, total_ms, labels) AS (
-  SELECT session, action, ms, label FROM span
-  WHERE action NOT IN (SELECT waiter FROM wait)
-  UNION ALL
-  SELECT chain.session, wait.waiter, chain.total_ms + span.ms,
-         chain.labels || ' -> ' || span.label
-  FROM chain
-  JOIN wait ON wait.waited = chain.last
-  JOIN span ON span.action = wait.waiter),
-ranked AS (
-  SELECT session, total_ms, labels,
-         ROW_NUMBER() OVER (PARTITION BY session ORDER BY total_ms DESC, labels DESC) AS r
-  FROM chain)
-SELECT s.kind AS session, ranked.labels AS chain
-FROM ranked
-JOIN sessions s ON s.id = ranked.session
-WHERE ranked.r = 1 AND ranked.total_ms > 0
-ORDER BY s.id;
-```
-
-```text
+```console
+$ longpole query report.db "$(cat tests/e2e/queries/critical_path.sql)"
 session  chain
 build    compile:util::@6890427a1f51a3e7e1df:source:util.cpp -> link:util::@6890427a1f51a3e7e1df -> link:app::@6890427a1f51a3e7e1df
 test     test:app_runs
@@ -529,17 +380,3 @@ compile:util::@6890427a1f51a3e7e1df:source:util.cpp  1        2937
 
 [plugins/clang.md](plugins/clang.md) describes what the clang plugin keeps in
 `ext`.
-
-## Analysis belongs to the client
-
-The report holds the graph and the facts, and no analysis. It has no table
-of the critical path, of the use of the cores or of any other total. A
-client, such as a script or a viewer, computes what it needs with queries
-like those above. So the schema aims to let a client ask as much as
-possible.
-
-The `waited_for` edges stay in the report because a client cannot derive
-them from the raw commands. They say why an action waited.
-
-Advice for a person, such as a hint on what to fix, is no part of the
-report. A program that shows the report adds it.

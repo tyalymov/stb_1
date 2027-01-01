@@ -237,7 +237,7 @@ build    custom:build:gen_a.c -> compile:a::@6890427a1f51a3e7e1df:build:gen_a.c 
 `--output-format` is `table` (the default), `json` for a list of objects or
 `csv`. The report describes itself: each lookup table lists its values with
 a description, and the comments of the schema are in `sqlite_master`.
-[docs/schema.md](docs/schema.md) describes every table and has more
+[docs/schema.md](docs/schema.md) describes the schema and has more
 queries. The report holds no analysis of its own: the critical path, the
 use of the cores and every other total are queries over the graph.
 
