@@ -10,7 +10,7 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 endif()
 
 option(LONGPOLE_ENABLE "Record this build tree with longpole" ON)
-set(LONGPOLE_STORE_PATH "${CMAKE_BINARY_DIR}/.longpole" CACHE STRING "Store longpole writes to; relative to the build directory")
+set(LONGPOLE_STORE_PATH "${CMAKE_BINARY_DIR}/.longpole" CACHE STRING "Store longpole writes to, any path; a relative one is taken from the build directory")
 set(LONGPOLE_LABELS "" CACHE STRING "Labels for everything recorded, a list")
 
 function(_longpole_register)
@@ -57,6 +57,8 @@ function(_longpole_register)
     return()
   endif()
 
+  # A configure or a build runs the callback in the directory cmake was started in, so a
+  # relative store is taken from the build directory here. An absolute one stays as it is.
   cmake_path(SET store "${LONGPOLE_STORE_PATH}")
   cmake_path(ABSOLUTE_PATH store BASE_DIRECTORY "${CMAKE_BINARY_DIR}" NORMALIZE)
 

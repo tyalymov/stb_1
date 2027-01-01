@@ -89,7 +89,7 @@ These cache variables change what the module does:
 | Variable | Meaning | Default |
 |----------|---------|---------|
 | `LONGPOLE_ENABLE` | Record this tree. | `ON` |
-| `LONGPOLE_STORE_PATH` | The store. A relative path is taken from the build directory. | `.longpole` in the build directory |
+| `LONGPOLE_STORE_PATH` | The store, any path. A relative path is taken from the build directory, because CMake runs the callback from different directories. | `.longpole` in the build directory |
 | `LONGPOLE_LABELS` | Labels for everything recorded, a list: `"sha:abc;ci:42"`. | none |
 | `LONGPOLE_EXECUTABLE` | The longpole program. A relative path is taken from the build directory. | found on `PATH` |
 
