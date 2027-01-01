@@ -19,11 +19,10 @@ from tests.conftest import make_project
 from tests.support.captures import all_operations
 from tests.support.cmake import (
     EVERY_HOOK,
+    INSTRUMENTATION_OPTIONS,
     LONGPOLE,
     MODULE,
     CMakeProject,
-    data_minor,
-    instrumentation_options,
 )
 from tests.support.text import normalize
 from tests.support.tools import require_tool
@@ -110,9 +109,7 @@ def _stub(directory: Path, body: str) -> Path:
 
 
 @pytest.mark.cmake
-def test_module_registers_the_query_and_the_build_is_recorded(
-    module_project: CMakeProject, cmake_version: tuple[int, int, int]
-) -> None:
+def test_module_registers_the_query_and_the_build_is_recorded(module_project: CMakeProject) -> None:
     said = _configure(module_project, "-DLONGPOLE_LABELS=sha:1;ci:a b")
     assert "longpole: recording into" in said
 
@@ -121,8 +118,8 @@ def test_module_registers_the_query_and_the_build_is_recorded(
     query = json.loads(queries[0].read_text("utf-8"))
     # CMake writes the hooks and options back in its own order.
     assert sorted(query["hooks"]) == sorted(EVERY_HOOK)
-    assert sorted(query["options"]) == sorted(instrumentation_options(cmake_version))
-    assert query["version"] == {"major": 1, "minor": data_minor(cmake_version)}
+    assert sorted(query["options"]) == sorted(INSTRUMENTATION_OPTIONS)
+    assert query["version"] == {"major": 1, "minor": 2}
     callback: str = query["callbacks"][0]
     # A command line: spaces split the arguments, so the callback is compared as written.
     assert callback.startswith(f"{LONGPOLE} capture --module-protocol {MODULE_PROTOCOL} ")
@@ -343,8 +340,8 @@ def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
     assert "LONGPOLE" not in cache
 
 
-# The module's CMAKE_VERSION < 4.3 branch cannot run here: the dev image has no CMake
-# below 4.3. It was checked by hand with CMake 3.31.6 and 4.2.3: a status line, no query.
+# The module's CMAKE_VERSION < 4.5 branch cannot run here: the dev image has no CMake
+# below 4.5. It was checked by hand with CMake 4.3.6 and 4.4.5: a status line, no query.
 
 
 @pytest.mark.cmake

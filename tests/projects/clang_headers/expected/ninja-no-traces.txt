@@ -117,7 +117,7 @@ key,kind
 
 -- warnings
 source,plugin,session,text
-plugin,clang,,no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; the CMake module already asks for compileTrace
+plugin,clang,,no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS); the CMake module already asks for compileTrace
 
 -- headers_read
 compile,header,read_kind,origin,plugin

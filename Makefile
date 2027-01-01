@@ -1,4 +1,4 @@
-.PHONY: check ci fix lint typecheck test test-newest test-cmake-releases update-expected image up down shell
+.PHONY: check ci fix lint typecheck test test-newest update-expected image up down shell
 
 IMAGE ?= longpole-dev
 
@@ -14,7 +14,7 @@ EXEC = docker exec $(if $(shell test -t 0 && echo tty),-it) -w "$(CURDIR)" $(CON
 
 # ARGS goes to pytest in make test, for example ARGS="-m 'not e2e'". It is
 # passed on in double quotes, so quotes inside it must be single.
-check ci fix lint typecheck test test-newest test-cmake-releases update-expected: up
+check ci fix lint typecheck test test-newest update-expected: up
 	$(EXEC) make $@ ARGS="$(ARGS)"
 
 shell: up
@@ -52,10 +52,10 @@ check:
 	$(LOCK) $(MAKE) fix typecheck test
 
 # CI changes nothing: it fails on anything a fix would have changed. Unit
-# tests also run on the newest supported Python, and the CMake tests on the
-# older CMake releases. check leaves both out to stay fast.
+# tests also run on the newest supported Python; check leaves that out to
+# stay fast.
 ci:
-	$(LOCK) $(MAKE) lint typecheck test test-newest test-cmake-releases
+	$(LOCK) $(MAKE) lint typecheck test test-newest
 
 fix:
 	uv run ruff check --fix --quiet .
@@ -73,12 +73,6 @@ test:
 
 test-newest:
 	UV_PROJECT_ENVIRONMENT=/opt/venv-3.14 uv run --python 3.14 pytest -n auto -m "not e2e"
-
-# test runs the CMake tests outside the e2e matrix on the plain cmake, the
-# newest release. This runs them on the others; the e2e matrix names its own.
-test-cmake-releases:
-	LONGPOLE_CMAKE=cmake-4.3.6 $(PYTEST) -m "cmake and not e2e"
-	LONGPOLE_CMAKE=cmake-4.4.5 $(PYTEST) -m "cmake and not e2e"
 
 update-expected:
 	$(LOCK) uv run pytest -m e2e --update-expected

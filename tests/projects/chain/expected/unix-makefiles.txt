@@ -173,9 +173,9 @@ gen_c.c,custom:build:gen_c.c,compile:c::@<hash>:build:gen_c.c,explicit
 -- metrics
 role,commands,with_metrics
 cmakeBuild,1,0
-compile,3,0
+compile,3,3
 configure,1,0
-custom,3,0
+custom,3,3
 generate,1,0
-link,3,0
+link,3,3
 

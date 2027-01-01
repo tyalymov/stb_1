@@ -11,7 +11,7 @@ from longpole.jsonfields import FieldError, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Command, HostLoad, Output, ProcessMetrics
 from tests.conftest import make_project
-from tests.support.cmake import InstrumentationQuery, instrumentation_options
+from tests.support.cmake import INSTRUMENTATION_OPTIONS, InstrumentationQuery
 
 
 def _compile_snippet(minor: int = 0, **overrides: object) -> Json:
@@ -161,15 +161,13 @@ def test_a_build_snippet_has_no_command_line() -> None:
 
 
 @pytest.mark.cmake
-def test_real_build_snippets_become_commands(
-    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
-) -> None:
+def test_real_build_snippets_become_commands(tmp_path: Path, cmake_binary: Path) -> None:
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(
         InstrumentationQuery(
             hooks=("postCMakeBuild",),
             callbacks=(project.callback,),
-            options=instrumentation_options(cmake_version),
+            options=INSTRUMENTATION_OPTIONS,
         )
     )
     project.configure()
@@ -183,8 +181,7 @@ def test_real_build_snippets_become_commands(
     compiles = [c for c in commands if c.role == "compile"]
     assert {c.target for c in compiles} == {"a", "b", "c"}
     assert all(c.host_load is not None for c in compiles)
-    has_metrics = all(c.metrics is not None for c in compiles)
-    assert has_metrics == (cmake_version[:2] >= (4, 5)), "metrics come with data 1.2"
+    assert all(c.metrics is not None for c in compiles)
     for command in compiles:
         assert command.config is None
         assert command.source is not None

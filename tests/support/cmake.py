@@ -46,21 +46,14 @@ def recording_options(store: Path) -> list[str]:
     ]
 
 
-def instrumentation_options(version: tuple[int, int, int]) -> tuple[str, ...]:
-    """The query options a CMake of ``version`` accepts, the list the CMake module asks for.
-
-    CMake fails the configure on an option it does not know.
-    """
-    options = ("staticSystemInformation", "dynamicSystemInformation")
-    if version[:2] >= (4, 4):
-        options += ("captureOutput", "compileTrace")
-    if version[:2] >= (4, 5):
-        options += ("processMetrics",)
-    return options
-
-
-def data_minor(version: tuple[int, int, int]) -> int:
-    return {(4, 3): 0, (4, 4): 1}.get(version[:2], 2)
+# The query options the CMake module asks for.
+INSTRUMENTATION_OPTIONS = (
+    "staticSystemInformation",
+    "dynamicSystemInformation",
+    "captureOutput",
+    "compileTrace",
+    "processMetrics",
+)
 
 
 Json = dict[str, Any]  # a parsed JSON object; the shape is CMake's, not ours

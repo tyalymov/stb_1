@@ -1,6 +1,6 @@
 """Usage: longpole COMMAND [OPTIONS]
 
-Find the long pole in your CMake build. longpole records the instrumentation data CMake 4.3 and
+Find the long pole in your CMake build. longpole records the instrumentation data CMake 4.5 and
 later can write for every configure, compile, link, custom command and test step, and stores what
 each hook delivers. The report of a build is a SQLite file that answers SQL: what each step waited
 for, and what gated the build.
@@ -43,7 +43,7 @@ app = App(
     name="longpole",
     help=(
         "Find the long pole in your CMake build. longpole records the instrumentation data "
-        "CMake 4.3 and later can write for every configure, compile, link, custom command and "
+        "CMake 4.5 and later can write for every configure, compile, link, custom command and "
         "test step, and stores what each hook delivers. The report of a build is a SQLite file "
         "that answers SQL: what each step waited for, and what gated the build."
     ),

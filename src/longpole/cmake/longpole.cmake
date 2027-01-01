@@ -28,9 +28,9 @@ function(_longpole_register)
   endif()
   # An old CMake or no longpole is a status, not a warning: a project that keeps the module
   # is also built by people who do not use longpole.
-  # 4.0 to 4.2 have the command, but only behind an experimental gate; calling it fails.
-  if(CMAKE_VERSION VERSION_LESS 4.3)
-    message(STATUS "longpole: disabled: CMake ${CMAKE_VERSION} is older than 4.3 and has no instrumentation API")
+  # longpole reads data version 1.2, which CMake writes from 4.5 on.
+  if(CMAKE_VERSION VERSION_LESS 4.5)
+    message(STATUS "longpole: disabled: CMake ${CMAKE_VERSION} is older than 4.5")
     return()
   endif()
   if(CMAKE_GENERATOR MATCHES "^(Visual Studio|Xcode)")
@@ -69,18 +69,6 @@ function(_longpole_register)
     endif()
   endforeach()
 
-  # The data longpole stores; CMake fails the configure on an option it does not know.
-  set(data_version 1.0)
-  set(options staticSystemInformation dynamicSystemInformation)
-  if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.4)
-    set(data_version 1.1)
-    list(APPEND options captureOutput compileTrace)
-  endif()
-  if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.5)
-    set(data_version 1.2)
-    list(APPEND options processMetrics)
-  endif()
-
   # --label=VALUE, so a value that starts with a dash is still a value. The store comes last:
   # CMake appends the index after it.
   set(callback "${executable}" capture --module-protocol ${protocol})
@@ -95,9 +83,9 @@ function(_longpole_register)
 
   cmake_instrumentation(
     API_VERSION 1
-    DATA_VERSION ${data_version}
+    DATA_VERSION 1.2
     HOOKS postGenerate postCMakeBuild postCMakeInstall postCTest
-    OPTIONS ${options}
+    OPTIONS staticSystemInformation dynamicSystemInformation captureOutput compileTrace processMetrics
     CALLBACK ${callback})
   cmake_file_api(QUERY API_VERSION 1 CODEMODEL 2)
   message(STATUS "longpole: recording into ${store}")

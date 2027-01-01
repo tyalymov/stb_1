@@ -29,6 +29,6 @@ ORDER BY sum(c.duration_ms) DESC, n.key
 '''
 
 [[run]]
-cmake = ["4.3.6", "4.4.5", "4.5.1"]
+cmake = "4.5.1"
 generator = ["Ninja", "Unix Makefiles"]
 expected = "expected/{generator}.txt"

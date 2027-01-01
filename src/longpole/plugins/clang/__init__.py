@@ -86,8 +86,8 @@ class Clang:
             any_include_time = any_include_time or bool(summary.headers_us)
         if not traced:
             warnings.append(
-                "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) "
-                "with CMake 4.4 or newer; the CMake module already asks for compileTrace"
+                "no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS); "
+                "the CMake module already asks for compileTrace"
             )
         elif any_include_time and not any_headers:
             # Clang counts its predefines (``<command line>``) as Source time, so even a file

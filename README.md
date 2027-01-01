@@ -2,10 +2,10 @@
 
 Find the long pole in your CMake build.
 
-CMake 4.3 and later can record every step of a build: each configure,
+CMake 4.5 and later can record every step of a build: each configure,
 compile, link, custom command and test. Which of the command line, the
 duration, the exit status and the size of the output a step has depends on
-its role and on the CMake version. The longpole CMake module turns that
+its role. The longpole CMake module turns that
 recording on, and longpole stores what CMake delivers. Then it writes a
 report of one build: a SQLite file with the facts CMake recorded and the
 graph of what waited for what. You ask the report with SQL: the chain of
@@ -32,7 +32,7 @@ pipx install git+https://github.com/tyalymov/longpole
 pip install git+https://github.com/tyalymov/longpole
 ```
 
-You need Python 3.11 or newer and CMake 4.3 or newer on the machine that
+You need Python 3.11 or newer and CMake 4.5 or newer on the machine that
 builds; with an older CMake the module says so and records nothing.
 
 Plugins from other packages go into the same environment. For example:
@@ -102,7 +102,7 @@ a copy of the module in a dependency does nothing.
 
 The module never breaks the build. When it cannot record, it says why in one
 message and registers nothing. Without longpole on the machine, or with a CMake
-older than 4.3, that is a status line, so people who build the project without
+older than 4.5, that is a status line, so people who build the project without
 longpole get no warning:
 
 ```
@@ -252,8 +252,8 @@ longpole report build/.longpole --plugin clang                       # the core 
 longpole report build/.longpole --plugin clang --plugin acme.slow    # and a plugin of a package
 ```
 
-The `clang` plugin needs CMake 4.4 or newer and `-ftime-trace` in the
-compiler flags of each language; [docs/plugins/clang.md](docs/plugins/clang.md)
+The `clang` plugin needs `-ftime-trace` in the compiler flags of each
+language; [docs/plugins/clang.md](docs/plugins/clang.md)
 describes it.
 
 A package can add plugins. It registers them in the entry point group
@@ -287,7 +287,7 @@ $ longpole store prune build/.longpole --older-than 12h
 
 The store holds the files CMake wrote, unchanged and sorted by configure.
 These are the snippets of each configure, build, test run and install, and
-the compile traces CMake 4.4 and later copy. A configure adds its content
+the compile traces CMake copies. A configure adds its content
 file and the File API reply the target graph comes from. Next to them are
 the list of the tree's tests (from `ctest`) and a manifest per operation.
 The manifest holds what is only knowable at capture time: the hook, the
@@ -300,9 +300,8 @@ report. The layout is described in
 
 ## Limits
 
-- CMake 4.3 or newer. Older releases do not record anything. CMake 4.4 adds
-  captured output and compile traces, and 4.5 adds per-step CPU time and
-  peak memory. longpole reads whatever the installed version writes.
+- CMake 4.5 or newer: longpole reads data version 1.2, which 4.5 is the
+  first to write. With an older CMake the module records nothing.
 - Makefile, Ninja and FASTBuild generators. The instrumentation hooks into
   the command launcher those generators have. Visual Studio and Xcode have
   none, so CMake records nothing there, and the CMake module warns and stays

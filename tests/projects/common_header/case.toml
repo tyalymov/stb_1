@@ -30,7 +30,7 @@ ORDER BY reader.key
 '''
 
 [[run]]
-cmake = ["4.3.6", "4.4.5", "4.5.1"]
+cmake = "4.5.1"
 generator = "Ninja"
 compiler = "gcc-14"
 expected = "expected/{generator}.txt"
@@ -41,9 +41,8 @@ generator = "Unix Makefiles"
 compiler = "gcc-14"
 expected = "expected/{generator}.txt"
 
-# CMake records compile traces from 4.4 on.
 [[run]]
-cmake = ["4.4.5", "4.5.1"]
+cmake = "4.5.1"
 generator = "Ninja"
 compiler = "clang-19"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]

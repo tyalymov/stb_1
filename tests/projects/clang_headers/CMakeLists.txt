@@ -8,7 +8,7 @@ project(clang_headers CXX)
 # granularity stays small and its numbers do not depend on the C++ library.
 #
 # -ftime-trace is the project's own business: CMake records the trace of a
-# compile (CMake 4.4 and newer) but never adds the flag. Granularity 0 keeps
+# compile but never adds the flag. Granularity 0 keeps
 # every include, however short.
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")

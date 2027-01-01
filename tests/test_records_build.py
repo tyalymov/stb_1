@@ -28,11 +28,7 @@ def _records(store: Path) -> Run:
 
 
 @pytest.mark.cmake
-def test_each_compile_command_has_its_trace(
-    tmp_path: Path, cmake_binary: Path, cmake_version: tuple[int, int, int]
-) -> None:
-    if cmake_version[:2] < (4, 4):
-        pytest.skip("compileTrace needs CMake 4.4")
+def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_binary: Path) -> None:
     project = make_project("chain", tmp_path, cmake_binary)
     store = tmp_path / "store"
     # GCC, the default compiler on Linux, fails the configure on -ftime-trace.

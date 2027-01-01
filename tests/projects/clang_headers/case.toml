@@ -1,11 +1,10 @@
 # Three compiles sleep 900, 600 and 300 ms (a.cpp, b.cpp, c.cpp), so the
 # critical path is a.cpp, then the link. Every run reports with the clang
-# plugin. With CMake 4.4 and newer and any Clang it is ok and quiet:
-# headers_read pins that a.cpp reads heavy.hpp and light.hpp, b.cpp only
-# heavy.hpp and c.cpp only light.hpp, and clang_ext the compiles it
-# measured. Nothing writes the headers, so the reads add no wait. CMake 4.3
-# records no compile traces, and GCC writes none, so those runs warn that
-# there are no traces and read no header.
+# plugin. With any Clang it is ok and quiet: headers_read pins that a.cpp
+# reads heavy.hpp and light.hpp, b.cpp only heavy.hpp and c.cpp only
+# light.hpp, and clang_ext the compiles it measured. Nothing writes the
+# headers, so the reads add no wait. GCC writes no compile traces, so its
+# run warns that there are none and reads no header.
 plugins = "clang"
 
 [sleep]
@@ -29,7 +28,7 @@ ORDER BY compile.key, header.key
 '''
 
 [[run]]
-cmake = ["4.4.5", "4.5.1"]
+cmake = "4.5.1"
 generator = "Ninja"
 compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
 expected = "expected/{generator}.txt"
@@ -39,12 +38,6 @@ cmake = "4.5.1"
 generator = "Unix Makefiles"
 compiler = "clang-19"
 expected = "expected/{generator}.txt"
-
-[[run]]
-cmake = "4.3.6"
-generator = "Ninja"
-compiler = "clang-19"
-expected = "expected/{generator}-no-traces.txt"
 
 [[run]]
 cmake = "4.5.1"
