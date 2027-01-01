@@ -9,7 +9,7 @@ IMAGE ?= longpole-dev
 ifeq ($(wildcard /.dockerenv),)
 
 # One container per checkout: worktrees of the same repository get their own.
-CONTAINER ?= longpole-dev-$(shell printf '%s' "$(CURDIR)" | shasum | cut -c1-8)
+CONTAINER ?= longpole-dev-$(shell printf '%s' "$(CURDIR)" | cksum | cut -d' ' -f1)
 EXEC = docker exec $(if $(shell test -t 0 && echo tty),-it) -w "$(CURDIR)" $(CONTAINER)
 
 # ARGS goes to pytest in make test, for example ARGS="-m 'not e2e'". It is
