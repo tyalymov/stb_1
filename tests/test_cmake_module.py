@@ -344,17 +344,32 @@ def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
 # below 4.5. It was checked by hand with CMake 4.3.6 and 4.4.5: a status line, no query.
 
 
-@pytest.mark.cmake
-@pytest.mark.parametrize("generator", ["Xcode", "Visual Studio 17 2022"])
-def test_module_says_so_when_the_generator_records_no_steps(
-    module_project: CMakeProject, generator: str
-) -> None:
+def _pretend_generator(project: CMakeProject, generator: str) -> None:
     """Neither generator runs on Linux, so the project sets the variable the module reads."""
-    lists = module_project.source_dir / "CMakeLists.txt"
+    lists = project.source_dir / "CMakeLists.txt"
     text = lists.read_text("utf-8")
     lists.write_text(
         text.replace("include(", f'set(CMAKE_GENERATOR "{generator}")\ninclude('), encoding="utf-8"
     )
 
+
+@pytest.mark.cmake
+@pytest.mark.parametrize("generator", ["Xcode", "Visual Studio 17 2022"])
+def test_module_says_so_when_the_generator_records_no_steps(
+    module_project: CMakeProject, generator: str
+) -> None:
+    _pretend_generator(module_project, generator)
     said = _disabled(module_project)
+    assert "CMake Warning" in said
     assert f"the {generator} generator records no build steps" in said
+
+
+@pytest.mark.cmake
+def test_a_generator_without_steps_gives_no_warning_without_longpole(
+    module_project: CMakeProject,
+) -> None:
+    """Someone who does not use longpole hears only that it is not there."""
+    _pretend_generator(module_project, "Xcode")
+    said = _without_longpole(module_project)
+    assert "-- longpole: disabled: longpole not found" in said
+    assert "CMake Warning" not in said

@@ -27,14 +27,11 @@ function(_longpole_register)
     return()
   endif()
   # An old CMake or no longpole is a status, not a warning: a project that keeps the module
-  # is also built by people who do not use longpole.
+  # is also built by people who do not use longpole. The checks after them warn, because
+  # only someone who records gets there.
   # longpole reads data version 1.2, which CMake writes from 4.5 on.
   if(CMAKE_VERSION VERSION_LESS 4.5)
     message(STATUS "longpole: disabled: CMake ${CMAKE_VERSION} is older than 4.5")
-    return()
-  endif()
-  if(CMAKE_GENERATOR MATCHES "^(Visual Studio|Xcode)")
-    message(WARNING "longpole: disabled: the ${CMAKE_GENERATOR} generator records no build steps; use Ninja or Makefiles")
     return()
   endif()
   # Only without a value: find_program makes a relative -D value absolute from the current directory.
@@ -44,6 +41,10 @@ function(_longpole_register)
   endif()
   if(NOT LONGPOLE_EXECUTABLE)
     message(STATUS "longpole: disabled: longpole not found; install it or set LONGPOLE_EXECUTABLE")
+    return()
+  endif()
+  if(CMAKE_GENERATOR MATCHES "^(Visual Studio|Xcode)")
+    message(WARNING "longpole: disabled: the ${CMAKE_GENERATOR} generator records no build steps; use Ninja or Makefiles")
     return()
   endif()
   # cmake_path(SET), since file(TO_CMAKE_PATH) reads a colon as a list separator. A relative
