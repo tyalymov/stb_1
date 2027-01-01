@@ -233,11 +233,10 @@ the file:
 A `waited_for` edge has a cause in `edge_waits` that says why the waiter
 waited ([Waits](#waits)):
 
-- `data`: it read a file the other action wrote (the file rule).
-- `order`: the build tool ordered it after the other action (the target
-  rule).
+- `data`: it read a file the other action wrote.
+- `order`: the build tool ordered it after the other action.
 - `session`: it ran after the other action in one session, as tests do
-  without `-j` (the session rule).
+  without `-j`.
 
 `origin` says how an edge is known:
 
@@ -321,7 +320,7 @@ commands come from CMake's own facts: the target graph, the test listing
 and the outputs the snippets recorded. A link reads only the objects that
 its own target compiled, so the objects it takes from another target (an
 `OBJECT` library, `$<TARGET_OBJECTS:...>`) are not seen as reads. The link
-still waits for them through the target rule of the schedule. The
+still waits for them through the `order` rule of the schedule. The
 `objectDependencies` of the File API could close this gap later.
 
 A compile has no read of the precompiled header it uses. So it does not wait
@@ -345,16 +344,16 @@ span includes the gaps between the commands of an action, such as between a
 module scan and its compile. A wait may overlap by up to 2 ms in the
 measured times.
 
-There are three rules, listed strongest first. When several give the same
-pair, the strongest reason is kept, and it gives the cause:
+There are three rules, named by the cause they give and listed strongest
+first. When several give the same pair, the strongest is kept:
 
-1. File (`data`): an action that reads a file waits for each action that
+1. `data`: an action that reads a file waits for each action that
    wrote it. The facts are those of both edges. The text names actions by
    what they work on, as in `link app reads CMakeFiles/app.dir/main.cpp.o,
    written by compile main.cpp`. The rule takes every `reads` edge, of any
    kind, from the core or a plugin. So with the `clang` plugin, a compile
    that included a generated header waits for the command that wrote it.
-2. Target (`order`). Ninja orders work by the build order CMake computed,
+2. `order`: Ninja orders work by the build order CMake computed,
    which the File API gives as the `depends` target edges, so those edges
    decide who waits. Let D be a target that T is ordered after, directly or
    through other `depends` edges:
@@ -387,7 +386,7 @@ pair, the strongest reason is kept, and it gives the cause:
    its backtrace and the text names it, as in `c links b
    (CMakeLists.txt:50 target_link_libraries)`. When the dependency exists
    only as `depends`, the text says `CMake orders c after a`.
-3. Session (`session`): tests of one session that never overlapped ran one
+3. `session`: tests of one session that never overlapped ran one
    after another, as `ctest` does without `-j`. Each waits for the one
    before.
 
@@ -398,17 +397,17 @@ the ends of the edge, not in the text.
 
 A wait is dropped when the measured times rule it out: the action waited
 for ended more than 2 ms after the waiter started. This is how a wait that
-the file or target rules propose in the wrong direction goes. Cycles can
+the `data` or `order` rules propose in the wrong direction goes. Cycles can
 come only from bad data, and the weakest edge of each is dropped. Both give
-a `schedule` warning, such as `2 target waits dropped: the measured times
+a `schedule` warning, such as `2 order waits dropped: the measured times
 rule them out`.
 
 A custom target that the build owns through `DEPENDS` is found by its
 `.rule` source. CMake 4.3.4 and 4.4.4 list `<output>.rule` next to the
 output under Ninja and Unix Makefiles alike. A custom command belongs to
 nothing when it names no target and its outputs match neither a generated
-source nor a rule file. The target rule adds no waits for it, but a reader of
-its output can still wait for it through the file rule.
+source nor a rule file. The `order` rule adds no waits for it, but a reader of
+its output can still wait for it through the `data` rule.
 
 Some waits are not modeled. The snippets give a custom command no inputs,
 so its `DEPENDS` are unknown. Ninja makes a compile wait for the link of a

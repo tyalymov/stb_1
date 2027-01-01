@@ -9,7 +9,7 @@ from collections import deque
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from itertools import pairwise
-from typing import Final, Literal
+from typing import Final
 
 from longpole import database
 from longpole.core.actions import first_commands
@@ -20,10 +20,8 @@ from longpole.database import Connection
 # times to milliseconds, and a start and an end of two commands can disagree by that much.
 _SLACK_MS: Final = 2
 
-_Rule = Literal["file", "target", "session"]
-
-# Strongest rule first.
-_CAUSES: Final[dict[_Rule, str]] = {"file": "data", "target": "order", "session": "session"}
+# Strongest first.
+_CAUSES: Final = ("data", "order", "session")
 
 # (fact type, id of its row), such as ("command", 4).
 _Fact = tuple[str, int]
@@ -84,7 +82,7 @@ class _Wait:
 
     waiter: int
     waited: int
-    rule: _Rule
+    cause: str
     reason: _Reason
 
 
@@ -102,7 +100,7 @@ class _Members:
 
 @dataclass(frozen=True, kw_only=True)
 class _Targets:
-    """What the target rule reads of the targets, each by its ``target_facts`` id."""
+    """What the ``order`` rule reads of the targets, each by its ``target_facts`` id."""
 
     names: dict[int, str]
     utilities: frozenset[int]
@@ -122,8 +120,8 @@ def add_waits(conn: Connection) -> None:
         found: dict[tuple[int, int], _Wait] = {}
         # Strongest rule first, so the first reason of a pair stays.
         for wait in [
-            *_file_waits(conn, edges, actions),
-            *_target_waits(_targets(conn), edges.get("belongs_to", []), actions),
+            *_data_waits(conn, edges, actions),
+            *_order_waits(_targets(conn), edges.get("belongs_to", []), actions),
             *_session_waits(actions),
         ]:
             # A custom command of two targets meets itself when one depends on the other.
@@ -131,11 +129,11 @@ def add_waits(conn: Connection) -> None:
                 found.setdefault((wait.waiter, wait.waited), wait)
         # The rules over-approximate, and a wait that did not happen must not sit on a longest path.
         kept = {key: w for key, w in found.items() if _could_wait(actions, w.waiter, w.waited)}
-        dropped = [w.rule for key, w in found.items() if key not in kept]
+        dropped = [w.cause for key, w in found.items() if key not in kept]
         warnings = [
-            f"{dropped.count(rule)} {rule} waits dropped: the measured times rule them out"
-            for rule in _CAUSES
-            if rule in dropped
+            f"{dropped.count(cause)} {cause} waits dropped: the measured times rule them out"
+            for cause in _CAUSES
+            if cause in dropped
         ]
         warnings += _break_cycles(kept, actions)
         _write(conn, kept, actions, warnings)
@@ -254,7 +252,7 @@ def _edges(conn: Connection) -> dict[str, list[_Edge]]:
     return found
 
 
-def _file_waits(
+def _data_waits(
     conn: Connection, edges: dict[str, list[_Edge]], actions: dict[int, _Action]
 ) -> list[_Wait]:
     """An action that reads a file waits for each action that wrote it."""
@@ -273,7 +271,7 @@ def _file_waits(
                 _Wait(
                     waiter=read.target,
                     waited=write.source,
-                    rule="file",
+                    cause="data",
                     reason=_Reason(
                         text=text,
                         facts=tuple(dict.fromkeys((*read.facts, *write.facts))),
@@ -317,7 +315,7 @@ def _targets(conn: Connection) -> _Targets:
     )
 
 
-def _target_waits(
+def _order_waits(
     targets: _Targets, belongs_to: list[_Edge], actions: dict[int, _Action]
 ) -> list[_Wait]:
     """The waits that follow from the target graph, as Ninja orders them, target by target.
@@ -351,7 +349,7 @@ def _own_commands(owner: int, own: _Members, actions: dict[int, _Action]) -> lis
         _Wait(
             waiter=compile_,
             waited=custom,
-            rule="target",
+            cause="order",
             reason=_Reason(
                 text=f"{actions[compile_].label} waits for {actions[custom].label}, "
                 "a command of its own target",
@@ -428,7 +426,7 @@ def _build_events(
             _Wait(
                 waiter=waiter,
                 waited=waited,
-                rule="target",
+                cause="order",
                 reason=_Reason(
                     text=f"{label} is a build event of {name}, run {when}",
                     facts=(("command", actions[event].first_command), ("target", owner)),
@@ -495,7 +493,7 @@ def _ordered_wait(
     if note is not None:
         text, fact = note
         why = _Reason(text=f"{why.text}; {text}", facts=(*why.facts, fact), backtrace=why.backtrace)
-    return _Wait(waiter=waiter, waited=waited, rule="target", reason=why)
+    return _Wait(waiter=waiter, waited=waited, cause="order", reason=why)
 
 
 def _could_wait(actions: dict[int, _Action], waiter: int, waited: int) -> bool:
@@ -556,7 +554,7 @@ def _session_waits(actions: dict[int, _Action]) -> list[_Wait]:
             _Wait(
                 waiter=b,
                 waited=a,
-                rule="session",
+                cause="session",
                 reason=_Reason(
                     text="ctest ran the tests one after another",
                     facts=(
@@ -586,7 +584,7 @@ def _break_cycles(kept: dict[tuple[int, int], _Wait], actions: dict[int, _Action
         on_cycle = [(cycle[i + 1], cycle[i]) for i in range(len(cycle) - 1)]
         weakest = max(
             (key for key in on_cycle if key in kept),
-            key=lambda key: list(_CAUSES).index(kept[key].rule),
+            key=lambda key: _CAUSES.index(kept[key].cause),
         )
         del kept[weakest]
         waiter, waited = (actions[end].label for end in weakest)
@@ -610,7 +608,7 @@ def _write(
     this_edge = "FROM edges WHERE type = 'waited_for' AND source_id = ? AND target_id = ?"
     conn.executemany(
         f"INSERT INTO edge_waits (edge_id, cause) SELECT id, ? {this_edge}",
-        [(_CAUSES[w.rule], w.waiter, w.waited) for w in waits],
+        [(w.cause, w.waiter, w.waited) for w in waits],
     )
     conn.executemany(
         insert_edge_facts(

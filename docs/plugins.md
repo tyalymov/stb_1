@@ -189,7 +189,7 @@ ctx.add_edge(
 )
 ```
 
-With that edge, the schedule's file rule makes the compile of `main.c` wait
+With that edge, the schedule's `data` rule makes the compile of `main.c` wait
 for the custom command that wrote `hdr.h`.
 
 An error in the core is no plugin failure. It is a bug of longpole: `report`

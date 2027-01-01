@@ -8,7 +8,7 @@
 # for hdr.h only because of add_dependencies (CMakeLists.txt:20). With
 # Clang, -ftime-trace and the clang plugin, the trace shows that main.c
 # reads hdr.h: readers_of_hdr pins the discovered read, edges the wait by
-# the file rule, and clang_ext the compiles the plugin measured.
+# the data rule, and clang_ext the compiles the plugin measured.
 
 [sleep]
 "main.c.o" = 600

@@ -67,17 +67,16 @@ ranks and ratios, not exact numbers.
 
 ## What it changes in the waits
 
-The schedule's file rule takes every `reads` edge
+The schedule's `data` rule takes every `reads` edge
 ([../graph.md](../graph.md#waits)). So a compile that read a header the build
 wrote waits for the command that wrote it, and the critical path can change.
 Take the `codegen` test project, in which `main.c` includes `hdr.h`, a
 custom command of the target `headers` writes `hdr.h`, and `uses_hdr` is
 ordered after `headers` with `add_dependencies`. Without the plugin, the
-compile waits for the custom command by the target rule, cause `order`:
+compile waits for the custom command by the `order` rule:
 `uses_hdr is ordered after headers (CMakeLists.txt:20 add_dependencies)`.
-With the plugin and a trace that keeps every include, it waits by the file
-rule, cause `data`:
-`compile main.c reads hdr.h, written by custom command hdr.h`.
+With the plugin and a trace that keeps every include, it waits by the `data`
+rule: `compile main.c reads hdr.h, written by custom command hdr.h`.
 
 The plugin joins a relative header path to the working directory of the
 compile. It roots a header as the compiler spelled it and resolves no
@@ -86,8 +85,8 @@ symlink, to keep the file system out of it. The
 Header paths that differ only in that spelling, by `..` or by being relative
 are one node and, for the times, one header. A header reached through any
 other symlink, or spelled in a different case on macOS, is a node apart from
-the output of the command that wrote it. Then the file rule does not find
-that writer, and the compile waits by the target rule only.
+the output of the command that wrote it. Then the `data` rule does not find
+that writer, and the compile waits by the `order` rule only.
 
 ## Granularity
 
@@ -95,7 +94,7 @@ Clang writes an include only when it took longer than
 `-ftime-trace-granularity`, 500 microseconds by default. With the default, a
 small project often has few include events or none. In the project above,
 the default leaves no include of `hdr.h`, which takes a few microseconds.
-The wait then stays on the target rule, and the plugin warns that the
+The wait then stays on the `order` rule, and the plugin warns that the
 traces hold no include events. Lower the value to see more headers.
 
 The warning needs include time in the traces. Some traces of a small project

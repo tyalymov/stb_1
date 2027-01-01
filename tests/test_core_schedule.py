@@ -468,11 +468,11 @@ def test_a_test_waits_for_the_link_of_its_program_at_its_add_test(tmp_path: Path
     assert wait.at == (12, "add_test")
 
 
-def test_a_file_reason_beats_a_target_reason_for_the_same_pair(tmp_path: Path) -> None:
+def test_a_data_reason_beats_an_order_reason_for_the_same_pair(tmp_path: Path) -> None:
     """A compile of its own target's generated source: the file is the better reason.
 
-    The target rule gives the same pair, as the custom command is one of the
-    compile's own target; the file rule wins, and with it the cause ``data``.
+    The ``order`` rule gives the same pair, as the custom command is one of the
+    compile's own target; the ``data`` rule wins.
     """
     waits, _ = _scheduled(
         tmp_path,
@@ -508,7 +508,7 @@ def test_a_wait_that_the_measured_times_rule_out_is_dropped_with_a_warning(
     )
     assert waits == {}
     [warning] = warnings
-    assert "1 target waits dropped" in warning
+    assert "1 order waits dropped" in warning
 
 
 def test_a_cycle_is_broken_with_a_warning(tmp_path: Path) -> None:
@@ -527,7 +527,7 @@ def test_a_cycle_is_broken_with_a_warning(tmp_path: Path) -> None:
 
 
 def test_a_compile_waits_for_the_writer_of_a_header_a_plugin_found(tmp_path: Path) -> None:
-    """The core alone orders the pair by the target; a discovered read makes it data."""
+    """The core alone gives the pair ``order``; a discovered read makes it ``data``."""
     run = run_of(
         command("build:1", "custom", start=0, outputs=("gen.h",)),
         command("build:2", "compile", start=20, target="a", source="a.c"),
