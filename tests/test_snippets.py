@@ -7,8 +7,7 @@ from pathlib import Path
 import pytest
 
 from longpole.cmake.snippets import command_from_snippet
-from longpole.errors import LongpoleError
-from longpole.jsonfields import Json
+from longpole.jsonfields import FieldError, Json
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import Command, HostLoad, Output, ProcessMetrics
 from tests.conftest import make_project
@@ -116,7 +115,7 @@ def test_metrics_and_host_load_are_mapped() -> None:
 def test_a_snippet_that_does_not_fit_is_a_format_error(overrides: Json) -> None:
     snippet = _compile_snippet()
     snippet.update(overrides)
-    with pytest.raises(LongpoleError, match="build:3"):
+    with pytest.raises((FieldError, ValueError)):
         _command(snippet)
 
 

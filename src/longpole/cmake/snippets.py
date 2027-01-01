@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from longpole.errors import LongpoleError, StoreFormatError
+from longpole.errors import StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json
 from longpole.paths import PathRoots
 from longpole.run import Command, HostLoad, Output, ProcessMetrics, SystemInfo
@@ -40,42 +40,39 @@ def command_from_snippet(
 
     Outputs are relative to the working directory.
     """
-    try:
-        fields = Fields(snippet)
-        role = fields.string("role")
-        working_dir = fields.string("workingDir")
-        paths, sizes = fields.strings("outputs"), fields.integers("outputSizes")
-        if len(paths) != len(sizes):
-            raise FieldError(f"{len(paths)} outputs but {len(sizes)} output sizes")
-        source = fields.optional_string("source")
-        metrics = fields.optional_object("processMetrics")
-        load = fields.optional_object("dynamicSystemInformation")
-        return Command(
-            id=id,
-            session=session,
-            role=role,
-            command_line=fields.optional_string("command"),
-            working_dir=roots.rooted(working_dir),
-            result=fields.optional_int("result"),
-            stdout=fields.optional_string("stdout"),
-            stderr=fields.optional_string("stderr"),
-            start_ms=fields.integer("timeStart"),
-            duration_ms=fields.integer("duration"),
-            outputs=tuple(
-                Output(path=roots.rooted(path, base=working_dir), size=size)
-                for path, size in zip(paths, sizes, strict=True)
-            ),
-            target=fields.optional_string("target"),
-            source=roots.rooted(source, base=working_dir) if source is not None else None,
-            language=fields.optional_string("language"),
-            config=fields.optional_string("config") or None,
-            test_name=fields.optional_string("testName"),
-            metrics=_process_metrics(metrics) if metrics is not None else None,
-            host_load=_host_load(load) if load is not None else None,
-            extra={key: value for key, value in snippet.items() if key not in MAPPED_FIELDS},
-        )
-    except (FieldError, ValueError) as exc:
-        raise LongpoleError(f"snippet {id}: {exc}") from exc
+    fields = Fields(snippet)
+    role = fields.string("role")
+    working_dir = fields.string("workingDir")
+    paths, sizes = fields.strings("outputs"), fields.integers("outputSizes")
+    if len(paths) != len(sizes):
+        raise FieldError(f"{len(paths)} outputs but {len(sizes)} output sizes")
+    source = fields.optional_string("source")
+    metrics = fields.optional_object("processMetrics")
+    load = fields.optional_object("dynamicSystemInformation")
+    return Command(
+        id=id,
+        session=session,
+        role=role,
+        command_line=fields.optional_string("command"),
+        working_dir=roots.rooted(working_dir),
+        result=fields.optional_int("result"),
+        stdout=fields.optional_string("stdout"),
+        stderr=fields.optional_string("stderr"),
+        start_ms=fields.integer("timeStart"),
+        duration_ms=fields.integer("duration"),
+        outputs=tuple(
+            Output(path=roots.rooted(path, base=working_dir), size=size)
+            for path, size in zip(paths, sizes, strict=True)
+        ),
+        target=fields.optional_string("target"),
+        source=roots.rooted(source, base=working_dir) if source is not None else None,
+        language=fields.optional_string("language"),
+        config=fields.optional_string("config") or None,
+        test_name=fields.optional_string("testName"),
+        metrics=_process_metrics(metrics) if metrics is not None else None,
+        host_load=_host_load(load) if load is not None else None,
+        extra={key: value for key, value in snippet.items() if key not in MAPPED_FIELDS},
+    )
 
 
 def system_info_from_static(static: Json) -> SystemInfo:

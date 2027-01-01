@@ -108,7 +108,7 @@ def _session(
             command = snippets.command_from_snippet(
                 document, id=f"{operation.kind}:{position}", session=operation.kind, roots=roots
             )
-        except LongpoleError as exc:
+        except (FieldError, ValueError) as exc:
             raise LongpoleError(f"snippet file {path}: {exc}") from exc
         name = document.get("traceFile")
         if isinstance(name, str):
