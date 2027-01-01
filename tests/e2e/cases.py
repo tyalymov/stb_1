@@ -6,7 +6,8 @@ each is a string or a list, and a run expands to every combination of them.
 The other keys are single values:
 
     steps = ["configure", "build"]       # what the test does, in order
-    fails = ["build"]                    # steps that must exit non-zero; `test` cannot be one
+    fails = ["build"]                    # steps that must exit non-zero; not `test`:
+                                         # ctest's exit code is not checked
     configure = ["-DX=1"]                # extra `cmake` arguments on configure
     build = ["--config", "Release"]      # extra `cmake --build` arguments for build, not clean
     launcher = "ccache"                  # a tool on PATH run after the sleep
@@ -32,44 +33,23 @@ value; never lower the number of workers.
 
 Expected paths are templates relative to the project. ``{cmake}``,
 ``{generator}`` and ``{compiler}`` take the id form of the value:
-``4.4.5``, ``unix-makefiles``, ``gcc14``. Unknown keys and placeholders
-are errors that name the file.
+``4.4.5``, ``unix-makefiles``, ``gcc14``.
 """
 
 from __future__ import annotations
 
 import itertools
-import re
-import string
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, cast, get_args
+from typing import Any, Literal
 
-CASE_FILE = "case.toml"
-AXES = ("cmake", "generator", "compiler")
-RUN_KEYS = frozenset(
-    {
-        *AXES,
-        "expected",
-        *("steps", "fails", "configure", "build", "launcher", "plugins"),
-    }
-)
-TOP_KEYS = RUN_KEYS | {"sleep", "run", "query"}
-SHARED_QUERIES = Path(__file__).with_name("queries")
 Step = Literal["configure", "build", "clean", "test", "install"]
-STEPS: tuple[Step, ...] = get_args(Step)
 # Generator name -> the build tool it drives.
 BUILD_TOOLS = {"Ninja": "ninja", "Ninja Multi-Config": "ninja", "Unix Makefiles": "make"}
 # Compiler family -> the name of its C++ driver; ``gcc-14`` goes with ``g++-14``.
 CXX_NAMES = {"gcc": "g++", "clang": "clang++"}
-CMAKE_VERSION = re.compile(r"\d+\.\d+\.\d+")
-COMPILER = re.compile(rf"({'|'.join(CXX_NAMES)})-\d+")
-
-
-class CaseError(Exception):
-    """A ``case.toml`` that cannot be read; the message starts with the file."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -114,189 +94,57 @@ def compiler_id(compiler: str) -> str:
 
 def load_cases(projects: Path) -> list[Combination]:
     """Every combination of every ``<projects>/*/case.toml``, ordered by project."""
-    combinations = [
+    return [
         combination
-        for path in sorted(projects.glob(f"*/{CASE_FILE}"))
-        for combination in load_case(path)
+        for path in sorted(projects.glob("*/case.toml"))
+        for combination in _load_case(path)
     ]
-    seen: set[str] = set()
-    for combination in combinations:
-        if combination.id in seen:
-            raise CaseError(
-                f"{combination.directory / CASE_FILE}: id {combination.id} is used twice"
-            )
-        seen.add(combination.id)
-    return combinations
 
 
-def load_case(path: Path) -> list[Combination]:
-    """The combinations one ``case.toml`` describes, in the order of its runs."""
-    try:
-        document = tomllib.loads(path.read_text(encoding="utf-8"))
-        return _combinations(path.parent, document)
-    except (tomllib.TOMLDecodeError, CaseError) as error:
-        raise CaseError(f"{path}: {error}") from error
-
-
-def _combinations(directory: Path, document: dict[str, Any]) -> list[Combination]:
-    _refuse_unknown(document, TOP_KEYS, "the top level")
-    runs = document.get("run")
-    if not isinstance(runs, list) or not runs:
-        raise CaseError("needs at least one [[run]]")
-    sleep = _sleep(document.get("sleep", {}))
-    shared_queries = {
-        path.stem: path.read_text(encoding="utf-8") for path in sorted(SHARED_QUERIES.glob("*.sql"))
+def _load_case(path: Path) -> list[Combination]:
+    directory = path.parent
+    document: dict[str, Any] = tomllib.loads(path.read_text(encoding="utf-8"))
+    queries = {
+        file.stem: file.read_text(encoding="utf-8")
+        for file in sorted(Path(__file__).with_name("queries").glob("*.sql"))
     }
-    queries = shared_queries | _own_queries(document.get("query", {}))
-    defaults = {key: value for key, value in document.items() if key in RUN_KEYS}
+    queries |= {name: table["sql"] for name, table in document.get("query", {}).items()}
     combinations: list[Combination] = []
-    for number, run in enumerate(cast(list[object], runs), start=1):
-        if not isinstance(run, dict):
-            raise CaseError(f"run {number} is not a table")
-        settings = cast(dict[str, Any], run)
-        try:
-            _refuse_unknown(settings, RUN_KEYS, "a run")
-            combinations += _expand(directory, defaults | settings, sleep, queries)
-        except CaseError as error:
-            raise CaseError(f"run {number}: {error}") from error
-    return combinations
-
-
-def _expand(
-    directory: Path,
-    settings: dict[str, Any],
-    sleep: Mapping[str, int],
-    queries: Mapping[str, str],
-) -> list[Combination]:
-    cmakes = _axis(settings, "cmake", CMAKE_VERSION.fullmatch)
-    generators = _axis(settings, "generator", lambda value: value in BUILD_TOOLS)
-    compilers: list[str | None] = [None]
-    if "compiler" in settings:
-        compilers = [*_axis(settings, "compiler", COMPILER.fullmatch)]
-    step_names = _strings(settings, "steps")
-    if not step_names:
-        raise CaseError("steps must name at least one step")
-    if unknown := sorted(set(step_names) - set(STEPS)):
-        raise CaseError(f"unknown steps {unknown}; known: {sorted(STEPS)}")
-    steps = cast(tuple[Step, ...], step_names)
-    failing = frozenset(_strings(settings, "fails"))
-    if stray := sorted(failing - set(steps)):
-        raise CaseError(f"fails names {stray}, which are not in steps")
-    if "test" in failing:
-        raise CaseError("fails cannot name test: ctest's exit code is not checked")
-    fails = cast(frozenset[Step], failing)
-    configure = _strings(settings, "configure")
-    build = _strings(settings, "build")
-    launcher = _optional_string(settings, "launcher")
-    plugins = _optional_string(settings, "plugins") or ""
-    expected = _optional_string(settings, "expected")
-    if expected is None:
-        raise CaseError("expected is required")
-
-    combinations: list[Combination] = []
-    for cmake, generator, compiler in itertools.product(cmakes, generators, compilers):
-        values = {
-            "cmake": cmake,
-            "generator": generator_id(generator),
-            "compiler": None if compiler is None else compiler_id(compiler),
-        }
-        combinations.append(
-            Combination(
-                project=directory.name,
-                directory=directory,
-                cmake=cmake,
-                generator=generator,
-                compiler=compiler,
-                steps=steps,
-                fails=fails,
-                configure=configure,
-                build=build,
-                launcher=launcher,
-                plugins=plugins,
-                sleep=sleep,
-                queries=queries,
-                expected=directory / _fill(expected, values),
+    for run in document["run"]:
+        settings: dict[str, Any] = document | run
+        compilers: list[str | None] = [None]
+        if "compiler" in settings:
+            compilers = [*_axis(settings["compiler"])]
+        for cmake, generator, compiler in itertools.product(
+            _axis(settings["cmake"]), _axis(settings["generator"]), compilers
+        ):
+            expected = settings["expected"].format_map(
+                {
+                    "cmake": cmake,
+                    "generator": generator_id(generator),
+                    "compiler": compiler and compiler_id(compiler),
+                }
             )
-        )
+            combinations.append(
+                Combination(
+                    project=directory.name,
+                    directory=directory,
+                    cmake=cmake,
+                    generator=generator,
+                    compiler=compiler,
+                    steps=tuple(settings["steps"]),
+                    fails=frozenset(settings.get("fails", [])),
+                    configure=tuple(settings.get("configure", [])),
+                    build=tuple(settings.get("build", [])),
+                    launcher=settings.get("launcher"),
+                    plugins=settings.get("plugins", ""),
+                    sleep=document.get("sleep", {}),
+                    queries=queries,
+                    expected=directory / expected,
+                )
+            )
     return combinations
 
 
-def _fill(template: str, values: dict[str, str | None]) -> str:
-    """Put the id forms into a path template; a placeholder without a value is an error."""
-    for _, field, _, _ in string.Formatter().parse(template):
-        if field is None:
-            continue
-        if field not in values:
-            raise CaseError(f"unknown placeholder {{{field}}} in {template!r}")
-        if values[field] is None:
-            raise CaseError(f"{{{field}}} in {template!r}, but the run has no {field}")
-    return template.format_map(values)
-
-
-def _refuse_unknown(table: dict[str, Any], known: frozenset[str], where: str) -> None:
-    if unknown := sorted(set(table) - known):
-        raise CaseError(f"unknown keys {unknown} at {where}; known: {sorted(known)}")
-
-
-def _axis(settings: dict[str, Any], key: str, valid: Callable[[str], object]) -> tuple[str, ...]:
-    """A string or a non-empty list of strings, each accepted by ``valid``."""
-    value = settings.get(key)
-    if value is None:
-        raise CaseError(f"{key} is required")
-    values = (value,) if isinstance(value, str) else _strings(settings, key)
-    if not values:
-        raise CaseError(f"{key} must not be an empty list")
-    if bad := [item for item in values if not valid(item)]:
-        raise CaseError(f"bad {key} {bad}")
-    return values
-
-
-def _strings(settings: dict[str, Any], key: str) -> tuple[str, ...]:
-    """Absent means empty."""
-    value = settings.get(key, [])
-    if not isinstance(value, list):
-        raise CaseError(f"{key} must be a list of strings")
-    items = cast(list[object], value)
-    strings = tuple(item for item in items if isinstance(item, str))
-    if len(strings) != len(items):
-        raise CaseError(f"{key} must be a list of strings")
-    return strings
-
-
-def _optional_string(settings: dict[str, Any], key: str) -> str | None:
-    value = settings.get(key)
-    if value is not None and not isinstance(value, str):
-        raise CaseError(f"{key} must be a string")
-    return value
-
-
-def _own_queries(value: object) -> dict[str, str]:
-    """The ``[query.<name>]`` tables: name to SQL."""
-    if not isinstance(value, dict):
-        raise CaseError("query must be a table of [query.<name>] tables")
-    queries: dict[str, str] = {}
-    for name, table in cast(dict[str, object], value).items():
-        if not isinstance(table, dict):
-            raise CaseError(f"query.{name} must be a table")
-        settings = cast(dict[str, Any], table)
-        _refuse_unknown(settings, frozenset({"sql"}), f"query.{name}")
-        sql = _optional_string(settings, "sql")
-        if not sql:
-            raise CaseError(f"query.{name} needs sql")
-        queries[name] = sql
-    return queries
-
-
-def _sleep(value: object) -> Mapping[str, int]:
-    """The ``[sleep]`` table: output file name to whole milliseconds."""
-    if not isinstance(value, dict):
-        raise CaseError("sleep must be a table")
-    table = cast(dict[str, object], value)
-    sleep = {
-        name: ms
-        for name, ms in table.items()
-        if isinstance(ms, int) and not isinstance(ms, bool) and ms >= 0
-    }
-    if len(sleep) != len(table):
-        raise CaseError("sleep values must be whole milliseconds, 0 or more")
-    return sleep
+def _axis(value: str | list[str]) -> list[str]:
+    return [value] if isinstance(value, str) else value
