@@ -98,6 +98,8 @@ not carry them. With a multi-config generator, the reply describes every
 target once per configuration; longpole reads the configuration that the
 build commands name, or, when they name none, the one that the test commands
 name. When that leaves none or more than one, it reads the first and warns.
+A target type that longpole does not know, as a newer
+CMake may write, is added to `target_types` with a `store` warning.
 
 Interface and imported targets are facts like the others, and each target
 fact gets a target node, so no edge points at a missing node. An

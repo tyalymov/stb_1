@@ -18,6 +18,20 @@ def write_facts(conn: Connection, run: Run) -> None:
     """
     tables = _Tables(run)
     with database.savepoint(conn):
+        known = {name for (name,) in conn.execute("SELECT name FROM target_types")}
+        # A target type of a newer CMake must not cost the report.
+        for new in sorted({t.type for t in run.targets.nodes} - known):
+            conn.execute(
+                "INSERT INTO target_types (name, description) VALUES (?, ?)",
+                (new, "not known to this longpole"),
+            )
+            tables.add(
+                "warnings",
+                source="store",
+                session_id=None,
+                text=f"target type {new} is not known to this longpole;"
+                " the report keeps it as written",
+            )
         tables.insert(conn)
 
 
