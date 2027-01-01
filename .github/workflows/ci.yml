@@ -17,10 +17,7 @@ concurrency:
 # Every check runs in the dev image, the same one `make image` builds, so CI
 # has the toolchains a contributor has. Each job builds the image for its own
 # architecture with the layers cached in the GitHub Actions cache, then runs
-# `make ci` in it. Inside the container the Makefile runs the checks itself:
-# lint, typecheck, every test on the oldest supported Python, the unit tests
-# again on the newest (test-newest), and the CMake tests outside the e2e
-# matrix on CMake 4.3.6 and 4.4.5 (test-cmake-releases).
+# `make ci` in it.
 #
 # Why build instead of pulling from a registry: nothing is published, so the
 # workflow needs no write token, and a pull request from a fork runs the same
@@ -30,9 +27,6 @@ concurrency:
 #
 # Only a push to main writes the cache. A pull request's cache is scoped to
 # its ref, so it would fill the 10 GB and evict the layers of main.
-#
-# CI runs neither on macOS nor on Python 3.12 and 3.13. Every test runs on
-# Python 3.11, the oldest supported, and the unit tests also run on 3.14.
 jobs:
   checks:
     name: checks / ${{ matrix.runner }}

@@ -331,21 +331,12 @@ measured by this project's tests, is in
 
 ## Development
 
-```sh
-make image   # build the dev image with every CMake and compiler the tests use
-make up      # start a container of this checkout; the targets below start it too
-make check   # format with ruff, typecheck and run the default tests, in the container
-make ci      # what CI runs; it changes no file and runs more tests
-make shell   # a shell in the container
-```
-
 The tests drive real CMake builds of small test projects and pin what
-each CMake release does. They run in the dev image, `.devcontainer/`, which
-holds CMake 4.3 to 4.5, GCC and Clang. The host needs only Docker and make.
-CI runs `make ci` in the same image on x86_64 and arm64.
-[CONTRIBUTING.md](CONTRIBUTING.md) has the make targets and the rules for
-code, docstrings, plugins and tests, and [docs/plugins.md](docs/plugins.md)
-explains how to write a plugin.
+each CMake release does. They run in the dev image, `.devcontainer/`. The
+host needs only Docker and make. CI runs `make ci` in the same image on
+x86_64 and arm64. [CONTRIBUTING.md](CONTRIBUTING.md) has the make targets
+and the rules for code, docstrings, plugins and tests, and
+[docs/plugins.md](docs/plugins.md) explains how to write a plugin.
 
 ## License
 
