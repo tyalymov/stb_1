@@ -1,41 +1,11 @@
-"""Turn the answers of one combination into text that is the same on every run of it.
-
-The e2e test compares this text with the expected file. The queries on
-``report.db`` select no times, sizes or versions, so only two rules remain,
-and everything else stays, including the order of rows:
-
-    build,compile:app::@6890427a1f51a3e7e1df:source:a.c,/tmp/x/src/a.c
-    build,compile:app::@<hash>:source:a.c,<src>/a.c
-
-- Paths. Every path the caller names becomes its placeholder, such as
-  ``<src>`` or ``<build>``, longest first so a nested path wins. A match must
-  start and end at a path boundary, so ``<build>`` never eats the start of
-  ``build2``.
-- File API hashes. ``::@6890427a1f51a3e7e1df`` in action ids becomes
-  ``::@<hash>``; the rest of the id stays.
-
-Normalizing the text again gives the same text.
-"""
-
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from pathlib import Path
 
 FILE_API_HASH = re.compile(r"::@[0-9a-f]+")
 
 
-def normalize_text(text: str, paths: Mapping[Path, str]) -> str:
-    """``text`` with its paths placed and its File API hashes masked; the rest stays."""
-    spellings = {str(path): placeholder for path, placeholder in paths.items()}
-    text = _path_pattern(spellings).sub(lambda match: spellings[match.group()], text)
+def normalize_text(text: str, source_dir: Path, build_dir: Path) -> str:
+    text = text.replace(str(source_dir), "<src>").replace(str(build_dir), "<build>")
     return FILE_API_HASH.sub("::@<hash>", text)
-
-
-def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str]:
-    longest_first = sorted(spellings, key=len, reverse=True)
-    alternatives = "|".join(re.escape(spelling) for spelling in longest_first)
-    # A path starts where no name goes on before it. It ends where a name cannot
-    # go on; a dot ends it too unless a name follows.
-    return re.compile(rf"(?<![\w.-])(?:{alternatives})(?![\w-]|\.\w)")

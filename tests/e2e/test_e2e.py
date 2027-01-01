@@ -56,8 +56,8 @@ def test_e2e(
     tools = _tools(combination)
     project = make_project(combination.directory.name, tmp_path, tools.cmake, combination.generator)
     _build(combination, tools, project, tmp_path, monkeypatch)
-    paths = {project.source_dir: "<src>", project.build_dir: "<build>"}
-    answers = normalize_text(_answers(combination, tmp_path, capsys), paths)
+    answers = _answers(combination, tmp_path, capsys)
+    answers = normalize_text(answers, project.source_dir, project.build_dir)
     failure = _check(combination.expected, answers, combination.id, update)
     if failure is not None:
         pytest.fail(failure, pytrace=False)
