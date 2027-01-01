@@ -24,14 +24,6 @@ Every run writes ``report.db``, asks it ``COMMON_QUERIES`` and then its own
 A name is the project's ``[query.<name>]``, or else
 ``tests/e2e/queries/<name>.sql``.
 
-The ``[sleep]`` values of compiles and links that a list of the report
-sorts by time should differ by 300 ms or more: under load a 200 ms compile
-was measured at 402 ms, and a 100 ms gap let two sources swap places. The
-projects' own sleeps are 100 ms apart in places (the tests of
-``with_tests``, the custom commands of ``chain`` and ``fanout``), and they
-held in every measured run. If one flakes, widen the gaps or mask the
-value; never lower the number of workers.
-
 Expected paths are templates relative to the project. ``{cmake}``,
 ``{generator}`` and ``{compiler}`` take the id form of the value:
 ``4.4.5``, ``unix-makefiles``, ``gcc14``.

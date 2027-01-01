@@ -1,27 +1,6 @@
 """Build every combination of every test project and compare its outputs with the expected files.
 
-A combination comes from a project's ``case.toml`` (see ``cases.py``). The
-test copies the project into its own temp directory, builds it with the
-named CMake, generator and compiler while the CMake module records it (see
-``recording_options``). Then ``longpole report`` writes ``report.db``, each
-query of the case runs on it through ``longpole query --output-format csv``,
-and the answers, joined as ``-- <name>`` blocks and normalized (see
-``normalize.py``), are compared with the expected text file. A mismatch is a
-diff of CSV rows.
-
-Builds and tests run on one job, and the launcher (``launcher.py``) sleeps
-before the compiles and links the case names, so the order of the steps and
-the critical path are the same on every run.
-
-On a mismatch the test fails with the expected path, a unified diff, and the
-actual text written next to the expected file as
-``<stem>.<id>.actual<suffix>``; a passing run deletes that file.
-``--update-expected`` writes the expected files instead; ``conftest.py``
-refuses it with ``-n``, so two combinations that share a file but disagree
-are caught.
-
-Before comparing, the test checks that ``meta`` names the CMake version of the
-combination, because the queries leave it out.
+See CONTRIBUTING.md, "The e2e matrix".
 """
 
 from __future__ import annotations

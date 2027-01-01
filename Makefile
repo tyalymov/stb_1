@@ -39,14 +39,9 @@ down:
 
 else
 
-# Every test runs isolated in its own temp directory, so pytest takes all
-# cores and hands the next test to whichever worker is free. An e2e build is
-# single-threaded and sleeps most of its time. The launcher sleeps of the
-# compiles and links a report sorts by time differ by at least 300 ms, and
-# the projects' own sleeps by at least 100 ms. One worker per core does not
-# disturb either (measured on 16 cores next to 16 busy loops). A second
-# check or ci in the same checkout would double that load, so it waits for
-# the first on a lock.
+# All cores: see CONTRIBUTING.md, "Why the answers are stable". A second
+# check or ci in the same checkout would double the load, so it waits for the
+# first on a lock.
 PYTEST = uv run pytest -n auto --dist worksteal
 LOCK = flock /tmp/longpole-check.lock
 # uv run fails on a stale uv.lock instead of rewriting it.
@@ -85,8 +80,6 @@ test-cmake-releases:
 	LONGPOLE_CMAKE=cmake-4.3.6 $(PYTEST) -m "cmake and not e2e"
 	LONGPOLE_CMAKE=cmake-4.4.5 $(PYTEST) -m "cmake and not e2e"
 
-# Rewrites the e2e expected files. Serial on purpose: combinations that share
-# an expected file must agree, which parallel workers could not see.
 update-expected:
 	$(LOCK) uv run pytest -m e2e --update-expected
 
