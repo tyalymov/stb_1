@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import shutil
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 from typing import Final
 
@@ -74,54 +75,41 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
     The warnings say what was left out (``docs/store-format.md``, "How an index is split").
     """
     heads = [snippet for snippet in snippets if snippet.role in _HEAD_KIND]
-    by_head: list[list[Snippet]] = [[head] for head in heads]
+    held = [(_holder(s, heads), s) for s in snippets if s.role in _MEMBER_HEADS]
+    orphans = [member for holder, member in held if holder is None]
+    known = {*_HEAD_KIND, *_MEMBER_HEADS, "configure", "generate"}
+    unknown = [snippet for snippet in snippets if snippet.role not in known]
     by_content: dict[str | None, list[Snippet]] = {}
-    orphans: list[Snippet] = []
-    unknown: list[Snippet] = []
     for snippet in snippets:
-        if snippet.role in _HEAD_KIND:
-            continue
-        if snippet.role in _MEMBER_HEADS:
-            holder = _holder(snippet, heads)
-            if holder is None:
-                orphans.append(snippet)
-            else:
-                by_head[holder].append(snippet)
-            continue
         if snippet.role in {"configure", "generate"}:
             by_content.setdefault(snippet.content, []).append(snippet)
-        else:
-            unknown.append(snippet)
+    configures = [_by_start(group) for group in by_content.values()]
+    generated = [(group, _failed_generate(group)) for group in configures]
 
-    # A head comes first in its group, and a group by content shares one content file.
-    groups: list[tuple[OperationKind, list[Snippet]]] = [
-        (_HEAD_KIND[group[0].role], group) for group in by_head
+    # Each head with the members it holds, the head first.
+    with_members = [[head, *(m for holder, m in held if holder is head)] for head in heads]
+    # Each group with the snippet that gives its content file and its start: the head, or the
+    # first snippet of a configure, whose snippets share one content file. A failed configure
+    # leaves before the content check: a failed first configure names no content file, and the
+    # unkeyed warning would blame a tree configured before recording started.
+    groups: list[tuple[OperationKind, Snippet, tuple[Snippet, ...]]] = [
+        *((_HEAD_KIND[group[0].role], group[0], _by_start(group)) for group in with_members),
+        *(("configure", group[0], group) for group, failed in generated if failed is None),
     ]
-    groups.extend(("configure", group) for group in by_content.values())
-    operations: list[NewOperation] = []
-    unkeyed: list[Snippet] = []
-    warnings: list[str] = []
-    for kind, group in groups:
-        ordered = tuple(sorted(group, key=lambda snippet: (snippet.start_ms, snippet.name)))
-        # Before the content check: a failed first configure names no content file, and the
-        # unkeyed warning would blame a tree configured before recording started.
-        failed = _failed_generate(ordered) if kind == "configure" else None
-        if failed is not None:
-            warnings.append(
-                "a configure whose generate failed is not stored: it started at "
-                f"{operation_name(ordered[0].start_ms)} UTC, its generate ended with {failed}"
-            )
-            continue
-        content = group[0].content
-        if content is None:
-            unkeyed += group
-            continue
-        start_ms = ordered[0].start_ms if kind == "configure" else group[0].start_ms
-        operations.append(
-            NewOperation(kind=kind, content=content, start_ms=start_ms, snippets=ordered)
-        )
+    unkeyed = list(chain.from_iterable(g for _, lead, g in groups if lead.content is None))
+    operations = [
+        NewOperation(kind=kind, content=lead.content, start_ms=lead.start_ms, snippets=group)
+        for kind, lead, group in groups
+        if lead.content is not None
+    ]
     operations.sort(key=lambda operation: (operation.start_ms, ALL_KINDS.index(operation.kind)))
 
+    warnings = [
+        "a configure whose generate failed is not stored: it started at "
+        f"{operation_name(group[0].start_ms)} UTC, its generate ended with {failed}"
+        for group, failed in generated
+        if failed is not None
+    ]
     if orphans:
         warnings.append(
             f"not recorded, no build, test run or install holds them: {_count_roles(orphans)}"
@@ -136,25 +124,35 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
     return tuple(operations), tuple(warnings)
 
 
-def _holder(member: Snippet, heads: Sequence[Snippet]) -> int | None:
-    holders: list[int] = []
-    late: list[int] = []
-    for position, head in enumerate(heads):
-        same_configure = member.role == "test" or member.content == head.content
-        if head.role not in _MEMBER_HEADS[member.role] or not same_configure:
-            continue
-        if head.start_ms <= member.start_ms <= head.start_ms + head.duration_ms:
-            holders.append(position)
-        # Ninja can record the start of a plain build a few ms after its first step started
-        # (docs/cmake-behaviors.md, row 18).
-        elif head.role == "build" and 0 <= head.start_ms - member.start_ms <= member.duration_ms:
-            late.append(position)
+def _holder(member: Snippet, heads: Sequence[Snippet]) -> Snippet | None:
+    candidates = [
+        head
+        for head in heads
+        if head.role in _MEMBER_HEADS[member.role]
+        and (member.role == "test" or member.content == head.content)
+    ]
+    holders = [
+        head
+        for head in candidates
+        if head.start_ms <= member.start_ms <= head.start_ms + head.duration_ms
+    ]
     if holders:
         # The ``build`` snippet of a plain ninja or make run ends after the tool returned
         # (docs/cmake-behaviors.md, row 22), so two heads can hold one start; the head that
         # started last ran the step.
-        return max(holders, key=lambda position: heads[position].start_ms)
+        return max(holders, key=lambda head: head.start_ms)
+    # Ninja can record the start of a plain build a few ms after its first step started
+    # (docs/cmake-behaviors.md, row 18).
+    late = [
+        head
+        for head in candidates
+        if head.role == "build" and 0 <= head.start_ms - member.start_ms <= member.duration_ms
+    ]
     return late[0] if len(late) == 1 else None
+
+
+def _by_start(snippets: Iterable[Snippet]) -> tuple[Snippet, ...]:
+    return tuple(sorted(snippets, key=lambda snippet: (snippet.start_ms, snippet.name)))
 
 
 def _failed_generate(configure: Sequence[Snippet]) -> int | None:
