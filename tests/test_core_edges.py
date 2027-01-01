@@ -415,11 +415,16 @@ def test_a_test_run_is_tied_unless_its_configuration_differs_from_the_listed_one
 
 def test_a_test_that_ran_without_a_listing_entry_warns_and_gets_no_edge(tmp_path: Path) -> None:
     """Only the listing says where a test is defined."""
-    run = run_of(command("test:1", "test", session="test", test_name="ghost"))
+    run = run_of(
+        command("build:1", "test", session="build", test_name="ghost"),
+        command("test:1", "test", session="test", test_name="ghost"),
+    )
     with built(tmp_path, run) as conn:
         assert rows(conn, "SELECT count(*) FROM edges") == [(0,)]
-        [warning] = _warnings(conn)
-        assert "test ghost ran but is not in the test listing" in warning
+        assert _warnings(conn) == [
+            "test ghost ran but is not in the test listing",
+            "test:ghost is in sessions build and test",
+        ]
 
 
 def test_a_listed_test_that_did_not_run_makes_no_node_and_no_warning(tmp_path: Path) -> None:

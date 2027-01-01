@@ -43,9 +43,11 @@ class _Command:
     target_name: str | None
     source: str | None
     test_name: str | None
+    config: str | None
     # The tests of the listing with the name of the run; test_id is set only when there is one
     # and it has the configuration of the run.
     listed: int
+    listed_config: str | None
     test_id: int | None
     outputs: tuple[str, ...]
 
@@ -106,7 +108,7 @@ def _commands(conn: Connection) -> list[_Command]:
     # CMake ignores the case of a configuration name.
     rows = conn.execute(
         "SELECT c.id, c.key, c.session_id, s.kind, c.role, c.result, c.target_name,"
-        " p.root || ':' || p.path, c.test_name, COUNT(t.id),"
+        " p.root || ':' || p.path, c.test_name, c.config, COUNT(t.id), MIN(t.config),"
         " CASE WHEN COUNT(t.id) = 1"
         " AND COALESCE(MIN(t.config) = c.config COLLATE NOCASE, TRUE) THEN MIN(t.id) END"
         " FROM commands c JOIN sessions s ON s.id = c.session_id"
@@ -125,7 +127,9 @@ def _commands(conn: Connection) -> list[_Command]:
             target_name=target_name,
             source=source,
             test_name=test_name,
+            config=config,
             listed=listed,
+            listed_config=listed_config,
             test_id=test_id,
             outputs=tuple(outputs.get(command_id, ())),
         )
@@ -139,7 +143,9 @@ def _commands(conn: Connection) -> list[_Command]:
             target_name,
             source,
             test_name,
+            config,
             listed,
+            listed_config,
             test_id,
         ) in rows
     ]
@@ -214,6 +220,13 @@ def _key_and_kind(
             # Nothing in the record of a run says which of them it is.
             warnings[f"{key} is listed several times; runs kept apart, no program or target"] = None
             return f"{key}#{command.key}", "test"
+        if not command.listed:
+            warnings[f"test {command.test_name} ran but is not in the test listing"] = None
+        elif command.test_id is None:
+            warnings[
+                f"test {command.test_name} ran in configuration {command.config}"
+                f" but is listed for {command.listed_config}; no program or target"
+            ] = None
         return key, "test"
     if role in ("install", "cmakeInstall"):
         # One key: a session has at most one install action.

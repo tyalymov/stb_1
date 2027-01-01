@@ -128,7 +128,9 @@ def test_runs_of_a_name_listed_twice_stay_apart_with_no_listed_test(
             "test:check#test:1": ("test", "test", "failed", None),
             "test:check#test:2": ("test", "test", "executed", None),
         }
-        assert "test:check is listed several times" in _warnings(conn)[0]
+        assert _warnings(conn) == [
+            "test:check is listed several times; runs kept apart, no program or target"
+        ]
 
 
 def test_a_test_name_cannot_pass_for_a_run_of_a_shared_name(tmp_path: Path) -> None:
