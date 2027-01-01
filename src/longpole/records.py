@@ -51,8 +51,8 @@ def load(store: Store, build: Operation) -> Run:
         session, read = _session(operation, manifest, roots, warnings)
         sessions.append(session)
         commands.extend(read)
-    built = {c.config for c in commands if c.session == "build"} - {None}
-    tested = {c.config for c in commands if c.session == "test"} - {None}
+    built = {c.config.casefold() for c in commands if c.session == "build" and c.config}
+    tested = {c.config.casefold() for c in commands if c.session == "test" and c.config}
     # A build with nothing to do names no configuration.
     configs = built or tested
     config = configs.pop() if len(configs) == 1 else None
@@ -176,7 +176,8 @@ def _tests(
     for operation in found.listings:
         try:
             # A listing of another configuration names other programs.
-            if config and store.manifest(operation).listing_config not in (None, config):
+            listed = store.manifest(operation).listing_config
+            if config and listed and listed.casefold() != config:
                 continue
             listing = load_object(operation.path / CTEST)
             return fileapi.tests_from_listing(listing, roots, build_dir=tree.build_dir)

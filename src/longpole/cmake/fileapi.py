@@ -99,11 +99,12 @@ def target_graph(
         configurations = Fields(reply.codemodel).objects("configurations")
         if not configurations:
             raise FieldError("codemodel has no configurations")
-        chosen = next(
-            (c for c in configurations if c.optional_string("name") == configuration),
-            configurations[0],
-        )
-        if len(configurations) > 1 and chosen.optional_string("name") != configuration:
+        wanted = (configuration or "").casefold()
+        named = [
+            c for c in configurations if (c.optional_string("name") or "").casefold() == wanted
+        ]
+        chosen = named[0] if named else configurations[0]
+        if len(configurations) > 1 and not named:
             warnings.append(
                 f"{len(configurations)} configurations in the codemodel; "
                 f"read the first, {chosen.optional_string('name')!r}"

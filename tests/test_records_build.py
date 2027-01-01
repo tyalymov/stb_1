@@ -107,6 +107,27 @@ def test_a_test_run_of_another_configuration_is_not_tied_to_the_listing(
 
 
 @pytest.mark.cmake
+def test_the_configuration_that_ctest_names_is_matched_in_any_case(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    require_tool("ninja")
+    project = make_project("workflow", tmp_path, cmake_binary, "Ninja Multi-Config")
+    store = tmp_path / "store"
+    project.configure(*recording_options(store))
+    project.build("--config", "Release")
+    project.build("--config", "Release")  # nothing to do, so only ctest names the configuration
+    project.run_ctest("-C", "release")
+
+    run = _records(store)
+    program = RootedPath(root="build", path="Release/hello")
+    (hello,) = [t for t in run.targets.nodes if t.name == "hello"]
+    assert hello.artifacts == (program,)
+    (test,) = run.tests
+    assert test.program == program
+    assert run.warnings == ()
+
+
+@pytest.mark.cmake
 def test_an_empty_listing_of_another_configuration_does_not_hide_the_tests(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
