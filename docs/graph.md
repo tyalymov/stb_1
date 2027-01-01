@@ -96,8 +96,9 @@ The targets come from the File API reply that the configure kept, into
 the content file that the configure snippet names, since the reply does
 not carry them. With a multi-config generator, the reply describes every
 target once per configuration; longpole reads the configuration that the
-build commands name. When they name none or more than one, it reads the
-first and warns. A target type that longpole does not know, as a newer
+build commands name, or, when they name none, the one that the test commands
+name. When that leaves none or more than one, it reads the first and warns.
+A target type that longpole does not know, as a newer
 CMake may write, is added to `target_types` with a `store` warning.
 
 Interface and imported targets are facts like the others, and each target
@@ -116,7 +117,7 @@ other kinds to explain why.
 The tests come from the newest `ctest.json` of the key taken at or before
 the build: the build's own, else that of the newest earlier build, else the
 configure's. A listing taken with `-C` of another configuration than the
-build's is passed over, also when it holds no test. A plain `ninja` or
+one the commands name is passed over, also when it holds no test. A plain `ninja` or
 `make` build arrives with a later hook and has no listing of its own. The
 configure's listing is the last choice, because it was taken before anything
 was built. A test whose program did not exist yet has no command in it

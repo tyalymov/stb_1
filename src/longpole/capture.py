@@ -308,16 +308,18 @@ def _store_operation(
         listing_config: str | None = None
         if operation is listed:
             configs = {s.config for s in operation.snippets if s.config is not None}
-            listing_config = configs.pop() if len(configs) == 1 else None
-            notes.extend(
-                _list_tests(
-                    cache.ctest_command,
-                    index.build_dir,
-                    staging,
-                    store_dir=store.root,
-                    config=listing_config,
+            listing_config = configs.pop() if len(configs) == 1 else cache.build_type
+            # Without ``-C`` a multi-config tree's listing lacks the programs and may be empty.
+            if listing_config is not None or not cache.multi_config:
+                notes.extend(
+                    _list_tests(
+                        cache.ctest_command,
+                        index.build_dir,
+                        staging,
+                        store_dir=store.root,
+                        config=listing_config,
+                    )
                 )
-            )
         return Manifest(
             hook=index.hook,
             labels=labels,

@@ -23,21 +23,16 @@ class CacheInfo:
     cmake_version: str | None
     # With symlinks resolved.
     source_dir: str | None
+    build_type: str | None
+    multi_config: bool
 
 
 def read_cache(build_dir: Path) -> CacheInfo:
-    """Return ``None`` fields when ``CMakeCache.txt`` is missing."""
+    """A missing ``CMakeCache.txt`` reads as an empty one."""
     cache = build_dir / "CMakeCache.txt"
-    if not cache.is_file():
-        return CacheInfo(
-            generator=None,
-            ctest_command=None,
-            cmake_version=None,
-            source_dir=None,
-        )
-    text = cache.read_text(encoding="utf-8", errors="replace")
-    internal = re.finditer(r"^([A-Za-z0-9_-]+):INTERNAL=(.*)$", text, re.MULTILINE)
-    entries = {match[1]: match[2] for match in internal}
+    text = cache.read_text(encoding="utf-8", errors="replace") if cache.is_file() else ""
+    lines = re.finditer(r"^([A-Za-z0-9_-]+):[A-Z]+=(.*)$", text, re.MULTILINE)
+    entries = {match[1]: match[2] for match in lines}
     ctest = entries.get("CMAKE_CTEST_COMMAND")
     parts = [entries.get(f"CMAKE_CACHE_{part}_VERSION") for part in ("MAJOR", "MINOR", "PATCH")]
     version = ".".join(part for part in parts if part) if all(parts) else None
@@ -47,6 +42,8 @@ def read_cache(build_dir: Path) -> CacheInfo:
         ctest_command=Path(ctest) if ctest else None,
         cmake_version=version,
         source_dir=os.path.realpath(source) if source else None,
+        build_type=entries.get("CMAKE_BUILD_TYPE") or None,
+        multi_config="CMAKE_CONFIGURATION_TYPES" in entries,
     )
 
 

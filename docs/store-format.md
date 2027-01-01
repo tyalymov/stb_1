@@ -174,8 +174,10 @@ graph a build ran on is the one of its key's configure.
 
 The tests of the tree as `ctest --show-only=json-v1` lists them. The configure
 of a `postGenerate` index and the newest build of a `postCMakeBuild` index each
-get one. When the snippets of that operation name one configuration, `ctest`
-lists the tests of it (`-C`). The listing is taken from a copy of the tree's
+get one. `ctest` lists the tests of the configuration (`-C`) that the snippets
+of that operation name. When they name none or more than one, it takes the
+tree's `CMAKE_BUILD_TYPE`. A multi-config tree without either gets no listing.
+The listing is taken from a copy of the tree's
 `CTestTestfile.cmake` files, because `ctest` run inside the callback waits forever on CMake's
 instrumentation lock. Working directories in it name the build tree, not the
 copy. A test whose program was not built yet has no `command` in the configure's

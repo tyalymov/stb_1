@@ -56,7 +56,10 @@ def load(store: Store, build: Operation) -> Run:
         sessions.append(session)
         commands.extend(read)
     built = {c.config for c in commands if c.session == "build"} - {None}
-    config = built.pop() if len(built) == 1 else None
+    tested = {c.config for c in commands if c.session == "test"} - {None}
+    # A build with nothing to do names no configuration.
+    configs = built or tested
+    config = configs.pop() if len(configs) == 1 else None
     targets = TargetGraph()
     if configure is not None and reply is not None:
         targets = _targets(configure, reply, commands, config, roots, warnings)

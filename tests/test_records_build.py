@@ -128,10 +128,34 @@ def test_an_empty_listing_of_another_configuration_does_not_hide_the_tests(
     project.run_ctest("-C", "Debug")
 
     store = Store(store_dir)
+    (configure,) = store.operations(("configure",))
+    assert not (configure.path / "ctest.json").exists()
     _, release, plain = store.operations(("build",))
     assert json.loads((release.path / "ctest.json").read_text("utf-8"))["tests"] == []
     (test,) = records.load(store, plain).tests
     assert test.program == RootedPath(root="build", path="Debug/hello")
+
+
+@pytest.mark.cmake
+def test_the_build_type_lists_the_tests_when_no_snippet_names_it(
+    tmp_path: Path, cmake_binary: Path
+) -> None:
+    """Neither the configure's snippets nor those of a build with nothing to do name one."""
+    project = make_project("workflow", tmp_path, cmake_binary)
+    lists = project.source_dir / "CMakeLists.txt"
+    text = lists.read_text("utf-8")
+    lists.write_text(
+        text.replace("NAME hello_runs", "NAME hello_runs CONFIGURATIONS Release"), encoding="utf-8"
+    )
+    store_dir = tmp_path / "store"
+    project.configure(*recording_options(store_dir), "-DCMAKE_BUILD_TYPE=Release")
+    project.build()
+    project.build()
+
+    configure, _, again = Store(store_dir).operations()
+    for operation in (configure, again):
+        listing = json.loads((operation.path / "ctest.json").read_text("utf-8"))
+        assert [test["name"] for test in listing["tests"]] == ["hello_runs"]
 
 
 def _built(project: CMakeProject, store: Path) -> Run:

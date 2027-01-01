@@ -25,16 +25,17 @@ def test_missing_cache_reads_as_nothing(tmp_path: Path) -> None:
         ctest_command=None,
         cmake_version=None,
         source_dir=None,
+        build_type=None,
+        multi_config=False,
     )
 
 
 def test_cache_entries_are_parsed(tmp_path: Path) -> None:
-    """Only INTERNAL entries are read, and only the ones we care about."""
     (tmp_path / "CMakeCache.txt").write_text(
         "\n".join(
             [
                 "# This is the CMakeCache file.",
-                "CMAKE_BUILD_TYPE:STRING=",
+                "CMAKE_BUILD_TYPE:STRING=Release",
                 "CMAKE_CACHE_MAJOR_VERSION:INTERNAL=4",
                 "CMAKE_CACHE_MINOR_VERSION:INTERNAL=4",
                 "CMAKE_CACHE_PATCH_VERSION:INTERNAL=5",
@@ -51,6 +52,8 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
         ctest_command=Path("/opt/cmake/bin/ctest"),
         cmake_version="4.4.5",
         source_dir="/src/project",
+        build_type="Release",
+        multi_config=False,
     )
 
 

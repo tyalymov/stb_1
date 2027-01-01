@@ -518,19 +518,22 @@ def test_a_build_without_a_listing_takes_the_newest_one_taken_before_it(tmp_path
 
 def test_a_build_does_not_take_the_listing_of_another_configuration(tmp_path: Path) -> None:
     first = _pass(tmp_path, kinds=("configure", "build"))
-    second = _pass(tmp_path, kinds=("build",), start_ms=START_MS + 60_000)
+    second = _pass(tmp_path, kinds=("build", "test"), start_ms=START_MS + 60_000)
     store = Store(tmp_path / "store")
     program = f"{(tmp_path / 'build').resolve()}/c"
     _write_listing(store.root / first["configure"], None)
     _write_listing(store.root / first["build"], [program], "Release")
 
     def argv(*configs: str) -> tuple[str, ...] | None:
-        for build, config in zip((first["build"], second["build"]), configs, strict=True):
-            for path in (store.root / build).glob("*-*.json"):
+        operations = (first["build"], second["build"], second["test"])
+        for operation, config in zip(operations, configs, strict=True):
+            for path in (store.root / operation).glob("*-*.json"):
                 snippet = json.loads(path.read_text("utf-8")) | {"config": config}
                 path.write_text(json.dumps(snippet), encoding="utf-8")
         (test,) = _records(store, second["build"].rsplit("/", 1)[1]).tests
         return test.argv
 
-    assert argv("Release", "Release") == (program,)
-    assert argv("Release", "Debug") is None
+    assert argv("Release", "Release", "Debug") == (program,)
+    assert argv("Release", "Debug", "Release") is None
+    assert argv("Release", "", "Release") == (program,)
+    assert argv("Release", "", "Debug") is None

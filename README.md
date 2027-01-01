@@ -312,8 +312,9 @@ report. The layout is described in
   none, so CMake records nothing there, and the CMake module warns and stays
   off.
 - With a multi-config generator, longpole reads the targets of the
-  configuration that was built. When the build commands name none or more
-  than one, it reads the first configuration and warns about it.
+  configuration that was built, or tested when the build had nothing to do.
+  When the commands name none or more than one, it reads the first
+  configuration and warns about it.
 - Waits are modeled on Ninja. These are not modeled: the `DEPENDS` of a
   custom command, the link of a tool that a compile waits for under Ninja,
   and the `DEPENDS` and `FIXTURES` of a test. A link reads only the objects
