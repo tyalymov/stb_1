@@ -54,7 +54,7 @@ class _Command:
 
 @dataclass(frozen=True, kw_only=True)
 class _Group:
-    """The commands of one action in start order, with the key and kind their facts give."""
+    """The commands of one action, in start order."""
 
     key: str
     kind: str
@@ -68,18 +68,7 @@ def add_actions(conn: Connection) -> None:
     """
     warnings: dict[str, None] = {}  # each text once, in the order given
     ids = _ids_of_targets(conn, warnings)
-    taken: dict[str, str] = {}
-    actions: list[tuple[str, _Group]] = []
-    for group in _groups(_commands(conn), ids, warnings):
-        key, session = group.key, group.commands[0].session_kind
-        if key in taken:
-            # The same key in a later session is not the same action; rare, so only say so.
-            warnings[f"{key} is in sessions {taken[key]} and {session}"] = None
-            key = f"{key}@{session}"
-        else:
-            taken[key] = session
-        actions.append((key, group))
-    _write(conn, actions)
+    _write(conn, _groups(_commands(conn), ids, warnings))
     conn.executemany(
         "INSERT INTO warnings (source, text) VALUES ('graph', ?)", [(w,) for w in warnings]
     )
@@ -181,10 +170,18 @@ def _groups(
         if found is not None:
             key, kind = found
             groups.setdefault((command.session_id, key, kind), []).append(command)
-    return [
-        _Group(key=key, kind=kind, commands=tuple(group))
-        for (_, key, kind), group in groups.items()
-    ]
+    taken: dict[str, str] = {}
+    keyed: list[_Group] = []
+    for (_, key, kind), group in groups.items():
+        session = group[0].session_kind
+        if key in taken:
+            # The same key in a later session is not the same action; rare, so only say so.
+            warnings[f"{key} is in sessions {taken[key]} and {session}"] = None
+            key = f"{key}@{session}"
+        else:
+            taken[key] = session
+        keyed.append(_Group(key=key, kind=kind, commands=tuple(group)))
+    return keyed
 
 
 def _key_and_kind(
@@ -234,23 +231,23 @@ def _key_and_kind(
     return None
 
 
-def _write(conn: Connection, actions: list[tuple[str, _Group]]) -> None:
+def _write(conn: Connection, groups: list[_Group]) -> None:
     """Write the nodes and actions, and set ``action_id`` on each of their commands."""
     conn.executemany(
-        "INSERT INTO nodes (type, key) VALUES ('action', ?)", [(key,) for key, _ in actions]
+        "INSERT INTO nodes (type, key) VALUES ('action', ?)", [(g.key,) for g in groups]
     )
     conn.executemany(
         "INSERT INTO actions (node_id, kind, session_id, outcome, test_id)"
         " SELECT id, ?, ?, ?, ? FROM nodes WHERE key = ?",
-        [_action_row(key, group) for key, group in actions],
+        [_action_row(g) for g in groups],
     )
     conn.executemany(
         "UPDATE commands SET action_id = (SELECT id FROM nodes WHERE key = ?) WHERE id = ?",
-        [(key, command.id) for key, group in actions for command in group.commands],
+        [(g.key, command.id) for g in groups for command in g.commands],
     )
 
 
-def _action_row(key: str, group: _Group) -> tuple[str | int | None, ...]:
+def _action_row(group: _Group) -> tuple[str | int | None, ...]:
     """The parameters of the ``actions`` row of a group, in the order of ``_write``'s insert."""
     first, last = group.commands[0], group.commands[-1]
     return (
@@ -258,5 +255,5 @@ def _action_row(key: str, group: _Group) -> tuple[str | int | None, ...]:
         first.session_id,
         "failed" if last.result not in (0, None) else "executed",
         first.test_id,
-        key,
+        group.key,
     )
