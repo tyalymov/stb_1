@@ -250,16 +250,6 @@ JOIN paths p ON p.id = t.program_path_id
 CROSS JOIN fact_positions fp
 """
 
-# A name that several targets share is warned about once, when the actions are written.
-_CUSTOM_WARNINGS: Final = """
-SELECT cn.action_id AS first_action_id,
-    cn.key || ' names target ' || cn.target_name || ', which the run lacks' AS text
-FROM customs_naming_a_target cn
-WHERE NOT EXISTS (
-    SELECT 1 FROM target_facts tf WHERE tf.imported = 0 AND tf.name = cn.target_name
-)
-"""
-
 _SHARED_OUTPUTS: Final = """
 SELECT p.root || ':' || p.path, n.key FROM action_outputs w
 JOIN nodes n ON n.id = w.action_id JOIN paths p ON p.id = w.path_id
@@ -274,7 +264,14 @@ def add_edges(conn: Connection) -> None:
     _add_edges(conn, _NAMED_CUSTOM_TARGETS)
     _add_edges(conn, _GENERATED_CUSTOM_TARGETS)
     _add_edges(conn, _RULE_CUSTOM_TARGETS)
-    _add_warnings(conn, _CUSTOM_WARNINGS)
+    # A name that several targets share is warned about once, when the actions are written.
+    conn.execute(
+        f"INSERT INTO warnings (source, text) {_SHARED_CTES}"
+        "SELECT 'graph', cn.key || ' names target ' || cn.target_name || ', which the run lacks'"
+        " FROM customs_naming_a_target cn WHERE NOT EXISTS"
+        " (SELECT 1 FROM target_facts tf WHERE tf.imported = 0 AND tf.name = cn.target_name)"
+        " ORDER BY cn.action_id"
+    )
     _add_files(conn)
     _add_edges(conn, _WRITES)
     _add_shared_output_warnings(conn)
@@ -329,14 +326,6 @@ def _add_files(conn: Connection) -> None:
         f"INSERT INTO files (node_id, path_id, generated) SELECT n.id, p.id, {GENERATED}"
         " FROM paths p JOIN nodes n ON n.key = 'file:' || p.root || ':' || p.path"
         " WHERE n.type = 'file'"
-    )
-
-
-def _add_warnings(conn: Connection, rule: str) -> None:
-    """Write the warnings of a rule whose rows are a ``first_action_id`` and a ``text``."""
-    conn.execute(
-        "INSERT INTO warnings (source, text) SELECT 'graph', r.text"
-        f" FROM ({_SHARED_CTES}{rule}) r ORDER BY r.first_action_id"
     )
 
 
