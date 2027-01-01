@@ -1,8 +1,7 @@
 """Hand-made runs for tests of the facts, the core and the plugins.
 
 :func:`run_of` makes a run of hand-made commands, targets and tests;
-:func:`sample_run` is a small chain build with sessions, for tests that need a
-whole pass.
+:func:`sample_run` is a small chain build, for tests that need a whole pass.
 """
 
 from __future__ import annotations
@@ -10,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import get_args
 
 from longpole.model import BuildHeader, OperationKind, SystemInfo, Tree
 from longpole.paths import PathRoots, RootedPath
@@ -155,11 +155,28 @@ def run_of(
     edges: Sequence[TargetEdge] = (),
     tests: Sequence[TestDefinition] = (),
 ) -> Run:
-    """A run of the commands, targets and tests, with :data:`HEADER` and its roots."""
+    """A run with :data:`HEADER`, and a session over the commands of each kind they name."""
+    sessions: list[Session] = []
+    for kind in get_args(OperationKind):
+        spanned = [c for c in commands if c.session == kind]
+        if spanned:
+            start = min(c.start_ms for c in spanned)
+            end = max(c.start_ms + c.duration_ms for c in spanned)
+            sessions.append(
+                Session(
+                    kind=kind,
+                    operation=f"{HEADER.key}/{kind}",
+                    start_ms=start,
+                    duration_ms=end - start,
+                    host=None,
+                    warnings=(),
+                    labels=(),
+                )
+            )
     return Run(
         header=HEADER,
         roots=PathRoots(source=("/s",), build=("/b",)),
-        sessions=(),
+        sessions=tuple(sessions),
         targets=TargetGraph(nodes=tuple(targets), edges=tuple(edges)),
         commands=commands,
         tests=tuple(tests),

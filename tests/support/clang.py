@@ -16,7 +16,7 @@ from longpole.pipeline import write_report
 from longpole.plugins.api import Plugin
 from longpole.plugins.clang import PLUGIN
 from longpole.run import Command, Run
-from tests.support.database import edge_facts, with_sessions
+from tests.support.database import edge_facts
 from tests.support.runs import command, run_of
 
 LIGHT = "/s/include/light.hpp"
@@ -115,7 +115,7 @@ class Reported:
 def with_clang(directory: Path, run: Run, *others: Plugin) -> Reported:
     """Write ``directory/report.db`` of the run with ``clang`` and the other plugins."""
     path = directory / "report.db"
-    write_report(with_sessions(run), [PLUGIN, *others], path)
+    write_report(run, [PLUGIN, *others], path)
     return Reported(path=path)
 
 

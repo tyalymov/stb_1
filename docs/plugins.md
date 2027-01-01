@@ -280,9 +280,8 @@ with `tests/support/captures.py`: `sample_pass` records a configure, a build
 and a test run through the real capture code. A hand-made run is in
 `tests/support/runs.py` (`run_of`, `command`, `target`), and
 `longpole.pipeline.write_report(run, plugins, path)` writes its report with
-the plugins; give it `tests.support.database.with_sessions(run)`. Use the
-`cmake` mark for tests that run a real build. The patterns to
-copy are in `tests/test_report.py` and `tests/test_clang_plugin.py`.
+the plugins. Use the `cmake` mark for tests that run a real build. The patterns
+to copy are in `tests/test_report.py` and `tests/test_clang_plugin.py`.
 
 For a package outside this repository, install it into the same environment as
 longpole and call `main([...])` the same way. The `dist-info` trick works there

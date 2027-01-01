@@ -21,7 +21,6 @@ from longpole.plugins import registry
 from longpole.plugins.api import EnrichContext, Reason
 from longpole.store import Store
 from tests.support.captures import sample_pass
-from tests.support.database import with_sessions
 from tests.support.plugins import Probe, install_plugin
 from tests.support.runs import command, run_of, target
 from tests.support.text import normalize
@@ -111,7 +110,7 @@ def test_the_guides_example_writes_ext_and_a_note(
         targets=[target("a::@1", "a")],
     )
     path = tmp_path / "report.db"
-    write_report(with_sessions(run), plugins, path)
+    write_report(run, plugins, path)
     assert _one(
         path,
         "SELECT group_concat(n.key || ' ' || COALESCE(json_extract(x.data, '$.note'), '-')"
@@ -152,7 +151,7 @@ def test_a_wait_from_a_plugin_is_refused_with_the_guides_message(tmp_path: Path)
         command("build:2", "compile", target="a", source="a.c", outputs=("a.o",)),
         targets=[target("a::@1", "a")],
     )
-    write_report(with_sessions(run), [Probe("acme.slow", body)], tmp_path / "report.db")
+    write_report(run, [Probe("acme.slow", body)], tmp_path / "report.db")
     assert [normalize(m) for m in refused] == [
         _quoted(
             "plugin acme.slow: add_edge('waited_for', 1, 2) was refused: CHECK constraint failed: "

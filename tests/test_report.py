@@ -19,7 +19,7 @@ from longpole.store import Store
 from tests.conftest import make_project
 from tests.support.captures import START_MS, sample_pass
 from tests.support.cmake import CMakeProject, recording_options
-from tests.support.database import rows, with_sessions
+from tests.support.database import rows
 from tests.support.plugins import Probe, install_plugin
 from tests.support.runs import command, run_of
 from tests.support.text import normalize
@@ -362,7 +362,7 @@ def test_a_file_node_of_a_failed_plugin_is_made_again_by_the_next_one(tmp_path: 
 
     run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
     path = tmp_path / "report.db"
-    write_report(with_sessions(run), [Probe("acme.a", fails), Probe("acme.b", keeps)], path)
+    write_report(run, [Probe("acme.a", fails), Probe("acme.b", keeps)], path)
     with _opened(path) as conn:
         found = rows(
             conn,
@@ -379,7 +379,7 @@ def test_a_warning_that_cannot_be_stored_fails_only_its_plugin(tmp_path: Path) -
 
     run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
     path = tmp_path / "report.db"
-    failures = write_report(with_sessions(run), [Probe("acme.a", surrogate)], path)
+    failures = write_report(run, [Probe("acme.a", surrogate)], path)
     assert failures["acme.a"].startswith("UnicodeEncodeError: ")
     assert _one(path, "SELECT status FROM plugins") == ("failed",)
     assert _one(
@@ -396,7 +396,7 @@ def test_a_surrogate_in_an_exception_is_escaped_and_later_plugins_run(tmp_path: 
     run = run_of(command("build:1", "compile", target="a", source="a.c", outputs=("a.o",)))
     path = tmp_path / "report.db"
     plugins = [Probe("acme.a", surrogate), Probe("acme.b")]
-    failures = write_report(with_sessions(run), plugins, path)
+    failures = write_report(run, plugins, path)
     message = r"RuntimeError: no such file: \udcff.h"
     assert failures == {"acme.a": message}
     with _opened(path) as conn:
