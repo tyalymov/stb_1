@@ -275,8 +275,7 @@ $ longpole store build/.longpole
   build      2026-12-26_09-35-19.740     10 snippets
 ```
 
-Labels follow the snippet count. `--output-format json` gives the same
-listing to a program, which can filter it by label.
+Labels follow the snippet count.
 
 Only `longpole store prune` deletes from the store. It deletes what is older
 than `--older-than`, 30 days by default, and prints each path it deleted.

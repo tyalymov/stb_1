@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -64,26 +63,6 @@ def test_listing_says_one_snippet_and_keeps_the_labels_in_line(
     assert install.split()[2:] == ["1", "snippet", "ci:42"]
     # The labels column lines up across rows, so the raw lines are compared by position.
     assert build.index("ci:42") == install.index("ci:42")
-
-
-def test_listing_as_json_names_every_operation(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    store, first, second = _store(tmp_path)
-    assert main(["store", str(store.root), "--output-format", "json"]) == 0
-    listed = json.loads(capsys.readouterr().out)
-    assert [entry["key"] for entry in listed] == [_key(first["build"]), _key(second["build"])]
-    assert listed[0]["tree"]["generator"] == "Ninja"
-    build = listed[0]["operations"][1]
-    assert build == {
-        "id": first["build"],
-        "kind": "build",
-        "name": first["build"].split("/")[-1],
-        "hook": "postCMakeBuild",
-        "labels": ["ci:42"],
-        "snippets": 7,
-    }
-    assert [op["id"] for op in listed[1]["operations"]] == [second["configure"], second["build"]]
 
 
 def test_an_empty_store_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

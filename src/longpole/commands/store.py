@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import json
 import logging
-from dataclasses import asdict
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 from cyclopts import App, Parameter
 
@@ -28,13 +26,12 @@ app = App(
 
 
 @app.default
-def list_store(store: Path, /, *, output_format: Literal["text", "json"] = "text") -> int:
+def list_store(store: Path, /) -> int:
     """List the configure keys in the store, oldest first, with their operations.
 
     Args:
         store: Store to list. Write a store named prune as ./prune: the bare word is the
             action.
-        output_format: text, or json for a program.
     """
     opened = Store(store)
     keys = opened.keys()
@@ -44,9 +41,7 @@ def list_store(store: Path, /, *, output_format: Literal["text", "json"] = "text
     for op in opened.operations():
         by_key.setdefault(op.key, []).append((op, opened.manifest(op)))
     entries = [(key, opened.tree(key), by_key.get(key, [])) for key in keys]
-    if output_format == "json":
-        output.stdout(json.dumps([_key_document(*entry) for entry in entries], indent=2))
-    elif entries:
+    if entries:
         output.stdout("\n".join(_key_lines(*entry) for entry in entries))
     return 0
 
@@ -107,23 +102,3 @@ def _key_lines(key: str, tree: Tree | None, operations: list[tuple[Operation, Ma
             fields.append(", ".join(manifest.labels))
         lines.append(("  " + "  ".join(fields)).rstrip())
     return "\n".join(lines)
-
-
-def _key_document(
-    key: str, tree: Tree | None, operations: list[tuple[Operation, Manifest]]
-) -> dict[str, object]:
-    return {
-        "key": key,
-        "tree": asdict(tree) if tree is not None else None,
-        "operations": [
-            {
-                "id": op.id,
-                "kind": op.kind,
-                "name": op.name,
-                "hook": manifest.hook,
-                "labels": manifest.labels,
-                "snippets": len(op.snippet_paths()),
-            }
-            for op, manifest in operations
-        ],
-    }
