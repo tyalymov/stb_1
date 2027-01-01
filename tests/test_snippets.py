@@ -11,7 +11,7 @@ from longpole.cmake.snippets import (
     command_from_snippet,
     read_show_only,
 )
-from longpole.errors import SnippetFormatError
+from longpole.errors import LongpoleError
 from longpole.jsonfields import Json
 from longpole.model import HostLoad, ProcessMetrics
 from longpole.paths import PathRoots, RootedPath
@@ -54,11 +54,11 @@ def test_show_only_is_read_from_the_snippet(tmp_path: Path) -> None:
 
 
 def test_a_missing_or_mistyped_snippet_is_an_error_when_asking_show_only(tmp_path: Path) -> None:
-    with pytest.raises(SnippetFormatError, match=r"gone\.json"):
+    with pytest.raises(LongpoleError, match=r"gone\.json"):
         read_show_only(tmp_path / "gone.json")
     bad = tmp_path / "ctest-1.json"
     bad.write_text(json.dumps(_compile_snippet(showOnly="yes")), encoding="utf-8")
-    with pytest.raises(SnippetFormatError, match="field 'showOnly' must be a boolean"):
+    with pytest.raises(LongpoleError, match="field 'showOnly' must be a boolean"):
         read_show_only(bad)
 
 
@@ -147,7 +147,7 @@ def test_metrics_and_host_load_are_mapped() -> None:
 def test_a_snippet_that_does_not_fit_is_a_format_error(overrides: Json) -> None:
     snippet = _compile_snippet()
     snippet.update(overrides)
-    with pytest.raises(SnippetFormatError, match="build:3"):
+    with pytest.raises(LongpoleError, match="build:3"):
         _command(snippet)
 
 

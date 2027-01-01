@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from longpole.errors import SnippetFormatError, StoreFormatError
+from longpole.errors import LongpoleError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import HostLoad, OperationKind, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
@@ -36,7 +36,7 @@ def read_show_only(path: Path) -> bool:
     try:
         return Fields(load_object(path)).optional_bool("showOnly") is True
     except (FieldError, OSError) as exc:
-        raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
+        raise LongpoleError(f"snippet file {path}: {exc}") from exc
 
 
 def command_from_snippet(
@@ -85,7 +85,7 @@ def command_from_snippet(
             },
         )
     except (FieldError, ValueError) as exc:
-        raise SnippetFormatError(f"snippet {id}: {exc}") from exc
+        raise LongpoleError(f"snippet {id}: {exc}") from exc
 
 
 def system_info_from_static(static: Json) -> SystemInfo:

@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from longpole.cmake import ctest, fileapi, snippets
-from longpole.errors import FileApiError, SnippetFormatError, StoreFormatError
+from longpole.errors import FileApiError, LongpoleError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
 from longpole.model import BuildHeader, Manifest, Tree
 from longpole.paths import PathRoots
@@ -104,9 +104,9 @@ def _session(
             document = load_object(path)
             documents.append((Fields(document).integer("timeStart"), path, document))
         except (FieldError, OSError) as exc:
-            raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
+            raise LongpoleError(f"snippet file {path}: {exc}") from exc
     if not documents:
-        raise SnippetFormatError(f"{operation.id} has no snippets")
+        raise LongpoleError(f"{operation.id} has no snippets")
     documents.sort(key=lambda found: found[:2])
     commands: list[Command] = []
     for position, (_, path, document) in enumerate(documents):
@@ -114,8 +114,8 @@ def _session(
             command = snippets.command_from_snippet(
                 document, id=f"{operation.kind}:{position}", session=operation.kind, roots=roots
             )
-        except SnippetFormatError as exc:
-            raise SnippetFormatError(f"snippet file {path}: {exc}") from exc
+        except LongpoleError as exc:
+            raise LongpoleError(f"snippet file {path}: {exc}") from exc
         name = command.extra.get("traceFile")
         if isinstance(name, str):
             trace = operation.path / name

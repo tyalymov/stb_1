@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from longpole import records
-from longpole.errors import SnippetFormatError
+from longpole.errors import LongpoleError
 from longpole.jsonfields import Json
 from longpole.paths import RootedPath
 from longpole.run import Run
@@ -150,7 +150,7 @@ def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Pat
     (test,) = Store(tmp_path / "store").operations(("test",))
     for snippet in test.snippet_paths():
         snippet.unlink()
-    with pytest.raises(SnippetFormatError, match=f"{re.escape(ids['test'])} has no snippets"):
+    with pytest.raises(LongpoleError, match=f"{re.escape(ids['test'])} has no snippets"):
         _records(Store(tmp_path / "store"))
 
 
@@ -228,7 +228,7 @@ def test_a_corrupt_or_refused_snippet_stops_the_read_and_names_the_file(
         victim.write_text("{broken", encoding="utf-8")
     else:
         _refuse_reading(monkeypatch, victim)
-    with pytest.raises(SnippetFormatError, match=re.escape(str(victim))):
+    with pytest.raises(LongpoleError, match=re.escape(str(victim))):
         _records(Store(tmp_path / "store"))
 
 
@@ -241,7 +241,7 @@ def test_a_snippet_without_a_field_stops_the_read_and_names_the_file(
     document = json.loads(victim.read_text(encoding="utf-8"))
     del document[field]
     victim.write_text(json.dumps(document), encoding="utf-8")
-    with pytest.raises(SnippetFormatError, match=re.escape(str(victim))):
+    with pytest.raises(LongpoleError, match=re.escape(str(victim))):
         _records(Store(tmp_path / "store"))
 
 

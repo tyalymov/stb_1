@@ -13,10 +13,6 @@ class LongpoleError(Exception):
     """Base of every expected failure."""
 
 
-class SnippetFormatError(LongpoleError):
-    """An instrumentation snippet file cannot be read as v1 data."""
-
-
 class CMakeToolError(LongpoleError):
     """Listing the tests of a build tree failed."""
 
