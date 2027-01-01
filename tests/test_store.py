@@ -109,13 +109,13 @@ def test_an_operation_folder_follows_the_umask(tmp_path: Path) -> None:
         assert stat.S_IMODE(operation.path.stat().st_mode) == 0o755
 
 
-def test_a_taken_name_gets_a_suffix(tmp_path: Path) -> None:
+def test_a_taken_name_is_refused_and_the_first_stays(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
-    builds = [_write(store, KEY_A, "build", START) for _ in range(10)]
-    name = operation_name(START)
-    assert [build.name for build in builds] == [name, *(f"{name}-{n}" for n in range(2, 11))]
-    assert builds[1].started == builds[0].started
-    assert store.operations() == builds
+    build = _write(store, KEY_A, "build", START)
+    with pytest.raises(OSError, match=re.escape(operation_name(START))):
+        _write(store, KEY_A, "build", START)
+    assert store.operations() == [build]
+    assert list((store.root / KEY_A).iterdir()) == [store.root / KEY_A / "build"]
 
 
 def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
@@ -175,12 +175,11 @@ def test_references_find_builds(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
     _write(store, KEY_A, "configure", START)
     first = _write(store, KEY_A, "build", START + 1000, labels=("ci:7",))
-    second = _write(store, KEY_A, "build", START + 1000)
+    second = _write(store, KEY_A, "build", START + 2000)
     _write(store, KEY_A, "test", START + 5000)
     assert store.find_build("latest") == second
     assert store.find_build("latest~1") == first
-    assert store.find_build(operation_name(START + 1000)) == first, "a whole name is no prefix"
-    assert store.find_build(f"{operation_name(START + 1000)}-2") == second
+    assert store.find_build(operation_name(START + 1000)) == first
     assert store.find_build("label:ci:7") == first
 
 
@@ -188,7 +187,7 @@ def test_a_build_id_is_a_reference(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
     configure = _write(store, KEY_A, "configure", START)
     first = _write(store, KEY_A, "build", START + 1000)
-    second = _write(store, KEY_A, "build", START + 1000)
+    second = _write(store, KEY_A, "build", START + 2000)
     for build in (first, second):
         assert store.find_build(build.id) == build
     message = f"no build matches {configure.id!r}"
@@ -322,24 +321,18 @@ def test_a_pass_takes_the_tests_and_install_between_its_build_and_the_next(
 
 
 def test_a_pass_window_opens_at_its_build_and_closes_at_the_next(tmp_path: Path) -> None:
-    """A test that starts with its build is in; one that starts with the next build is not.
-
-    This holds when the next build starts in the same millisecond.
-    """
+    """A test that starts with its build is in; one that starts with the next build is not."""
     store = Store(tmp_path / "store")
     build = _write(store, KEY_A, "build", START + 1000)
     test = _write(store, KEY_A, "test", START + 1000)
     install = _write(store, KEY_A, "install", START + 1000)
     later = _write(store, KEY_A, "build", START + 9000)
-    twin = _write(store, KEY_A, "build", START + 9000)
     later_test = _write(store, KEY_A, "test", START + 9000)
     later_install = _write(store, KEY_A, "install", START + 9000)
-    assert store.operations() == [build, test, install, later, twin, later_test, later_install]
+    assert store.operations() == [build, test, install, later, later_test, later_install]
     found = store.pass_for(build)
     assert (found.test, found.install) == (test, install)
-    shadowed = store.pass_for(later)
-    assert (shadowed.test, shadowed.install) == (None, None)
-    after = store.pass_for(twin)
+    after = store.pass_for(later)
     assert (after.test, after.install) == (later_test, later_install)
 
 
@@ -475,7 +468,6 @@ def test_names_read_back_as_utc_moments() -> None:
     start_ms = 1797796005103
     started = datetime(2026, 12, 20, 19, 46, 45, 103000, tzinfo=UTC)
     assert operation_time(operation_name(start_ms)) == started
-    assert operation_time("2026-12-20_19-46-45.103-2") == started
     assert key_time("2026-12-20_19-46-45.0103_943988") == started
 
 
@@ -503,7 +495,6 @@ def test_key_time_refuses_what_is_not_a_key(name: str) -> None:
         "latest",
         "2026-12-20_19-46-44.0911_943988",
         "2026-12-20_19-46-44.91",
-        "2026-12-20_19-46-44.911-",
     ],
 )
 def test_operation_time_refuses_what_is_not_an_operation_name(name: str) -> None:

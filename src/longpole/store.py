@@ -31,7 +31,7 @@ ALL_KINDS: Final[tuple[OperationKind, ...]] = get_args(OperationKind)
 _LATEST_PATTERN = re.compile(r"^latest(?:~(\d+))?$")
 _CONTENT_NAME = re.compile(r"^content/cmake-(\d{4}-\d{2}-\d{2})T(\d{2}-\d{2}-\d{2})-(\d{4})\.json$")
 _KEY_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.(\d{4})_[0-9a-f]{6}$")
-_OPERATION_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.(\d{3})(?:-\d+)?$")
+_OPERATION_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.(\d{3})$")
 _SECONDS = "%Y-%m-%d_%H-%M-%S"
 
 
@@ -123,10 +123,8 @@ class Pruned:
     failed: tuple[str, ...]
 
 
-def _by_start(operation: Operation) -> tuple[datetime, str, int, int, str]:
-    name = operation.name or ""
-    # Names of one start, key and kind differ only in that number: the longer one has the larger.
-    return (operation.started, operation.key, ALL_KINDS.index(operation.kind), len(name), name)
+def _by_start(operation: Operation) -> tuple[datetime, str, int]:
+    return (operation.started, operation.key, ALL_KINDS.index(operation.kind))
 
 
 def _listed(operations: Sequence[Operation]) -> list[Operation]:
@@ -139,7 +137,7 @@ def _listed(operations: Sequence[Operation]) -> list[Operation]:
     for op in operations:
         first[op.key] = min(first.get(op.key, op.started), op.started)
 
-    def order(op: Operation) -> tuple[datetime, bool, tuple[datetime, str, int, int, str]]:
+    def order(op: Operation) -> tuple[datetime, bool, tuple[datetime, str, int]]:
         configure = op.kind == "configure"
         return (first[op.key] if configure else op.started, not configure, _by_start(op))
 
@@ -196,10 +194,6 @@ class Store:
             else:
                 folder.mkdir(exist_ok=True)
                 final = folder / name
-                repeat = 1
-                while final.exists():
-                    repeat += 1
-                    final = folder / f"{name}-{repeat}"
             staging.rename(final)
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
@@ -331,11 +325,7 @@ class Store:
                 if wanted in self.manifest(op).labels:
                     return op
             raise LongpoleError(f"no build labelled {wanted!r}")
-        # A whole name wins over the longer names it is a prefix of, as ``x`` over ``x-2``; two
-        # trees that share a store can still have builds of one name.
-        matches = [op for op in found if ref in (op.id, op.path.name)] or [
-            op for op in found if op.path.name.startswith(ref)
-        ]
+        matches = [op for op in found if ref == op.id or op.path.name.startswith(ref)]
         if len(matches) == 1:
             return matches[0]
         if not matches:

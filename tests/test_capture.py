@@ -452,19 +452,6 @@ def test_two_builds_in_one_index_go_to_two_folders_and_the_newest_gets_the_listi
     assert "names no ctest" in normalize(warning)
 
 
-def test_of_two_builds_in_one_index_with_one_start_the_second_gets_the_listing(
-    tmp_path: Path,
-) -> None:
-    build_dir = fake_tree(tmp_path / "build")
-    store = Store(tmp_path / "store")
-    build = sample_steps("build", build_dir)
-    record_index(store, build_dir, IndexSpec(hook="postCMakeBuild", steps=(*build, *build)))
-    older, newer = store.operations()
-    assert newer.name == f"{older.name}-2"
-    assert "names no ctest" not in normalize(" ".join(store.manifest(older).warnings))
-    assert "names no ctest" in normalize(" ".join(store.manifest(newer).warnings))
-
-
 def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path: Path) -> None:
     """The reply on disk is the one the last generate wrote."""
     build_dir = fake_tree(tmp_path / "build")
@@ -487,21 +474,6 @@ def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path
     assert older_configure.key != newer_configure.key
     assert not (older_configure.path / "fileapi").exists()
     assert _target_names(newer_configure) == ["a", "b", "c"]
-
-
-def test_a_second_build_that_starts_in_the_same_millisecond_gets_a_suffix(tmp_path: Path) -> None:
-    build_dir = fake_tree(tmp_path / "build")
-    store = Store(tmp_path / "store")
-    for _ in range(2):
-        record_index(
-            store,
-            build_dir,
-            IndexSpec(hook="postCMakeBuild", steps=sample_steps("build", build_dir)),
-        )
-    assert [op.name for op in store.operations()] == [
-        operation_name(START_MS),
-        f"{operation_name(START_MS)}-2",
-    ]
 
 
 def test_a_configure_that_is_stored_already_is_kept_and_the_second_warns(tmp_path: Path) -> None:

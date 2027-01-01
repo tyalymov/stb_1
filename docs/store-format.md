@@ -44,15 +44,13 @@ machine that built.
   `2026-12-20_19-46-44.0911_3fa2c1`. The hash keeps two trees that share a store
   apart.
 - **Operation time**: the `timeStart` of the operation's head snippet, as
-  `YYYY-MM-DD_HH-MM-SS.mmm`. When a folder of that name exists, the next one gets
-  `-2`, `-3` and so on.
+  `YYYY-MM-DD_HH-MM-SS.mmm`.
 
 The four digits after the dot in a key are milliseconds padded to four, not a
 fraction. So `.0911` in a key and `.911` in an operation time are the same
 moment. Readers order keys and operations by the times they hold, never by
 their names as strings. Operations of one key and one time are ordered by kind
-(configure, build, test, install), then by the number of the suffix, and the
-name without a suffix comes first.
+(configure, build, test, install).
 
 ## How an index is split
 
