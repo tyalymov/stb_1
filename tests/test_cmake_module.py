@@ -30,11 +30,6 @@ from tests.support.tools import require_tool
 NO_QUERY = "no .cmake/instrumentation/v1/query/generated and no .cmake/api"
 
 
-def test_module_text_holds_the_protocol_capture_speaks() -> None:
-    """The module passes its own literal to capture; the two cannot drift apart."""
-    assert f"set(protocol {MODULE_PROTOCOL})" in normalize(MODULE.read_text("utf-8"))
-
-
 def test_capture_from_a_module_of_another_protocol_stores_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

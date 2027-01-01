@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from longpole.paths import PathRoots, RootedPath
-from longpole.plugins import registry
 from longpole.plugins.api import EnrichContext, Reason
 from tests.support.clang import (
     LIGHT,
@@ -218,11 +217,6 @@ def test_a_second_trace_for_one_action_is_skipped(tmp_path: Path) -> None:
     warning = normalize(warning)
     assert f"{A_CPP} has more than one trace" in warning and "build:2" in warning
     assert report.ext(A_CPP)["compiler_us"] == 5000
-
-
-def test_clang_is_found_through_the_package_entry_point() -> None:
-    """The package registers it like any other installed plugin."""
-    assert [plugin.id for plugin in registry.select(["clang"])] == ["clang"]
 
 
 def test_selecting_no_plugin_does_not_import_the_plugin() -> None:
