@@ -16,10 +16,6 @@
 # are only scanned. Their scan times are real, about 37 and 8 ms, and order
 # them last in slowest_sources, std.cc first. The two differ by about
 # 25 ms, the thinnest margin of the matrix.
-#
-# The scans pass -resource-dir, which names the Clang version; the runner
-# replaces it with <clang-resource-dir>, so every Clang shares one file.
-# CMake finds clang-scan-deps-N by itself.
 steps = ["configure", "build"]
 queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands",
            "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
@@ -48,20 +44,20 @@ ORDER BY n.key, c.id
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
-compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21"]
-expected = "expected/{generator}-clang.txt"
+compiler = ["clang-17", "clang-18", "clang-19", "clang-20", "clang-21", "gcc-15"]
+expected = "expected/{generator}.txt"
 
 [[run]]
 cmake = "4.5.1"
 generator = "Ninja"
-compiler = ["gcc-14", "gcc-15"]
-expected = "expected/{generator}-{compiler}.txt"
+compiler = "gcc-14"
+expected = "expected/{generator}-no-import-std.txt"
 
 [[run]]
 cmake = ["4.3.6", "4.4.5"]
 generator = "Ninja"
 compiler = "clang-19"
-expected = "expected/cmake{cmake}-{generator}-{compiler}.txt"
+expected = "expected/{generator}-no-import-std.txt"
 
 [[run]]
 cmake = "4.5.1"

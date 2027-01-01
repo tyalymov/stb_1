@@ -21,7 +21,7 @@ refuses it with ``-n``, so two combinations that share a file but disagree
 are caught.
 
 Before comparing, the test checks that ``meta`` names the CMake version of the
-combination, because the queries leave it out and normalizing masks it.
+combination, because the queries leave it out.
 """
 
 from __future__ import annotations
@@ -30,7 +30,6 @@ import csv
 import difflib
 import io
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -45,19 +44,11 @@ from tests.conftest import NOT_PROJECT_FILES, PROJECTS
 from tests.e2e import launcher
 from tests.e2e.cases import BUILD_TOOLS, CXX_NAMES, Combination, Step, load_cases
 from tests.e2e.normalize import normalize_text
-from tests.support.cmake import LONGPOLE, MODULE, CMakeProject, recording_options
+from tests.support.cmake import CMakeProject, recording_options
 from tests.support.tools import require_tool
 
 COMBINATIONS = load_cases(PROJECTS)
 LAUNCHER = Path(launcher.__file__)
-# Tools CMake finds by itself and writes into the cache; reports name them by path.
-CACHED_TOOLS = {
-    "CMAKE_AR": "<ar>",
-    "CMAKE_RANLIB": "<ranlib>",
-    # Scans C++ module sources with Clang. CMake 4.3 finds clang-scan-deps-19
-    # in /usr/bin and 4.5 finds clang-scan-deps in /usr/lib/llvm-19/bin.
-    "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS": "<clang-scan-deps>",
-}
 
 # Expected file -> (text, combination id) written by --update-expected in this session.
 _written: dict[Path, tuple[str, str]] = {}
@@ -65,17 +56,13 @@ _written: dict[Path, tuple[str, str]] = {}
 
 @dataclass(frozen=True, kw_only=True)
 class Tools:
-    """The programs one combination runs, as found on ``PATH``, and what Clang prints of itself."""
+    """The programs one combination runs, as found on ``PATH``."""
 
     # Symlinks followed, so ``ctest`` next to it is the same release.
     cmake: Path
     # None for a project that compiles nothing.
     cc: Path | None
     cxx: Path | None
-    # What ``clang++ -print-resource-dir`` prints; None for GCC and for no compiler.
-    # Module scans pass it, and it names the Clang version, so placing it lets one
-    # expected file serve every Clang.
-    clang_resource_dir: Path | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -118,7 +105,7 @@ def test_e2e(
     tools = _tools(combination)
     layout = Layout.under(tmp_path)
     _build(combination, tools, layout, monkeypatch)
-    paths = _placeholders(tools, layout)
+    paths = {layout.source: "<src>", layout.build: "<build>"}
     answers = normalize_text(_answers(combination, layout, capsys), paths)
     failure = _check(combination.expected, answers, combination.id, update)
     if failure is not None:
@@ -131,17 +118,11 @@ def _tools(combination: Combination) -> Tools:
     if combination.launcher is not None:
         require_tool(combination.launcher)
     if combination.compiler is None:
-        return Tools(cmake=cmake, cc=None, cxx=None, clang_resource_dir=None)
+        return Tools(cmake=cmake, cc=None, cxx=None)
     family, version = combination.compiler.split("-")
     cc = require_tool(combination.compiler)
     cxx = require_tool(f"{CXX_NAMES[family]}-{version}")
-    resource_dir = None
-    if family == "clang":
-        printed = subprocess.run(
-            [cxx, "-print-resource-dir"], check=True, capture_output=True, text=True
-        ).stdout
-        resource_dir = Path(printed.strip())
-    return Tools(cmake=cmake, cc=cc, cxx=cxx, clang_resource_dir=resource_dir)
+    return Tools(cmake=cmake, cc=cc, cxx=cxx)
 
 
 def _build(
@@ -258,50 +239,6 @@ def _check_cmake_version(combination: Combination, recorded: str) -> None:
             f"but the combination asks for {combination.cmake}",
             pytrace=False,
         )
-
-
-def _placeholders(tools: Tools, layout: Layout) -> dict[Path, str]:
-    """Every path a report can hold for this run, with the placeholder it becomes."""
-    python = Path(sys.executable)
-    paths = {
-        layout.root: "<tmp>",
-        layout.source: "<src>",
-        layout.build: "<build>",
-        layout.store: "<store>",
-        layout.prefix: "<prefix>",
-        Path(os.environ["HOME"]): "<home>",
-        LAUNCHER: "<launcher>",
-        python: "<python>",
-        python.resolve(): "<python>",
-        tools.cmake.parent: "<cmake-bin>",
-        MODULE: "<module>",
-        LONGPOLE: "<longpole>",
-    }
-    found = [
-        (tools.cc, "<cc>"),
-        (tools.cxx, "<cxx>"),
-        (tools.clang_resource_dir, "<clang-resource-dir>"),
-    ]
-    found += [(path, CACHED_TOOLS[name]) for name, path in _cached_tools(layout.build).items()]
-    for tool, placeholder in found:
-        if tool is not None:
-            paths[tool] = placeholder
-            paths[tool.resolve()] = placeholder
-    return paths
-
-
-def _cached_tools(build: Path) -> dict[str, Path]:
-    """The paths of :data:`CACHED_TOOLS` in the build's ``CMakeCache.txt``, those it has."""
-    cache = build / "CMakeCache.txt"
-    if not cache.is_file():
-        return {}
-    tools: dict[str, Path] = {}
-    for line in cache.read_text(encoding="utf-8").splitlines():
-        name, _, value = line.partition("=")
-        name = name.partition(":")[0]
-        if name in CACHED_TOOLS and value.startswith("/"):
-            tools[name] = Path(value)
-    return tools
 
 
 def _check(expected: Path, text: str, combination_id: str, update: bool) -> str | None:

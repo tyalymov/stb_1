@@ -25,36 +25,36 @@ compile,9
 link,17
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
-configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
-build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
-build,build:1,compile,w1,,build:w1.c,build:CMakeFiles/w1.dir/w1.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/w1.dir/w1.c.o -MF CMakeFiles/w1.dir/w1.c.o.d -o CMakeFiles/w1.dir/w1.c.o -c <build>/w1.c
-build,build:2,link,w1,,,build:libw1.a,0,<ar> qc libw1.a CMakeFiles/w1.dir/w1.c.o
-build,build:3,link,w1,,,build:libw1.a,0,<ranlib> libw1.a
-build,build:4,compile,w2,,build:w2.c,build:CMakeFiles/w2.dir/w2.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/w2.dir/w2.c.o -MF CMakeFiles/w2.dir/w2.c.o.d -o CMakeFiles/w2.dir/w2.c.o -c <build>/w2.c
-build,build:5,link,w2,,,build:libw2.a,0,<ar> qc libw2.a CMakeFiles/w2.dir/w2.c.o
-build,build:6,link,w2,,,build:libw2.a,0,<ranlib> libw2.a
-build,build:7,compile,w3,,build:w3.c,build:CMakeFiles/w3.dir/w3.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/w3.dir/w3.c.o -MF CMakeFiles/w3.dir/w3.c.o.d -o CMakeFiles/w3.dir/w3.c.o -c <build>/w3.c
-build,build:8,link,w3,,,build:libw3.a,0,<ar> qc libw3.a CMakeFiles/w3.dir/w3.c.o
-build,build:9,link,w3,,,build:libw3.a,0,<ranlib> libw3.a
-build,build:10,compile,w4,,build:w4.c,build:CMakeFiles/w4.dir/w4.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/w4.dir/w4.c.o -MF CMakeFiles/w4.dir/w4.c.o.d -o CMakeFiles/w4.dir/w4.c.o -c <build>/w4.c
-build,build:11,link,w4,,,build:libw4.a,0,<ar> qc libw4.a CMakeFiles/w4.dir/w4.c.o
-build,build:12,link,w4,,,build:libw4.a,0,<ranlib> libw4.a
-build,build:13,compile,w5,,build:w5.c,build:CMakeFiles/w5.dir/w5.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/w5.dir/w5.c.o -MF CMakeFiles/w5.dir/w5.c.o.d -o CMakeFiles/w5.dir/w5.c.o -c <build>/w5.c
-build,build:14,link,w5,,,build:libw5.a,0,<ar> qc libw5.a CMakeFiles/w5.dir/w5.c.o
-build,build:15,link,w5,,,build:libw5.a,0,<ranlib> libw5.a
-build,build:16,compile,w6,,build:w6.c,build:CMakeFiles/w6.dir/w6.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/w6.dir/w6.c.o -MF CMakeFiles/w6.dir/w6.c.o.d -o CMakeFiles/w6.dir/w6.c.o -c <build>/w6.c
-build,build:17,link,w6,,,build:libw6.a,0,<ar> qc libw6.a CMakeFiles/w6.dir/w6.c.o
-build,build:18,link,w6,,,build:libw6.a,0,<ranlib> libw6.a
-build,build:19,compile,w7,,build:w7.c,build:CMakeFiles/w7.dir/w7.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/w7.dir/w7.c.o -MF CMakeFiles/w7.dir/w7.c.o.d -o CMakeFiles/w7.dir/w7.c.o -c <build>/w7.c
-build,build:20,link,w7,,,build:libw7.a,0,<ar> qc libw7.a CMakeFiles/w7.dir/w7.c.o
-build,build:21,link,w7,,,build:libw7.a,0,<ranlib> libw7.a
-build,build:22,compile,w8,,build:w8.c,build:CMakeFiles/w8.dir/w8.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/w8.dir/w8.c.o -MF CMakeFiles/w8.dir/w8.c.o.d -o CMakeFiles/w8.dir/w8.c.o -c <build>/w8.c
-build,build:23,link,w8,,,build:libw8.a,0,<ar> qc libw8.a CMakeFiles/w8.dir/w8.c.o
-build,build:24,link,w8,,,build:libw8.a,0,<ranlib> libw8.a
-build,build:25,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
-build,build:26,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.c.o -o app libw1.a libw2.a libw3.a libw4.a libw5.a libw6.a libw7.a libw8.a"
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,0
+build,build:1,compile,w1,,build:w1.c,build:CMakeFiles/w1.dir/w1.c.o,0
+build,build:2,link,w1,,,build:libw1.a,0
+build,build:3,link,w1,,,build:libw1.a,0
+build,build:4,compile,w2,,build:w2.c,build:CMakeFiles/w2.dir/w2.c.o,0
+build,build:5,link,w2,,,build:libw2.a,0
+build,build:6,link,w2,,,build:libw2.a,0
+build,build:7,compile,w3,,build:w3.c,build:CMakeFiles/w3.dir/w3.c.o,0
+build,build:8,link,w3,,,build:libw3.a,0
+build,build:9,link,w3,,,build:libw3.a,0
+build,build:10,compile,w4,,build:w4.c,build:CMakeFiles/w4.dir/w4.c.o,0
+build,build:11,link,w4,,,build:libw4.a,0
+build,build:12,link,w4,,,build:libw4.a,0
+build,build:13,compile,w5,,build:w5.c,build:CMakeFiles/w5.dir/w5.c.o,0
+build,build:14,link,w5,,,build:libw5.a,0
+build,build:15,link,w5,,,build:libw5.a,0
+build,build:16,compile,w6,,build:w6.c,build:CMakeFiles/w6.dir/w6.c.o,0
+build,build:17,link,w6,,,build:libw6.a,0
+build,build:18,link,w6,,,build:libw6.a,0
+build,build:19,compile,w7,,build:w7.c,build:CMakeFiles/w7.dir/w7.c.o,0
+build,build:20,link,w7,,,build:libw7.a,0
+build,build:21,link,w7,,,build:libw7.a,0
+build,build:22,compile,w8,,build:w8.c,build:CMakeFiles/w8.dir/w8.c.o,0
+build,build:23,link,w8,,,build:libw8.a,0
+build,build:24,link,w8,,,build:libw8.a,0
+build,build:25,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0
+build,build:26,link,app,,,build:app,0
 
 -- actions
 session,key,kind,targets,outcome,commands

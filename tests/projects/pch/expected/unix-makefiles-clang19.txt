@@ -25,16 +25,16 @@ compile,4
 link,2
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
-configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
-build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
-build,build:1,compile,app,,build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,build:CMakeFiles/app.dir/cmake_pch.hxx.pch,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Winvalid-pch -fpch-instantiate-templates -Xclang -emit-pch -Xclang -include -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx -x c++-header -MD -MT CMakeFiles/app.dir/cmake_pch.hxx.pch -MF CMakeFiles/app.dir/cmake_pch.hxx.pch.d -o CMakeFiles/app.dir/cmake_pch.hxx.pch -c <build>/CMakeFiles/app.dir/cmake_pch.hxx.cxx
-build,build:2,compile,app,,source:main.cpp,build:CMakeFiles/app.dir/main.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Winvalid-pch -Xclang -include-pch -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx.pch -Xclang -include -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx -MD -MT CMakeFiles/app.dir/main.cpp.o -MF CMakeFiles/app.dir/main.cpp.o.d -o CMakeFiles/app.dir/main.cpp.o -c <src>/main.cpp
-build,build:3,compile,app,,source:a.cpp,build:CMakeFiles/app.dir/a.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Winvalid-pch -Xclang -include-pch -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx.pch -Xclang -include -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx -MD -MT CMakeFiles/app.dir/a.cpp.o -MF CMakeFiles/app.dir/a.cpp.o.d -o CMakeFiles/app.dir/a.cpp.o -c <src>/a.cpp
-build,build:4,link,app,,,build:app,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Xlinker --dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.cpp.o CMakeFiles/app.dir/a.cpp.o -o app
-build,build:5,compile,tool,,source:tool.cpp,build:CMakeFiles/tool.dir/tool.cpp.o,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Winvalid-pch -Xclang -include-pch -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx.pch -Xclang -include -Xclang <build>/CMakeFiles/app.dir/cmake_pch.hxx -MD -MT CMakeFiles/tool.dir/tool.cpp.o -MF CMakeFiles/tool.dir/tool.cpp.o.d -o CMakeFiles/tool.dir/tool.cpp.o -c <src>/tool.cpp
-build,build:6,link,tool,,,build:tool,0,<python> -S <launcher> <tmp>/sleep.json <cxx> -Xlinker --dependency-file=CMakeFiles/tool.dir/link.d CMakeFiles/tool.dir/tool.cpp.o -o tool
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,0
+build,build:1,compile,app,,build:CMakeFiles/app.dir/cmake_pch.hxx.cxx,build:CMakeFiles/app.dir/cmake_pch.hxx.pch,0
+build,build:2,compile,app,,source:main.cpp,build:CMakeFiles/app.dir/main.cpp.o,0
+build,build:3,compile,app,,source:a.cpp,build:CMakeFiles/app.dir/a.cpp.o,0
+build,build:4,link,app,,,build:app,0
+build,build:5,compile,tool,,source:tool.cpp,build:CMakeFiles/tool.dir/tool.cpp.o,0
+build,build:6,link,tool,,,build:tool,0
 
 -- actions
 session,key,kind,targets,outcome,commands

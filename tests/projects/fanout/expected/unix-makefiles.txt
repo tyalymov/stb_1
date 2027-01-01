@@ -26,28 +26,28 @@ link,1
 custom,8
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
-configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
-build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
-build,build:1,custom,,,,build:part7.c,0,<cmake-bin>/cmake -DSLEEP=0.8 -DINPUT=<build>/part7.c.in -DOUTPUT=<build>/part7.c -P <src>/generate.cmake
-build,build:2,custom,,,,build:part0.c,0,<cmake-bin>/cmake -DSLEEP=0.1 -DINPUT=<build>/part0.c.in -DOUTPUT=<build>/part0.c -P <src>/generate.cmake
-build,build:3,custom,,,,build:part1.c,0,<cmake-bin>/cmake -DSLEEP=0.2 -DINPUT=<build>/part1.c.in -DOUTPUT=<build>/part1.c -P <src>/generate.cmake
-build,build:4,custom,,,,build:part2.c,0,<cmake-bin>/cmake -DSLEEP=0.3 -DINPUT=<build>/part2.c.in -DOUTPUT=<build>/part2.c -P <src>/generate.cmake
-build,build:5,custom,,,,build:part3.c,0,<cmake-bin>/cmake -DSLEEP=0.4 -DINPUT=<build>/part3.c.in -DOUTPUT=<build>/part3.c -P <src>/generate.cmake
-build,build:6,custom,,,,build:part4.c,0,<cmake-bin>/cmake -DSLEEP=0.5 -DINPUT=<build>/part4.c.in -DOUTPUT=<build>/part4.c -P <src>/generate.cmake
-build,build:7,custom,,,,build:part5.c,0,<cmake-bin>/cmake -DSLEEP=0.6 -DINPUT=<build>/part5.c.in -DOUTPUT=<build>/part5.c -P <src>/generate.cmake
-build,build:8,custom,,,,build:part6.c,0,<cmake-bin>/cmake -DSLEEP=0.7 -DINPUT=<build>/part6.c.in -DOUTPUT=<build>/part6.c -P <src>/generate.cmake
-build,build:9,compile,fanout,,source:main.c,build:CMakeFiles/fanout.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/main.c.o -MF CMakeFiles/fanout.dir/main.c.o.d -o CMakeFiles/fanout.dir/main.c.o -c <src>/main.c
-build,build:10,compile,fanout,,build:part0.c,build:CMakeFiles/fanout.dir/part0.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part0.c.o -MF CMakeFiles/fanout.dir/part0.c.o.d -o CMakeFiles/fanout.dir/part0.c.o -c <build>/part0.c
-build,build:11,compile,fanout,,build:part1.c,build:CMakeFiles/fanout.dir/part1.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part1.c.o -MF CMakeFiles/fanout.dir/part1.c.o.d -o CMakeFiles/fanout.dir/part1.c.o -c <build>/part1.c
-build,build:12,compile,fanout,,build:part2.c,build:CMakeFiles/fanout.dir/part2.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part2.c.o -MF CMakeFiles/fanout.dir/part2.c.o.d -o CMakeFiles/fanout.dir/part2.c.o -c <build>/part2.c
-build,build:13,compile,fanout,,build:part3.c,build:CMakeFiles/fanout.dir/part3.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part3.c.o -MF CMakeFiles/fanout.dir/part3.c.o.d -o CMakeFiles/fanout.dir/part3.c.o -c <build>/part3.c
-build,build:14,compile,fanout,,build:part4.c,build:CMakeFiles/fanout.dir/part4.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part4.c.o -MF CMakeFiles/fanout.dir/part4.c.o.d -o CMakeFiles/fanout.dir/part4.c.o -c <build>/part4.c
-build,build:15,compile,fanout,,build:part5.c,build:CMakeFiles/fanout.dir/part5.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part5.c.o -MF CMakeFiles/fanout.dir/part5.c.o.d -o CMakeFiles/fanout.dir/part5.c.o -c <build>/part5.c
-build,build:16,compile,fanout,,build:part6.c,build:CMakeFiles/fanout.dir/part6.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part6.c.o -MF CMakeFiles/fanout.dir/part6.c.o.d -o CMakeFiles/fanout.dir/part6.c.o -c <build>/part6.c
-build,build:17,compile,fanout,,build:part7.c,build:CMakeFiles/fanout.dir/part7.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/fanout.dir/part7.c.o -MF CMakeFiles/fanout.dir/part7.c.o.d -o CMakeFiles/fanout.dir/part7.c.o -c <build>/part7.c
-build,build:18,link,fanout,,,build:fanout,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/fanout.dir/link.d CMakeFiles/fanout.dir/main.c.o CMakeFiles/fanout.dir/part0.c.o CMakeFiles/fanout.dir/part1.c.o CMakeFiles/fanout.dir/part2.c.o CMakeFiles/fanout.dir/part3.c.o CMakeFiles/fanout.dir/part4.c.o CMakeFiles/fanout.dir/part5.c.o CMakeFiles/fanout.dir/part6.c.o CMakeFiles/fanout.dir/part7.c.o -o fanout"
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,0
+build,build:1,custom,,,,build:part7.c,0
+build,build:2,custom,,,,build:part0.c,0
+build,build:3,custom,,,,build:part1.c,0
+build,build:4,custom,,,,build:part2.c,0
+build,build:5,custom,,,,build:part3.c,0
+build,build:6,custom,,,,build:part4.c,0
+build,build:7,custom,,,,build:part5.c,0
+build,build:8,custom,,,,build:part6.c,0
+build,build:9,compile,fanout,,source:main.c,build:CMakeFiles/fanout.dir/main.c.o,0
+build,build:10,compile,fanout,,build:part0.c,build:CMakeFiles/fanout.dir/part0.c.o,0
+build,build:11,compile,fanout,,build:part1.c,build:CMakeFiles/fanout.dir/part1.c.o,0
+build,build:12,compile,fanout,,build:part2.c,build:CMakeFiles/fanout.dir/part2.c.o,0
+build,build:13,compile,fanout,,build:part3.c,build:CMakeFiles/fanout.dir/part3.c.o,0
+build,build:14,compile,fanout,,build:part4.c,build:CMakeFiles/fanout.dir/part4.c.o,0
+build,build:15,compile,fanout,,build:part5.c,build:CMakeFiles/fanout.dir/part5.c.o,0
+build,build:16,compile,fanout,,build:part6.c,build:CMakeFiles/fanout.dir/part6.c.o,0
+build,build:17,compile,fanout,,build:part7.c,build:CMakeFiles/fanout.dir/part7.c.o,0
+build,build:18,link,fanout,,,build:fanout,0
 
 -- actions
 session,key,kind,targets,outcome,commands

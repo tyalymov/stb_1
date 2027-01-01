@@ -18,8 +18,6 @@ PATHS = {TMP: "<tmp>", TMP / "src": "<src>", TMP / "build": "<build>", Path("/us
         pytest.param("/tmp/run/build/gen_a.c", "<build>/gen_a.c", id="nested-wins"),
         pytest.param("-DOUT=/tmp/run/build/x.c", "-DOUT=<build>/x.c", id="inside-an-argument"),
         pytest.param("-Wl,-rpath,/tmp/run/build", "-Wl,-rpath,<build>", id="after-a-comma"),
-        pytest.param("-I/tmp/run/build", "-I<build>", id="after-an-option"),
-        pytest.param("x-I/tmp/run/build", "x-I/tmp/run/build", id="option-inside-a-word"),
         pytest.param("/tmp/run/build2/x", "<tmp>/build2/x", id="no-partial-name"),
         pytest.param("nothing in /tmp/run/build.", "nothing in <build>.", id="sentence-end"),
         pytest.param("/usr/bin/cc1", "/usr/bin/cc1", id="longer-tool-name"),
@@ -28,20 +26,6 @@ PATHS = {TMP: "<tmp>", TMP / "src": "<src>", TMP / "build": "<build>", Path("/us
 )
 def test_paths_become_placeholders_at_path_boundaries(text: str, expected: str) -> None:
     """Longest path first, never part of a longer name."""
-    assert normalize_text(text, PATHS) == expected
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        pytest.param("cc -I/tmp/run/build -c", "cc -I<build> -c", id="after-a-space"),
-        pytest.param('"cc -I/tmp/run/build"', '"cc -I<build>"', id="after-a-quote"),
-        pytest.param("a,-I/tmp/run/src", "a,-I<src>", id="after-a-comma"),
-        pytest.param("x;-I/tmp/run/src", "x;-I<src>", id="after-a-semicolon"),
-        pytest.param("cc x-I/tmp/run/build", "cc x-I/tmp/run/build", id="inside-a-word"),
-    ],
-)
-def test_text_places_paths_after_an_option_anywhere_in_a_line(text: str, expected: str) -> None:
     assert normalize_text(text, PATHS) == expected
 
 

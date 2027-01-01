@@ -30,15 +30,15 @@ link,1
 test,1
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DINSTALL_SLEEP=0.3"
-configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DINSTALL_SLEEP=0.3"
-build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
-build,build:1,compile,hello,,source:hello.c,build:CMakeFiles/hello.dir/hello.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/hello.dir/hello.c.o -MF CMakeFiles/hello.dir/hello.c.o.d -o CMakeFiles/hello.dir/hello.c.o -c <src>/hello.c
-build,build:2,link,hello,,,build:hello,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/hello.dir/link.d CMakeFiles/hello.dir/hello.c.o -o hello"
-test,test:0,ctest,,,,,0,<cmake-bin>/ctest --test-dir <build> --parallel 1
-test,test:1,test,,hello_runs,,,0,<build>/hello 
-install,install:0,cmakeInstall,,,,,0,<cmake-bin>/cmake --install <build> --prefix <prefix>
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,0
+build,build:1,compile,hello,,source:hello.c,build:CMakeFiles/hello.dir/hello.c.o,0
+build,build:2,link,hello,,,build:hello,0
+test,test:0,ctest,,,,,0
+test,test:1,test,,hello_runs,,,0
+install,install:0,cmakeInstall,,,,,0
 
 -- actions
 session,key,kind,targets,outcome,commands

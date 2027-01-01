@@ -25,16 +25,16 @@ compile,4
 link,2
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure,configure:1,generate,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
-build,build:1,compile,common,,source:util.c,build:CMakeFiles/common.dir/util.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/common.dir/util.c.o -MF CMakeFiles/common.dir/util.c.o.d -o CMakeFiles/common.dir/util.c.o -c <src>/util.c
-build,build:2,compile,common,,source:log.c,build:CMakeFiles/common.dir/log.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/common.dir/log.c.o -MF CMakeFiles/common.dir/log.c.o.d -o CMakeFiles/common.dir/log.c.o -c <src>/log.c
-build,build:3,compile,tool1,,source:tool1.c,build:CMakeFiles/tool1.dir/tool1.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/tool1.dir/tool1.c.o -MF CMakeFiles/tool1.dir/tool1.c.o.d -o CMakeFiles/tool1.dir/tool1.c.o -c <src>/tool1.c
-build,build:4,compile,tool2,,source:tool2.c,build:CMakeFiles/tool2.dir/tool2.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/tool2.dir/tool2.c.o -MF CMakeFiles/tool2.dir/tool2.c.o.d -o CMakeFiles/tool2.dir/tool2.c.o -c <src>/tool2.c
-build,build:5,link,tool1,,,build:tool1,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/tool1.dir/link.d CMakeFiles/common.dir/util.c.o CMakeFiles/common.dir/log.c.o CMakeFiles/tool1.dir/tool1.c.o -o tool1"
-build,build:6,link,tool2,,,build:tool2,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/tool2.dir/link.d CMakeFiles/common.dir/util.c.o CMakeFiles/common.dir/log.c.o CMakeFiles/tool2.dir/tool2.c.o -o tool2"
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,0
+build,build:1,compile,common,,source:util.c,build:CMakeFiles/common.dir/util.c.o,0
+build,build:2,compile,common,,source:log.c,build:CMakeFiles/common.dir/log.c.o,0
+build,build:3,compile,tool1,,source:tool1.c,build:CMakeFiles/tool1.dir/tool1.c.o,0
+build,build:4,compile,tool2,,source:tool2.c,build:CMakeFiles/tool2.dir/tool2.c.o,0
+build,build:5,link,tool1,,,build:tool1,0
+build,build:6,link,tool2,,,build:tool2,0
 
 -- actions
 session,key,kind,targets,outcome,commands

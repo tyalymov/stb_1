@@ -9,12 +9,8 @@ and everything else stays, including the order of rows:
 
 - Paths. Every path the caller names becomes its placeholder, such as
   ``<src>`` or ``<build>``, longest first so a nested path wins. A match must
-  end at a path boundary, so ``<build>`` never eats the start of ``build2``.
-  It starts at a boundary too, or right after a one-letter option at the start
-  of an argument, as in ``-I<build>``. An argument starts a string, or
-  follows a space, a quote, a comma or a semicolon, since one value, such as a
-  command line, holds many arguments. The caller passes the resolved spelling
-  of a symlinked tool as a second path.
+  start and end at a path boundary, so ``<build>`` never eats the start of
+  ``build2``.
 - File API hashes. ``::@6890427a1f51a3e7e1df`` in action ids becomes
   ``::@<hash>``; the rest of the id stays.
 
@@ -44,9 +40,6 @@ def _path_pattern(spellings: Mapping[str, str]) -> re.Pattern[str] | None:
         return None
     longest_first = sorted(spellings, key=len, reverse=True)
     alternatives = "|".join(re.escape(spelling) for spelling in longest_first)
-    # A path starts where no name goes on before it, or right after an option
-    # such as -I at the start of an argument: the option follows nothing, or a
-    # character that ends an argument. It ends where a name cannot go
-    # on; a dot ends it too unless a name follows.
-    start = r"(?:(?<![\w.-])|(?<=-[A-Za-z])(?<![^\s\",;]-[A-Za-z]))"
-    return re.compile(rf"{start}(?:{alternatives})(?![\w-]|\.\w)")
+    # A path starts where no name goes on before it. It ends where a name cannot
+    # go on; a dot ends it too unless a name follows.
+    return re.compile(rf"(?<![\w.-])(?:{alternatives})(?![\w-]|\.\w)")

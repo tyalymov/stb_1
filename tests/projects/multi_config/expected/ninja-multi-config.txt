@@ -25,16 +25,16 @@ compile,2
 link,4
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Ninja Multi-Config"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
-configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Ninja Multi-Config"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json"
-build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1 --config Release
-build,build:1,compile,core,,source:core.c,build:CMakeFiles/core.dir/Release/core.c.o,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -DCMAKE_INTDIR=""Release"" -O3 -DNDEBUG -MD -MT CMakeFiles/core.dir/Release/core.c.o -MF CMakeFiles/core.dir/Release/core.c.o.d -o CMakeFiles/core.dir/Release/core.c.o -c <src>/core.c"
-build,build:2,link,core,,,build:Release/libcore.a,0,<cmake-bin>/cmake -E rm -f Release/libcore.a
-build,build:3,link,core,,,build:Release/libcore.a,0,<ar> qc Release/libcore.a CMakeFiles/core.dir/Release/core.c.o
-build,build:4,link,core,,,build:Release/libcore.a,0,<ranlib> Release/libcore.a
-build,build:5,compile,app,,source:main.c,build:CMakeFiles/app.dir/Release/main.c.o,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -DBUILD_CONFIG=""Release"" -DCMAKE_INTDIR=""Release"" -O3 -DNDEBUG -MD -MT CMakeFiles/app.dir/Release/main.c.o -MF CMakeFiles/app.dir/Release/main.c.o.d -o CMakeFiles/app.dir/Release/main.c.o -c <src>/main.c"
-build,build:6,link,app,,,build:Release/app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/app.dir/Release/link.d CMakeFiles/app.dir/Release/main.c.o -o Release/app Release/libcore.a"
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,0
+build,build:1,compile,core,,source:core.c,build:CMakeFiles/core.dir/Release/core.c.o,0
+build,build:2,link,core,,,build:Release/libcore.a,0
+build,build:3,link,core,,,build:Release/libcore.a,0
+build,build:4,link,core,,,build:Release/libcore.a,0
+build,build:5,compile,app,,source:main.c,build:CMakeFiles/app.dir/Release/main.c.o,0
+build,build:6,link,app,,,build:Release/app,0
 
 -- actions
 session,key,kind,targets,outcome,commands

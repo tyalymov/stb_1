@@ -26,16 +26,16 @@ generate,1
 test,5
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DSAME_NAME=ON"
-configure,configure:1,generate,,,,,0,"<cmake-bin>/cmake -S <src> -B <build> -G ""Unix Makefiles"" -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DSAME_NAME=ON"
-build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
-test,test:0,ctest,,,,,8,<cmake-bin>/ctest --test-dir <build> --parallel 1
-test,test:1,test,,fast,,,0,<cmake-bin>/cmake -E sleep 0.1
-test,test:2,test,,medium,,,0,<cmake-bin>/cmake -E sleep 0.6
-test,test:3,test,,slow,,,0,<cmake-bin>/cmake -E sleep 0.9
-test,test:4,test,,failing,,,1,<cmake-bin>/cmake -P <src>/fail.cmake
-test,test:5,test,,fast,,,0,<cmake-bin>/cmake -E sleep 1.2
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,0
+test,test:0,ctest,,,,,8
+test,test:1,test,,fast,,,0
+test,test:2,test,,medium,,,0
+test,test:3,test,,slow,,,0
+test,test:4,test,,failing,,,1
+test,test:5,test,,fast,,,0
 
 -- actions
 session,key,kind,targets,outcome,commands

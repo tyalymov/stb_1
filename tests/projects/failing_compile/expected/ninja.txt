@@ -25,16 +25,16 @@ compile,3
 link,3
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure,configure:1,generate,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build,build:0,cmakeBuild,,,,,1,<cmake-bin>/cmake --build <build> --parallel 1
-build,build:1,compile,good,,source:good.c,build:CMakeFiles/good.dir/good.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/good.dir/good.c.o -MF CMakeFiles/good.dir/good.c.o.d -o CMakeFiles/good.dir/good.c.o -c <src>/good.c
-build,build:2,link,good,,,build:libgood.a,0,<cmake-bin>/cmake -E rm -f libgood.a
-build,build:3,link,good,,,build:libgood.a,0,<ar> qc libgood.a CMakeFiles/good.dir/good.c.o
-build,build:4,link,good,,,build:libgood.a,0,<ranlib> libgood.a
-build,build:5,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
-build,build:6,compile,app,,source:broken.c,build:CMakeFiles/app.dir/broken.c.o,1,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/broken.c.o -MF CMakeFiles/app.dir/broken.c.o.d -o CMakeFiles/app.dir/broken.c.o -c <src>/broken.c
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,1
+build,build:1,compile,good,,source:good.c,build:CMakeFiles/good.dir/good.c.o,0
+build,build:2,link,good,,,build:libgood.a,0
+build,build:3,link,good,,,build:libgood.a,0
+build,build:4,link,good,,,build:libgood.a,0
+build,build:5,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0
+build,build:6,compile,app,,source:broken.c,build:CMakeFiles/app.dir/broken.c.o,1
 
 -- actions
 session,key,kind,targets,outcome,commands

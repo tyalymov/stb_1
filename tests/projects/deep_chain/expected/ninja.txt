@@ -25,44 +25,44 @@ compile,9
 link,25
 
 -- commands
-session,key,role,target,test,source,outputs,result,command_line
-configure,configure:0,configure,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-configure,configure:1,generate,,,,,0,<cmake-bin>/cmake -S <src> -B <build> -G Ninja -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=<module> -DLONGPOLE_STORE=<store> -DLONGPOLE_EXECUTABLE=<longpole> -DCMAKE_C_COMPILER=<cc> -DCMAKE_C_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_C_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_COMPILER=<cxx> -DCMAKE_CXX_COMPILER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json -DCMAKE_CXX_LINKER_LAUNCHER=<python>;-S;<launcher>;<tmp>/sleep.json
-build,build:0,cmakeBuild,,,,,0,<cmake-bin>/cmake --build <build> --parallel 1
-build,build:1,compile,l1,,build:l1.c,build:CMakeFiles/l1.dir/l1.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l1.dir/l1.c.o -MF CMakeFiles/l1.dir/l1.c.o.d -o CMakeFiles/l1.dir/l1.c.o -c <build>/l1.c
-build,build:2,link,l1,,,build:libl1.a,0,<cmake-bin>/cmake -E rm -f libl1.a
-build,build:3,link,l1,,,build:libl1.a,0,<ar> qc libl1.a CMakeFiles/l1.dir/l1.c.o
-build,build:4,link,l1,,,build:libl1.a,0,<ranlib> libl1.a
-build,build:5,compile,l2,,build:l2.c,build:CMakeFiles/l2.dir/l2.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l2.dir/l2.c.o -MF CMakeFiles/l2.dir/l2.c.o.d -o CMakeFiles/l2.dir/l2.c.o -c <build>/l2.c
-build,build:6,link,l2,,,build:libl2.a,0,<cmake-bin>/cmake -E rm -f libl2.a
-build,build:7,link,l2,,,build:libl2.a,0,<ar> qc libl2.a CMakeFiles/l2.dir/l2.c.o
-build,build:8,link,l2,,,build:libl2.a,0,<ranlib> libl2.a
-build,build:9,compile,l3,,build:l3.c,build:CMakeFiles/l3.dir/l3.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l3.dir/l3.c.o -MF CMakeFiles/l3.dir/l3.c.o.d -o CMakeFiles/l3.dir/l3.c.o -c <build>/l3.c
-build,build:10,link,l3,,,build:libl3.a,0,<cmake-bin>/cmake -E rm -f libl3.a
-build,build:11,link,l3,,,build:libl3.a,0,<ar> qc libl3.a CMakeFiles/l3.dir/l3.c.o
-build,build:12,link,l3,,,build:libl3.a,0,<ranlib> libl3.a
-build,build:13,compile,l4,,build:l4.c,build:CMakeFiles/l4.dir/l4.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l4.dir/l4.c.o -MF CMakeFiles/l4.dir/l4.c.o.d -o CMakeFiles/l4.dir/l4.c.o -c <build>/l4.c
-build,build:14,link,l4,,,build:libl4.a,0,<cmake-bin>/cmake -E rm -f libl4.a
-build,build:15,link,l4,,,build:libl4.a,0,<ar> qc libl4.a CMakeFiles/l4.dir/l4.c.o
-build,build:16,link,l4,,,build:libl4.a,0,<ranlib> libl4.a
-build,build:17,compile,l5,,build:l5.c,build:CMakeFiles/l5.dir/l5.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l5.dir/l5.c.o -MF CMakeFiles/l5.dir/l5.c.o.d -o CMakeFiles/l5.dir/l5.c.o -c <build>/l5.c
-build,build:18,link,l5,,,build:libl5.a,0,<cmake-bin>/cmake -E rm -f libl5.a
-build,build:19,link,l5,,,build:libl5.a,0,<ar> qc libl5.a CMakeFiles/l5.dir/l5.c.o
-build,build:20,link,l5,,,build:libl5.a,0,<ranlib> libl5.a
-build,build:21,compile,l6,,build:l6.c,build:CMakeFiles/l6.dir/l6.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l6.dir/l6.c.o -MF CMakeFiles/l6.dir/l6.c.o.d -o CMakeFiles/l6.dir/l6.c.o -c <build>/l6.c
-build,build:22,link,l6,,,build:libl6.a,0,<cmake-bin>/cmake -E rm -f libl6.a
-build,build:23,link,l6,,,build:libl6.a,0,<ar> qc libl6.a CMakeFiles/l6.dir/l6.c.o
-build,build:24,link,l6,,,build:libl6.a,0,<ranlib> libl6.a
-build,build:25,compile,l7,,build:l7.c,build:CMakeFiles/l7.dir/l7.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l7.dir/l7.c.o -MF CMakeFiles/l7.dir/l7.c.o.d -o CMakeFiles/l7.dir/l7.c.o -c <build>/l7.c
-build,build:26,link,l7,,,build:libl7.a,0,<cmake-bin>/cmake -E rm -f libl7.a
-build,build:27,link,l7,,,build:libl7.a,0,<ar> qc libl7.a CMakeFiles/l7.dir/l7.c.o
-build,build:28,link,l7,,,build:libl7.a,0,<ranlib> libl7.a
-build,build:29,compile,l8,,build:l8.c,build:CMakeFiles/l8.dir/l8.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/l8.dir/l8.c.o -MF CMakeFiles/l8.dir/l8.c.o.d -o CMakeFiles/l8.dir/l8.c.o -c <build>/l8.c
-build,build:30,link,l8,,,build:libl8.a,0,<cmake-bin>/cmake -E rm -f libl8.a
-build,build:31,link,l8,,,build:libl8.a,0,<ar> qc libl8.a CMakeFiles/l8.dir/l8.c.o
-build,build:32,link,l8,,,build:libl8.a,0,<ranlib> libl8.a
-build,build:33,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0,<python> -S <launcher> <tmp>/sleep.json <cc> -MD -MT CMakeFiles/app.dir/main.c.o -MF CMakeFiles/app.dir/main.c.o.d -o CMakeFiles/app.dir/main.c.o -c <src>/main.c
-build,build:34,link,app,,,build:app,0,"<python> -S <launcher> <tmp>/sleep.json <cc> -Wl,--dependency-file=CMakeFiles/app.dir/link.d CMakeFiles/app.dir/main.c.o -o app libl8.a libl7.a libl6.a libl5.a libl4.a libl3.a libl2.a libl1.a"
+session,key,role,target,test,source,outputs,result
+configure,configure:0,configure,,,,,0
+configure,configure:1,generate,,,,,0
+build,build:0,cmakeBuild,,,,,0
+build,build:1,compile,l1,,build:l1.c,build:CMakeFiles/l1.dir/l1.c.o,0
+build,build:2,link,l1,,,build:libl1.a,0
+build,build:3,link,l1,,,build:libl1.a,0
+build,build:4,link,l1,,,build:libl1.a,0
+build,build:5,compile,l2,,build:l2.c,build:CMakeFiles/l2.dir/l2.c.o,0
+build,build:6,link,l2,,,build:libl2.a,0
+build,build:7,link,l2,,,build:libl2.a,0
+build,build:8,link,l2,,,build:libl2.a,0
+build,build:9,compile,l3,,build:l3.c,build:CMakeFiles/l3.dir/l3.c.o,0
+build,build:10,link,l3,,,build:libl3.a,0
+build,build:11,link,l3,,,build:libl3.a,0
+build,build:12,link,l3,,,build:libl3.a,0
+build,build:13,compile,l4,,build:l4.c,build:CMakeFiles/l4.dir/l4.c.o,0
+build,build:14,link,l4,,,build:libl4.a,0
+build,build:15,link,l4,,,build:libl4.a,0
+build,build:16,link,l4,,,build:libl4.a,0
+build,build:17,compile,l5,,build:l5.c,build:CMakeFiles/l5.dir/l5.c.o,0
+build,build:18,link,l5,,,build:libl5.a,0
+build,build:19,link,l5,,,build:libl5.a,0
+build,build:20,link,l5,,,build:libl5.a,0
+build,build:21,compile,l6,,build:l6.c,build:CMakeFiles/l6.dir/l6.c.o,0
+build,build:22,link,l6,,,build:libl6.a,0
+build,build:23,link,l6,,,build:libl6.a,0
+build,build:24,link,l6,,,build:libl6.a,0
+build,build:25,compile,l7,,build:l7.c,build:CMakeFiles/l7.dir/l7.c.o,0
+build,build:26,link,l7,,,build:libl7.a,0
+build,build:27,link,l7,,,build:libl7.a,0
+build,build:28,link,l7,,,build:libl7.a,0
+build,build:29,compile,l8,,build:l8.c,build:CMakeFiles/l8.dir/l8.c.o,0
+build,build:30,link,l8,,,build:libl8.a,0
+build,build:31,link,l8,,,build:libl8.a,0
+build,build:32,link,l8,,,build:libl8.a,0
+build,build:33,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0
+build,build:34,link,app,,,build:app,0
 
 -- actions
 session,key,kind,targets,outcome,commands

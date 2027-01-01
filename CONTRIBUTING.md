@@ -384,9 +384,8 @@ wider or mask the value. Never lower the number of workers.
 
 The queries select no times, sizes or versions. Two things still change from
 run to run, and `tests/e2e/normalize.py` replaces them with placeholders.
-They are the paths of the temp directory and the tools, and the File API
-hashes in action keys. Its docstring lists the rules and why they are
-there.
+They are the paths of the source and build trees, and the File API
+hashes in action keys. Its docstring lists the rules.
 
 ### Updating expected files
 
