@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -87,8 +88,6 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def cmake_version_of(cmake: Path) -> tuple[int, int, int]:
-    import subprocess
-
     output = subprocess.run([str(cmake), "--version"], capture_output=True, text=True, check=True)
     match = re.match(r"cmake version (\d+)\.(\d+)\.(\d+)", output.stdout)
     if match is None:

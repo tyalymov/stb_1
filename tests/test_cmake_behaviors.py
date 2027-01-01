@@ -437,14 +437,13 @@ def test_data_version_follows_the_cmake_minor_line(tmp_path: Path, cmake_binary:
 
 
 def test_unknown_option_fails_the_configure(tmp_path: Path, cmake_binary: Path) -> None:
-    _, minor, _ = cmake_version_of(cmake_binary)
     project = make_project("chain", tmp_path, cmake_binary)
     project.write_query(
         InstrumentationQuery(
             hooks=("postGenerate",),
             callbacks=(project.callback,),
             options=("noSuchOption",),
-            minor=max(minor - 3, 0),
+            minor=data_minor(cmake_version_of(cmake_binary)),
         )
     )
     with pytest.raises(subprocess.CalledProcessError) as raised:
