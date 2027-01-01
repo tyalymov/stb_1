@@ -331,10 +331,7 @@ def _store_operation(
         )
 
     name = None if operation.kind == "configure" else operation_name(operation.start_ms)
-    if not store.write_operation(key, operation.kind, name, fill):
-        # Every configure writes a content file of its own, and `split` drops one whose
-        # generate failed, so only the same index delivered twice gets here; the first stays.
-        return [f"the configure of {key} is stored already; this one was not"]
+    store.write_operation(key, operation.kind, name, fill)
     return notes
 
 

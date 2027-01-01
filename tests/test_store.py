@@ -83,18 +83,6 @@ def test_a_fill_that_raises_leaves_nothing(tmp_path: Path) -> None:
     assert store.operations_of(KEY_A) == []
 
 
-def test_a_second_configure_of_a_key_is_refused_before_anything_is_written(
-    tmp_path: Path,
-) -> None:
-    store = Store(tmp_path / "store")
-    _write(store, KEY_A, "configure", START)
-
-    def fill(staging: Path) -> Manifest:
-        raise AssertionError("fill ran")
-
-    assert not store.write_operation(KEY_A, "configure", None, fill)
-
-
 def test_an_operation_folder_follows_the_umask(tmp_path: Path) -> None:
     """A store shared in CI stays readable: the folders get the mode a plain mkdir gives."""
     store = Store(tmp_path / "store")

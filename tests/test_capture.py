@@ -477,17 +477,6 @@ def test_only_the_newest_configure_of_an_index_keeps_the_file_api_reply(tmp_path
     assert _target_names(newer_configure) == ["a", "b", "c"]
 
 
-def test_a_configure_that_is_stored_already_is_kept_and_the_second_warns(tmp_path: Path) -> None:
-    build_dir = fake_tree(tmp_path / "build")
-    store = Store(tmp_path / "store")
-    spec = IndexSpec(hook="postGenerate", steps=sample_steps("configure", build_dir))
-    record_index(store, build_dir, spec, labels=("first",))
-    again = record_index(store, build_dir, spec, labels=("second",))
-    assert any("is stored already" in normalize(warning) for warning in again)
-    (configure,) = all_operations(store)
-    assert store.manifest(configure).labels == ("first",)
-
-
 def test_referenced_files_are_copied_and_a_missing_one_warns(tmp_path: Path) -> None:
     build_dir = fake_tree(tmp_path / "build")
     data = build_dir / ".cmake" / "instrumentation" / "v1" / "data"

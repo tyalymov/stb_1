@@ -186,15 +186,10 @@ class Store:
 
     def write_operation(
         self, key: str, kind: OperationKind, name: str | None, fill: Callable[[Path], Manifest]
-    ) -> bool:
-        """Stored whole or not at all: ``fill`` writes into a staging folder.
-
-        Returns ``False``, without running ``fill``, when the key's configure is stored already.
-        """
+    ) -> None:
+        """Stored whole or not at all: ``fill`` writes into a staging folder."""
         key_dir = self.root / key
         folder = key_dir / kind
-        if name is None and (folder / MANIFEST).is_file():
-            return False
         key_dir.mkdir(parents=True, exist_ok=True)
         # Not mkdtemp: its folder is private (0700), and the rename would keep that mode.
         staging = key_dir / f".staging-{uuid.uuid4().hex}"
@@ -211,7 +206,6 @@ class Store:
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
             raise
-        return True
 
     def keep_tree(self, key: str, tree: Tree) -> None:
         path = self.root / key / TREE
