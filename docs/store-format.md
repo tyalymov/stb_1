@@ -85,9 +85,8 @@ when there is exactly one. The operation time stays that of the head.
 
 These are left out, with a warning on standard error:
 
-- a snippet that no build, test run or install holds. Examples are the
-  steps that finished before an interrupted `cmake --build` on CMake 4.3
-  and 4.4. Others are the steps of a plain `ninja` run when the next hook
+- a snippet that no build, test run or install holds. An example is the
+  steps of a plain `ninja` run when the next hook
   fires within about 50 ms of ninja returning, before its `build` snippet
   is written (`docs/cmake-behaviors.md`, row 22);
 - every snippet of a tree that was configured before recording started: it

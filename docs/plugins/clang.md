@@ -9,17 +9,16 @@ default, so you select it.
 
 ## Turn it on
 
-1. Use CMake 4.4 or newer. The CMake module asks CMake for
-   `compileTrace`, and the callback stores each compile's trace
-   with its build. Older CMake writes no trace file, and the plugin then
-   warns.
-2. Pass `-ftime-trace` to Clang yourself, in the flags of each language the
+The CMake module asks CMake for `compileTrace`, and the callback stores each
+compile's trace with its build.
+
+1. Pass `-ftime-trace` to Clang yourself, in the flags of each language the
    project compiles, for example `-DCMAKE_C_FLAGS=-ftime-trace
    -DCMAKE_CXX_FLAGS=-ftime-trace`. CMake never adds the flag. AppleClang
    accepts it too. Clang keeps only includes that took longer than
    `-ftime-trace-granularity`, so not every header appears
    ([Granularity](#granularity)).
-3. Select `clang` in `report`:
+2. Select `clang` in `report`:
 
    ```console
    $ longpole report build/.longpole --plugin clang
@@ -122,6 +121,6 @@ with the source `plugin`, and to standard error. It fails only on its own bugs. 
   change:
 
   ```text
-  no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS) with CMake 4.4 or newer; the CMake module already asks for compileTrace
+  no compile traces: pass -ftime-trace to Clang (for example in CMAKE_CXX_FLAGS); the CMake module already asks for compileTrace
   the traces report include time but hold no include events: lower -ftime-trace-granularity (the default is 500 us)
   ```
