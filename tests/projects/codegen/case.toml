@@ -42,5 +42,4 @@ generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
 configure = ["-DCMAKE_C_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 plugins = "clang"
-label = "clang-plugin"
-expected = "expected/{generator}-{label}.txt"
+expected = "expected/{generator}-clang-plugin.txt"

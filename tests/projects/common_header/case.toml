@@ -49,8 +49,7 @@ generator = "Ninja"
 compiler = "clang-19"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 plugins = "clang"
-label = "clang-plugin"
-expected = "expected/{generator}-{label}.txt"
+expected = "expected/{generator}-clang-plugin.txt"
 
 [[run]]
 cmake = "4.5.1"
@@ -58,5 +57,4 @@ generator = "Unix Makefiles"
 compiler = "clang-21"
 configure = ["-DCMAKE_CXX_FLAGS=-ftime-trace -ftime-trace-granularity=0"]
 plugins = "clang"
-label = "clang-plugin"
-expected = "expected/{generator}-{label}.txt"
+expected = "expected/{generator}-clang-plugin.txt"

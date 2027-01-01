@@ -10,7 +10,6 @@ The other keys are single values:
     configure = ["-DX=1"]                # extra `cmake` arguments on configure
     build = ["--config", "Release"]      # extra `cmake --build` arguments for build, not clean
     launcher = "ccache"                  # a tool on PATH run after the sleep
-    label = "clang-plugin"               # tells apart runs with the same axes
     plugins = "clang"                    # `longpole report --plugin`
     expected = "expected/{generator}.txt"  # the expected answers to the queries
     [sleep]                              # top level only: ms per output file name
@@ -32,9 +31,9 @@ held in every measured run. If one flakes, widen the gaps or mask the
 value; never lower the number of workers.
 
 Expected paths are templates relative to the project. ``{cmake}``,
-``{generator}``, ``{compiler}`` and ``{label}`` take the id form of the
-value: ``4.4.5``, ``unix-makefiles``, ``gcc14``. Unknown keys and
-placeholders are errors that name the file.
+``{generator}`` and ``{compiler}`` take the id form of the value:
+``4.4.5``, ``unix-makefiles``, ``gcc14``. Unknown keys and placeholders
+are errors that name the file.
 """
 
 from __future__ import annotations
@@ -54,7 +53,7 @@ RUN_KEYS = frozenset(
     {
         *AXES,
         "expected",
-        *("steps", "fails", "configure", "build", "launcher", "label", "plugins"),
+        *("steps", "fails", "configure", "build", "launcher", "plugins"),
     }
 )
 TOP_KEYS = RUN_KEYS | {"sleep", "run", "query"}
@@ -67,7 +66,6 @@ BUILD_TOOLS = {"Ninja": "ninja", "Ninja Multi-Config": "ninja", "Unix Makefiles"
 CXX_NAMES = {"gcc": "g++", "clang": "clang++"}
 CMAKE_VERSION = re.compile(r"\d+\.\d+\.\d+")
 COMPILER = re.compile(rf"({'|'.join(CXX_NAMES)})-\d+")
-LABEL = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
 class CaseError(Exception):
@@ -83,7 +81,6 @@ class Combination:
     generator: str
     # Such as ``gcc-14``; None for a project that compiles nothing.
     compiler: str | None
-    label: str | None
     steps: tuple[Step, ...]
     fails: frozenset[Step]
     configure: tuple[str, ...]
@@ -98,12 +95,10 @@ class Combination:
 
     @property
     def id(self) -> str:
-        """``{project}-cmake{cmake}-{generator}[-{compiler}][-{label}]`` in id form."""
+        """``{project}-cmake{cmake}-{generator}[-{compiler}]`` in id form."""
         parts = [self.project, f"cmake{self.cmake}", generator_id(self.generator)]
         if self.compiler is not None:
             parts.append(compiler_id(self.compiler))
-        if self.label is not None:
-            parts.append(self.label)
         return "-".join(parts)
 
 
@@ -178,9 +173,6 @@ def _expand(
     compilers: list[str | None] = [None]
     if "compiler" in settings:
         compilers = [*_axis(settings, "compiler", COMPILER.fullmatch)]
-    label = _optional_string(settings, "label")
-    if label is not None and not LABEL.fullmatch(label):
-        raise CaseError(f"label {label!r} must be lowercase words joined by dashes")
     step_names = _strings(settings, "steps")
     if not step_names:
         raise CaseError("steps must name at least one step")
@@ -207,7 +199,6 @@ def _expand(
             "cmake": cmake,
             "generator": generator_id(generator),
             "compiler": None if compiler is None else compiler_id(compiler),
-            "label": label,
         }
         combinations.append(
             Combination(
@@ -216,7 +207,6 @@ def _expand(
                 cmake=cmake,
                 generator=generator,
                 compiler=compiler,
-                label=label,
                 steps=steps,
                 fails=fails,
                 configure=configure,

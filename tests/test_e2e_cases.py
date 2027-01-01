@@ -42,7 +42,6 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     assert (combination.configure, combination.sleep) == ((), {})
     assert (combination.build, combination.launcher) == ((), None)
     assert combination.expected == tmp_path / "chain" / "expected" / "answers.txt"
-    assert combination.label is None
     assert combination.plugins == ""
 
 
@@ -62,13 +61,12 @@ generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
 expected = "expected/cmake{cmake}-{generator}-{compiler}.txt"
 [[run]]
-label = "clang-plugin"
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = "clang-19"
 configure = ["-DCMAKE_C_FLAGS=-ftime-trace"]
 plugins = "clang"
-expected = "expected/{label}.txt"
+expected = "expected/clang-plugin.txt"
 """,
     )
     combinations = load_case(path)
@@ -77,7 +75,7 @@ expected = "expected/{label}.txt"
         "chain-cmake4.3.6-unix-makefiles-clang19",
         "chain-cmake4.4.5-ninja-clang19",
         "chain-cmake4.4.5-unix-makefiles-clang19",
-        "chain-cmake4.5.1-ninja-clang19-clang-plugin",
+        "chain-cmake4.5.1-ninja-clang19",
     ]
     expected = tmp_path / "chain" / "expected"
     assert combinations[1].expected == expected / "cmake4.3.6-unix-makefiles-clang19.txt"
@@ -170,7 +168,11 @@ expected = "expected/answers.txt"
         pytest.param(("", "colour = 1\n"), r"unknown keys \['colour'\] at the top level", id="top"),
         pytest.param(("[[run]]\n", "[[run]]\nlaunch = []\n"), r"run 1: unknown keys", id="run"),
         pytest.param(("answers.txt", "{arch}.txt"), r"unknown placeholder \{arch\}", id="field"),
-        pytest.param(("answers.txt", "{label}.txt"), r"\{label\} in .*no label", id="no-label"),
+        pytest.param(
+            ('compiler = "gcc-14"\nexpected = "expected/answers', 'expected = "{compiler}'),
+            r"\{compiler\} in .*no compiler",
+            id="no-compiler",
+        ),
         pytest.param(('"4.4.5"', '"4.4"'), r"bad cmake \['4.4'\]", id="version"),
         pytest.param(('"4.4.5"', "[]"), r"cmake must not be an empty list", id="empty-axis"),
         pytest.param(('"Ninja"', '"Xcode"'), r"bad generator \['Xcode'\]", id="generator"),
@@ -214,7 +216,6 @@ def test_an_invalid_case_is_refused_with_the_file_named(
 
 
 def test_two_combinations_with_one_id_are_refused(tmp_path: Path) -> None:
-    """Two runs with the same axes need a label to tell them apart."""
     _write(tmp_path, "chain", MINIMAL + MINIMAL[MINIMAL.index("[[run]]") :])
     with pytest.raises(CaseError, match=r"id chain-cmake4\.4\.5-ninja-gcc14 is used twice"):
         load_cases(tmp_path)
