@@ -8,10 +8,6 @@
 # there are no traces and read no header.
 steps = ["configure", "build"]
 plugins = "clang"
-queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands",
-           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
-           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
-           "warnings", "plugins", "headers_read", "clang_ext"]
 
 [sleep]
 "a.cpp.o" = 900

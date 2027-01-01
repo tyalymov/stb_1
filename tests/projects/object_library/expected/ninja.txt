@@ -1,21 +1,25 @@
--- meta
-generator,has_build,has_cmake_version
-Ninja,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:common::@<hash>:source:log.c,compile,common,executed,build:2
+build,compile:common::@<hash>:source:util.c,compile,common,executed,build:1
+build,compile:tool1::@<hash>:source:tool1.c,compile,tool1,executed,build:3
+build,compile:tool2::@<hash>:source:tool2.c,compile,tool2,executed,build:4
+build,link:tool1::@<hash>,link,tool1,executed,build:5
+build,link:tool2::@<hash>,link,tool2,executed,build:6
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+common,OBJECT_LIBRARY,0,build:CMakeFiles/common.dir/util.c.o
+common,OBJECT_LIBRARY,0,build:CMakeFiles/common.dir/log.c.o
+tool1,EXECUTABLE,0,build:tool1
+tool2,EXECUTABLE,0,build:tool2
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,7,0,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:common::@<hash>:source:log.c,,,
+compile:common::@<hash>:source:util.c,,,
+compile:tool1::@<hash>:source:tool1.c,,,
+compile:tool2::@<hash>:source:tool2.c,,,
 
 -- command_roles
 role,commands
@@ -36,38 +40,9 @@ build,build:4,compile,tool2,,source:tool2.c,build:CMakeFiles/tool2.dir/tool2.c.o
 build,build:5,link,tool1,,,build:tool1,0
 build,build:6,link,tool2,,,build:tool2,0
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:common::@<hash>:source:log.c,compile,common,executed,build:2
-build,compile:common::@<hash>:source:util.c,compile,common,executed,build:1
-build,compile:tool1::@<hash>:source:tool1.c,compile,tool1,executed,build:3
-build,compile:tool2::@<hash>:source:tool2.c,compile,tool2,executed,build:4
-build,link:tool1::@<hash>,link,tool1,executed,build:5
-build,link:tool2::@<hash>,link,tool2,executed,build:6
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/common.dir/log.c.o,1,
-file:build:CMakeFiles/common.dir/util.c.o,1,
-file:build:CMakeFiles/tool1.dir/tool1.c.o,1,
-file:build:CMakeFiles/tool2.dir/tool2.c.o,1,
-file:build:tool1,1,
-file:build:tool2,1,
-file:source:log.c,0,
-file:source:tool1.c,0,
-file:source:tool2.c,0,
-file:source:util.c,0,
-
--- sources
-target,source,generated,language
-common,source:util.c,0,C
-common,source:log.c,0,C
-tool1,source:tool1.c,0,C
-tool1,build:CMakeFiles/common.dir/util.c.o,1,
-tool1,build:CMakeFiles/common.dir/log.c.o,1,
-tool2,source:tool2.c,0,C
-tool2,build:CMakeFiles/common.dir/util.c.o,1,
-tool2,build:CMakeFiles/common.dir/log.c.o,1,
+-- critical_path
+session,chain
+build,compile:common::@<hash>:source:util.c -> link:tool2::@<hash>
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -100,9 +75,43 @@ writes,compile:tool2::@<hash>:source:tool2.c,file:build:CMakeFiles/tool2.dir/too
 writes,link:tool1::@<hash>,file:build:tool1,measured,,,link:tool1::@<hash> wrote tool1,command:build:5,,
 writes,link:tool2::@<hash>,file:build:tool2,measured,,,link:tool2::@<hash> wrote tool2,command:build:6,,
 
--- critical_path
-session,chain
-build,compile:common::@<hash>:source:util.c -> link:tool2::@<hash>
+-- files
+key,generated,plugin
+file:build:CMakeFiles/common.dir/log.c.o,1,
+file:build:CMakeFiles/common.dir/util.c.o,1,
+file:build:CMakeFiles/tool1.dir/tool1.c.o,1,
+file:build:CMakeFiles/tool2.dir/tool2.c.o,1,
+file:build:tool1,1,
+file:build:tool2,1,
+file:source:log.c,0,
+file:source:tool1.c,0,
+file:source:tool2.c,0,
+file:source:util.c,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Ninja,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,7,0,
+
+-- slowest_custom
+key,targets,outcome
 
 -- slowest_sources
 key,source,language
@@ -117,25 +126,23 @@ common,OBJECT_LIBRARY,2,0,0
 tool2,EXECUTABLE,1,1,0
 tool1,EXECUTABLE,1,1,0
 
--- slowest_custom
-key,targets,outcome
-
--- artifacts
-target,type,imported,artifact
-common,OBJECT_LIBRARY,0,build:CMakeFiles/common.dir/util.c.o
-common,OBJECT_LIBRARY,0,build:CMakeFiles/common.dir/log.c.o
-tool1,EXECUTABLE,0,build:tool1
-tool2,EXECUTABLE,0,build:tool2
-
--- unattributed
-key,kind
+-- sources
+target,source,generated,language
+common,source:util.c,0,C
+common,source:log.c,0,C
+tool1,source:tool1.c,0,C
+tool1,build:CMakeFiles/common.dir/util.c.o,1,
+tool1,build:CMakeFiles/common.dir/log.c.o,1,
+tool2,source:tool2.c,0,C
+tool2,build:CMakeFiles/common.dir/util.c.o,1,
+tool2,build:CMakeFiles/common.dir/log.c.o,1,
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 
+-- unattributed
+key,kind
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
 

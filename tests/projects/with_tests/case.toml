@@ -16,10 +16,6 @@
 # failing, fast.
 steps = ["configure", "build", "test"]
 configure = ["-DSAME_NAME=ON"]
-queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands",
-           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
-           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
-           "slowest_tests", "warnings", "plugins"]
 
 [query.slowest_tests]
 sql = '''

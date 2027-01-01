@@ -16,7 +16,6 @@ steps = ["configure", "build"]
 cmake = "4.4.5"
 generator = "Ninja"
 compiler = "gcc-14"
-queries = ["meta"]
 expected = "expected/answers.txt"
 """
 
@@ -44,7 +43,7 @@ def test_a_minimal_case_is_one_combination(tmp_path: Path) -> None:
     assert (combination.build, combination.launcher) == ((), None)
     assert combination.expected == tmp_path / "chain" / "expected" / "answers.txt"
     assert combination.label is None
-    assert ([query.name for query in combination.queries], combination.plugins) == (["meta"], "")
+    assert combination.plugins == ""
 
 
 def test_a_run_is_the_product_of_its_axes_and_fills_the_templates(tmp_path: Path) -> None:
@@ -61,7 +60,6 @@ configure = ["-DTOP=1"]
 cmake = ["4.3.6", "4.4.5"]
 generator = ["Ninja", "Unix Makefiles"]
 compiler = "clang-19"
-queries = ["meta"]
 expected = "expected/cmake{cmake}-{generator}-{compiler}.txt"
 [[run]]
 label = "clang-plugin"
@@ -70,7 +68,6 @@ generator = "Ninja"
 compiler = "clang-19"
 configure = ["-DCMAKE_C_FLAGS=-ftime-trace"]
 plugins = "clang"
-queries = ["meta"]
 expected = "expected/{label}.txt"
 """,
     )
@@ -92,14 +89,13 @@ expected = "expected/{label}.txt"
     assert plugin.expected == expected / "clang-plugin.txt"
 
 
-def test_a_run_asks_its_queries_and_names_the_plugins_of_the_report(tmp_path: Path) -> None:
+def test_a_run_asks_every_query_and_names_the_plugins_of_the_report(tmp_path: Path) -> None:
     """A project's own query wins over a shared one of the same name; templates may be shared."""
     path = _write(
         tmp_path,
         "chain",
         """
 steps = ["configure", "build"]
-queries = ["meta", "critical_path", "readers"]
 [query.readers]
 sql = "SELECT 1"
 [query.meta]
@@ -114,18 +110,18 @@ expected = "expected/{generator}.txt"
 cmake = "4.5.1"
 generator = "Ninja"
 compiler = "clang-19"
-queries = ["meta"]
 expected = "expected/{generator}.txt"
 """,
     )
     queried, other = load_case(path)
-    assert [query.name for query in queried.queries] == ["meta", "critical_path", "readers"]
-    meta, critical_path, readers = (query.sql for query in queried.queries)
-    assert (meta, readers) == ("SELECT generator FROM meta", "SELECT 1")
-    assert critical_path == (SHARED_QUERIES / "critical_path.sql").read_text(encoding="utf-8")
+    shared = sorted(file.stem for file in SHARED_QUERIES.glob("*.sql"))
+    assert list(queried.queries) == [*shared, "readers"]
+    assert queried.queries["meta"] == "SELECT generator FROM meta"
+    assert queried.queries["readers"] == "SELECT 1"
+    critical_path = (SHARED_QUERIES / "critical_path.sql").read_text(encoding="utf-8")
+    assert queried.queries["critical_path"] == critical_path
     assert queried.expected == tmp_path / "chain" / "expected" / "ninja.txt"
-    assert queried.plugins == "clang"
-    assert ([query.name for query in other.queries], other.plugins) == (["meta"], "")
+    assert (queried.plugins, other.plugins) == ("clang", "")
     assert other.expected == queried.expected
 
 
@@ -160,7 +156,6 @@ def test_a_project_without_a_compiler_leaves_it_out_of_the_id(tmp_path: Path) ->
 steps = ["configure", "test"]
 cmake = "4.4.5"
 generator = "Ninja"
-queries = ["meta"]
 expected = "expected/answers.txt"
 """,
     )
@@ -183,11 +178,6 @@ expected = "expected/answers.txt"
         pytest.param(('"build"]', '"bulid"]'), r"unknown steps \['bulid'\]", id="step"),
         pytest.param(
             ('expected = "expected/answers.txt"\n', ""), r"expected is required", id="no-expected"
-        ),
-        pytest.param(('["meta"]', "[]"), r"queries must name at least one query", id="no-queries"),
-        pytest.param(('["meta"]', '["mtea"]'), r"unknown query 'mtea'; known: \[", id="query"),
-        pytest.param(
-            ('["meta"]', '["meta", "meta"]'), r"queries names \['meta'\] more", id="twice"
         ),
         pytest.param(
             ("[[run]]", "[query.x]\nsql = ''\n[[run]]"), r"query\.x needs sql", id="no-sql"

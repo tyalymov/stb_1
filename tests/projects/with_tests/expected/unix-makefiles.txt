@@ -1,23 +1,16 @@
--- meta
-generator,has_build,has_cmake_version
-Unix Makefiles,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+test,test:failing,test,,failed,test:4
+test,test:fast#test:1,test,,executed,test:1
+test,test:fast#test:5,test,,executed,test:5
+test,test:medium,test,,executed,test:2
+test,test:slow,test,,executed,test:3
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,1,0,
-test,6,1,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
-test,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
 
 -- command_roles
 role,commands
@@ -37,20 +30,9 @@ test,test:3,test,,slow,,,0
 test,test:4,test,,failing,,,1
 test,test:5,test,,fast,,,0
 
--- actions
-session,key,kind,targets,outcome,commands
-test,test:failing,test,,failed,test:4
-test,test:fast#test:1,test,,executed,test:1
-test,test:fast#test:5,test,,executed,test:5
-test,test:medium,test,,executed,test:2
-test,test:slow,test,,executed,test:3
-
--- files
-key,generated,plugin
-file:source:CMakeLists.txt,0,
-
--- sources
-target,source,generated,language
+-- critical_path
+session,chain
+test,test:fast#test:1 -> test:medium -> test:slow -> test:failing -> test:fast#test:5
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -62,9 +44,36 @@ waited_for,test:fast#test:5,test:failing,modeled,,session,ctest ran the tests on
 waited_for,test:medium,test:fast#test:1,modeled,,session,ctest ran the tests one after another,command:test:1; command:test:2,,
 waited_for,test:slow,test:medium,modeled,,session,ctest ran the tests one after another,command:test:2; command:test:3,,
 
--- critical_path
-session,chain
-test,test:fast#test:1 -> test:medium -> test:slow -> test:failing -> test:fast#test:5
+-- files
+key,generated,plugin
+file:source:CMakeLists.txt,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+test,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Unix Makefiles,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,1,0,
+test,6,1,
+
+-- slowest_custom
+key,targets,outcome
 
 -- slowest_sources
 key,source,language
@@ -72,19 +81,8 @@ key,source,language
 -- slowest_targets
 target,type,compiles,links,customs
 
--- slowest_custom
-key,targets,outcome
-
--- artifacts
-target,type,imported,artifact
-
--- unattributed
-key,kind
-test:failing,test
-test:fast#test:1,test
-test:fast#test:5,test
-test:medium,test
-test:slow,test
+-- sources
+target,source,generated,language
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
@@ -96,6 +94,18 @@ fast,,1,again/CMakeLists.txt:1 add_test,,,,,
 medium,,1,CMakeLists.txt:10 add_test,test:medium,1,0,executed,
 slow,,1,CMakeLists.txt:11 add_test,test:slow,1,0,executed,
 
+-- unattributed
+key,kind
+test:failing,test
+test:fast#test:1,test
+test:fast#test:5,test
+test:medium,test
+test:slow,test
+
+-- warnings
+source,plugin,session,text
+graph,,,"test:fast is listed several times; runs kept apart, no program or target"
+
 -- slowest_tests
 key,outcome
 test:fast#test:5,executed
@@ -103,11 +113,4 @@ test:slow,executed
 test:medium,executed
 test:failing,failed
 test:fast#test:1,executed
-
--- warnings
-source,plugin,session,text
-graph,,,"test:fast is listed several times; runs kept apart, no program or target"
-
--- plugins
-name,status,message
 

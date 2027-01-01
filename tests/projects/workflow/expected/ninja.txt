@@ -1,25 +1,17 @@
--- meta
-generator,has_build,has_cmake_version
-Ninja,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:hello::@<hash>:source:hello.c,compile,hello,executed,build:1
+build,link:hello::@<hash>,link,hello,executed,build:2
+test,test:hello_runs,test,hello,executed,test:1
+install,install,install,,executed,install:0
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+hello,EXECUTABLE,0,build:hello
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,3,0,
-test,2,0,
-install,1,0,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
-test,1,1
-install,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:hello::@<hash>:source:hello.c,,,
 
 -- command_roles
 role,commands
@@ -40,23 +32,11 @@ test,test:0,ctest,,,,,0
 test,test:1,test,,hello_runs,,,0
 install,install:0,cmakeInstall,,,,,0
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:hello::@<hash>:source:hello.c,compile,hello,executed,build:1
-build,link:hello::@<hash>,link,hello,executed,build:2
-test,test:hello_runs,test,hello,executed,test:1
-install,install,install,,executed,install:0
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/hello.dir/hello.c.o,1,
-file:build:hello,1,
-file:source:CMakeLists.txt,0,
-file:source:hello.c,0,
-
--- sources
-target,source,generated,language
-hello,source:hello.c,0,C
+-- critical_path
+session,chain
+build,compile:hello::@<hash>:source:hello.c -> link:hello::@<hash>
+test,test:hello_runs
+install,install
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -73,11 +53,41 @@ waited_for,test:hello_runs,link:hello::@<hash>,modeled,,data,"test hello_runs re
 writes,compile:hello::@<hash>:source:hello.c,file:build:CMakeFiles/hello.dir/hello.c.o,measured,,,compile:hello::@<hash>:source:hello.c wrote CMakeFiles/hello.dir/hello.c.o,command:build:1,,
 writes,link:hello::@<hash>,file:build:hello,measured,,,link:hello::@<hash> wrote hello,command:build:2,,
 
--- critical_path
-session,chain
-build,compile:hello::@<hash>:source:hello.c -> link:hello::@<hash>
-test,test:hello_runs
-install,install
+-- files
+key,generated,plugin
+file:build:CMakeFiles/hello.dir/hello.c.o,1,
+file:build:hello,1,
+file:source:CMakeLists.txt,0,
+file:source:hello.c,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+test,1,1
+install,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Ninja,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,3,0,
+test,2,0,
+install,1,0,
+
+-- slowest_custom
+key,targets,outcome
 
 -- slowest_sources
 key,source,language
@@ -87,26 +97,20 @@ compile:hello::@<hash>:source:hello.c,source:hello.c,C
 target,type,compiles,links,customs
 hello,EXECUTABLE,1,1,0
 
--- slowest_custom
-key,targets,outcome
-
--- artifacts
-target,type,imported,artifact
-hello,EXECUTABLE,0,build:hello
-
--- unattributed
-key,kind
-install,install
+-- sources
+target,source,generated,language
+hello,source:hello.c,0,C
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 hello_runs,,1,CMakeLists.txt:10 add_test,test:hello_runs,1,0,executed,hello
 
+-- unattributed
+key,kind
+install,install
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
 
 -- install_session
 command,role,action,kind,outcome

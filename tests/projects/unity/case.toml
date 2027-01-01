@@ -6,10 +6,6 @@
 # lists a.c to d.c as sources of app with no language and no action reads
 # them, while each unity file is read by its own compile.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands",
-           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
-           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
-           "warnings", "plugins", "unity_sources"]
 
 [sleep]
 "unity_0_c.c.o" = 900

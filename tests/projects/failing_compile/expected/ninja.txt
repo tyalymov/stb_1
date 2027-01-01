@@ -1,21 +1,20 @@
--- meta
-generator,has_build,has_cmake_version
-Ninja,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:app::@<hash>:source:broken.c,compile,app,failed,build:6
+build,compile:app::@<hash>:source:main.c,compile,app,executed,build:5
+build,compile:good::@<hash>:source:good.c,compile,good,executed,build:1
+build,link:good::@<hash>,link,good,executed,build:2 build:3 build:4
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+app,EXECUTABLE,0,build:app
+good,STATIC_LIBRARY,0,build:libgood.a
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,7,1,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:app::@<hash>:source:broken.c,,,
+compile:app::@<hash>:source:main.c,,,
+compile:good::@<hash>:source:good.c,,,
 
 -- command_roles
 role,commands
@@ -36,28 +35,9 @@ build,build:4,link,good,,,build:libgood.a,0
 build,build:5,compile,app,,source:main.c,build:CMakeFiles/app.dir/main.c.o,0
 build,build:6,compile,app,,source:broken.c,build:CMakeFiles/app.dir/broken.c.o,1
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:app::@<hash>:source:broken.c,compile,app,failed,build:6
-build,compile:app::@<hash>:source:main.c,compile,app,executed,build:5
-build,compile:good::@<hash>:source:good.c,compile,good,executed,build:1
-build,link:good::@<hash>,link,good,executed,build:2 build:3 build:4
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/app.dir/main.c.o,1,
-file:build:CMakeFiles/good.dir/good.c.o,1,
-file:build:app,0,
-file:build:libgood.a,1,
-file:source:broken.c,0,
-file:source:good.c,0,
-file:source:main.c,0,
-
--- sources
-target,source,generated,language
-app,source:main.c,0,C
-app,source:broken.c,0,C
-good,source:good.c,0,C
+-- critical_path
+session,chain
+build,compile:good::@<hash>:source:good.c -> link:good::@<hash>
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -76,9 +56,40 @@ writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o
 writes,compile:good::@<hash>:source:good.c,file:build:CMakeFiles/good.dir/good.c.o,measured,,,compile:good::@<hash>:source:good.c wrote CMakeFiles/good.dir/good.c.o,command:build:1,,
 writes,link:good::@<hash>,file:build:libgood.a,measured,,,link:good::@<hash> wrote libgood.a,command:build:2; command:build:3; command:build:4,,
 
--- critical_path
-session,chain
-build,compile:good::@<hash>:source:good.c -> link:good::@<hash>
+-- files
+key,generated,plugin
+file:build:CMakeFiles/app.dir/main.c.o,1,
+file:build:CMakeFiles/good.dir/good.c.o,1,
+file:build:app,0,
+file:build:libgood.a,1,
+file:source:broken.c,0,
+file:source:good.c,0,
+file:source:main.c,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Ninja,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,7,1,
+
+-- slowest_custom
+key,targets,outcome
 
 -- slowest_sources
 key,source,language
@@ -91,25 +102,20 @@ target,type,compiles,links,customs
 good,STATIC_LIBRARY,1,1,0
 app,EXECUTABLE,2,0,0
 
--- slowest_custom
-key,targets,outcome
-
--- artifacts
-target,type,imported,artifact
-app,EXECUTABLE,0,build:app
-good,STATIC_LIBRARY,0,build:libgood.a
-
--- unattributed
-key,kind
+-- sources
+target,source,generated,language
+app,source:main.c,0,C
+app,source:broken.c,0,C
+good,source:good.c,0,C
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 
+-- unattributed
+key,kind
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
 
 -- failed_actions
 action,outcome,command,result

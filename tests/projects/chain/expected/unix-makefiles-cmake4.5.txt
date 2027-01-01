@@ -1,21 +1,26 @@
--- meta
-generator,has_build,has_cmake_version
-Unix Makefiles,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:a::@<hash>:build:gen_a.c,compile,a,executed,build:2
+build,compile:b::@<hash>:build:gen_b.c,compile,b,executed,build:5
+build,compile:c::@<hash>:build:gen_c.c,compile,c,executed,build:8
+build,custom:build:gen_a.c,custom,a,executed,build:1
+build,custom:build:gen_b.c,custom,b,executed,build:4
+build,custom:build:gen_c.c,custom,c,executed,build:7
+build,link:a::@<hash>,link,a,executed,build:3
+build,link:b::@<hash>,link,b,executed,build:6
+build,link:c::@<hash>,link,c,executed,build:9
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+a,SHARED_LIBRARY,0,build:liba.so
+b,SHARED_LIBRARY,0,build:libb.so
+c,EXECUTABLE,0,build:c
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,10,0,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:a::@<hash>:build:gen_a.c,,,
+compile:b::@<hash>:build:gen_b.c,,,
+compile:c::@<hash>:build:gen_c.c,,,
 
 -- command_roles
 role,commands
@@ -40,38 +45,9 @@ build,build:7,custom,,,,build:gen_c.c,0
 build,build:8,compile,c,,build:gen_c.c,build:CMakeFiles/c.dir/gen_c.c.o,0
 build,build:9,link,c,,,build:c,0
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:a::@<hash>:build:gen_a.c,compile,a,executed,build:2
-build,compile:b::@<hash>:build:gen_b.c,compile,b,executed,build:5
-build,compile:c::@<hash>:build:gen_c.c,compile,c,executed,build:8
-build,custom:build:gen_a.c,custom,a,executed,build:1
-build,custom:build:gen_b.c,custom,b,executed,build:4
-build,custom:build:gen_c.c,custom,c,executed,build:7
-build,link:a::@<hash>,link,a,executed,build:3
-build,link:b::@<hash>,link,b,executed,build:6
-build,link:c::@<hash>,link,c,executed,build:9
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/a.dir/gen_a.c.o,1,
-file:build:CMakeFiles/b.dir/gen_b.c.o,1,
-file:build:CMakeFiles/c.dir/gen_c.c.o,1,
-file:build:c,1,
-file:build:gen_a.c,1,
-file:build:gen_b.c,1,
-file:build:gen_c.c,1,
-file:build:liba.so,1,
-file:build:libb.so,1,
-
--- sources
-target,source,generated,language
-a,build:gen_a.c,1,C
-a,build:gen_a.c.rule,1,
-b,build:gen_b.c,1,C
-b,build:gen_b.c.rule,1,
-c,build:gen_c.c,1,C
-c,build:gen_c.c.rule,1,
+-- critical_path
+session,chain
+build,custom:build:gen_a.c -> compile:a::@<hash>:build:gen_a.c -> link:a::@<hash> -> custom:build:gen_b.c -> compile:b::@<hash>:build:gen_b.c -> link:b::@<hash> -> custom:build:gen_c.c -> compile:c::@<hash>:build:gen_c.c -> link:c::@<hash>
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -118,9 +94,45 @@ writes,link:a::@<hash>,file:build:liba.so,measured,,,link:a::@<hash> wrote liba.
 writes,link:b::@<hash>,file:build:libb.so,measured,,,link:b::@<hash> wrote libb.so,command:build:6,,
 writes,link:c::@<hash>,file:build:c,measured,,,link:c::@<hash> wrote c,command:build:9,,
 
--- critical_path
-session,chain
-build,custom:build:gen_a.c -> compile:a::@<hash>:build:gen_a.c -> link:a::@<hash> -> custom:build:gen_b.c -> compile:b::@<hash>:build:gen_b.c -> link:b::@<hash> -> custom:build:gen_c.c -> compile:c::@<hash>:build:gen_c.c -> link:c::@<hash>
+-- files
+key,generated,plugin
+file:build:CMakeFiles/a.dir/gen_a.c.o,1,
+file:build:CMakeFiles/b.dir/gen_b.c.o,1,
+file:build:CMakeFiles/c.dir/gen_c.c.o,1,
+file:build:c,1,
+file:build:gen_a.c,1,
+file:build:gen_b.c,1,
+file:build:gen_c.c,1,
+file:build:liba.so,1,
+file:build:libb.so,1,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Unix Makefiles,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,10,0,
+
+-- slowest_custom
+key,targets,outcome
+custom:build:gen_a.c,a,executed
+custom:build:gen_b.c,b,executed
+custom:build:gen_c.c,c,executed
 
 -- slowest_sources
 key,source,language
@@ -134,29 +146,23 @@ a,SHARED_LIBRARY,1,1,1
 b,SHARED_LIBRARY,1,1,1
 c,EXECUTABLE,1,1,1
 
--- slowest_custom
-key,targets,outcome
-custom:build:gen_a.c,a,executed
-custom:build:gen_b.c,b,executed
-custom:build:gen_c.c,c,executed
-
--- artifacts
-target,type,imported,artifact
-a,SHARED_LIBRARY,0,build:liba.so
-b,SHARED_LIBRARY,0,build:libb.so
-c,EXECUTABLE,0,build:c
-
--- unattributed
-key,kind
+-- sources
+target,source,generated,language
+a,build:gen_a.c,1,C
+a,build:gen_a.c.rule,1,
+b,build:gen_b.c,1,C
+b,build:gen_b.c.rule,1,
+c,build:gen_c.c,1,C
+c,build:gen_c.c.rule,1,
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 
+-- unattributed
+key,kind
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
 
 -- reads_generated
 file,writer,reader,read_kind

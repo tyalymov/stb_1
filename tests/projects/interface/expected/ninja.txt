@@ -1,21 +1,20 @@
--- meta
-generator,has_build,has_cmake_version
-Ninja,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:app::@<hash>:source:app.c,compile,app,executed,build:5
+build,compile:deep::@<hash>:source:deep.c,compile,deep,executed,build:1
+build,link:app::@<hash>,link,app,executed,build:6
+build,link:deep::@<hash>,link,deep,executed,build:2 build:3 build:4
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+app,EXECUTABLE,0,build:app
+deep,STATIC_LIBRARY,0,build:libdeep.a
+ext,STATIC_LIBRARY,1,source:libext.a
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,7,0,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:app::@<hash>:source:app.c,,,
+compile:deep::@<hash>:source:deep.c,,,
 
 -- command_roles
 role,commands
@@ -36,26 +35,9 @@ build,build:4,link,deep,,,build:libdeep.a,0
 build,build:5,compile,app,,source:app.c,build:CMakeFiles/app.dir/app.c.o,0
 build,build:6,link,app,,,build:app,0
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:app::@<hash>:source:app.c,compile,app,executed,build:5
-build,compile:deep::@<hash>:source:deep.c,compile,deep,executed,build:1
-build,link:app::@<hash>,link,app,executed,build:6
-build,link:deep::@<hash>,link,deep,executed,build:2 build:3 build:4
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/app.dir/app.c.o,1,
-file:build:CMakeFiles/deep.dir/deep.c.o,1,
-file:build:app,1,
-file:build:libdeep.a,1,
-file:source:app.c,0,
-file:source:deep.c,0,
-
--- sources
-target,source,generated,language
-app,source:app.c,0,C
-deep,source:deep.c,0,C
+-- critical_path
+session,chain
+build,compile:deep::@<hash>:source:deep.c -> link:deep::@<hash> -> link:app::@<hash>
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -77,9 +59,39 @@ writes,compile:deep::@<hash>:source:deep.c,file:build:CMakeFiles/deep.dir/deep.c
 writes,link:app::@<hash>,file:build:app,measured,,,link:app::@<hash> wrote app,command:build:6,,
 writes,link:deep::@<hash>,file:build:libdeep.a,measured,,,link:deep::@<hash> wrote libdeep.a,command:build:2; command:build:3; command:build:4,,
 
--- critical_path
-session,chain
-build,compile:deep::@<hash>:source:deep.c -> link:deep::@<hash> -> link:app::@<hash>
+-- files
+key,generated,plugin
+file:build:CMakeFiles/app.dir/app.c.o,1,
+file:build:CMakeFiles/deep.dir/deep.c.o,1,
+file:build:app,1,
+file:build:libdeep.a,1,
+file:source:app.c,0,
+file:source:deep.c,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Ninja,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,7,0,
+
+-- slowest_custom
+key,targets,outcome
 
 -- slowest_sources
 key,source,language
@@ -91,26 +103,19 @@ target,type,compiles,links,customs
 app,EXECUTABLE,1,1,0
 deep,STATIC_LIBRARY,1,1,0
 
--- slowest_custom
-key,targets,outcome
-
--- artifacts
-target,type,imported,artifact
-app,EXECUTABLE,0,build:app
-deep,STATIC_LIBRARY,0,build:libdeep.a
-ext,STATIC_LIBRARY,1,source:libext.a
-
--- unattributed
-key,kind
+-- sources
+target,source,generated,language
+app,source:app.c,0,C
+deep,source:deep.c,0,C
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 
+-- unattributed
+key,kind
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
 
 -- target_edges
 target,kind,dependency

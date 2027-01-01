@@ -1,21 +1,19 @@
--- meta
-generator,has_build,has_cmake_version
-Unix Makefiles,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:app::@<hash>:source:a.c,compile,app,executed,build:2
+build,compile:app::@<hash>:source:b.c,compile,app,executed,build:3
+build,compile:app::@<hash>:source:main.c,compile,app,executed,build:1
+build,link:app::@<hash>,link,app,executed,build:4
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+app,EXECUTABLE,0,build:app
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,5,0,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:app::@<hash>:source:a.c,,,
+compile:app::@<hash>:source:b.c,,,
+compile:app::@<hash>:source:main.c,,,
 
 -- command_roles
 role,commands
@@ -34,28 +32,9 @@ build,build:2,compile,app,,source:a.c,build:CMakeFiles/app.dir/a.c.o,0
 build,build:3,compile,app,,source:b.c,build:CMakeFiles/app.dir/b.c.o,0
 build,build:4,link,app,,,build:app,0
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:app::@<hash>:source:a.c,compile,app,executed,build:2
-build,compile:app::@<hash>:source:b.c,compile,app,executed,build:3
-build,compile:app::@<hash>:source:main.c,compile,app,executed,build:1
-build,link:app::@<hash>,link,app,executed,build:4
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/app.dir/a.c.o,1,
-file:build:CMakeFiles/app.dir/b.c.o,1,
-file:build:CMakeFiles/app.dir/main.c.o,1,
-file:build:app,1,
-file:source:a.c,0,
-file:source:b.c,0,
-file:source:main.c,0,
-
--- sources
-target,source,generated,language
-app,source:main.c,0,C
-app,source:a.c,0,C
-app,source:b.c,0,C
+-- critical_path
+session,chain
+build,compile:app::@<hash>:source:a.c -> link:app::@<hash>
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -78,9 +57,40 @@ writes,compile:app::@<hash>:source:b.c,file:build:CMakeFiles/app.dir/b.c.o,measu
 writes,compile:app::@<hash>:source:main.c,file:build:CMakeFiles/app.dir/main.c.o,measured,,,compile:app::@<hash>:source:main.c wrote CMakeFiles/app.dir/main.c.o,command:build:1,,
 writes,link:app::@<hash>,file:build:app,measured,,,link:app::@<hash> wrote app,command:build:4,,
 
--- critical_path
-session,chain
-build,compile:app::@<hash>:source:a.c -> link:app::@<hash>
+-- files
+key,generated,plugin
+file:build:CMakeFiles/app.dir/a.c.o,1,
+file:build:CMakeFiles/app.dir/b.c.o,1,
+file:build:CMakeFiles/app.dir/main.c.o,1,
+file:build:app,1,
+file:source:a.c,0,
+file:source:b.c,0,
+file:source:main.c,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Unix Makefiles,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,5,0,
+
+-- slowest_custom
+key,targets,outcome
 
 -- slowest_sources
 key,source,language
@@ -92,24 +102,20 @@ compile:app::@<hash>:source:main.c,source:main.c,C
 target,type,compiles,links,customs
 app,EXECUTABLE,3,1,0
 
--- slowest_custom
-key,targets,outcome
-
--- artifacts
-target,type,imported,artifact
-app,EXECUTABLE,0,build:app
-
--- unattributed
-key,kind
+-- sources
+target,source,generated,language
+app,source:main.c,0,C
+app,source:a.c,0,C
+app,source:b.c,0,C
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 
+-- unattributed
+key,kind
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
 
 -- compiles_through_ccache
 key,through_ccache

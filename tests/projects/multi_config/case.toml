@@ -10,10 +10,6 @@
 # core.c, the archive of core, then the link of app. app is also a test;
 # test_programs pins that the listing gives its Release program.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands",
-           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
-           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
-           "warnings", "plugins", "test_programs"]
 build = ["--config", "Release"]
 
 [query.test_programs]

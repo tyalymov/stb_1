@@ -1,21 +1,25 @@
--- meta
-generator,has_build,has_cmake_version
-Ninja Multi-Config,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,compile,@cmake_cxx_std@synth_0,executed,build:1
+build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,compile,@cmake_cxx_std@synth_0,executed,build:2
+build,compile:app::@<hash>:source:main.cpp,compile,app,executed,build:5 build:11
+build,compile:shapes::@<hash>:source:shapes.cppm,compile,shapes,executed,build:4 build:7
+build,compile:shapes::@<hash>:source:units.cppm,compile,shapes,executed,build:3 build:6
+build,link:app::@<hash>,link,app,executed,build:12
+build,link:shapes::@<hash>,link,shapes,executed,build:8 build:9 build:10
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+app,EXECUTABLE,0,build:Debug/app
+shapes,STATIC_LIBRARY,0,build:Debug/libshapes.a
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,13,0,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,,,
+compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,,,
+compile:app::@<hash>:source:main.cpp,,,
+compile:shapes::@<hash>:source:shapes.cppm,,,
+compile:shapes::@<hash>:source:units.cppm,,,
 
 -- command_roles
 role,commands
@@ -42,40 +46,9 @@ build,build:10,link,shapes,,,build:Debug/libshapes.a,0
 build,build:11,compile,app,,source:main.cpp,build:CMakeFiles/app.dir/Debug/main.cpp.o,0
 build,build:12,link,app,,,build:Debug/app,0
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.cc,compile,@cmake_cxx_std@synth_0,executed,build:1
-build,compile:@cmake_cxx_std@synth_0::@<hash>:external:/usr/include/c++/15/bits/std.compat.cc,compile,@cmake_cxx_std@synth_0,executed,build:2
-build,compile:app::@<hash>:source:main.cpp,compile,app,executed,build:5 build:11
-build,compile:shapes::@<hash>:source:shapes.cppm,compile,shapes,executed,build:4 build:7
-build,compile:shapes::@<hash>:source:units.cppm,compile,shapes,executed,build:3 build:6
-build,link:app::@<hash>,link,app,executed,build:12
-build,link:shapes::@<hash>,link,shapes,executed,build:8 build:9 build:10
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/70b2301d7307.bmi,1,
-file:build:CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/f6733e1179a8.bmi,1,
-file:build:CMakeFiles/app.dir/Debug/main.cpp.o,1,
-file:build:CMakeFiles/shapes.dir/Debug/shapes.cppm.o,1,
-file:build:CMakeFiles/shapes.dir/Debug/units.cppm.o,1,
-file:build:Debug/app,1,
-file:build:Debug/libshapes.a,1,
-file:external:/usr/include/c++/15/bits/std.cc,0,
-file:external:/usr/include/c++/15/bits/std.compat.cc,0,
-file:source:main.cpp,0,
-file:source:shapes.cppm,0,
-file:source:units.cppm,0,
-
--- sources
-target,source,generated,language
-@cmake_cxx_std,external:/usr/include/c++/15/bits/std.cc,0,
-@cmake_cxx_std,external:/usr/include/c++/15/bits/std.compat.cc,0,
-@cmake_cxx_std@synth_0,external:/usr/include/c++/15/bits/std.cc,0,CXX
-@cmake_cxx_std@synth_0,external:/usr/include/c++/15/bits/std.compat.cc,0,CXX
-app,source:main.cpp,0,CXX
-shapes,source:units.cppm,0,CXX
-shapes,source:shapes.cppm,0,CXX
+-- critical_path
+session,chain
+build,compile:app::@<hash>:source:main.cpp -> link:app::@<hash>
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -112,9 +85,45 @@ writes,compile:shapes::@<hash>:source:units.cppm,file:build:CMakeFiles/shapes.di
 writes,link:app::@<hash>,file:build:Debug/app,measured,,,link:app::@<hash> wrote Debug/app,command:build:12,,
 writes,link:shapes::@<hash>,file:build:Debug/libshapes.a,measured,,,link:shapes::@<hash> wrote Debug/libshapes.a,command:build:8; command:build:9; command:build:10,,
 
--- critical_path
-session,chain
-build,compile:app::@<hash>:source:main.cpp -> link:app::@<hash>
+-- files
+key,generated,plugin
+file:build:CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/70b2301d7307.bmi,1,
+file:build:CMakeFiles/@cmake_cxx_std@synth_0.dir/Debug/f6733e1179a8.bmi,1,
+file:build:CMakeFiles/app.dir/Debug/main.cpp.o,1,
+file:build:CMakeFiles/shapes.dir/Debug/shapes.cppm.o,1,
+file:build:CMakeFiles/shapes.dir/Debug/units.cppm.o,1,
+file:build:Debug/app,1,
+file:build:Debug/libshapes.a,1,
+file:external:/usr/include/c++/15/bits/std.cc,0,
+file:external:/usr/include/c++/15/bits/std.compat.cc,0,
+file:source:main.cpp,0,
+file:source:shapes.cppm,0,
+file:source:units.cppm,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Ninja Multi-Config,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,13,0,
+
+-- slowest_custom
+key,targets,outcome
 
 -- slowest_sources
 key,source,language
@@ -130,25 +139,24 @@ shapes,STATIC_LIBRARY,2,1,0
 app,EXECUTABLE,1,1,0
 @cmake_cxx_std@synth_0,INTERFACE_LIBRARY,2,0,0
 
--- slowest_custom
-key,targets,outcome
-
--- artifacts
-target,type,imported,artifact
-app,EXECUTABLE,0,build:Debug/app
-shapes,STATIC_LIBRARY,0,build:Debug/libshapes.a
-
--- unattributed
-key,kind
+-- sources
+target,source,generated,language
+@cmake_cxx_std,external:/usr/include/c++/15/bits/std.cc,0,
+@cmake_cxx_std,external:/usr/include/c++/15/bits/std.compat.cc,0,
+@cmake_cxx_std@synth_0,external:/usr/include/c++/15/bits/std.cc,0,CXX
+@cmake_cxx_std@synth_0,external:/usr/include/c++/15/bits/std.compat.cc,0,CXX
+app,source:main.cpp,0,CXX
+shapes,source:units.cppm,0,CXX
+shapes,source:shapes.cppm,0,CXX
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 
+-- unattributed
+key,kind
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
 
 -- compile_commands
 action,command,step

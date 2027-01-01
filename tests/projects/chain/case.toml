@@ -19,10 +19,6 @@
 # metrics counts the commands of each role that have them, never the
 # values.
 steps = ["configure", "build"]
-queries = ["meta", "roots", "sessions", "hosts", "command_roles", "commands",
-           "actions", "files", "sources", "edges", "critical_path", "slowest_sources",
-           "slowest_targets", "slowest_custom", "artifacts", "unattributed", "tests",
-           "warnings", "plugins", "reads_generated", "metrics"]
 
 [sleep]
 "gen_a.c.o" = 1200

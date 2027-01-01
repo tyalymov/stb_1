@@ -1,21 +1,39 @@
--- meta
-generator,has_build,has_cmake_version
-Ninja,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:fanout::@<hash>:build:part0.c,compile,fanout,executed,build:10
+build,compile:fanout::@<hash>:build:part1.c,compile,fanout,executed,build:11
+build,compile:fanout::@<hash>:build:part2.c,compile,fanout,executed,build:12
+build,compile:fanout::@<hash>:build:part3.c,compile,fanout,executed,build:13
+build,compile:fanout::@<hash>:build:part4.c,compile,fanout,executed,build:14
+build,compile:fanout::@<hash>:build:part5.c,compile,fanout,executed,build:15
+build,compile:fanout::@<hash>:build:part6.c,compile,fanout,executed,build:16
+build,compile:fanout::@<hash>:build:part7.c,compile,fanout,executed,build:17
+build,compile:fanout::@<hash>:source:main.c,compile,fanout,executed,build:9
+build,custom:build:part0.c,custom,fanout,executed,build:1
+build,custom:build:part1.c,custom,fanout,executed,build:2
+build,custom:build:part2.c,custom,fanout,executed,build:3
+build,custom:build:part3.c,custom,fanout,executed,build:4
+build,custom:build:part4.c,custom,fanout,executed,build:5
+build,custom:build:part5.c,custom,fanout,executed,build:6
+build,custom:build:part6.c,custom,fanout,executed,build:7
+build,custom:build:part7.c,custom,fanout,executed,build:8
+build,link:fanout::@<hash>,link,fanout,executed,build:18
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+fanout,EXECUTABLE,0,build:fanout
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,19,0,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:fanout::@<hash>:build:part0.c,,,
+compile:fanout::@<hash>:build:part1.c,,,
+compile:fanout::@<hash>:build:part2.c,,,
+compile:fanout::@<hash>:build:part3.c,,,
+compile:fanout::@<hash>:build:part4.c,,,
+compile:fanout::@<hash>:build:part5.c,,,
+compile:fanout::@<hash>:build:part6.c,,,
+compile:fanout::@<hash>:build:part7.c,,,
+compile:fanout::@<hash>:source:main.c,,,
 
 -- command_roles
 role,commands
@@ -49,68 +67,9 @@ build,build:16,compile,fanout,,build:part6.c,build:CMakeFiles/fanout.dir/part6.c
 build,build:17,compile,fanout,,build:part7.c,build:CMakeFiles/fanout.dir/part7.c.o,0
 build,build:18,link,fanout,,,build:fanout,0
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:fanout::@<hash>:build:part0.c,compile,fanout,executed,build:10
-build,compile:fanout::@<hash>:build:part1.c,compile,fanout,executed,build:11
-build,compile:fanout::@<hash>:build:part2.c,compile,fanout,executed,build:12
-build,compile:fanout::@<hash>:build:part3.c,compile,fanout,executed,build:13
-build,compile:fanout::@<hash>:build:part4.c,compile,fanout,executed,build:14
-build,compile:fanout::@<hash>:build:part5.c,compile,fanout,executed,build:15
-build,compile:fanout::@<hash>:build:part6.c,compile,fanout,executed,build:16
-build,compile:fanout::@<hash>:build:part7.c,compile,fanout,executed,build:17
-build,compile:fanout::@<hash>:source:main.c,compile,fanout,executed,build:9
-build,custom:build:part0.c,custom,fanout,executed,build:1
-build,custom:build:part1.c,custom,fanout,executed,build:2
-build,custom:build:part2.c,custom,fanout,executed,build:3
-build,custom:build:part3.c,custom,fanout,executed,build:4
-build,custom:build:part4.c,custom,fanout,executed,build:5
-build,custom:build:part5.c,custom,fanout,executed,build:6
-build,custom:build:part6.c,custom,fanout,executed,build:7
-build,custom:build:part7.c,custom,fanout,executed,build:8
-build,link:fanout::@<hash>,link,fanout,executed,build:18
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/fanout.dir/main.c.o,1,
-file:build:CMakeFiles/fanout.dir/part0.c.o,1,
-file:build:CMakeFiles/fanout.dir/part1.c.o,1,
-file:build:CMakeFiles/fanout.dir/part2.c.o,1,
-file:build:CMakeFiles/fanout.dir/part3.c.o,1,
-file:build:CMakeFiles/fanout.dir/part4.c.o,1,
-file:build:CMakeFiles/fanout.dir/part5.c.o,1,
-file:build:CMakeFiles/fanout.dir/part6.c.o,1,
-file:build:CMakeFiles/fanout.dir/part7.c.o,1,
-file:build:fanout,1,
-file:build:part0.c,1,
-file:build:part1.c,1,
-file:build:part2.c,1,
-file:build:part3.c,1,
-file:build:part4.c,1,
-file:build:part5.c,1,
-file:build:part6.c,1,
-file:build:part7.c,1,
-file:source:main.c,0,
-
--- sources
-target,source,generated,language
-fanout,source:main.c,0,C
-fanout,build:part0.c,1,C
-fanout,build:part1.c,1,C
-fanout,build:part2.c,1,C
-fanout,build:part3.c,1,C
-fanout,build:part4.c,1,C
-fanout,build:part5.c,1,C
-fanout,build:part6.c,1,C
-fanout,build:part7.c,1,C
-fanout,build:part0.c.rule,1,
-fanout,build:part1.c.rule,1,
-fanout,build:part2.c.rule,1,
-fanout,build:part3.c.rule,1,
-fanout,build:part4.c.rule,1,
-fanout,build:part5.c.rule,1,
-fanout,build:part6.c.rule,1,
-fanout,build:part7.c.rule,1,
+-- critical_path
+session,chain
+build,custom:build:part7.c -> compile:fanout::@<hash>:source:main.c -> link:fanout::@<hash>
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -251,9 +210,60 @@ writes,custom:build:part6.c,file:build:part6.c,measured,,,custom:build:part6.c w
 writes,custom:build:part7.c,file:build:part7.c,measured,,,custom:build:part7.c wrote part7.c,command:build:8,,
 writes,link:fanout::@<hash>,file:build:fanout,measured,,,link:fanout::@<hash> wrote fanout,command:build:18,,
 
--- critical_path
-session,chain
-build,custom:build:part7.c -> compile:fanout::@<hash>:source:main.c -> link:fanout::@<hash>
+-- files
+key,generated,plugin
+file:build:CMakeFiles/fanout.dir/main.c.o,1,
+file:build:CMakeFiles/fanout.dir/part0.c.o,1,
+file:build:CMakeFiles/fanout.dir/part1.c.o,1,
+file:build:CMakeFiles/fanout.dir/part2.c.o,1,
+file:build:CMakeFiles/fanout.dir/part3.c.o,1,
+file:build:CMakeFiles/fanout.dir/part4.c.o,1,
+file:build:CMakeFiles/fanout.dir/part5.c.o,1,
+file:build:CMakeFiles/fanout.dir/part6.c.o,1,
+file:build:CMakeFiles/fanout.dir/part7.c.o,1,
+file:build:fanout,1,
+file:build:part0.c,1,
+file:build:part1.c,1,
+file:build:part2.c,1,
+file:build:part3.c,1,
+file:build:part4.c,1,
+file:build:part5.c,1,
+file:build:part6.c,1,
+file:build:part7.c,1,
+file:source:main.c,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Ninja,1,1
+
+-- plugins
+name,status,message
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,19,0,
+
+-- slowest_custom
+key,targets,outcome
+custom:build:part7.c,fanout,executed
+custom:build:part6.c,fanout,executed
+custom:build:part5.c,fanout,executed
+custom:build:part4.c,fanout,executed
+custom:build:part3.c,fanout,executed
+custom:build:part2.c,fanout,executed
+custom:build:part1.c,fanout,executed
+custom:build:part0.c,fanout,executed
 
 -- slowest_sources
 key,source,language
@@ -271,30 +281,32 @@ compile:fanout::@<hash>:build:part0.c,build:part0.c,C
 target,type,compiles,links,customs
 fanout,EXECUTABLE,9,1,8
 
--- slowest_custom
-key,targets,outcome
-custom:build:part7.c,fanout,executed
-custom:build:part6.c,fanout,executed
-custom:build:part5.c,fanout,executed
-custom:build:part4.c,fanout,executed
-custom:build:part3.c,fanout,executed
-custom:build:part2.c,fanout,executed
-custom:build:part1.c,fanout,executed
-custom:build:part0.c,fanout,executed
-
--- artifacts
-target,type,imported,artifact
-fanout,EXECUTABLE,0,build:fanout
-
--- unattributed
-key,kind
+-- sources
+target,source,generated,language
+fanout,source:main.c,0,C
+fanout,build:part0.c,1,C
+fanout,build:part1.c,1,C
+fanout,build:part2.c,1,C
+fanout,build:part3.c,1,C
+fanout,build:part4.c,1,C
+fanout,build:part5.c,1,C
+fanout,build:part6.c,1,C
+fanout,build:part7.c,1,C
+fanout,build:part0.c.rule,1,
+fanout,build:part1.c.rule,1,
+fanout,build:part2.c.rule,1,
+fanout,build:part3.c.rule,1,
+fanout,build:part4.c.rule,1,
+fanout,build:part5.c.rule,1,
+fanout,build:part6.c.rule,1,
+fanout,build:part7.c.rule,1,
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 
+-- unattributed
+key,kind
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
 

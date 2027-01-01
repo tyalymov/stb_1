@@ -215,8 +215,8 @@ def _answers(combination: Combination, layout: Layout, capsys: pytest.CaptureFix
     meta = _query(layout.report, "SELECT cmake_version FROM meta", capsys)
     _check_cmake_version(combination, next(csv.DictReader(io.StringIO(meta)))["cmake_version"])
     blocks = [
-        f"-- {query.name}\n{_query(layout.report, query.sql, capsys)}\n"
-        for query in combination.queries
+        f"-- {name}\n{_query(layout.report, sql, capsys)}\n"
+        for name, sql in combination.queries.items()
     ]
     return "".join(blocks)
 

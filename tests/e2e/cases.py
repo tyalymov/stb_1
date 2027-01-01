@@ -12,17 +12,16 @@ The other keys are single values:
     launcher = "ccache"                  # a tool on PATH run after the sleep
     label = "clang-plugin"               # tells apart runs with the same axes
     plugins = "clang"                    # `longpole report --plugin`
-    queries = ["meta", "readers"]        # what the run asks report.db, in this order
     expected = "expected/{generator}.txt"  # the expected answers to the queries
     [sleep]                              # top level only: ms per output file name
     "gen_a.c.o" = 300
     [query.readers]                      # top level only: a query of this project
     sql = "SELECT ..."
 
-Every run writes ``report.db`` and compares the answers to its ``queries``
-with ``expected``; both are required, and ``queries`` names at least one. A
-name in ``queries`` is the project's own ``[query.<name>]``, or else
-``tests/e2e/queries/<name>.sql``.
+Every run writes ``report.db``, asks it every ``tests/e2e/queries/*.sql``
+and every ``[query.<name>]``, and compares the answers with ``expected``,
+which is required. A ``[query.<name>]`` replaces the shared query of that
+name.
 
 The ``[sleep]`` values of compiles and links that a list of the report
 sorts by time should differ by 300 ms or more: under load a 200 ms compile
@@ -55,8 +54,7 @@ RUN_KEYS = frozenset(
     {
         *AXES,
         "expected",
-        *("steps", "fails", "configure", "build", "launcher", "label"),
-        *("plugins", "queries"),
+        *("steps", "fails", "configure", "build", "launcher", "label", "plugins"),
     }
 )
 TOP_KEYS = RUN_KEYS | {"sleep", "run", "query"}
@@ -77,14 +75,6 @@ class CaseError(Exception):
 
 
 @dataclass(frozen=True, kw_only=True)
-class Query:
-    # Heads the answer in the expected file, as ``-- <name>``.
-    name: str
-    # One statement that only reads.
-    sql: str
-
-
-@dataclass(frozen=True, kw_only=True)
 class Combination:
     project: str
     directory: Path
@@ -102,7 +92,8 @@ class Combination:
     # Empty for none.
     plugins: str
     sleep: Mapping[str, int]
-    queries: tuple[Query, ...]
+    # Name to SQL, in the order of the answers.
+    queries: Mapping[str, str]
     expected: Path
 
     @property
@@ -158,7 +149,10 @@ def _combinations(directory: Path, document: dict[str, Any]) -> list[Combination
     if not isinstance(runs, list) or not runs:
         raise CaseError("needs at least one [[run]]")
     sleep = _sleep(document.get("sleep", {}))
-    own_queries = _own_queries(document.get("query", {}))
+    shared_queries = {
+        path.stem: path.read_text(encoding="utf-8") for path in sorted(SHARED_QUERIES.glob("*.sql"))
+    }
+    queries = shared_queries | _own_queries(document.get("query", {}))
     defaults = {key: value for key, value in document.items() if key in RUN_KEYS}
     combinations: list[Combination] = []
     for number, run in enumerate(cast(list[object], runs), start=1):
@@ -167,7 +161,7 @@ def _combinations(directory: Path, document: dict[str, Any]) -> list[Combination
         settings = cast(dict[str, Any], run)
         try:
             _refuse_unknown(settings, RUN_KEYS, "a run")
-            combinations += _expand(directory, defaults | settings, sleep, own_queries)
+            combinations += _expand(directory, defaults | settings, sleep, queries)
         except CaseError as error:
             raise CaseError(f"run {number}: {error}") from error
     return combinations
@@ -177,7 +171,7 @@ def _expand(
     directory: Path,
     settings: dict[str, Any],
     sleep: Mapping[str, int],
-    own_queries: Mapping[str, str],
+    queries: Mapping[str, str],
 ) -> list[Combination]:
     cmakes = _axis(settings, "cmake", CMAKE_VERSION.fullmatch)
     generators = _axis(settings, "generator", lambda value: value in BUILD_TOOLS)
@@ -203,12 +197,6 @@ def _expand(
     build = _strings(settings, "build")
     launcher = _optional_string(settings, "launcher")
     plugins = _optional_string(settings, "plugins") or ""
-    names = _strings(settings, "queries")
-    if twice := sorted({name for name in names if names.count(name) > 1}):
-        raise CaseError(f"queries names {twice} more than once")
-    queries = tuple(_query(name, own_queries) for name in names)
-    if not queries:
-        raise CaseError("queries must name at least one query")
     expected = _optional_string(settings, "expected")
     if expected is None:
         raise CaseError("expected is required")
@@ -307,16 +295,6 @@ def _own_queries(value: object) -> dict[str, str]:
             raise CaseError(f"query.{name} needs sql")
         queries[name] = sql
     return queries
-
-
-def _query(name: str, own_queries: Mapping[str, str]) -> Query:
-    if name in own_queries:
-        return Query(name=name, sql=own_queries[name])
-    shared = SHARED_QUERIES / f"{name}.sql"
-    if not shared.is_file():
-        known = sorted({*own_queries, *(path.stem for path in SHARED_QUERIES.glob("*.sql"))})
-        raise CaseError(f"unknown query {name!r}; known: {known}")
-    return Query(name=name, sql=shared.read_text(encoding="utf-8"))
 
 
 def _sleep(value: object) -> Mapping[str, int]:

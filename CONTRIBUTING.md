@@ -329,8 +329,8 @@ actions of each target, who reads a file, the order of the critical path.
 Its answer leaves out times, sizes and versions, so it is the same on every
 run. A query that sorts by time selects no time, and the sleeps of the
 launcher keep its order apart (see
-[Why the answers are stable](#why-the-answers-are-stable)). The queries
-every project can ask are in `tests/e2e/queries/<name>.sql`, each with a
+[Why the answers are stable](#why-the-answers-are-stable)). Every
+combination asks all of `tests/e2e/queries/<name>.sql`, each with a
 comment that says what it pins. A query of one project only is a
 `[query.<name>]` table in its `case.toml`.
 
@@ -339,11 +339,10 @@ comment that says what it pins. A query of one project only is a
 A project is a folder under `tests/projects/` with a plain
 `CMakeLists.txt` that a person could build by hand, a `case.toml`, and
 the expected files. No Python changes. This is the `case.toml` of
-`workflow`, with fewer queries:
+`workflow`, without its comments and its own query:
 
 ```toml
 steps = ["configure", "build", "test", "install"]
-queries = ["meta", "actions", "edges", "critical_path"]
 configure = ["-DINSTALL_SLEEP=0.3"]
 
 [sleep]
@@ -359,11 +358,9 @@ expected = "expected/{generator}.txt"
 
 Keys at the top level are defaults for every `[[run]]`. In a run,
 `cmake`, `generator` and `compiler` are axes. An axis with a list expands
-to one combination per value. `queries` names what each combination asks
-`report.db`. `expected` names the file of its expected answers, as a
-template relative to the project. A name in `queries` is the project's own
-`[query.<name>]`, or else `tests/e2e/queries/<name>.sql`. Several combinations
-may share one file. The docstring of `tests/e2e/cases.py` lists every key.
+to one combination per value. `expected` names the file of its expected
+answers, as a template relative to the project. Several combinations may
+share one file. The docstring of `tests/e2e/cases.py` lists every key.
 Write the `case.toml`, then run `make update-expected` and read every
 new expected file before you commit it.
 

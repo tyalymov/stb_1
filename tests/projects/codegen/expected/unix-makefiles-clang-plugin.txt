@@ -1,21 +1,16 @@
--- meta
-generator,has_build,has_cmake_version
-Unix Makefiles,1,1
+-- actions
+session,key,kind,targets,outcome,commands
+build,compile:uses_hdr::@<hash>:source:main.c,compile,uses_hdr,executed,build:3
+build,custom:build:hdr.h,custom,headers,executed,build:1 build:2
+build,link:uses_hdr::@<hash>,link,uses_hdr,executed,build:4
 
--- roots
-root,spelling
-build,<build>
-source,<src>
+-- artifacts
+target,type,imported,artifact
+uses_hdr,EXECUTABLE,0,build:uses_hdr
 
--- sessions
-kind,commands,failed,labels
-configure,2,0,
-build,5,0,
-
--- hosts
-kind,has_host,has_logical_cpus
-configure,1,1
-build,1,1
+-- clang_ext
+compile,headers,compiler_timed,has_phases
+compile:uses_hdr::@<hash>:source:main.c,1,1,1
 
 -- command_roles
 role,commands
@@ -35,25 +30,9 @@ build,build:2,custom,,,,build:hdr.h,0
 build,build:3,compile,uses_hdr,,source:main.c,build:CMakeFiles/uses_hdr.dir/main.c.o,0
 build,build:4,link,uses_hdr,,,build:uses_hdr,0
 
--- actions
-session,key,kind,targets,outcome,commands
-build,compile:uses_hdr::@<hash>:source:main.c,compile,uses_hdr,executed,build:3
-build,custom:build:hdr.h,custom,headers,executed,build:1 build:2
-build,link:uses_hdr::@<hash>,link,uses_hdr,executed,build:4
-
--- files
-key,generated,plugin
-file:build:CMakeFiles/uses_hdr.dir/main.c.o,1,
-file:build:hdr.h,1,
-file:build:uses_hdr,1,
-file:source:main.c,0,
-
--- sources
-target,source,generated,language
-headers,build:CMakeFiles/headers,1,
-headers,build:CMakeFiles/headers.rule,1,
-headers,build:hdr.h.rule,1,
-uses_hdr,source:main.c,0,C
+-- critical_path
+session,chain
+build,custom:build:hdr.h -> compile:uses_hdr::@<hash>:source:main.c -> link:uses_hdr::@<hash>
 
 -- edges
 type,source,target,origin,read_kind,cause,reason,facts,at,plugin
@@ -71,9 +50,39 @@ writes,compile:uses_hdr::@<hash>:source:main.c,file:build:CMakeFiles/uses_hdr.di
 writes,custom:build:hdr.h,file:build:hdr.h,measured,,,custom:build:hdr.h wrote hdr.h,command:build:1; command:build:2,,
 writes,link:uses_hdr::@<hash>,file:build:uses_hdr,measured,,,link:uses_hdr::@<hash> wrote uses_hdr,command:build:4,,
 
--- critical_path
-session,chain
-build,custom:build:hdr.h -> compile:uses_hdr::@<hash>:source:main.c -> link:uses_hdr::@<hash>
+-- files
+key,generated,plugin
+file:build:CMakeFiles/uses_hdr.dir/main.c.o,1,
+file:build:hdr.h,1,
+file:build:uses_hdr,1,
+file:source:main.c,0,
+
+-- hosts
+kind,has_host,has_logical_cpus
+configure,1,1
+build,1,1
+
+-- meta
+generator,has_build,has_cmake_version
+Unix Makefiles,1,1
+
+-- plugins
+name,status,message
+clang,ok,
+
+-- roots
+root,spelling
+build,<build>
+source,<src>
+
+-- sessions
+kind,commands,failed,labels
+configure,2,0,
+build,5,0,
+
+-- slowest_custom
+key,targets,outcome
+custom:build:hdr.h,headers,executed
 
 -- slowest_sources
 key,source,language
@@ -84,32 +93,23 @@ target,type,compiles,links,customs
 uses_hdr,EXECUTABLE,1,1,0
 headers,UTILITY,0,0,1
 
--- slowest_custom
-key,targets,outcome
-custom:build:hdr.h,headers,executed
-
--- artifacts
-target,type,imported,artifact
-uses_hdr,EXECUTABLE,0,build:uses_hdr
-
--- unattributed
-key,kind
+-- sources
+target,source,generated,language
+headers,build:CMakeFiles/headers,1,
+headers,build:CMakeFiles/headers.rule,1,
+headers,build:hdr.h.rule,1,
+uses_hdr,source:main.c,0,C
 
 -- tests
 name,config,listed,defined_at,action,runs,result,outcome,targets
 
+-- unattributed
+key,kind
+
 -- warnings
 source,plugin,session,text
-
--- plugins
-name,status,message
-clang,ok,
 
 -- readers_of_hdr
 writer,reader,read_kind
 custom:build:hdr.h,compile:uses_hdr::@<hash>:source:main.c,discovered
-
--- clang_ext
-compile,headers,compiler_timed,has_phases
-compile:uses_hdr::@<hash>:source:main.c,1,1,1
 
