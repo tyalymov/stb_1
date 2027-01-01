@@ -120,12 +120,16 @@ def test_a_full_pass_lands_under_one_configure_key(
 
 @pytest.mark.cmake
 def test_a_reconfigure_starts_a_new_key(tmp_path: Path, cmake_binary: Path) -> None:
-    """Each configure writes a new content file, also when nothing changed."""
+    """Each configure writes a new content file, also when only the labels changed.
+
+    The plain build arrives with the second configure's hook and keeps the first one's labels.
+    """
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
-    project.configure(*recording_options(store_dir))
-    project.build()
-    project.configure()
+    project.configure(*recording_options(store_dir), "-DLONGPOLE_LABELS=sha:old")
+    project.run_build_tool()
+    project.waited_snippet("build")
+    project.configure("-DLONGPOLE_LABELS=sha:new")
     project.build()
 
     store = Store(store_dir)
@@ -137,6 +141,9 @@ def test_a_reconfigure_starts_a_new_key(tmp_path: Path, cmake_binary: Path) -> N
         (second, "build"),
     ]
     assert first[-6:] == second[-6:], "one tree, one hash"
+    _, old_build, _, new_build = store.operations()
+    assert store.find_build("label:sha:old") == old_build
+    assert store.find_build("label:sha:new") == new_build
 
 
 @pytest.mark.cmake

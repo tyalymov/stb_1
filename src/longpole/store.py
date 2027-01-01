@@ -245,6 +245,9 @@ class Store:
         found = [op for key in self.keys() for op in self._operations_of(key, kinds)]
         return _listed(found)
 
+    def configure_of(self, key: str) -> Operation | None:
+        return next(iter(self._operations_of(key, ("configure",))), None)
+
     def _operations_of(self, key: str, kinds: Sequence[OperationKind]) -> list[Operation]:
         key_dir = self.root / key
         found: list[Operation] = []
@@ -355,7 +358,7 @@ class Store:
         A plain ``ninja`` run's snippet ends after the next command has started. The next build of
         the key closes the window. A ``ctest -N`` listing ran no test and is passed over.
         """
-        configure = next(iter(self._operations_of(build.key, ("configure",))), None)
+        configure = self.configure_of(build.key)
         mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)
         newest_first = _window(build, mine)[::-1]
         test = next(

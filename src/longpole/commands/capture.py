@@ -32,7 +32,7 @@ def capture(
     Args:
         store: Store to write to.
         index: Index file; CMake appends it to the callback.
-        label: Label every operation; may be repeated.
+        label: Label of a configure and what ran on it; may be repeated.
         module_protocol: Protocol of the CMake module that wrote the callback.
     """
     if module_protocol != MODULE_PROTOCOL:

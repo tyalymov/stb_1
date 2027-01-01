@@ -280,6 +280,10 @@ def _store_operation(
         generator=cache.generator,
     )
     store.keep_tree(key, tree)
+    configure = store.configure_of(key)
+    if configure is not None:
+        # A delayed build can come with the callback of a later configure and its labels.
+        labels = store.manifest(configure).labels
     notes: list[str] = []
     if not store.keep_content(key, index.data_dir / operation.content):
         notes.append(f"{operation.content}: referenced but missing, not stored")

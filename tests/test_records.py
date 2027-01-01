@@ -91,8 +91,9 @@ def test_one_command_per_snippet_numbered_by_start(tmp_path: Path) -> None:
 
 
 def test_labels_stay_with_their_session(tmp_path: Path) -> None:
-    _pass(tmp_path, kinds=("configure",), labels=("sha:abc", "ci"))
+    # The build first: with a stored configure it would take that configure's labels.
     _pass(tmp_path, kinds=("build",), labels=("ci", "nightly"))
+    _pass(tmp_path, kinds=("configure",), labels=("sha:abc", "ci"))
     run = _records(Store(tmp_path / "store"))
     assert [s.labels for s in run.sessions] == [("sha:abc", "ci"), ("ci", "nightly")]
 
