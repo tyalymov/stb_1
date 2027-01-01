@@ -16,6 +16,7 @@ from longpole.cmake import fileapi
 from longpole.commands.capture import MODULE_PROTOCOL
 from longpole.store import Store
 from tests.conftest import make_project
+from tests.support.captures import all_operations
 from tests.support.cmake import (
     EVERY_HOOK,
     LONGPOLE,
@@ -129,7 +130,7 @@ def test_module_registers_the_query_and_the_build_is_recorded(
 
     module_project.build()
     store = Store(module_project.build_dir / ".longpole")
-    operations = store.operations()
+    operations = all_operations(store)
     assert [store.manifest(op).hook for op in operations] == ["postGenerate", "postCMakeBuild"]
     assert {store.manifest(op).labels for op in operations} == {("sha:1", "ci:a b")}
     assert fileapi.read_reply(operations[0].path / "fileapi") is not None
@@ -256,7 +257,7 @@ def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
 
     module_project.build()
     store = Store(module_project.build_dir / ".longpole")
-    assert {store.manifest(op).labels for op in store.operations()} == {("a", "-x", "b")}
+    assert {store.manifest(op).labels for op in all_operations(store)} == {("a", "-x", "b")}
 
 
 @pytest.mark.cmake
@@ -299,7 +300,7 @@ def test_module_records_with_spaces_and_a_colon_in_the_executable_and_the_store(
 
     _configure(module_project, f"-DLONGPOLE_STORE={store}", executable=wrapper)
     module_project.build()
-    assert [op.kind for op in Store(store).operations()] == ["configure", "build"]
+    assert [op.kind for op in all_operations(Store(store))] == ["configure", "build"]
 
 
 def _write_copy(source: Path) -> None:

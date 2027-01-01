@@ -15,6 +15,7 @@ from longpole.paths import RootedPath
 from longpole.run import Run
 from longpole.store import Store
 from tests.conftest import make_project
+from tests.support.captures import all_operations
 from tests.support.cmake import CMakeProject, recording_options
 from tests.support.database import rows
 from tests.support.text import normalize
@@ -42,7 +43,7 @@ def test_each_compile_command_has_its_trace(
     project.build()
 
     run = _records(store)
-    (build,) = Store(store).operations(("build",))
+    (build,) = all_operations(Store(store), ("build",))
     compiles = [c for c in run.commands if c.role == "compile"]
     assert len(compiles) == 3
     traces = set((build.path / "compile-trace").glob("*.json"))
@@ -61,7 +62,7 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_bin
     project.run_ctest()
     project.run_ctest("-N")
 
-    (ran,) = Store(store).operations(("test",))
+    (ran,) = all_operations(Store(store), ("test",))
     run = _records(store)
     assert [s.operation for s in run.sessions if s.kind == "test"] == [ran.id]
     assert run.warnings == ()
@@ -127,9 +128,9 @@ def test_an_empty_listing_of_another_configuration_does_not_hide_the_tests(
     project.run_ctest("-C", "Debug")
 
     store = Store(store_dir)
-    (configure,) = store.operations(("configure",))
+    (configure,) = all_operations(store, ("configure",))
     assert not (configure.path / "ctest.json").exists()
-    _, release, plain = store.operations(("build",))
+    _, release, plain = all_operations(store, ("build",))
     assert json.loads((release.path / "ctest.json").read_text("utf-8"))["tests"] == []
     (test,) = records.load(store, plain).tests
     assert test.program == RootedPath(root="build", path="Debug/hello")
@@ -151,7 +152,7 @@ def test_the_build_type_lists_the_tests_when_no_snippet_names_it(
     project.build()
     project.build()
 
-    configure, _, again = Store(store_dir).operations()
+    configure, _, again = all_operations(Store(store_dir))
     for operation in (configure, again):
         listing = json.loads((operation.path / "ctest.json").read_text("utf-8"))
         assert [test["name"] for test in listing["tests"]] == ["hello_runs"]

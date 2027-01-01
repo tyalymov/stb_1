@@ -11,13 +11,14 @@ install only when its ``kinds`` asks for one.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from longpole.capture import record
 from longpole.cmake import fileapi
 from longpole.jsonfields import Json
-from longpole.store import Store
+from longpole.store import ALL_KINDS, Operation, OperationKind, Store
 
 CONTENT = "content/cmake-2026-12-01T00-00-00-0000.json"
 
@@ -299,6 +300,12 @@ def sample_steps(
     return tuple(steps)
 
 
+def all_operations(store: Store, kinds: Sequence[OperationKind] = ALL_KINDS) -> list[Operation]:
+    """Key by key."""
+    keys = store.keys()
+    return [op for key in keys for op in store.operations_of(key, kinds)]
+
+
 def sample_pass(
     store: Store,
     build_dir: Path,
@@ -327,8 +334,8 @@ def sample_pass(
             targets=SAMPLE_TARGETS if kind == "configure" else None,
             edges=SAMPLE_EDGES if kind == "configure" else (),
         )
-        before = set(store.operations())
+        before = set(all_operations(store))
         record_index(store, tree, spec, labels=labels)
-        (operation,) = set(store.operations()) - before
+        (operation,) = set(all_operations(store)) - before
         ids[kind] = operation.id
     return ids

@@ -18,6 +18,7 @@ from tests.support.captures import (
     START_MS,
     IndexSpec,
     TargetSpec,
+    all_operations,
     fake_tree,
     record_index,
     sample_pass,
@@ -147,7 +148,7 @@ def test_a_tree_without_a_source_dir_has_no_source_root(tmp_path: Path) -> None:
 
 def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Path) -> None:
     ids = _pass(tmp_path)
-    (test,) = Store(tmp_path / "store").operations(("test",))
+    (test,) = all_operations(Store(tmp_path / "store"), ("test",))
     for snippet in test.snippet_paths():
         snippet.unlink()
     with pytest.raises(LongpoleError, match=f"{re.escape(ids['test'])} has no snippets"):
@@ -371,7 +372,7 @@ def test_a_compile_gets_its_stored_trace_and_a_missing_one_is_a_warning(tmp_path
         for step in sample_steps("build", tree, start_ms=START_MS + 10_000)
     )
     record_index(store, tree, IndexSpec(hook="postCMakeBuild", steps=steps))
-    (build,) = store.operations(("build",))
+    (build,) = all_operations(store, ("build",))
     run = _records(store)
     first, second, third = (c for c in run.commands if c.role == "compile")
     assert first.trace == build.path / "trace" / "a.json"
@@ -399,7 +400,7 @@ def test_a_plain_build_that_brought_no_steps_says_so_in_its_session(tmp_path: Pa
     tree = (tmp_path / "build").resolve()
     head = {**sample_steps("build", tree, start_ms=START_MS + 10_000)[0], "role": "build"}
     record_index(store, tree, IndexSpec(hook="postCTest", steps=(head,)))
-    (build,) = store.operations(("build",))
+    (build,) = all_operations(store, ("build",))
     (_, session) = _records(store).sessions
     assert session.operation == build.id
     (warning,) = session.warnings

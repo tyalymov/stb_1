@@ -53,9 +53,9 @@ def _write(
         return Manifest(hook="manual", labels=labels)
 
     name = None if kind == "configure" else operation_name(start_ms)
-    before = set(store.operations())
+    before = set(store.operations_of(key))
     store.write_operation(key, kind, name, fill)
-    (operation,) = set(store.operations()) - before
+    (operation,) = set(store.operations_of(key)) - before
     return operation
 
 
@@ -80,7 +80,7 @@ def test_a_fill_that_raises_leaves_nothing(tmp_path: Path) -> None:
     with pytest.raises(OSError, match="disk full"):
         store.write_operation(KEY_A, "build", operation_name(START), fill)
     assert list((store.root / KEY_A).iterdir()) == []
-    assert store.operations() == []
+    assert store.operations_of(KEY_A) == []
 
 
 def test_a_second_configure_of_a_key_is_refused_before_anything_is_written(
@@ -113,7 +113,7 @@ def test_a_taken_name_is_refused_and_the_first_stays(tmp_path: Path) -> None:
     build = _write(store, KEY_A, "build", START)
     with pytest.raises(OSError, match=re.escape(operation_name(START))):
         _write(store, KEY_A, "build", START)
-    assert store.operations() == [build]
+    assert store.operations_of(KEY_A) == [build]
     assert list((store.root / KEY_A).iterdir()) == [store.root / KEY_A / "build"]
 
 
@@ -136,38 +136,41 @@ def test_the_tree_and_the_content_file_are_written_once(tmp_path: Path) -> None:
     assert not (store.root / KEY_B / "content").exists()
 
 
-def test_operations_come_oldest_first_across_keys(tmp_path: Path) -> None:
+def test_a_keys_operations_are_the_complete_ones_of_the_kinds_asked(tmp_path: Path) -> None:
     store = Store(tmp_path / "store")
-    a_configure = _write(store, KEY_A, "configure", START)
-    a_build = _write(store, KEY_A, "build", START + 1000)
-    b_configure = _write(store, KEY_B, "configure", START)
-    b_build = _write(store, KEY_B, "build", START + 3_600_000)
-    a_test = _write(store, KEY_A, "test", START + 3_700_000)
+    configure = _write(store, KEY_A, "configure", START)
+    build = _write(store, KEY_A, "build", START + 1000)
+    _write(store, KEY_B, "build", START + 3_600_000)
+    test = _write(store, KEY_A, "test", START + 2000)
     (store.root / KEY_A / ".staging-x").mkdir()
-    (store.root / KEY_A / "build" / operation_name(START + 2000)).mkdir()
+    (store.root / KEY_A / "build" / operation_name(START + 3000)).mkdir()
     (store.root / "notes").mkdir()
 
     assert store.keys() == [KEY_A, KEY_B]
-    assert store.operations() == [a_configure, a_build, b_configure, b_build, a_test]
-    assert store.operations(("build",)) == [a_build, b_build]
-    assert Store(tmp_path / "nothing").operations() == []
+    assert store.operations_of(KEY_A) == [configure, build, test]
+    assert store.operations_of(KEY_A, ("build",)) == [build]
+    assert Store(tmp_path / "nothing").keys() == []
 
 
 def test_a_configure_comes_first_in_its_key_even_after_a_build_that_ran_it(
     tmp_path: Path,
 ) -> None:
-    """A ``cmake --build`` that re-runs CMake starts before its configure's time.
-
-    The configure takes the start of its key's first operation, so the listing shows the
-    build after it; other keys still order by time.
-    """
+    """A ``cmake --build`` that re-runs CMake starts before its configure's time."""
     store = Store(tmp_path / "store")
-    b_build = _write(store, KEY_B, "build", START - 600_000)
     rerun = _write(store, KEY_A, "build", START - 2000)  # KEY_A's time is START - 1000
     configure = _write(store, KEY_A, "configure", START)
     test = _write(store, KEY_A, "test", START + 1000)
     assert rerun.started < configure.started
-    assert store.operations() == [b_build, configure, rerun, test]
+    assert store.operations_of(KEY_A) == [configure, rerun, test]
+
+
+def test_latest_counts_the_builds_of_all_keys_by_start(tmp_path: Path) -> None:
+    store = Store(tmp_path / "store")
+    first = _write(store, KEY_A, "build", START)
+    second = _write(store, KEY_B, "build", START + 3_600_000)
+    third = _write(store, KEY_A, "build", START + 3_700_000)
+    found = [store.find_build(ref) for ref in ("latest", "latest~1", "latest~2")]
+    assert found == [third, second, first]
 
 
 def test_references_find_builds(tmp_path: Path) -> None:
@@ -248,7 +251,7 @@ def test_a_folder_that_cannot_be_listed_is_a_store_error(
 
     monkeypatch.setattr(Path, "iterdir", refuse)
     with pytest.raises(StoreFormatError, match=re.escape(str(folder))):
-        store.operations()
+        store.find_build("latest")
 
 
 def test_a_folder_in_place_of_the_tree_file_is_refused(tmp_path: Path) -> None:
@@ -328,7 +331,7 @@ def test_a_pass_window_opens_at_its_build_and_closes_at_the_next(tmp_path: Path)
     later = _write(store, KEY_A, "build", START + 9000)
     later_test = _write(store, KEY_A, "test", START + 9000)
     later_install = _write(store, KEY_A, "install", START + 9000)
-    assert store.operations() == [build, test, install, later, later_test, later_install]
+    assert store.operations_of(KEY_A) == [build, test, install, later, later_test, later_install]
     found = store.pass_for(build)
     assert (found.configure, found.test, found.install) == (None, test, install)
     after = store.pass_for(later)
@@ -356,7 +359,7 @@ def test_pruning_deletes_each_old_operation_of_a_key_that_stays(tmp_path: Path) 
     later_test = _write(store, KEY_A, "test", recent + 1000)
     pruned = store.prune(timedelta(days=1))
     assert pruned == Pruned(deleted=(build.id, test.id, install.id), failed=())
-    assert store.operations() == [configure, later, later_test]
+    assert store.operations_of(KEY_A) == [configure, later, later_test]
 
 
 def test_pruning_keeps_a_recent_key_with_only_a_configure(tmp_path: Path) -> None:
@@ -366,7 +369,7 @@ def test_pruning_keeps_a_recent_key_with_only_a_configure(tmp_path: Path) -> Non
     configure = _write(store, key, "configure", int(moment.timestamp() * 1000))
     pruned = store.prune(timedelta(days=30))
     assert pruned == Pruned(deleted=(), failed=())
-    assert store.operations() == [configure]
+    assert store.operations_of(key) == [configure]
 
 
 def test_a_key_a_capture_is_writing_into_is_left_alone(tmp_path: Path) -> None:
@@ -380,7 +383,7 @@ def test_a_key_a_capture_is_writing_into_is_left_alone(tmp_path: Path) -> None:
         f"{KEY_A}: left alone, .staging-0123 is there; a capture is writing into it,"
         " or one was killed: then remove that folder",
     )
-    assert store.operations() == [busy]
+    assert store.operations_of(KEY_A) == [busy]
 
 
 def test_a_folder_that_cannot_be_deleted_does_not_stop_the_prune(

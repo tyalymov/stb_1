@@ -9,7 +9,7 @@ import pytest
 
 from longpole.cli import main
 from longpole.store import Store
-from tests.support.captures import START_MS, sample_pass
+from tests.support.captures import START_MS, all_operations, sample_pass
 from tests.support.text import normalize
 
 LATER_CONTENT = "content/cmake-2026-12-01T00-10-00-0000.json"
@@ -127,7 +127,7 @@ def test_prune_deletes_old_operations_and_keeps_the_configure(
     )
     assert main(["store", "prune", str(store.root)]) == 0
     assert capsys.readouterr().out.splitlines() == [old["build"], old["test"]]
-    assert [op.id for op in store.operations()] == [old["configure"], new["build"]]
+    assert [op.id for op in all_operations(store)] == [old["configure"], new["build"]]
 
 
 def test_nothing_to_delete_prints_nothing(
@@ -135,10 +135,10 @@ def test_nothing_to_delete_prints_nothing(
 ) -> None:
     store = Store(tmp_path / "store")
     _pass_at(store, tmp_path / "one", datetime.now(UTC))
-    before = store.operations()
+    before = all_operations(store)
     assert main(["store", "prune", str(store.root)]) == 0
     assert capsys.readouterr().out == ""
-    assert store.operations() == before
+    assert all_operations(store) == before
 
 
 def test_prune_of_a_missing_store_says_so(
@@ -166,6 +166,6 @@ def test_prune_goes_on_past_a_key_in_use_and_exits_1(
 def test_prune_refuses_what_is_no_age(tmp_path: Path) -> None:
     store, _, _ = _store(tmp_path)
     _old_key(store, tmp_path)
-    before = store.operations()
+    before = all_operations(store)
     assert main(["store", "prune", str(store.root), "--older-than", "soon"]) == 1
-    assert store.operations() == before
+    assert all_operations(store) == before

@@ -188,12 +188,10 @@ which listing `report` reads then.
 
 ## Order
 
-`longpole store` lists operations by start, and `latest` and `latest~N` count
-builds in that order. The configure is the exception: it comes first in its
-key. Its time is the end of its generate step. A `cmake --build` that re-runs
-CMake starts before that, so by start alone the build would come before the
-configure it ran on. For this order, the configure takes the start of the
-first operation of its key.
+`longpole store` lists the keys by their time. Inside a key the configure
+comes first, then the other operations by start. The configure's time is the
+end of its generate step, and a `cmake --build` that re-runs CMake starts
+before that. `latest` and `latest~N` count the builds of all keys by start.
 
 ## Pruning
 

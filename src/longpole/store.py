@@ -157,23 +157,6 @@ def _by_start(operation: Operation) -> tuple[datetime, str, int]:
     return (operation.started, operation.key, ALL_KINDS.index(operation.kind))
 
 
-def _listed(operations: Sequence[Operation]) -> list[Operation]:
-    """By start, but a configure goes first in its key.
-
-    Its time is the end of its generate, and a ``cmake --build`` that re-runs CMake starts
-    before that.
-    """
-    first: dict[str, datetime] = {}
-    for op in operations:
-        first[op.key] = min(first.get(op.key, op.started), op.started)
-
-    def order(op: Operation) -> tuple[datetime, bool, tuple[datetime, str, int]]:
-        configure = op.kind == "configure"
-        return (first[op.key] if configure else op.started, not configure, _by_start(op))
-
-    return sorted(operations, key=order)
-
-
 def _window(build: Operation, operations: Sequence[Operation]) -> list[Operation]:
     """``operations`` must be those of the build's key."""
     later = [
@@ -264,15 +247,17 @@ class Store:
             raise StoreFormatError(f"{self.root}: {exc}") from exc
         return sorted(found, key=key_time)
 
-    def operations(self, kinds: Sequence[OperationKind] = ALL_KINDS) -> list[Operation]:
-        """Every complete operation of the given kinds, oldest first, across all keys."""
-        found = [op for key in self.keys() for op in self._operations_of(key, kinds)]
-        return _listed(found)
-
     def configure_of(self, key: str) -> Operation | None:
-        return next(iter(self._operations_of(key, ("configure",))), None)
+        return next(iter(self.operations_of(key, ("configure",))), None)
 
-    def _operations_of(self, key: str, kinds: Sequence[OperationKind]) -> list[Operation]:
+    def operations_of(
+        self, key: str, kinds: Sequence[OperationKind] = ALL_KINDS
+    ) -> list[Operation]:
+        """The complete ones: the configure first, then the others by start.
+
+        The configure's time is the end of its generate, and a ``cmake --build`` that re-runs
+        CMake starts before that.
+        """
         key_dir = self.root / key
         found: list[Operation] = []
         try:
@@ -293,7 +278,7 @@ class Store:
                 )
         except OSError as exc:
             raise StoreFormatError(f"{key_dir}: {exc}") from exc
-        return found
+        return sorted(found, key=lambda op: (op.kind != "configure", _by_start(op)))
 
     def tree(self, key: str) -> Tree | None:
         path = self.root / key / TREE
@@ -335,10 +320,12 @@ class Store:
 
         A unique prefix of the name will do, and ``label:`` takes the newest build with it.
         """
-        found = self.operations(("build",))
+        keys = self.keys()
+        builds = (op for key in keys for op in self.operations_of(key, ("build",)))
+        found = sorted(builds, key=_by_start)
         if not found:
             message = f"no build recorded in {self.root}"
-            if self.operations():
+            if any(self.operations_of(key) for key in keys):
                 # The callback works, so the build never ran, or it was a plain ninja or
                 # make run that no hook has delivered yet.
                 message += "; it holds other operations, such as a configure or a test run"
@@ -369,7 +356,7 @@ class Store:
         the key closes the window.
         """
         configure = self.configure_of(build.key)
-        mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)
+        mine = self.operations_of(build.key, ("build", "test", "install"))
         newest_first = _window(build, mine)[::-1]
         test = next((op for op in newest_first if op.kind == "test"), None)
         install = next((op for op in newest_first if op.kind == "install"), None)
@@ -387,13 +374,11 @@ class Store:
         A key with a staging folder is left alone and reported: a capture is writing it, or one
         was killed.
         """
-        by_key: dict[str, list[Operation]] = {key: [] for key in self.keys()}
-        for op in self.operations():
-            by_key[op.key].append(op)
         floor = datetime.now(UTC) - older_than
         deleted: list[str] = []
         failed: list[str] = []
-        for key, operations in by_key.items():
+        for key in self.keys():
+            operations = self.operations_of(key)
             newest = max([key_time(key), *(op.started for op in operations)])
             if newest < floor:
                 doomed = {key: self.root / key}

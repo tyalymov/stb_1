@@ -8,7 +8,7 @@ from typing import Annotated
 from cyclopts import App, Parameter
 
 from longpole import output
-from longpole.store import Manifest, Operation, Store, Tree
+from longpole.store import Store
 
 log = logging.getLogger(__name__)
 
@@ -29,14 +29,10 @@ def list_store(store: Path, /) -> int:
     """
     opened = Store(store)
     keys = opened.keys()
-    if not keys:
+    if keys:
+        output.stdout("\n".join(_key_lines(opened, key) for key in keys))
+    else:
         log.warning("nothing in %s", opened.root)
-    by_key: dict[str, list[tuple[Operation, Manifest]]] = {}
-    for op in opened.operations():
-        by_key.setdefault(op.key, []).append((op, opened.manifest(op)))
-    entries = [(key, opened.tree(key), by_key.get(key, [])) for key in keys]
-    if entries:
-        output.stdout("\n".join(_key_lines(*entry) for entry in entries))
     return 0
 
 
@@ -75,13 +71,15 @@ def prune(
     return 1 if pruned.failed else 0
 
 
-def _key_lines(key: str, tree: Tree | None, operations: list[tuple[Operation, Manifest]]) -> str:
+def _key_lines(store: Store, key: str) -> str:
+    tree = store.tree(key)
     if tree is None:
         header = [key, "(no tree.json)"]
     else:
         header = [key, tree.build_dir, tree.generator or "", tree.cmake_version or ""]
     lines = ["  ".join(field for field in header if field)]
-    for op, manifest in operations:
+    for op in store.operations_of(key):
+        manifest = store.manifest(op)
         count = len(op.snippet_paths())
         fields = [
             op.kind.ljust(len("configure")),
