@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from itertools import pairwise
 from typing import Final, Literal
@@ -88,32 +88,16 @@ class _Wait:
     reason: _Reason
 
 
-@dataclass(kw_only=True)
+@dataclass(frozen=True, kw_only=True)
 class _Members:
-    """The actions that belong to one target."""
+    compiles: tuple[int, ...] = ()
+    links: tuple[int, ...] = ()
+    build_events: tuple[int, ...] = ()
+    customs: tuple[int, ...] = ()
+    gating: tuple[int, ...] = ()
 
-    compiles: list[int] = field(default_factory=list[int])
-    links: list[int] = field(default_factory=list[int])
-    # The custom actions that name the target, as only build events do.
-    build_events: list[int] = field(default_factory=list[int])
-    # Every custom action of the target, build events included.
-    customs: list[int] = field(default_factory=list[int])
-
-    def gating(self, *, utility: bool) -> list[int]:
-        """The custom commands a compile of this target, or of one ordered after it, waits for.
-
-        A utility target's commands are all its work. For any other target the
-        build events are left out, its own included: Ninja runs them inside the link.
-        """
-        if utility:
-            return self.customs
-        return [c for c in self.customs if c not in self.build_events]
-
-    def ended(self) -> list[int]:
-        """What the target ends with: links and build events, else compiles and commands."""
-        return list(
-            dict.fromkeys([*self.links, *self.build_events] or [*self.compiles, *self.customs])
-        )
+    def ended(self) -> tuple[int, ...]:
+        return self.links + self.build_events or self.compiles + self.customs
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -355,32 +339,28 @@ def _target_waits(
             dependency: _reason(hops, targets.names, direct)
             for dependency, hops in _closure(owner, ordered_after).items()
         }
-        waits += _own_commands(owner, own, targets, actions)
+        waits += _own_commands(owner, own, actions)
         waits += _ordered_commands(own, after, targets, members, actions)
         waits += _ordered_ends(owner, after, targets, members, actions)
         waits += _build_events(owner, own, targets, actions)
     return waits
 
 
-def _own_commands(
-    owner: int, own: _Members, targets: _Targets, actions: dict[int, _Action]
-) -> list[_Wait]:
-    """A compile waits for the custom commands of its own target that are not build events."""
-    waits: list[_Wait] = []
-    for compile_ in own.compiles:
-        for custom in own.gating(utility=owner in targets.utilities):
-            label = actions[compile_].label
-            text = f"{label} waits for {actions[custom].label}, a command of its own target"
-            facts = (("command", actions[custom].first_command), ("target", owner))
-            waits.append(
-                _Wait(
-                    waiter=compile_,
-                    waited=custom,
-                    rule="target",
-                    reason=_Reason(text=text, facts=facts),
-                )
-            )
-    return waits
+def _own_commands(owner: int, own: _Members, actions: dict[int, _Action]) -> list[_Wait]:
+    return [
+        _Wait(
+            waiter=compile_,
+            waited=custom,
+            rule="target",
+            reason=_Reason(
+                text=f"{actions[compile_].label} waits for {actions[custom].label}, "
+                "a command of its own target",
+                facts=(("command", actions[custom].first_command), ("target", owner)),
+            ),
+        )
+        for compile_ in own.compiles
+        for custom in own.gating
+    ]
 
 
 def _ordered_commands(
@@ -399,7 +379,7 @@ def _ordered_commands(
                 _ordered_wait(
                     compile_, custom, why, _command_of(actions[custom], targets.names[dependency])
                 )
-                for custom in before.gating(utility=dependency in targets.utilities)
+                for custom in before.gating
             )
     return waits
 
@@ -462,19 +442,28 @@ def _command_of(custom: _Action, target: str) -> tuple[str, _Fact]:
 def _members(
     targets: _Targets, belongs_to: list[_Edge], actions: dict[int, _Action]
 ) -> dict[int, _Members]:
-    """The actions of each target fact, from the ``belongs_to`` edges."""
-    found: dict[int, _Members] = {}
+    by_target: dict[int, list[_Edge]] = {}
     for edge in belongs_to:
-        action = actions[edge.source]
-        own = found.setdefault(targets.fact_of_node[edge.target], _Members())
-        if action.kind == "compile":
-            own.compiles.append(edge.source)
-        elif action.kind == "link":
-            own.links.append(edge.source)
-        elif action.kind == "custom":
-            own.customs.append(edge.source)
-            if edge.origin == "measured":
-                own.build_events.append(edge.source)
+        by_target.setdefault(targets.fact_of_node[edge.target], []).append(edge)
+
+    found: dict[int, _Members] = {}
+    for owner, edges in by_target.items():
+        custom = [e for e in edges if actions[e.source].kind == "custom"]
+        customs = tuple(e.source for e in custom)
+        # Ninja runs build events inside the link. A utility target has no link,
+        # so a compile waits for all its commands.
+        gating = (
+            customs
+            if owner in targets.utilities
+            else tuple(e.source for e in custom if e.origin != "measured")
+        )
+        found[owner] = _Members(
+            compiles=tuple(e.source for e in edges if actions[e.source].kind == "compile"),
+            links=tuple(e.source for e in edges if actions[e.source].kind == "link"),
+            build_events=tuple(e.source for e in custom if e.origin == "measured"),
+            customs=customs,
+            gating=gating,
+        )
     return found
 
 
