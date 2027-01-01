@@ -8,7 +8,6 @@ granularity leaves out.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -23,27 +22,20 @@ from tests.support.tools import require_tool
 pytestmark = pytest.mark.cmake
 
 _READS = """
-SELECT source.key, target.key, x.data
+SELECT source.key, x.data
 FROM edges e
 JOIN edge_reads r ON r.edge_id = e.id AND r.kind = 'discovered'
 JOIN nodes source ON source.id = e.source_id
-JOIN nodes target ON target.id = e.target_id
 JOIN plugins p ON p.id = e.plugin_id AND p.name = 'clang'
 JOIN ext x ON x.edge_id = e.id AND x.plugin_id = p.id
 """
 
 
-@dataclass(frozen=True, kw_only=True)
-class Built:
-    report: Path
-
-    def reads(self, name: str) -> list[dict[str, Any]]:
-        """The ``ext.clang`` of each discovered read of the header whose key ends with ``name``."""
-        return [
-            json.loads(str(data))
-            for header, _, data in rows(self.report, _READS)
-            if str(header).endswith(name)
-        ]
+def _reads(report: Path, name: str) -> list[dict[str, Any]]:
+    """The ``ext.clang`` of each discovered read of the header whose key ends with ``name``."""
+    return [
+        json.loads(str(data)) for header, data in rows(report, _READS) if str(header).endswith(name)
+    ]
 
 
 def _build(
@@ -52,7 +44,7 @@ def _build(
     capsys: pytest.CaptureFixture[str],
     *,
     default_granularity: bool = False,
-) -> Built:
+) -> Path:
     """Capture a build with ``-ftime-trace``, then report it with ``clang``."""
     if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
@@ -71,28 +63,28 @@ def _build(
     capsys.readouterr()
     code = main(["report", str(store), "--plugin=clang", "--output", str(report)])
     assert code == 0, capsys.readouterr().err
-    return Built(report=report)
+    return report
 
 
 @pytest.fixture
-def built(tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]) -> Built:
+def built(tmp_path: Path, cmake_binary: Path, capsys: pytest.CaptureFixture[str]) -> Path:
     """The test project at granularity 0, as it sets itself."""
     return _build(tmp_path, cmake_binary, capsys)
 
 
 def test_the_default_granularity_keeps_fewer_edges_and_the_plugin_still_works(
-    built: Built, tmp_path_factory: pytest.TempPathFactory, cmake_binary: Path,
+    built: Path, tmp_path_factory: pytest.TempPathFactory, cmake_binary: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:  # fmt: skip
     """Short includes are dropped at 500 us, but heavy.hpp stays in both compiles."""
     coarse = _build(
         tmp_path_factory.mktemp("coarse"), cmake_binary, capsys, default_granularity=True
     )
-    assert len(rows(coarse.report, _READS)) < len(rows(built.report, _READS))
-    assert len(coarse.reads("include/heavy.hpp")) == 2
-    assert rows(coarse.report, "SELECT status FROM plugins WHERE name = 'clang'") == [("ok",)]
+    assert len(rows(coarse, _READS)) < len(rows(built, _READS))
+    assert len(_reads(coarse, "include/heavy.hpp")) == 2
+    assert rows(coarse, "SELECT status FROM plugins WHERE name = 'clang'") == [("ok",)]
 
 
-def test_the_heavy_header_costs_more(built: Built) -> None:
-    heavy, light = built.reads("include/heavy.hpp"), built.reads("include/light.hpp")
+def test_the_heavy_header_costs_more(built: Path) -> None:
+    heavy, light = _reads(built, "include/heavy.hpp"), _reads(built, "include/light.hpp")
     assert sum(read["us"] for read in heavy) > sum(read["us"] for read in light)
