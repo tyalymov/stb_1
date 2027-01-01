@@ -241,9 +241,7 @@ def test_module_refuses_an_executable_with_a_semicolon(
     home = tmp_path / "a;b"
     home.mkdir()
     said = _disabled(module_project, executable=_stub(home, "exit 0"))
-    # CMake makes each list item of a -D path absolute, so the module sees the path cut at
-    # the semicolon, and that is no executable file.
-    assert "is not an executable file" in said
+    assert "cannot go into the callback" in said
 
 
 @pytest.mark.cmake
@@ -284,7 +282,7 @@ def test_module_resolves_a_relative_executable_against_the_build_directory(
     tools = module_project.build_dir / "tools"
     tools.mkdir(parents=True)
     _stub(tools, "exit 0")
-    _configure(module_project, "-DLONGPOLE_EXECUTABLE:STRING=tools/longpole", executable=None)
+    _configure(module_project, "-DLONGPOLE_EXECUTABLE=tools/longpole", executable=None)
     assert _callback(module_project).startswith(str(tools / "longpole"))
 
 

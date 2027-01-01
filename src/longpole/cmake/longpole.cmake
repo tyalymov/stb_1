@@ -35,8 +35,11 @@ function(_longpole_register)
     message(WARNING "longpole: disabled: the ${CMAKE_GENERATOR} generator records no build steps; use Ninja or Makefiles")
     return()
   endif()
+  # Only without a value: find_program makes a relative -D value absolute from the current directory.
   # OPTIONAL: CMAKE_FIND_REQUIRED (CMake 4.1) would make a missing program fatal before the warning.
-  find_program(LONGPOLE_EXECUTABLE longpole OPTIONAL DOC "The longpole program")
+  if(NOT LONGPOLE_EXECUTABLE)
+    find_program(LONGPOLE_EXECUTABLE longpole OPTIONAL DOC "The longpole program")
+  endif()
   if(NOT LONGPOLE_EXECUTABLE)
     message(WARNING "longpole: disabled: longpole not found; install it or set LONGPOLE_EXECUTABLE")
     return()
@@ -45,7 +48,7 @@ function(_longpole_register)
   # value is taken from the build directory, so the callback works from any directory.
   cmake_path(SET executable "${LONGPOLE_EXECUTABLE}")
   cmake_path(ABSOLUTE_PATH executable BASE_DIRECTORY "${CMAKE_BINARY_DIR}" NORMALIZE)
-  # find_program trusts a value that is already set, so a typo or a directory gets here.
+  # A value the user set was not searched for, so a typo or a directory gets here.
   if(IS_DIRECTORY "${executable}" OR NOT IS_EXECUTABLE "${executable}")
     message(WARNING "longpole: disabled: ${executable} is not an executable file; fix LONGPOLE_EXECUTABLE")
     return()
