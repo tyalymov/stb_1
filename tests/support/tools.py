@@ -1,3 +1,5 @@
+"""The tools the tests need on the machine."""
+
 from __future__ import annotations
 
 import shutil

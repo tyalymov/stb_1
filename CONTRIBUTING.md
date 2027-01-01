@@ -95,157 +95,61 @@ def read_index(path: Path) -> Index:
 
 ## Command-line programs
 
-Every executable module has the same shape so the whole program can run
-inside pytest by importing `main` and passing a list of arguments.
+`main` in [`src/longpole/cli.py`](src/longpole/cli.py) returns the exit
+code, and nothing exits the process, so a test calls it.
 
-```python
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the command line and turn every outcome into an exit code."""
-    args = list(sys.argv[1:] if argv is None else argv)
-    init_logging()
-    try:
-        return app.meta(args, exit_on_error=False, print_error=False)
-    except Exception as exc:
-        log.error("%s", exc, exc_info=log.isEnabledFor(logging.DEBUG))
-        return 1
-```
-
-This is `longpole/cli.py` verbatim.
-
-The rules behind that shape:
-
-- `argv` never contains the program name. Tests pass a list. The `None` branch exists only for the
-  console script entry point, which calls `main()` without arguments.
-- The command line is parsed by [cyclopts](https://cyclopts.readthedocs.io/).
-  `--log-level` is a global option: every command shares it, and it has to
-  take effect before any command runs. It belongs to the app's *meta* app,
-  the `launcher` function in `cli.py`, which sets the logger level and hands
-  the remaining tokens to the app that holds the commands. Nothing exits the
-  process:
-  `exit_on_error=False` turns parse errors into exceptions, and
-  `result_action="return_int_as_exit_code_else_zero"` makes `--help` and
-  `--version` return 0 after printing. Otherwise `main` could not be called
-  from a test.
-- Each command lives in its own file under `longpole/commands/` and is a
-  plain function: its signature is its command line. Parameters before `/`
-  are positional arguments, and parameters after `*` are `--options`. The
-  annotations give the types, and the defaults make them optional. The
-  `Args:` section of its docstring is the help text, and the docstring's
-  first paragraphs are the command's description. A command with actions of
-  its own (`store prune`) is a cyclopts `App` whose default
-  function handles the bare command. There is no shared configuration
-  object and no implicit input. A command gets everything it needs as
-  parameters. It does not read environment variables or the working
-  directory to fill one in. Every command that reads a store takes
-  it as its first argument. `cli.py` registers the commands on the
-  module-level `app`.
+- A command is a function in `src/longpole/commands/`, and its signature is
+  its command line. It gets everything it needs as parameters. There is no
+  shared configuration object, and it does not read environment variables or
+  the working directory to fill a parameter in.
 - A value the user must give is a positional argument without a default.
   An optional value is an `--option` with a real default, such as
-  `--older-than 30d` or `--output ./report.db`. No default is `None` meaning "not
-  given", so the code works with what it got and has no branch for a
-  missing value. An empty list is a value too: a loop over it does
-  nothing. An option that can have no real default does not exist.
-- Errors are a small hierarchy under `LongpoleError`. Low-level exceptions
-  are wrapped at the layer boundary with a message a user can act on. `main`
-  does not tell them apart: every exception is one `ERROR:` line on stderr
-  and exit code 1, with the traceback added at `--log-level debug`. A
-  command that wants another code returns it.
-- The module docstring of an entry module is the `--help` output, verbatim.
-  A test compares the two, with the help rendered at a fixed width so the
-  text does not depend on the terminal. `scripts/sync-cli-help.py`
-  regenerates the docstring after a help string changes. When a command or
-  an option changes, update `README.md` too.
+  `--older-than 30d` or `--output ./report.db`. No default is `None` meaning
+  "not given", so the code has no branch for a missing value. An empty list
+  is a value too. An option that can have no real default does not exist.
+- Wrap a low-level exception at the layer boundary in a `LongpoleError` with
+  a message the user can act on.
+- The module docstring of `cli.py` is the `--help` output, verbatim, and a
+  test compares the two. Run `scripts/sync-cli-help.py` after a help string
+  changes. When a command or an option changes, update `README.md` too.
 
 ## Logging and output
 
-Use the standard `logging` module with one logger per module
-(`log = logging.getLogger(__name__)`). `main` puts one stderr handler on the
-`longpole` logger and the launcher sets its level from `--log-level`. All
-log output goes to stderr. Standard output carries only
-the result of the command (tables, JSON) because tests and pipes parse it.
-The output layer is `longpole/output.py`: `output.stdout(text)` for
-results.
-ruff's `T20` rule flags `print` anywhere in the package.
+Each module logs through its own `log = logging.getLogger(__name__)`. Do not
+`print`: ruff's `T20` rule flags it. Results go to standard output through
+`longpole.output`, and messages go to stderr through `logging`.
 
 ## The report database
 
-`report.db` is a SQLite file, and
-[`src/longpole/schema.sql`](src/longpole/schema.sql) creates its tables.
-[docs/schema.md](docs/schema.md) describes them and the principles behind
-them. A change to the schema follows those principles. In short, a fact is
-written once and the graph refers to it. Each list and each enumeration is
-a table. Every rule that SQL can state is a constraint of the schema, and
-Python does not check it again. Write the comment of a new table or column inside
-its `CREATE TABLE`, so a client reads it from `sqlite_master`.
-
-`src/longpole/database.py` is the one module of the package that imports
-`sqlite3`. What is particular to SQLite is there:
-
-- `create` and `open_read_only` open a report. Every connection switches
-  on foreign keys, which SQLite checks only when asked.
-- `transaction` and `savepoint` are the only way to group writes. The
-  connection runs with `isolation_level=None`, so Python opens no
-  transaction by itself.
-- `read` runs one statement that may only read, under an authorizer. The
-  `query` command and the plugins read through it.
-- `IntegrityError` is an alias, so no other module imports `sqlite3`.
-
-The rest of the code writes with `execute` and `executemany` on the
-connection. Parameters are `?` placeholders with a tuple of values, never
-named ones. A set operation of the graph, such as an edge for each source a
-compile read, is one `INSERT ... SELECT`. Procedural work stays in Python
-and writes its rows with one `executemany`: the grouping of commands into
-actions, the schedule, a plugin. The facts, the graph of the core and the
-schedule each run in one transaction, and each plugin runs in a
-savepoint.
+A change to [`schema.sql`](src/longpole/schema.sql) follows the principles in
+[docs/schema.md](docs/schema.md). Python does not check again what a
+constraint of the schema checks. Only `src/longpole/database.py` imports
+`sqlite3`. SQL parameters are `?` placeholders, never named ones.
 
 ## Plugins
 
-How a plugin is written and registered is in [docs/plugins.md](docs/plugins.md).
-These are the rules for plugins in this repository.
+[docs/plugins.md](docs/plugins.md) says how to write and register a plugin,
+and [docs/graph.md](docs/graph.md#stages) how a report is made. The rules for
+this repository:
 
-- The core is no plugin. It is plain code in `src/longpole/core/`, one module
-  per step. `pipeline.write_report` runs the steps in a fixed order written
-  in code: the facts, `core.build`, the plugins, then `schedule.add_waits`.
-  Nothing registers them. A new step is a module and a call in the order.
-  When a core step changes what it adds, change its rows in the tables of
-  `docs/graph.md` too.
-- No plugin runs by default. `clang` ships with longpole and runs only
-  when `--plugin` selects it.
-- A plugin in this repository, like `clang`, is a package
-  under `src/longpole/plugins/`. It is registered in the entry points of
-  `pyproject.toml` and chosen by `--plugin`.
-- A plugin talks to longpole only through its `EnrichContext`
-  (`src/longpole/plugins/api.py`). It reads with SQL through `rows` and
-  writes through the methods of the context, which record it as the author
-  of what it writes. It never gets the connection, because the schema
-  cannot stop a writer from changing what the core wrote. By convention a
-  plugin never imports another plugin.
-- A plugin runs inside a savepoint. When it fails, everything it wrote is
-  rolled back, and its row in `plugins` says why.
-- longpole imports a plugin only when `--plugin` selects it, so an installed
-  package that is broken cannot hurt a report that does not select it.
-  Keep it that way: nothing outside `plugins/registry.py` imports a plugin
-  module. `tests/test_registry.py` and `tests/test_clang_plugin.py` check
-  it.
+- A new core step is a module in `src/longpole/core/` and a call in
+  `pipeline.write_report`. When a core step changes what it adds, change its
+  rows in the tables of `docs/graph.md` too.
+- Nothing outside `plugins/registry.py` imports a plugin module, so a broken
+  plugin cannot hurt a report that does not select it.
+  `tests/test_registry.py` and `tests/test_clang_plugin.py` check it.
 
 ## File formats
 
-- `report` writes one file, `report.db`. Its schema is
-  `src/longpole/schema.sql`, and `docs/schema.md` describes it.
-  `tests/test_database.py` pins its constraints, and `tests/test_report.py`
-  checks the rules the writers keep on a built report.
-- Every format and protocol stays at version 1 until the first release:
-  `STORE_FORMAT_VERSION`, `SCHEMA_VERSION`, `PLUGIN_API_VERSION` and
-  `MODULE_PROTOCOL`. Nobody holds data of an older
-  layout yet, so a breaking change before the release keeps the number,
-  and there is no migration code.
-- After the release, a change to `schema.sql` raises `SCHEMA_VERSION`. A
-  reader refuses another version.
-- The store layout is described in `docs/store-format.md`. Its version is
-  `STORE_FORMAT_VERSION` in `longpole/model.py`; `longpole/store.py` is the
-  only module that knows the layout. The store holds only what `capture`
-  wrote; a report never goes into it.
+Every format and protocol stays at version 1 until the first release:
+`STORE_FORMAT_VERSION`, `SCHEMA_VERSION`, `PLUGIN_API_VERSION` and
+`MODULE_PROTOCOL`. A breaking change keeps the number, and there is no
+migration code. After the release, a change to `schema.sql` raises
+`SCHEMA_VERSION`.
+
+[docs/schema.md](docs/schema.md) describes the report, and
+[docs/store-format.md](docs/store-format.md) the store. Only
+`src/longpole/store.py` knows the layout of the store.
 
 ## Tests
 
@@ -279,25 +183,7 @@ Where tests go (a convention):
 - `tests/test_cmake_behaviors.py` for observed CMake facts. A new fact gets a
   dated row in `docs/cmake-behaviors.md` and a test there.
 
-Helpers in `tests/support/`:
-
-- `cmake.py`: runs a test project through a given CMake and collects what
-  it recorded.
-- `tools.py`: `require_tool`, which finds a tool on `PATH` and fails the test
-  when it is missing.
-- `captures.py`: a fake build tree and the CMake files of an index, stored
-  through the real callback code. `sample_pass` records one index of each
-  kind it is given, ten seconds apart.
-- `runs.py`: hand-made runs for tests of the facts, the core and the
-  plugins, and `sample_run`, a small chain build with its sessions.
-- `database.py`: a report database made from a run, with the facts
-  (`report_db`) or after the core (`built`), and `rows`, which reads it.
-- `text.py`: `normalize`, the text of a tool's output without its line
-  breaks and runs of spaces, for assertions with `in`.
-- `plugins.py`: `Probe`, an enrich plugin made in the test, and
-  `install_plugin`, which installs a test plugin package onto `sys.path`.
-- `clang.py`: traces and runs for the `clang` plugin tests.
-- `capture_stub.py`: a callback that copies an index and its snippets aside.
+The docstring of each file in `tests/support/` says what the file is for.
 
 Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`):
 
