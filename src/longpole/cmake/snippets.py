@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from longpole.errors import LongpoleError, StoreFormatError
-from longpole.jsonfields import FieldError, Fields, Json, load_object
+from longpole.jsonfields import FieldError, Fields, Json
 from longpole.model import HostLoad, OperationKind, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
 from longpole.run import Command, Output
@@ -30,13 +28,6 @@ MAPPED_FIELDS = frozenset(
         "dynamicSystemInformation",
     }
 )
-
-
-def read_show_only(path: Path) -> bool:
-    try:
-        return Fields(load_object(path)).optional_bool("showOnly") is True
-    except (FieldError, OSError) as exc:
-        raise LongpoleError(f"snippet file {path}: {exc}") from exc
 
 
 def command_from_snippet(

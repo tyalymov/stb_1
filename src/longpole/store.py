@@ -17,7 +17,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, get_args
 
-from longpole.cmake import snippets
 from longpole.errors import LongpoleError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
 from longpole.model import STORE_FORMAT_VERSION, Manifest, OperationKind, Tree
@@ -336,20 +335,12 @@ class Store:
         """The window for tests and installs opens at the build's start, not its end.
 
         A plain ``ninja`` run's snippet ends after the next command has started. The next build of
-        the key closes the window. A ``ctest -N`` listing ran no test and is passed over.
+        the key closes the window.
         """
         configure = self.configure_of(build.key)
         mine = sorted(self._operations_of(build.key, ("build", "test", "install")), key=_by_start)
         newest_first = _window(build, mine)[::-1]
-        test = next(
-            (
-                op
-                for op in newest_first
-                if op.kind == "test"
-                and not any(snippets.read_show_only(path) for path in op.snippet_paths())
-            ),
-            None,
-        )
+        test = next((op for op in newest_first if op.kind == "test"), None)
         install = next((op for op in newest_first if op.kind == "install"), None)
         builds = [
             op for op in reversed(mine) if op.kind == "build" and _by_start(op) <= _by_start(build)

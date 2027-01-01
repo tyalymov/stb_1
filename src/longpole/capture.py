@@ -56,6 +56,7 @@ class Snippet:
     trace_file: str | None
     result: int | None = None
     config: str | None = None
+    show_only: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -73,7 +74,8 @@ def split(snippets: Sequence[Snippet]) -> tuple[tuple[NewOperation, ...], tuple[
 
     The warnings say what was left out (``docs/store-format.md``, "How an index is split").
     """
-    heads = [snippet for snippet in snippets if snippet.role in _HEAD_KIND]
+    # `ctest -N` runs no test, so it is no test run and there is nothing to warn about.
+    heads = [s for s in snippets if s.role in _HEAD_KIND and not s.show_only]
     held = [(_holder(s, heads), s) for s in snippets if s.role in _MEMBER_HEADS]
     orphans = [member for holder, member in held if holder is None]
     known = {*_HEAD_KIND, *_MEMBER_HEADS, "configure", "generate"}
@@ -246,6 +248,7 @@ def _read_snippets(index: _Index) -> tuple[list[Snippet], list[str]]:
                     trace_file=fields.optional_string("traceFile"),
                     result=fields.optional_int("result"),
                     config=fields.optional_string("config") or None,
+                    show_only=fields.optional_bool("showOnly") is True,
                 )
             )
         except FieldError as exc:

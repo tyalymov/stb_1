@@ -64,7 +64,7 @@ arrive with the next hook of any kind. Each snippet goes by its `role`:
 | `configure`, `generate` | `configure/` of the key their `cmakeContent` names |
 | `cmakeBuild`, `build` | a new `build/<op time>/`; this is the head of a build |
 | `compile`, `link`, `custom` | the build whose `[timeStart, timeStart + duration]` holds their `timeStart` |
-| `ctest` | a new `test/<op time>/` |
+| `ctest` | a new `test/<op time>/`; a `ctest -N` run is not stored |
 | `test` | the test run that holds its `timeStart` |
 | `cmakeInstall` | a new `install/<op time>/` |
 | `install` | the build or install that holds its `timeStart`: `cmake --build --target install` and `ninja install` write it inside the build, `cmake --install` writes none |

@@ -61,10 +61,9 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_bin
     project.run_ctest()
     project.run_ctest("-N")
 
-    ran, listed = Store(store).operations(("test",))
+    (ran,) = Store(store).operations(("test",))
     run = _records(store)
     assert [s.operation for s in run.sessions if s.kind == "test"] == [ran.id]
-    assert listed.id not in [s.operation for s in run.sessions]
     assert run.warnings == ()
 
 

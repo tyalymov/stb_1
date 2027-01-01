@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
 
-from longpole.cmake.snippets import (
-    command_from_snippet,
-    read_show_only,
-)
+from longpole.cmake.snippets import command_from_snippet
 from longpole.errors import LongpoleError
 from longpole.jsonfields import Json
 from longpole.model import HostLoad, ProcessMetrics
@@ -40,26 +36,6 @@ def _compile_snippet(minor: int = 0, **overrides: object) -> Json:
     }
     snippet.update(overrides)
     return snippet
-
-
-def test_show_only_is_read_from_the_snippet(tmp_path: Path) -> None:
-    """Only ``ctest -N`` writes ``showOnly``; a snippet without it is a real run."""
-    listing = tmp_path / "ctest-1.json"
-    listing.write_text(json.dumps(_compile_snippet(role="ctest", showOnly=True)), encoding="utf-8")
-    ran = tmp_path / "ctest-2.json"
-    ran.write_text(json.dumps(_compile_snippet(role="ctest", showOnly=False)), encoding="utf-8")
-    plain = tmp_path / "compile-1.json"
-    plain.write_text(json.dumps(_compile_snippet()), encoding="utf-8")
-    assert [read_show_only(path) for path in (listing, ran, plain)] == [True, False, False]
-
-
-def test_a_missing_or_mistyped_snippet_is_an_error_when_asking_show_only(tmp_path: Path) -> None:
-    with pytest.raises(LongpoleError, match=r"gone\.json"):
-        read_show_only(tmp_path / "gone.json")
-    bad = tmp_path / "ctest-1.json"
-    bad.write_text(json.dumps(_compile_snippet(showOnly="yes")), encoding="utf-8")
-    with pytest.raises(LongpoleError, match="field 'showOnly' must be a boolean"):
-        read_show_only(bad)
 
 
 ROOTS = PathRoots.of(source=["/src"], build=["/build"])

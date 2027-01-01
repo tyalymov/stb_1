@@ -43,13 +43,10 @@ def _write(
     start_ms: int,
     *,
     labels: tuple[str, ...] = (),
-    show_only: bool = False,
 ) -> Operation:
 
     def fill(staging: Path) -> Manifest:
         snippet = {"role": kind, "timeStart": start_ms, "duration": 1}
-        if show_only:
-            snippet["showOnly"] = True
         (staging / f"{kind}-1.json").write_text(json.dumps(snippet), encoding="utf-8")
         return Manifest(hook="manual", labels=labels)
 
@@ -331,25 +328,9 @@ def test_a_pass_window_opens_at_its_build_and_closes_at_the_next(tmp_path: Path)
     later_install = _write(store, KEY_A, "install", START + 9000)
     assert store.operations() == [build, test, install, later, later_test, later_install]
     found = store.pass_for(build)
-    assert (found.test, found.install) == (test, install)
+    assert (found.configure, found.test, found.install) == (None, test, install)
     after = store.pass_for(later)
     assert (after.test, after.install) == (later_test, later_install)
-
-
-def test_a_pass_skips_a_test_listing_and_may_lack_a_configure(tmp_path: Path) -> None:
-    """``ctest -N`` ran no test; a build whose configure was lost has none.
-
-    A run older than the one taken is not read, so a broken one does no harm.
-    """
-    store = Store(tmp_path / "store")
-    build = _write(store, KEY_A, "build", START + 1000)
-    older = _write(store, KEY_A, "test", START + 1500)
-    older.snippet_paths()[0].write_text("{", encoding="utf-8")
-    test = _write(store, KEY_A, "test", START + 2000)
-    _write(store, KEY_A, "test", START + 3000, show_only=True)
-    found = store.pass_for(build)
-    assert found.configure is None
-    assert found.test == test
 
 
 def test_a_key_is_as_old_as_its_newest_operation(tmp_path: Path) -> None:
