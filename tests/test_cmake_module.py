@@ -150,7 +150,7 @@ def _disabled(
 
 @pytest.mark.cmake
 def test_module_does_nothing_when_switched_off(module_project: CMakeProject) -> None:
-    assert "longpole: off" in _disabled(module_project, "-DLONGPOLE=OFF")
+    assert "longpole: off" in _disabled(module_project, "-DLONGPOLE_ENABLE=OFF")
 
 
 def _without_longpole(project: CMakeProject, *args: str) -> str:
@@ -168,11 +168,13 @@ def _without_longpole(project: CMakeProject, *args: str) -> str:
 
 @pytest.mark.cmake
 @pytest.mark.parametrize("required", [False, True], ids=["optional", "find-required"])
-def test_module_warns_when_longpole_is_not_on_the_path(
+def test_module_says_so_without_a_warning_when_longpole_is_not_on_the_path(
     module_project: CMakeProject, required: bool
 ) -> None:
     args = ["-DCMAKE_FIND_REQUIRED=ON"] if required else []
-    assert "longpole not found" in _without_longpole(module_project, *args)
+    said = _without_longpole(module_project, *args)
+    assert "-- longpole: disabled: longpole not found" in said
+    assert "CMake Warning" not in said
 
 
 @pytest.mark.cmake
@@ -307,7 +309,7 @@ def _write_copy(source: Path) -> None:
     (source / "cmake").mkdir(exist_ok=True)
     shutil.copy(MODULE, source / "cmake" / "longpole.cmake")
     with (source / "CMakeLists.txt").open("a", encoding="utf-8") as lists:
-        lists.write('include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake" OPTIONAL)\n')
+        lists.write('include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake")\n')
 
 
 @pytest.mark.cmake
@@ -342,7 +344,7 @@ def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
 
 
 # The module's CMAKE_VERSION < 4.3 branch cannot run here: the dev image has no CMake
-# below 4.3. It was checked by hand with CMake 3.31.6 and 4.2.3: one warning, nothing registered.
+# below 4.3. It was checked by hand with CMake 3.31.6 and 4.2.3: a status line, no query.
 
 
 @pytest.mark.cmake

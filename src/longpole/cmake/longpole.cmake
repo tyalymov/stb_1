@@ -1,6 +1,6 @@
 # longpole.cmake: record the configure, build, install and test runs of this build tree.
 #
-# Cache variables: LONGPOLE, LONGPOLE_STORE, LONGPOLE_LABELS, LONGPOLE_EXECUTABLE.
+# Cache variables: LONGPOLE_ENABLE, LONGPOLE_STORE, LONGPOLE_LABELS, LONGPOLE_EXECUTABLE.
 # The README of longpole, "Record a build", says how to include this file and what they mean:
 # https://github.com/tyalymov/longpole#record-a-build
 
@@ -9,7 +9,7 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
   return()
 endif()
 
-option(LONGPOLE "Record this build tree with longpole" ON)
+option(LONGPOLE_ENABLE "Record this build tree with longpole" ON)
 set(LONGPOLE_STORE "${CMAKE_BINARY_DIR}/.longpole" CACHE STRING "Store longpole writes to; relative to the build directory")
 set(LONGPOLE_LABELS "" CACHE STRING "Labels for everything recorded, a list")
 
@@ -22,13 +22,15 @@ function(_longpole_register)
   if(registered)
     return()
   endif()
-  if(NOT LONGPOLE)
-    message(STATUS "longpole: off (LONGPOLE is ${LONGPOLE})")
+  if(NOT LONGPOLE_ENABLE)
+    message(STATUS "longpole: off (LONGPOLE_ENABLE is ${LONGPOLE_ENABLE})")
     return()
   endif()
+  # An old CMake or no longpole is a status, not a warning: a project that keeps the module
+  # is also built by people who do not use longpole.
   # 4.0 to 4.2 have the command, but only behind an experimental gate; calling it fails.
   if(CMAKE_VERSION VERSION_LESS 4.3)
-    message(WARNING "longpole: disabled: CMake ${CMAKE_VERSION} is older than 4.3 and has no instrumentation API")
+    message(STATUS "longpole: disabled: CMake ${CMAKE_VERSION} is older than 4.3 and has no instrumentation API")
     return()
   endif()
   if(CMAKE_GENERATOR MATCHES "^(Visual Studio|Xcode)")
@@ -36,12 +38,12 @@ function(_longpole_register)
     return()
   endif()
   # Only without a value: find_program makes a relative -D value absolute from the current directory.
-  # OPTIONAL: CMAKE_FIND_REQUIRED (CMake 4.1) would make a missing program fatal before the warning.
+  # OPTIONAL: CMAKE_FIND_REQUIRED (CMake 4.1) would make a missing program fatal before the message.
   if(NOT LONGPOLE_EXECUTABLE)
     find_program(LONGPOLE_EXECUTABLE longpole OPTIONAL DOC "The longpole program")
   endif()
   if(NOT LONGPOLE_EXECUTABLE)
-    message(WARNING "longpole: disabled: longpole not found; install it or set LONGPOLE_EXECUTABLE")
+    message(STATUS "longpole: disabled: longpole not found; install it or set LONGPOLE_EXECUTABLE")
     return()
   endif()
   # cmake_path(SET), since file(TO_CMAKE_PATH) reads a colon as a list separator. A relative

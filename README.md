@@ -33,7 +33,7 @@ pip install git+https://github.com/tyalymov/longpole
 ```
 
 You need Python 3.11 or newer and CMake 4.3 or newer on the machine that
-builds; the CMake module warns when the tree's CMake is older.
+builds; with an older CMake the module says so and records nothing.
 
 Plugins from other packages go into the same environment. For example:
 `uv tool install git+https://github.com/tyalymov/longpole --with acme-longpole`.
@@ -44,28 +44,22 @@ Recording has one switch: the CMake module `longpole.cmake`. When CMake
 includes it, it registers the callback with `cmake_instrumentation()` and
 asks for the File API reply with `cmake_file_api()`.
 
-Take the module from the longpole repository, where it is
-`src/longpole/cmake/longpole.cmake`, or from an installed longpole. To find
-it there, run the Python of the `longpole` script:
-
-```sh
-"$(sed -n '1s/^#!//p' "$(command -v longpole)")" -c 'import pathlib, longpole; print(pathlib.Path(longpole.__file__).parent / "cmake")'
-```
-
-There are two ways to include it.
+The module is one file,
+[longpole.cmake](https://github.com/tyalymov/longpole/blob/main/src/longpole/cmake/longpole.cmake).
+Download it from the repository. There are two ways to include it.
 
 To record every build of a project, copy the module into the project and
 keep it in the repository:
 
 ```sh
 mkdir -p cmake
-cp <the directory it printed>/longpole.cmake cmake/
+cp /path/to/longpole.cmake cmake/
 ```
 
 Then add one line to the top-level `CMakeLists.txt`, after `project()`:
 
 ```cmake
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake" OPTIONAL)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake")
 ```
 
 To record a project without changing it, name the module when you
@@ -94,7 +88,7 @@ These cache variables change what the module does:
 
 | Variable | Meaning | Default |
 |----------|---------|---------|
-| `LONGPOLE` | Record this tree. | `ON` |
+| `LONGPOLE_ENABLE` | Record this tree. | `ON` |
 | `LONGPOLE_STORE` | The store. A relative path is taken from the build directory. | `.longpole` in the build directory |
 | `LONGPOLE_LABELS` | Labels for everything recorded, a list: `"sha:abc;ci:42"`. | none |
 | `LONGPOLE_EXECUTABLE` | The longpole program. A relative path is taken from the build directory. | found on `PATH` |
@@ -102,23 +96,22 @@ These cache variables change what the module does:
 A project sets its defaults with `set(... CACHE ...)` before the `include`.
 A build overrides them with `-D`. A CI job can use
 `-DLONGPOLE_STORE=... -DLONGPOLE_LABELS="sha:...;ci:..."`.
-`-DLONGPOLE=OFF` switches recording off and prints
-`-- longpole: off (LONGPOLE is OFF)`. Only the top-level directory records:
+`-DLONGPOLE_ENABLE=OFF` switches recording off and prints
+`-- longpole: off (LONGPOLE_ENABLE is OFF)`. Only the top-level directory records:
 a copy of the module in a dependency does nothing.
 
-The module never breaks the build. When it cannot record, it gives one
-warning and registers nothing:
+The module never breaks the build. When it cannot record, it says why in one
+message and registers nothing. Without longpole on the machine, or with a CMake
+older than 4.3, that is a status line, so people who build the project without
+longpole get no warning:
 
 ```
-CMake Warning at cmake/longpole.cmake (message):
-  longpole: disabled: longpole not found; install it or set
-  LONGPOLE_EXECUTABLE
+-- longpole: disabled: longpole not found; install it or set LONGPOLE_EXECUTABLE
 ```
 
-The other reasons are a `LONGPOLE_EXECUTABLE` path that is not an executable
-file, CMake older than 4.3, the Visual Studio or Xcode generators, and a
-longpole path, store or label with a quote, a backslash, a semicolon, a tab or
-a newline in it.
+It is a CMake warning for a `LONGPOLE_EXECUTABLE` path that is not an executable
+file, for the Visual Studio and Xcode generators, and for a longpole path, store
+or label with a quote, a backslash, a semicolon, a tab or a newline in it.
 
 The callback is `longpole capture --module-protocol 1 [--label=...] STORE INDEX`.
 The module and longpole must speak the same protocol. When they differ,

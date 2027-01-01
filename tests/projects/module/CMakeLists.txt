@@ -4,7 +4,7 @@ project(module NONE)
 # The project as a user writes it: the module is a copy in cmake/ of the file
 # longpole ships, and one line includes it. Nothing to compile, so the
 # tests do not depend on a compiler; a custom command gives the build a step.
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake" OPTIONAL)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/longpole.cmake")
 
 add_custom_command(
     OUTPUT out.txt
