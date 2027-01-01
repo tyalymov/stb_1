@@ -95,14 +95,15 @@ class EnrichContext:
                 "SELECT id FROM paths WHERE root = ? AND path = ?", where
             ).fetchone()
             if path_row is None:
-                path_row = self._conn.execute(
-                    "INSERT INTO paths (root, path) VALUES (?, ?) RETURNING id", where
-                ).fetchone()
-            path_id = path_row[0]
-            (node,) = self._conn.execute(
-                "INSERT INTO nodes (type, key, plugin_id) VALUES ('file', ?, ?) RETURNING id",
+                path_id = self._conn.execute(
+                    "INSERT INTO paths (root, path) VALUES (?, ?)", where
+                ).lastrowid
+            else:
+                path_id = path_row[0]
+            node = self._conn.execute(
+                "INSERT INTO nodes (type, key, plugin_id) VALUES ('file', ?, ?)",
                 (f"file:{path.root}:{path.path}", self._author),
-            ).fetchone()
+            ).lastrowid
             self._conn.execute(
                 "INSERT INTO files (node_id, path_id, generated)"
                 f" SELECT ?, p.id, {GENERATED} FROM paths p WHERE p.id = ?",
@@ -139,9 +140,9 @@ class EnrichContext:
             for end in (source, target):
                 if end not in ends:
                     raise self._refused(call, f"the report has no node {end!r}")
-            (edge,) = self._conn.execute(
+            edge = self._conn.execute(
                 "INSERT INTO edges (type, source_id, source_type, target_id, target_type,"
-                " origin, reason_text, plugin_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                " origin, reason_text, plugin_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     type,
                     source,
@@ -152,7 +153,7 @@ class EnrichContext:
                     reason.text,
                     self._author,
                 ),
-            ).fetchone()
+            ).lastrowid
             if kind is not None:
                 self._conn.execute(
                     "INSERT INTO edge_reads (edge_id, kind) VALUES (?, ?)", (edge, kind)

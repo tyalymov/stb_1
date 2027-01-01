@@ -59,11 +59,12 @@ def _run_plugin(
     plugin makes point at it as their author. Its warnings are logged. Why it
     failed is returned, for ``report`` to print.
     """
-    (author,) = conn.execute(
+    inserted = conn.execute(
         "INSERT INTO plugins (name, version, status, elapsed_ms, message)"
-        " VALUES (?, ?, 'failed', 0, 'did not finish') RETURNING id",
+        " VALUES (?, ?, 'failed', 0, 'did not finish')",
         (plugin.id, plugin.version),
-    ).fetchone()
+    )
+    author = cast("int", inserted.lastrowid)
     context = EnrichContext(plugin.id, author, conn, roots=roots, traces=traces)
     started = time.monotonic()
     message: str | None = None
