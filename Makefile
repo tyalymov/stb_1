@@ -49,6 +49,8 @@ else
 # the first on a lock.
 PYTEST = uv run pytest -n auto --dist worksteal
 LOCK = flock /tmp/longpole-check.lock
+# uv run fails on a stale uv.lock instead of rewriting it.
+export UV_LOCKED := 1
 
 # Local check: fix what ruff can fix, then fail on what is left.
 check:
