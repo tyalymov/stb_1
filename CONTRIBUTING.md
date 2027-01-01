@@ -267,7 +267,7 @@ also on 16 cores next to 16 busy loops. If a test flakes, make the gaps
 wider or mask the value. Never lower the number of workers.
 
 The queries select no times, sizes or versions. Two things still change from
-run to run, and `tests/e2e/normalize.py` replaces them with placeholders.
+run to run, and `tests/e2e/test_e2e.py` replaces them with placeholders.
 They are the paths of the source and build trees, and the File API
 hashes in action keys.
 

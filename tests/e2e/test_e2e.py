@@ -9,6 +9,7 @@ import csv
 import difflib
 import io
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -21,7 +22,6 @@ from longpole.cli import main
 from tests.conftest import PROJECTS, make_project
 from tests.e2e import launcher
 from tests.e2e.cases import Combination, Step, load_cases
-from tests.e2e.normalize import normalize_text
 from tests.support.cmake import CMakeProject, recording_options
 from tests.support.tools import require_tool
 
@@ -61,7 +61,9 @@ def test_e2e(
     project = make_project(combination.directory.name, tmp_path, tools.cmake, combination.generator)
     _build(combination, tools, project, tmp_path, monkeypatch)
     answers = _answers(combination, tmp_path, capsys)
-    answers = normalize_text(answers, project.source_dir, project.build_dir)
+    answers = answers.replace(str(project.source_dir), "<src>")
+    answers = answers.replace(str(project.build_dir), "<build>")
+    answers = re.sub(r"::@[0-9a-f]+", "::@<hash>", answers)
     failure = _check(combination.expected, answers, combination.id, update)
     if failure is not None:
         pytest.fail(failure, pytrace=False)
