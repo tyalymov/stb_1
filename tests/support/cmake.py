@@ -41,7 +41,7 @@ def recording_options(store: Path) -> list[str]:
     """
     return [
         f"-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={MODULE}",
-        f"-DLONGPOLE_STORE={store}",
+        f"-DLONGPOLE_STORE_PATH={store}",
         f"-DLONGPOLE_EXECUTABLE={LONGPOLE}",
     ]
 

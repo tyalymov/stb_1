@@ -1,6 +1,6 @@
 # longpole.cmake: record the configure, build, install and test runs of this build tree.
 #
-# Cache variables: LONGPOLE_ENABLE, LONGPOLE_STORE, LONGPOLE_LABELS, LONGPOLE_EXECUTABLE.
+# Cache variables: LONGPOLE_ENABLE, LONGPOLE_STORE_PATH, LONGPOLE_LABELS, LONGPOLE_EXECUTABLE.
 # The README of longpole, "Record a build", says how to include this file and what they mean:
 # https://github.com/tyalymov/longpole#record-a-build
 
@@ -10,7 +10,7 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 endif()
 
 option(LONGPOLE_ENABLE "Record this build tree with longpole" ON)
-set(LONGPOLE_STORE "${CMAKE_BINARY_DIR}/.longpole" CACHE STRING "Store longpole writes to; relative to the build directory")
+set(LONGPOLE_STORE_PATH "${CMAKE_BINARY_DIR}/.longpole" CACHE STRING "Store longpole writes to; relative to the build directory")
 set(LONGPOLE_LABELS "" CACHE STRING "Labels for everything recorded, a list")
 
 function(_longpole_register)
@@ -57,7 +57,7 @@ function(_longpole_register)
     return()
   endif()
 
-  cmake_path(SET store "${LONGPOLE_STORE}")
+  cmake_path(SET store "${LONGPOLE_STORE_PATH}")
   cmake_path(ABSOLUTE_PATH store BASE_DIRECTORY "${CMAKE_BINARY_DIR}" NORMALIZE)
 
   # CMake quotes an argument with a space in it; a quote inside one would end that early,

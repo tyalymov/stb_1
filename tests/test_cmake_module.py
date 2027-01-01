@@ -229,7 +229,7 @@ def test_module_refuses_a_store_it_cannot_pass_to_the_callback(
     module_project: CMakeProject, bad: str
 ) -> None:
     """The store goes into the callback like a label, and a semicolon would split it in two."""
-    said = _disabled(module_project, f"-DLONGPOLE_STORE={bad}")
+    said = _disabled(module_project, f"-DLONGPOLE_STORE_PATH={bad}")
     assert f"/{bad} has a quote, a backslash, a semicolon or a whitespace" in said
 
 
@@ -262,7 +262,7 @@ def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
 @pytest.mark.cmake
 @pytest.mark.parametrize(
     ("args", "relative"),
-    [(["-DLONGPOLE_STORE=relative/store"], "relative/store"), ([], ".longpole")],
+    [(["-DLONGPOLE_STORE_PATH=relative/store"], "relative/store"), ([], ".longpole")],
     ids=["relative", "omitted"],
 )
 def test_module_resolves_the_store_against_the_build_directory(
@@ -297,7 +297,7 @@ def test_module_records_with_spaces_and_a_colon_in_the_executable_and_the_store(
     # The colon too: file(TO_CMAKE_PATH) would read it as a list separator.
     store = tmp_path / "s t:u" / "store"
 
-    _configure(module_project, f"-DLONGPOLE_STORE={store}", executable=wrapper)
+    _configure(module_project, f"-DLONGPOLE_STORE_PATH={store}", executable=wrapper)
     module_project.build()
     assert [op.kind for op in all_operations(Store(store))] == ["configure", "build"]
 

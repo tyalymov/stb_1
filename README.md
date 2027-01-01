@@ -89,13 +89,13 @@ These cache variables change what the module does:
 | Variable | Meaning | Default |
 |----------|---------|---------|
 | `LONGPOLE_ENABLE` | Record this tree. | `ON` |
-| `LONGPOLE_STORE` | The store. A relative path is taken from the build directory. | `.longpole` in the build directory |
+| `LONGPOLE_STORE_PATH` | The store. A relative path is taken from the build directory. | `.longpole` in the build directory |
 | `LONGPOLE_LABELS` | Labels for everything recorded, a list: `"sha:abc;ci:42"`. | none |
 | `LONGPOLE_EXECUTABLE` | The longpole program. A relative path is taken from the build directory. | found on `PATH` |
 
 A project sets its defaults with `set(... CACHE ...)` before the `include`.
 A build overrides them with `-D`. A CI job can use
-`-DLONGPOLE_STORE=... -DLONGPOLE_LABELS="sha:...;ci:..."`.
+`-DLONGPOLE_STORE_PATH=... -DLONGPOLE_LABELS="sha:...;ci:..."`.
 `-DLONGPOLE_ENABLE=OFF` switches recording off and prints
 `-- longpole: off (LONGPOLE_ENABLE is OFF)`. Only the top-level directory records:
 a copy of the module in a dependency does nothing.
