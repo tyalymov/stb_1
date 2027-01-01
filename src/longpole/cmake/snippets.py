@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from longpole.errors import LongpoleError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json
-from longpole.model import HostLoad, OperationKind, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
-from longpole.run import Command, Output
+from longpole.run import Command, HostLoad, Output, ProcessMetrics, SystemInfo
+from longpole.store import OperationKind
 
 MAPPED_FIELDS = frozenset(
     {

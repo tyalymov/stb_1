@@ -103,8 +103,8 @@ def test_the_newest_build_of_the_store_is_taken_whatever_its_tree(tmp_path: Path
     )
     run = _records(store)
     assert [s.operation for s in run.sessions] == [newer["configure"], newer["build"]]
-    assert run.header.tree is not None
-    assert run.header.tree.build_dir == str((tmp_path / "b" / "build").resolve())
+    assert run.tree is not None
+    assert run.tree.build_dir == str((tmp_path / "b" / "build").resolve())
 
 
 def test_an_older_build_comes_with_its_own_tests(tmp_path: Path) -> None:
@@ -128,7 +128,7 @@ def test_a_key_without_its_tree_file_gives_a_run_without_a_tree_and_a_warning(
     key = ids["build"].split("/")[0]
     (tmp_path / "store" / key / "tree.json").unlink()
     run = _records(Store(tmp_path / "store"))
-    assert (run.header.tree, run.tests) == (None, ())
+    assert (run.tree, run.tests) == (None, ())
     assert (run.roots.source, run.roots.build) == ((), ())
     (warning,) = run.warnings
     assert f"{key} has no tree.json" in normalize(warning)
@@ -154,14 +154,14 @@ def test_an_operation_without_snippets_stops_the_read_and_names_it(tmp_path: Pat
         _records(Store(tmp_path / "store"))
 
 
-def test_the_header_names_the_build_its_key_and_its_tree(tmp_path: Path) -> None:
+def test_the_run_names_the_build_its_key_and_its_tree(tmp_path: Path) -> None:
     """The report of the run is filed under these."""
     ids = _pass(tmp_path)
     run = _records(Store(tmp_path / "store"))
     key, _, name = ids["build"].split("/")
-    assert (run.header.build, run.header.key) == (name, key)
-    assert run.header.tree is not None
-    assert run.header.tree.generator == "Ninja"
+    assert (run.build, run.key) == (name, key)
+    assert run.tree is not None
+    assert run.tree.generator == "Ninja"
     assert run.warnings == ()
 
 
@@ -178,9 +178,9 @@ def test_the_source_dir_comes_from_the_tree(tmp_path: Path) -> None:
     _pass(tmp_path)
     run = _records(Store(tmp_path / "store"))
     source = str(tmp_path.resolve())
-    assert run.header.tree is not None
-    assert run.header.tree.build_dir == f"{source}/build"
-    assert run.header.tree.source_dir == source
+    assert run.tree is not None
+    assert run.tree.build_dir == f"{source}/build"
+    assert run.tree.source_dir == source
     assert run.roots.source == (source,)
     assert f"{source}/build" in run.roots.build
     compile_command = next(c for c in run.commands if c.role == "compile")
@@ -209,8 +209,8 @@ def test_retargeting_a_symlink_after_capture_leaves_the_run_unchanged(tmp_path: 
         symlink.unlink()
         symlink.symlink_to(new)
     assert _records(store) == before
-    assert before.header.tree is not None
-    assert before.header.tree.source_dir == str(old.resolve())
+    assert before.tree is not None
+    assert before.tree.source_dir == str(old.resolve())
     assert [s.path for s in before.targets.nodes[0].sources] == [
         RootedPath(root="source", path="a.c"),
         RootedPath(root="external", path=f"{sdk}/x.h"),

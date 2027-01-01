@@ -7,9 +7,8 @@ from dataclasses import replace
 
 from longpole import database
 from longpole.database import Connection, Value
-from longpole.model import SystemInfo
 from longpole.paths import RootedPath
-from longpole.run import Backtrace, Command, Run
+from longpole.run import Backtrace, Command, Run, SystemInfo
 
 
 def write_facts(conn: Connection, run: Run) -> None:
@@ -19,14 +18,6 @@ def write_facts(conn: Connection, run: Run) -> None:
     """
     tables = _Tables(run)
     with database.transaction(conn):
-        tree = run.header.tree
-        conn.execute(
-            "UPDATE meta SET cmake_version = ?, generator = ?",
-            (
-                tree.cmake_version if tree is not None else None,
-                tree.generator if tree is not None else None,
-            ),
-        )
         tables.insert(conn)
 
 

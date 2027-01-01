@@ -16,19 +16,19 @@ from longpole.errors import QueryError
 def report(tmp_path: Path) -> Path:
     """A new report with nothing but the schema, closed."""
     path = tmp_path / "report.db"
-    database.create(path, build="b", key="k").close()
+    database.create(path, build="b", key="k", tree=None).close()
     return path
 
 
 @pytest.fixture
 def conn(tmp_path: Path) -> database.Connection:
     """A new report, open for writing."""
-    return database.create(tmp_path / "report.db", build="b", key="k")
+    return database.create(tmp_path / "report.db", build="b", key="k", tree=None)
 
 
 def test_every_connection_enforces_foreign_keys(report: Path, tmp_path: Path) -> None:
     """SQLite checks foreign keys only when the connection asks, so both opens ask."""
-    writer = database.create(tmp_path / "other.db", build="b", key="k")
+    writer = database.create(tmp_path / "other.db", build="b", key="k", tree=None)
     reader = database.open_read_only(report)
     assert writer.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert reader.execute("PRAGMA foreign_keys").fetchone() == (1,)
@@ -60,7 +60,7 @@ def test_a_failed_create_closes_the_connection(tmp_path: Path) -> None:
     path = tmp_path / "report.db"
     # ``failure`` keeps the frame of ``create`` alive, so only a close releases the file.
     with pytest.raises(UnicodeEncodeError) as failure:
-        database.create(path, build="\udcff", key="k")
+        database.create(path, build="\udcff", key="k", tree=None)
     assert path not in {fd.resolve() for fd in Path("/proc/self/fd").iterdir()}, failure.value
 
 

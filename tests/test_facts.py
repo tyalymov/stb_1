@@ -10,9 +10,8 @@ from pathlib import Path
 import pytest
 
 from longpole import records
-from longpole.model import HostLoad, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots
-from longpole.run import Frame, Run, Source, TargetGraph
+from longpole.run import Frame, HostLoad, ProcessMetrics, Run, Source, SystemInfo, TargetGraph
 from longpole.store import Store
 from tests.support.captures import (
     HOOKS,
@@ -364,9 +363,9 @@ def test_the_build_of_a_stored_pass_heads_the_report(tmp_path: Path, store_run: 
         build = rows(
             conn, "SELECT spelling FROM root_spellings WHERE root = 'build' AND position = 0"
         )
-    assert meta == [(store_run.header.build, store_run.header.key, "4.5.0", "Ninja")]
-    assert store_run.header.tree is not None
-    assert build == [(store_run.header.tree.build_dir,)]
+    assert meta == [(store_run.build, store_run.key, "4.5.0", "Ninja")]
+    assert store_run.tree is not None
+    assert build == [(store_run.tree.build_dir,)]
 
 
 def test_targets_keep_their_lists_and_backtraces(tmp_path: Path) -> None:

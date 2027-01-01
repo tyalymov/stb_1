@@ -11,12 +11,14 @@ from typing import Final
 from longpole.cmake import fileapi, tooling
 from longpole.errors import CMakeToolError, LongpoleError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.model import Manifest, OperationKind, Tree
 from longpole.store import (
     ALL_KINDS,
     CTEST,
     FILEAPI,
+    Manifest,
+    OperationKind,
     Store,
+    Tree,
     configure_key,
     operation_name,
 )

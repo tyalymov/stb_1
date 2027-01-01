@@ -9,9 +9,8 @@ import pytest
 from longpole.cmake.snippets import command_from_snippet
 from longpole.errors import LongpoleError
 from longpole.jsonfields import Json
-from longpole.model import HostLoad, ProcessMetrics
 from longpole.paths import PathRoots, RootedPath
-from longpole.run import Command, Output
+from longpole.run import Command, HostLoad, Output, ProcessMetrics
 from tests.conftest import make_project
 from tests.support.cmake import InstrumentationQuery, instrumentation_options
 

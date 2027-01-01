@@ -16,11 +16,13 @@ from pathlib import Path
 import pytest
 
 from longpole.errors import LongpoleError, StoreFormatError
-from longpole.model import Manifest, OperationKind, Tree
 from longpole.store import (
+    Manifest,
     Operation,
+    OperationKind,
     Pruned,
     Store,
+    Tree,
     configure_key,
     key_time,
     operation_name,

@@ -12,6 +12,7 @@ from typing import Final, TypeAlias
 
 from longpole import __version__
 from longpole.errors import LongpoleError, QueryError
+from longpole.store import Tree
 
 SCHEMA_VERSION: Final = 1
 
@@ -28,7 +29,7 @@ class Result:
     rows: list[tuple[Value, ...]]
 
 
-def create(path: Path, *, build: str, key: str) -> Connection:
+def create(path: Path, *, build: str, key: str, tree: Tree | None) -> Connection:
     """Make a new report at ``path`` with every table of the schema and its one ``meta`` row.
 
     The lookup tables are filled. The caller fills the rest and closes the
@@ -40,9 +41,17 @@ def create(path: Path, *, build: str, key: str) -> Connection:
         schema = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
         conn.executescript(f"BEGIN;\n{schema}\nCOMMIT;")
         conn.execute(
-            "INSERT INTO meta (id, schema_version, longpole_version, created_ms, build, key)"
-            " VALUES (1, ?, ?, ?, ?, ?)",
-            (SCHEMA_VERSION, __version__, time.time_ns() // 1_000_000, build, key),
+            "INSERT INTO meta (id, schema_version, longpole_version, created_ms, build, key,"
+            " cmake_version, generator) VALUES (1, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                SCHEMA_VERSION,
+                __version__,
+                time.time_ns() // 1_000_000,
+                build,
+                key,
+                tree.cmake_version if tree is not None else None,
+                tree.generator if tree is not None else None,
+            ),
         )
     except BaseException:
         conn.close()

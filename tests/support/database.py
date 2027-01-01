@@ -14,7 +14,7 @@ from longpole.run import Run
 
 def report_db(tmp_path: Path, run: Run) -> Connection:
     """A new report at ``tmp_path/report.db`` holding the facts of the run, left open."""
-    conn = database.create(tmp_path / "report.db", build=run.header.build, key=run.header.key)
+    conn = database.create(tmp_path / "report.db", build=run.build, key=run.key, tree=run.tree)
     write_facts(conn, run)
     return conn
 

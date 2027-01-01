@@ -11,7 +11,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import get_args
 
-from longpole.model import BuildHeader, OperationKind, SystemInfo, Tree
 from longpole.paths import PathRoots, RootedPath
 from longpole.run import (
     Command,
@@ -21,12 +20,13 @@ from longpole.run import (
     Run,
     Session,
     Source,
+    SystemInfo,
     Target,
     TargetEdge,
     TargetGraph,
     TestDefinition,
 )
-from longpole.store import operation_name
+from longpole.store import OperationKind, Tree, operation_name
 
 BUILD = RootedPath(root="build", path=".")
 
@@ -140,11 +140,7 @@ def listed_test(
     )
 
 
-HEADER = BuildHeader(
-    build="2026-12-17_10-15-00.123",
-    key="2026-12-17_10-14-00.0000_a1b2c3",
-    tree=Tree(build_dir="/b", source_dir="/s", cmake_version="4.4.4", generator="Ninja"),
-)
+KEY = "2026-12-17_10-14-00.0000_a1b2c3"
 
 
 def run_of(
@@ -153,7 +149,7 @@ def run_of(
     edges: Sequence[TargetEdge] = (),
     tests: Sequence[TestDefinition] = (),
 ) -> Run:
-    """A run with :data:`HEADER`, and a session over the commands of each kind they name."""
+    """A run with a session over the commands of each kind they name."""
     sessions: list[Session] = []
     for kind in get_args(OperationKind):
         spanned = [c for c in commands if c.session == kind]
@@ -163,7 +159,7 @@ def run_of(
             sessions.append(
                 Session(
                     kind=kind,
-                    operation=f"{HEADER.key}/{kind}",
+                    operation=f"{KEY}/{kind}",
                     start_ms=start,
                     duration_ms=end - start,
                     host=None,
@@ -172,7 +168,9 @@ def run_of(
                 )
             )
     return Run(
-        header=HEADER,
+        build="2026-12-17_10-15-00.123",
+        key=KEY,
+        tree=Tree(build_dir="/b", source_dir="/s", cmake_version="4.4.4", generator="Ninja"),
         roots=PathRoots(source=("/s",), build=("/b",)),
         sessions=tuple(sessions),
         targets=TargetGraph(nodes=tuple(targets), edges=tuple(edges)),
@@ -190,7 +188,7 @@ def _session(kind: OperationKind, start: int, duration: int) -> Session:
     name = "" if kind == "configure" else f"/{operation_name(EPOCH_MS + start)}"
     return Session(
         kind=kind,
-        operation=f"{HEADER.key}/{kind}{name}",
+        operation=f"{KEY}/{kind}{name}",
         start_ms=EPOCH_MS + start,
         duration_ms=duration,
         host=SystemInfo(

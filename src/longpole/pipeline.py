@@ -25,7 +25,7 @@ def write_report(run: Run, plugins: Mapping[str, Plugin], output: Path) -> dict[
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(f"{output.name}.{uuid.uuid4().hex}.tmp")
     try:
-        conn = database.create(temporary, build=run.header.build, key=run.header.key)
+        conn = database.create(temporary, build=run.build, key=run.key, tree=run.tree)
         try:
             write_facts(conn, run)
             core.build(conn)

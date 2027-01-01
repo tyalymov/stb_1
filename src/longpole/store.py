@@ -15,12 +15,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Final, get_args
+from typing import Final, Literal, get_args
 
 from longpole.errors import LongpoleError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, load_object
-from longpole.model import STORE_FORMAT_VERSION, Manifest, OperationKind, Tree
 
+STORE_FORMAT_VERSION: Final = 1
+OperationKind = Literal["configure", "build", "test", "install"]
 MANIFEST: Final = "manifest.json"
 TREE: Final = "tree.json"
 CTEST: Final = "ctest.json"
@@ -70,6 +71,37 @@ def operation_time(name: str) -> datetime:
 def _utc(seconds: str, millis: str) -> datetime:
     moment = datetime.strptime(seconds, _SECONDS).replace(tzinfo=UTC)
     return moment + timedelta(milliseconds=int(millis))
+
+
+@dataclass(frozen=True, kw_only=True)
+class Manifest:
+    format_version: int = STORE_FORMAT_VERSION
+    # The hook whose index delivered the operation. A plain ``ninja`` run has no
+    # hook of its own and arrives with the next one of any kind.
+    hook: str
+    labels: tuple[str, ...] = ()
+    # The index's ``staticSystemInformation`` as CMake wrote it.
+    host: dict[str, object] | None = None
+    # What could not be stored while the rest of the operation is usable.
+    warnings: tuple[str, ...] = ()
+    # The ``-C`` of the test listing, which may hold no test to tell it by.
+    listing_config: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tree:
+    """The build tree a configure key belongs to, as its ``tree.json`` holds it.
+
+    Written by the first capture of the key, from the tree's ``CMakeCache.txt``.
+    """
+
+    # From the index, with symlinks resolved so two spellings of one directory
+    # compare equal (``/var`` and ``/private/var`` on macOS).
+    build_dir: str
+    # ``CMAKE_HOME_DIRECTORY``, with symlinks resolved.
+    source_dir: str | None
+    cmake_version: str | None
+    generator: str | None
 
 
 @dataclass(frozen=True, kw_only=True)

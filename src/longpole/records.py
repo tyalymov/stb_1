@@ -7,10 +7,9 @@ from pathlib import Path
 from longpole.cmake import ctest, fileapi, snippets
 from longpole.errors import FileApiError, LongpoleError, StoreFormatError
 from longpole.jsonfields import FieldError, Fields, Json, load_object
-from longpole.model import BuildHeader, Manifest, Tree
 from longpole.paths import PathRoots
 from longpole.run import Command, Run, Session, TargetGraph, TestDefinition
-from longpole.store import CTEST, FILEAPI, TREE, Operation, Pass, Store
+from longpole.store import CTEST, FILEAPI, TREE, Manifest, Operation, Pass, Store, Tree
 
 _LOG = logging.getLogger(__name__)
 
@@ -67,9 +66,10 @@ def load(store: Store, build: Operation) -> Run:
     capture_warnings = [f"{s.operation}: {text}" for s in sessions for text in s.warnings]
     for warning in (*capture_warnings, *warnings):
         _LOG.warning("%s", warning)
-    header = BuildHeader(build=build.path.name, key=build.key, tree=tree)
     return Run(
-        header=header,
+        build=build.path.name,
+        key=build.key,
+        tree=tree,
         roots=roots,
         sessions=tuple(sessions),
         targets=targets,

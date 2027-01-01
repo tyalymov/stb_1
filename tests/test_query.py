@@ -22,7 +22,7 @@ WARNINGS = "SELECT id, source, session_id, text FROM warnings ORDER BY id"
 def report(tmp_path: Path) -> Path:
     """A report with two warnings, one of them with a comma and quotes in its text."""
     path = tmp_path / "report.db"
-    conn = database.create(path, build="b", key="k")
+    conn = database.create(path, build="b", key="k", tree=None)
     conn.executemany(
         "INSERT INTO warnings (source, text) VALUES (?, ?)",
         [("graph", "no writer for out/gen.h"), ("store", 'tree "b", no fileapi')],

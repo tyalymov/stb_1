@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from longpole.model import BuildHeader, HostLoad, OperationKind, ProcessMetrics, SystemInfo
 from longpole.paths import PathRoots, RootedPath
+from longpole.store import OperationKind, Tree
 
 EdgeKind = Literal["links", "orders", "compiles_with", "depends"]
 
@@ -20,6 +20,17 @@ class Frame:
 
 
 Backtrace = tuple[Frame, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SystemInfo:
+    os_name: str | None
+    os_version: str | None
+    hostname: str | None
+    processor_name: str | None
+    logical_cpus: int | None
+    physical_cpus: int | None
+    total_memory_mib: int | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -89,6 +100,28 @@ class Output:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ProcessMetrics:
+    max_rss_kib: int
+    user_time_us: int
+    system_time_us: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class HostLoad:
+    """The whole machine around one step, not the step's own process.
+
+    CMake records these when the query asks for ``dynamicSystemInformation``.
+    """
+
+    memory_used_before_kib: float
+    memory_used_after_kib: float
+    # One-minute averages. None when CMake wrote null: it does so when the average is
+    # not above zero, as on an idle machine, or the platform cannot read it.
+    load_average_before: float | None
+    load_average_after: float | None
+
+
+@dataclass(frozen=True, kw_only=True)
 class Command:
     # <session>:<n>, n counting the session's commands in start order.
     id: str
@@ -140,7 +173,10 @@ class TestDefinition:
 
 @dataclass(frozen=True, kw_only=True)
 class Run:
-    header: BuildHeader
+    # The build's operation name, such as ``2026-12-20_19-46-45.103``.
+    build: str
+    key: str
+    tree: Tree | None
     roots: PathRoots
     # In pipeline order.
     sessions: tuple[Session, ...]
