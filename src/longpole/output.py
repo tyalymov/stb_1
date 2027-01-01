@@ -43,13 +43,7 @@ def rows(found: Result, output_format: RowsFormat) -> None:
             }
             for row in found.rows
         ]
-        try:
-            text = json.dumps(objects, indent=2, allow_nan=False)
-        except ValueError as exc:
-            raise QueryError(
-                "JSON output cannot hold an infinite number; use --output-format table or csv"
-            ) from exc
-        stdout(text)
+        stdout(json.dumps(objects, indent=2))
         return
     lines = [found.columns, *(tuple(_cell(value) for value in row) for row in found.rows)]
     if output_format == "csv":

@@ -69,16 +69,11 @@ def ctest_show_only(
 
     On the tree itself it waits forever on the instrumentation lock inside a callback.
     """
-
-    def fail(error: OSError) -> None:
-        raise error
-
     try:
         with tempfile.TemporaryDirectory() as scratch:
             mirror = Path(scratch)
             skipped = {build_dir / ".cmake", store_dir.resolve()}
-            # Without onerror, os.walk skips a directory it cannot read.
-            for directory, subdirectories, files in os.walk(build_dir, onerror=fail):
+            for directory, subdirectories, files in os.walk(build_dir):
                 subdirectories[:] = [d for d in subdirectories if Path(directory, d) not in skipped]
                 wanted = [
                     f

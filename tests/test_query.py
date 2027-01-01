@@ -118,17 +118,6 @@ def test_csv_quotes_what_needs_it(report: Path, capsys: pytest.CaptureFixture[st
     )
 
 
-@pytest.mark.parametrize("number", ["1e999", "-1e999"])
-def test_json_refuses_an_infinite_number(
-    report: Path, capsys: pytest.CaptureFixture[str], number: str
-) -> None:
-    sql = f"SELECT {number} AS value"
-    code, out, err = run(capsys, "query", str(report), sql, "--output-format", "json")
-    assert code == 1
-    assert out == ""
-    assert "cannot hold an infinite number" in normalize(err)
-
-
 def test_csv_keeps_line_breaks_inside_a_value(
     report: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

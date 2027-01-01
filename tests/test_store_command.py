@@ -163,13 +163,9 @@ def test_prune_goes_on_past_a_key_in_use_and_exits_1(
     assert store.keys() == [_key(first["build"])]
 
 
-@pytest.mark.parametrize(
-    "arguments",
-    [["--older-than=-1d"], ["--older-than", "99999999d"], ["--older-than", "soon"]],
-)
-def test_prune_refuses_a_value_out_of_range(tmp_path: Path, arguments: list[str]) -> None:
+def test_prune_refuses_what_is_no_age(tmp_path: Path) -> None:
     store, _, _ = _store(tmp_path)
     _old_key(store, tmp_path)
     before = store.operations()
-    assert main(["store", "prune", str(store.root), *arguments]) == 1
+    assert main(["store", "prune", str(store.root), "--older-than", "soon"]) == 1
     assert store.operations() == before

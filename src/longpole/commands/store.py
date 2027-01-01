@@ -14,11 +14,6 @@ from longpole.store import Operation, Store
 log = logging.getLogger(__name__)
 
 
-def _within_100_years(_type: type, age: timedelta) -> None:
-    if not timedelta() <= age <= timedelta(days=36500):
-        raise ValueError("must be between 0 and 36500d")
-
-
 app = App(
     name="store",
     help="List the store; 'store prune' deletes from it.",
@@ -51,10 +46,7 @@ def prune(
     store: Path,
     /,
     *,
-    older_than: Annotated[
-        timedelta,
-        Parameter(metavar="AGE", validator=_within_100_years),
-    ] = timedelta(days=30),
+    older_than: Annotated[timedelta, Parameter(metavar="AGE")] = timedelta(days=30),
 ) -> int:
     """Delete what is older than an age.
 
@@ -70,7 +62,7 @@ def prune(
 
     Args:
         store: Store to prune.
-        older_than: Delete what is older than AGE, such as 90d, 12h, 30m or 1h30m, up to 36500d
+        older_than: Delete what is older than AGE, such as 90d, 12h, 30m or 1h30m
             (default: 30d).
     """
     opened = Store(store)

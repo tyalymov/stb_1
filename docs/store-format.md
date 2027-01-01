@@ -204,7 +204,7 @@ deleting data is something a person or a script asks for, with
 `longpole store prune`. It has one rule, the age: everything that started
 longer than `--older-than AGE` ago goes. AGE is a Cyclopts duration: a number and
 a unit, such as `30m`, `12h` or `90d`, or several of them, such as `1h30m`.
-It is not negative and at most `36500d`. The default is `30d`.
+The default is `30d`.
 
 The rule applies to each build, test run and install on
 its own. A configure stays while its key holds something newer, because the
