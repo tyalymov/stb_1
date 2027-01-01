@@ -305,7 +305,6 @@ Helpers in `tests/support/`:
 Marks (registered in `pyproject.toml`, which runs pytest with `--strict-markers`):
 
 - `cmake`: the test needs CMake.
-- `slow`: the test runs whole builds. Deselect with `-m 'not slow'`.
 - `e2e`: one combination of the e2e matrix. Deselect with `-m 'not e2e'`.
 - A test that needs a newer CMake line skips itself on `cmake_version_of`, as
   `tests/test_clang_build.py` does for CMake 4.4.

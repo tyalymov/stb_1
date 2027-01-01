@@ -22,7 +22,7 @@ from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CMakeProject, recording_options
 from tests.support.tools import require_tool
 
-pytestmark = [pytest.mark.cmake, pytest.mark.slow]
+pytestmark = pytest.mark.cmake
 
 _READS = """
 SELECT source.key, target.key, x.data

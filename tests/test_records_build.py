@@ -27,7 +27,6 @@ def _records(store: Path) -> Run:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_binary: Path) -> None:
     if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
@@ -48,7 +47,6 @@ def test_each_compile_command_has_its_trace(tmp_path: Path, cmake_binary: Path) 
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_binary: Path) -> None:
     project = make_project("workflow", tmp_path, cmake_binary)
     store = tmp_path / "store"
@@ -65,7 +63,6 @@ def test_a_ctest_listing_does_not_replace_the_test_run(tmp_path: Path, cmake_bin
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_test_run_of_another_configuration_is_not_tied_to_the_listing(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
@@ -104,7 +101,6 @@ def test_a_test_run_of_another_configuration_is_not_tied_to_the_listing(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_an_empty_listing_of_another_configuration_does_not_hide_the_tests(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
@@ -146,7 +142,6 @@ def _classified(run: Run) -> tuple[RootedPath, RootedPath, RootedPath]:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
@@ -169,7 +164,6 @@ def test_a_project_given_by_a_symlinked_path_gets_the_same_paths(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_build_directory_inside_the_source_tree_is_build(
     tmp_path: Path, cmake_binary: Path
 ) -> None:

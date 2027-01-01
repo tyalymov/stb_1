@@ -71,7 +71,6 @@ def _head_start(operation: Operation, role: str) -> int:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary: Path) -> None:
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
@@ -120,7 +119,6 @@ def test_a_full_pass_lands_under_one_configure_key(tmp_path: Path, cmake_binary:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_reconfigure_starts_a_new_key(tmp_path: Path, cmake_binary: Path) -> None:
     """Each configure writes a new content file, also when nothing changed."""
     project = make_project("workflow", tmp_path, cmake_binary)
@@ -142,7 +140,6 @@ def test_a_reconfigure_starts_a_new_key(tmp_path: Path, cmake_binary: Path) -> N
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_plain_build_tool_run_is_stored_with_the_next_hook(
     tmp_path: Path, cmake_binary: Path, generator: str
 ) -> None:
@@ -166,7 +163,6 @@ def test_a_plain_build_tool_run_is_stored_with_the_next_hook(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_plain_build_after_a_cmake_build_takes_that_builds_test_listing(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
@@ -196,7 +192,6 @@ def test_a_plain_build_after_a_cmake_build_takes_that_builds_test_listing(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_plain_build_followed_at_once_by_an_install_loses_its_steps_and_says_so(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
@@ -225,7 +220,6 @@ def test_a_plain_build_followed_at_once_by_an_install_loses_its_steps_and_says_s
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_plain_build_and_the_reconfigure_it_runs_land_under_their_own_keys(
     tmp_path: Path, cmake_binary: Path, generator: str
 ) -> None:
@@ -262,7 +256,6 @@ def test_a_plain_build_and_the_reconfigure_it_runs_land_under_their_own_keys(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_an_install_through_the_build_is_stored_with_its_build(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
@@ -279,7 +272,6 @@ def test_an_install_through_the_build_is_stored_with_its_build(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_workflow_stores_its_steps(tmp_path: Path, cmake_binary: Path) -> None:
     project = make_project("workflow", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"
@@ -302,7 +294,6 @@ def test_a_workflow_stores_its_steps(tmp_path: Path, cmake_binary: Path) -> None
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_tree_configured_before_the_query_records_nothing_until_configured_again(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
@@ -331,7 +322,6 @@ def test_a_tree_configured_before_the_query_records_nothing_until_configured_aga
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_build_tree_with_a_space_in_its_path_is_recorded(
     tmp_path: Path, cmake_binary: Path
 ) -> None:
@@ -361,7 +351,6 @@ def test_a_build_tree_with_a_space_in_its_path_is_recorded(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_compile_traces_are_stored_with_their_build(tmp_path: Path, cmake_binary: Path) -> None:
     if cmake_version_of(cmake_binary)[:2] < (4, 4):
         pytest.skip("compileTrace needs CMake 4.4")
@@ -375,7 +364,6 @@ def test_compile_traces_are_stored_with_their_build(tmp_path: Path, cmake_binary
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_configure_stores_the_test_listing(tmp_path: Path, cmake_binary: Path) -> None:
     project = make_project("with_tests", tmp_path, cmake_binary)
     store_dir = tmp_path / "store"

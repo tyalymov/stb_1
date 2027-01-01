@@ -24,7 +24,7 @@ from tests.conftest import cmake_version_of, make_project
 from tests.support.cmake import CAPTURE_STUB, CMakeProject, InstrumentationQuery, Json
 from tests.support.text import normalize
 
-pytestmark = [pytest.mark.cmake, pytest.mark.slow]
+pytestmark = pytest.mark.cmake
 
 CHAIN_BUILD_STEPS = {"custom": 3, "compile": 3, "link": 3}
 

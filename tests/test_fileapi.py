@@ -245,7 +245,6 @@ def test_a_backtrace_that_does_not_fit_its_graph_is_a_field_error(node: Json) ->
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
     built_chain: BuiltChain,
 ) -> None:
@@ -281,7 +280,6 @@ def test_real_chain_run_graph_has_edges_definitions_and_generated_sources(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_query_written_after_generate_is_answered_by_the_next_configure(
     chain: CMakeProject,
 ) -> None:
@@ -366,7 +364,6 @@ def test_interface_and_imported_targets_are_nodes_with_their_interface_edges(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_real_interface_library_is_a_node_and_the_generator_looks_through_it(
     tmp_path: Path, cmake_binary: Path
 ) -> None:

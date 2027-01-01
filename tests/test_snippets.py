@@ -192,7 +192,6 @@ def test_a_build_snippet_has_no_command_line() -> None:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_real_build_snippets_become_commands(built_chain: BuiltChain) -> None:
     capture = built_chain.build_capture
     project = built_chain.project

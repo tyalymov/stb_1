@@ -92,7 +92,6 @@ class Layout:
 
 
 @pytest.mark.e2e
-@pytest.mark.slow
 @pytest.mark.parametrize("combination", [pytest.param(c, id=c.id) for c in COMBINATIONS])
 def test_e2e(
     combination: Combination,

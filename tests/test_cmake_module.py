@@ -117,7 +117,6 @@ def _stub(directory: Path, body: str) -> Path:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_module_registers_the_query_and_the_build_is_recorded(
     module_project: CMakeProject, cmake_version: tuple[int, int, int]
 ) -> None:
@@ -157,7 +156,6 @@ def _disabled(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_module_does_nothing_when_switched_off(module_project: CMakeProject) -> None:
     assert "longpole: off" in _disabled(module_project, "-DLONGPOLE=OFF")
 
@@ -176,7 +174,6 @@ def _without_longpole(project: CMakeProject, *args: str) -> str:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 @pytest.mark.parametrize("required", [False, True], ids=["optional", "find-required"])
 def test_module_warns_when_longpole_is_not_on_the_path(
     module_project: CMakeProject, required: bool
@@ -186,7 +183,6 @@ def test_module_warns_when_longpole_is_not_on_the_path(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 @pytest.mark.parametrize("kind", ["missing", "directory", "not-executable"])
 def test_module_refuses_an_executable_that_cannot_run(
     module_project: CMakeProject, tmp_path: Path, kind: str
@@ -205,7 +201,6 @@ def test_module_refuses_an_executable_that_cannot_run(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_module_of_another_protocol_fails_at_each_hook(
     module_project: CMakeProject,
 ) -> None:
@@ -225,7 +220,6 @@ def test_a_module_of_another_protocol_fails_at_each_hook(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 @pytest.mark.parametrize(
     "bad", ['a"b', "a\\b", "a\tb", "a\nb"], ids=["quote", "backslash", "tab", "newline"]
 )
@@ -238,7 +232,6 @@ def test_module_refuses_a_label_it_cannot_pass_to_the_callback(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 @pytest.mark.parametrize("bad", ['a"b', "a\\b", "a;b"], ids=["quote", "backslash", "semicolon"])
 def test_module_refuses_a_store_it_cannot_pass_to_the_callback(
     module_project: CMakeProject, bad: str
@@ -249,7 +242,6 @@ def test_module_refuses_a_store_it_cannot_pass_to_the_callback(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_module_refuses_an_executable_with_a_semicolon(
     module_project: CMakeProject, tmp_path: Path
 ) -> None:
@@ -263,7 +255,6 @@ def test_module_refuses_an_executable_with_a_semicolon(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
     module_project: CMakeProject,
 ) -> None:
@@ -279,7 +270,6 @@ def test_module_skips_empty_labels_and_keeps_a_label_that_starts_with_a_dash(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 @pytest.mark.parametrize(
     ("args", "relative"),
     [(["-DLONGPOLE_STORE=relative/store"], "relative/store"), ([], ".longpole")],
@@ -295,7 +285,6 @@ def test_module_resolves_the_store_against_the_build_directory(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_module_resolves_a_relative_executable_against_the_build_directory(
     module_project: CMakeProject,
 ) -> None:
@@ -308,7 +297,6 @@ def test_module_resolves_a_relative_executable_against_the_build_directory(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_module_records_with_spaces_and_a_colon_in_the_executable_and_the_store(
     module_project: CMakeProject, tmp_path: Path
 ) -> None:
@@ -332,7 +320,6 @@ def _write_copy(source: Path) -> None:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_a_module_included_twice_at_the_top_level_registers_once(
     module_project: CMakeProject,
 ) -> None:
@@ -342,7 +329,6 @@ def test_a_module_included_twice_at_the_top_level_registers_once(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 @pytest.mark.parametrize("dep_lists", ["", "project(dep NONE)\n"], ids=["bare", "project"])
 def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
     module_project: CMakeProject,
@@ -369,7 +355,6 @@ def test_a_dependency_that_includes_the_module_declares_and_records_nothing(
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_module_records_a_ninja_multi_config_build(tmp_path: Path, cmake_binary: Path) -> None:
     """The build names Release, so the report has no first configuration to guess."""
     require_tool("ninja")
@@ -389,7 +374,6 @@ def test_module_records_a_ninja_multi_config_build(tmp_path: Path, cmake_binary:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 @pytest.mark.parametrize("generator", ["Xcode", "Visual Studio 17 2022"])
 def test_module_says_so_when_the_generator_records_no_steps(
     module_project: CMakeProject, generator: str

@@ -55,7 +55,6 @@ def test_cache_entries_are_parsed(tmp_path: Path) -> None:
 
 
 @pytest.mark.cmake
-@pytest.mark.slow
 def test_real_cache_names_the_ctest_of_the_configuring_cmake(built_chain: BuiltChain) -> None:
     cache = read_cache(built_chain.project.build_dir)
     assert cache.generator == "Ninja"
